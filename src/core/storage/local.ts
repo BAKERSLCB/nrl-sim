@@ -12,6 +12,7 @@
 
 import { CORRUPT_SAVE_KEY, DEVICE_ID_KEY, FINALS_PREFIX, LEGACY_SAVE_KEY, liveMatchKey, recoveryKey, saveMetaKey, slotKey } from '../storageKeys';
 import { factsFromSource, metaFor, newDeviceId, parseMeta } from './meta';
+import { playingStorage } from './playing';
 import { saveJson } from './saveJson';
 import type { SaveMeta, SlotListing, SyncSaveStore } from './types';
 
@@ -116,6 +117,8 @@ export function playerCareer(): boolean {
 
 /** `base` as the career code must see it: itself, or its view under the career prefix. */
 export function inCareerNamespace(base: StorageLike | null): StorageLike | null {
+  const account = playingStorage();
+  if (account) return account.storage;
   return base && careerPrefix ? prefixedStorage(base, careerPrefix) : base;
 }
 

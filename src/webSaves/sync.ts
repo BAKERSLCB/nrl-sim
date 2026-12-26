@@ -1,4 +1,4 @@
-// Title-only, called after gameplay has closed and flushed the local save.
+// Reconcile only at the title. During play, publish under the existing writer.
 // The owner's slot IS the durable queue entry. Compare its bytes with the
 // acknowledged checksum on every pass, including after a crash or lost reply.
 import { migrateState, SLOT_COUNT } from '../core/save';
@@ -148,6 +148,42 @@ export class WebCareerSync {
     validate(incoming);
     this.install(slot, incoming, payload, current, true);
     return { kind: 'synced' };
+  }
+
+  /** The open game owns this slot. Never install a download over live state.
+   * A later local save can land while the server commits. Advance only its
+   * shared base, leaving that newer payload queued for the next pass. */
+  async publish(slot: number, owns: Guard): Promise<SyncState> {
+    const current = () => owns() && this.remote.current();
+    try {
+      if (!current()) return { kind: 'signed-out' };
+      const cloud = (await this.remote.list())[slot - 1].meta;
+      if (!current()) return { kind: 'signed-out' };
+      const payload = this.local.read(slot);
+      intact(this.local, slot, payload, current);
+      if (!cloud || !payload) return { kind: 'unavailable' };
+      const device = this.local.listing(slot, payload).meta!;
+      if (cloud.checksum !== device.checksum) {
+        if (cloud.checksum !== device.lastSyncedChecksum) return { kind: 'conflict', device, cloud };
+        validate({ payload, meta: device });
+        await this.remote.write(slot, payload, device, cloud.checksum);
+      }
+      if (!current()) return { kind: 'signed-out' };
+      const latest = this.local.read(slot);
+      if (!latest) return { kind: 'changed' };
+      const meta = this.local.listing(slot, latest).meta!;
+      if (meta.lastSyncedChecksum !== device.checksum) {
+        if (meta.lastSyncedChecksum !== device.lastSyncedChecksum) return { kind: 'changed' };
+        record(this.local.storage, saveMetaKey(slot), JSON.stringify({ ...meta, lastSyncedChecksum: device.checksum }));
+      }
+      if (this.local.storage.getItem(liveMatchKey(slot)) !== null) return { kind: 'parked-match' };
+      return { kind: latest === payload ? 'synced' : 'queued' };
+    } catch (error) {
+      if (error instanceof Blocked) return { kind: error.kind };
+      if (error instanceof StaleCopy) return { kind: 'changed' };
+      if (error instanceof InvalidSave) return { kind: 'invalid' };
+      return { kind: 'failed' };
+    }
   }
 
   /** One metadata request per title/reconnect. Never busy-loop on a failed CAS. */

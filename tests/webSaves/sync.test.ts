@@ -240,3 +240,68 @@ it('keeps both sources if the cloud changes while a fork is being saved', async 
   expect(local.read(2)).toBe(original);
   expect(server.rows.get(1)?.payload).toBe(later);
 });
+
+it('publishes under the game lease without overwriting a newer checkpoint in flight', async () => {
+  const d = device();
+  d.server.rows.set(1, snapshot(original));
+  await d.check();
+  d.play(changed('Second'));
+  d.server.before = op => { if (op === 'write') d.play(changed('Third')); };
+  expect((await d.sync.publish(1, () => true)).kind).toBe('queued');
+  expect(d.server.rows.get(1)?.payload).toBe(changed('Second'));
+  expect(d.local.read(1)).toBe(changed('Third'));
+  expect(d.local.storedMeta(1)?.lastSyncedChecksum).toBe(checksumOf(changed('Second')));
+  d.server.before = () => {};
+  expect((await d.sync.publish(1, () => true)).kind).toBe('synced');
+  expect(d.server.rows.get(1)?.payload).toBe(changed('Third'));
+});
+
+it('never pulls over a playing club, even with a newer cloud copy or a failed CAS', async () => {
+  const d = device();
+  d.server.rows.set(1, snapshot(original));
+  await d.check();
+  const other = snapshot(changed('Other'));
+  d.server.rows.set(1, other);
+  expect((await d.sync.publish(1, () => true)).kind).toBe('conflict');
+  expect(d.local.read(1)).toBe(original);
+  d.server.rows.set(1, snapshot(original));
+  d.play(changed('Playing'));
+  d.server.before = op => { if (op === 'write') d.server.rows.set(1, other); };
+  expect((await d.sync.publish(1, () => true)).kind).toBe('changed');
+  expect(d.local.read(1)).toBe(changed('Playing'));
+  expect(d.server.rows.get(1)).toBe(other);
+  expect((await d.check()).kind).toBe('conflict');
+});
+
+it('recovers a lost acknowledgement on reload, retaining the local copy on quota failure', async () => {
+  const d = device();
+  d.server.rows.set(1, snapshot(original));
+  await d.check();
+  d.play(changed('Durable'));
+  d.server.loseReply = true;
+  expect((await d.sync.publish(1, () => true)).kind).toBe('failed');
+  d.storage.full = true;
+  expect((await d.sync.publish(1, () => true)).kind).toBe('failed');
+  expect(d.local.read(1)).toBe(changed('Durable'));
+  d.storage.full = false;
+  expect((await device(d.server, d.storage).check()).kind).toBe('synced');
+  expect(d.server.writes).toBe(1);
+});
+
+it('does not send parked matches or acknowledge after logout or lease loss', async () => {
+  const d = device();
+  d.server.rows.set(1, snapshot(original));
+  await d.check();
+  d.play(changed('Playing'));
+  d.local.storage.setItem(liveMatchKey(1), 'parked');
+  expect((await d.sync.publish(1, () => true)).kind).toBe('parked-match');
+  d.local.storage.removeItem(liveMatchKey(1));
+  let owns = true;
+  d.server.before = op => { if (op === 'list') owns = false; };
+  expect((await d.sync.publish(1, () => owns)).kind).toBe('signed-out');
+  expect(d.server.writes).toBe(0);
+  d.server.before = op => { if (op === 'write') d.session.active = false; };
+  await d.sync.publish(1, () => true);
+  expect(d.local.storedMeta(1)?.lastSyncedChecksum).toBe(checksumOf(original));
+  expect(d.local.read(1)).toBe(changed('Playing'));
+});

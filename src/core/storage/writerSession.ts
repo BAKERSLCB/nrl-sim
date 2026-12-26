@@ -1,3 +1,5 @@
+import { playingStorage } from './playing';
+
 // Coordinate a career for as long as it is open, so the save, its parked
 // match and the recovery copy can still be written synchronously on pagehide.
 type Failure = 'busy' | 'unavailable' | 'unsupported';
@@ -20,6 +22,7 @@ export function slotWriterLocksSupported(): boolean {
 
 export function slotWriterLockName(slot: number, namespace: string | null): string {
   if (!Number.isInteger(slot) || slot < 1 || slot > 3) throw new RangeError('slot must be 1..3');
+  if (import.meta.env.DEV && namespace === null) namespace = playingStorage()?.prefix ?? null;
   return `nrl-sim:save-writer:${encodeURIComponent(namespace ?? 'normal')}:${slot}`;
 }
 

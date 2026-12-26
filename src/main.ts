@@ -272,7 +272,12 @@ async function boot(): Promise<void> {
       choice = await showTitleFlow(uiRoot, club?.message);
       continue;
     }
+    // A failed private Continue must never re-enter the guest title or create
+    // a new club in this document. The account view stays pinned until reload.
+    const privateCareer = import.meta.env.DEV && choice.mode === 'continue' ? choice.privateCareer : undefined;
+    if (privateCareer && !privateCareer.ready()) return privateCareer.abort();
     const loaded = loadCareer();
+    if (privateCareer && loaded.status !== 'ok') return privateCareer.abort();
     if ((choice.mode === 'continue' || playtest?.fresh) && loaded.status !== 'ok' && loaded.status !== 'empty') {
       loading.remove();
       releaseSlotWriterSession();
@@ -283,6 +288,7 @@ async function boot(): Promise<void> {
       if (loaded.state.pack === 'uk') {
         try { await preparePack('uk'); }
         catch {
+          if (privateCareer) return privateCareer.abort();
           loading.remove();
           releaseSlotWriterSession();
           choice = await showTitleFlow(uiRoot, {
@@ -292,6 +298,7 @@ async function boot(): Promise<void> {
           continue;
         }
       }
+      if (privateCareer && !privateCareer.ready()) return privateCareer.abort();
       // #1014: a gear sponsor signed before its item existed hands it over now, with a News line.
       const kitted = handOverSignedSponsorGear(loaded.state);
       loadState(kitted.state);
