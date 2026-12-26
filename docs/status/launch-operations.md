@@ -30,12 +30,62 @@ head before changing any status. The earlier runs below remain historical.
 
 | Priority | Work | Local test evidence | Next gate |
 |---|---|---|---|
-| P0 | #1953 · #1960 | 608493c9 includes the synchronous League failure fix. 198 targeted tests at a1f36f17 | Verify #1961 native events separately, consent withdrawal, EU delivery and alert acknowledgement |
-| P0 | #1954 · #1962 | 4305f416 includes retry and settled results. Failed New then Continue at 661e67bf preserved firsts | Verify dashboard filters and build labels on each authorised test surface |
+| P0 | #1953 · #1960 | fdaafa2f covers synchronous League failure, purchase and restore codes. 198 targeted tests passed | Verify #1961 native events separately, consent withdrawal, EU delivery and alert acknowledgement |
+| P0 | #1954 · #1962 | 98b90699 clarifies the successful retry test. Injected slot 2 quota error, then Continue preserved slot 1 milestones | Verify dashboard filters and build labels on each authorised test surface |
 | P0 | #1958 · #1963 | 8f88dfa9 both Settings paths and draft preview | Check mailbox receipt, reply, native handoff and #455 |
 | P0 | #1957 · #1964 | 0efbec40 cached web Continue and Squad | Test in-place device upgrade, save compatibility, monitoring and recovery |
 | P1 | #1955 · #1965 | 1fb87a5c stale and changed cards withdrawn locally | #449 and #451 required for launch, test audiences only. Validate withdrawal before #452 or #453 |
-| P1 | #1956 · #1966 | d4f4f3e3 invalid cooldowns skipped with simulated adapters | Verify idle saved report exit, native bridge and signed devices |
+| P1 | #1956 · #1966 | 2b60a85e invalid cooldowns skipped with simulated adapters | Verify idle saved report exit, native bridge and signed devices |
+
+## Integration rehearsal · 26 December 2026 UTC
+
+The nine patches below applied cleanly to detached main 10fc5108. The
+combined test tree was `0b45a38845722267d6c0861579c5040d1b40a278`.
+414 tests in 36 files passed, including analytics, commercial, prologue,
+storage keys, League validation, support and privacy. Game and tools
+TypeScript checks passed. Browser runs used Chromium 156, loopback services
+and intercepted traffic on the same runtime code. Policy, script success
+wording and key declaration order were refined during the pass.
+
+| Check | Verified locally | Boundary or next action |
+|---|---|---|
+| #1962 retry and finals | Both passed on 4305f416 and in composition. The retry harness deliberately failed slot 2 with a quota error. Continue kept slot 1 milestones byte-identical with one start overall. Refusal and reload sent nothing. Opt-in yielded entered, decision_made, resumed | Recheck EU dashboard filters by build and platform with authorised test data only |
+| #1974 withdrawal | Failed consent write loaded no SDK. Failed transport, in-flight withdrawal and another tab’s refusal produced no late attempts through reconnect and reload | Verify physical WebViews and collector delivery independently |
+| #1960 failure handling | Quota, corrupt load, failed restore and verified-but-locked purchase use fixed codes. Tests reject arbitrary codes and strip error text, names and receipt content | The native offer and web account panel bypass the old paywall hooks. Check adapter coverage and alert acknowledgement |
+| #1971 + #1967 web | Local Supabase, Mailpit and the game gate agreed for guest and verified fixture ownership, switch, logout, recovery and deletion lock. Signing in granted nothing by itself | No public email, checkout or cloud proof. Verify staging isolation, web recovery and deletion with the owner |
+| Android and iOS | Test web assets showed guest play and Restore with no web login or account request even when the web flag was set. Mock Android bridge passed pending, purchase, refund, cold start and restore | The original platform script requested a commercial release and stopped at the intended build hold. Reconcile test flags before relying on that script. Signed store checks still required |
+| #455 policy | Draft separates optional analytics, voluntary support, email verification, three essential cookie lifetimes, optional private-save transfer and mobile transaction checks | Confirm studio copy, provider handling, retention, minors, store disclosures and effective date before enabling anything |
+
+The earlier provider mismatch is resolved in this combination. The release
+gate accepts one platform and its matching provider only. #1972 and
+#1975–77 are a separate cloud pilot. Applying the follow-up changes from
+03097012 to 8ff3799d still conflicts in `src/ui/title.ts` and
+`docs/hub/roadmap.md`. The web and native owners need to retain the web-only
+cloud option and mobile guest offer, then recheck signed-out access, writer
+locks and conflicting saves. The #1966 key and test now apply cleanly.
+
+### Hosted runs sampled at 23:51 UTC
+
+Counts are successful jobs at sampling time. A queued workflow can have
+running jobs. Require the check and WebKit aggregates, all four WebKit
+shards and full QA on each final SHA. #1967 also had a successful
+[APK build](https://github.com/ch-leon/nrl-sim/actions/runs/52023705464)
+and [Android launch and Continue](https://github.com/ch-leon/nrl-sim/actions/runs/52023705431)
+in progress. The #1964 row identifies the input before this document update.
+Follow [current #1964 checks](https://github.com/ch-leon/nrl-sim/pull/1964/checks)
+and the PR description for its replacement runs.
+
+| PR | Tested revision | CI | QA |
+|---|---|---|---|
+| [#1960](https://github.com/ch-leon/nrl-sim/pull/1960) | [fdaafa2f](https://github.com/ch-leon/nrl-sim/commit/fdaafa2fd8696130a5f585d4fe3cf91286f4c59a) | [queued · 6 passed](https://github.com/ch-leon/nrl-sim/actions/runs/52022595053) | [queued · 0 passed](https://github.com/ch-leon/nrl-sim/actions/runs/52022596383) |
+| [#1962](https://github.com/ch-leon/nrl-sim/pull/1962) | [98b90699](https://github.com/ch-leon/nrl-sim/commit/98b906996ba2e03a00125299aa53184bd3eea0f7) | [queued · 0 passed](https://github.com/ch-leon/nrl-sim/actions/runs/52027416417) | [pending · 0 passed](https://github.com/ch-leon/nrl-sim/actions/runs/52027418015) |
+| [#1963](https://github.com/ch-leon/nrl-sim/pull/1963) | [8f88dfa9](https://github.com/ch-leon/nrl-sim/commit/8f88dfa923b404e4065b27cd578b62dc3915d882) | [queued · 9 passed](https://github.com/ch-leon/nrl-sim/actions/runs/52021645528) | [success · 4 passed](https://github.com/ch-leon/nrl-sim/actions/runs/52021945048) |
+| [#1964](https://github.com/ch-leon/nrl-sim/pull/1964) | [c92ed22d](https://github.com/ch-leon/nrl-sim/commit/c92ed22ddf4f39e0d65511a000a18935d95a14ea) | [queued · 2 passed](https://github.com/ch-leon/nrl-sim/actions/runs/52022126214) | [queued · 3 passed](https://github.com/ch-leon/nrl-sim/actions/runs/52022127088) |
+| [#1965](https://github.com/ch-leon/nrl-sim/pull/1965) | [1fb87a5c](https://github.com/ch-leon/nrl-sim/commit/1fb87a5cb0336216dd2096868cbb9b3f6e50bb37) | [queued · 10 passed](https://github.com/ch-leon/nrl-sim/actions/runs/52021644377) | [in progress · 3 passed](https://github.com/ch-leon/nrl-sim/actions/runs/52021954549) |
+| [#1966](https://github.com/ch-leon/nrl-sim/pull/1966) | [2b60a85e](https://github.com/ch-leon/nrl-sim/commit/2b60a85ec2391be5bbdf8a807500deb3f18ffb7e) | [queued · 0 passed](https://github.com/ch-leon/nrl-sim/actions/runs/52027538928) | [pending · 0 passed](https://github.com/ch-leon/nrl-sim/actions/runs/52027539895) |
+| [#1967](https://github.com/ch-leon/nrl-sim/pull/1967) | [c15ca217](https://github.com/ch-leon/nrl-sim/commit/c15ca217987a3c1d2a5987c9144f75c90390868c) | [queued · 1 passed](https://github.com/ch-leon/nrl-sim/actions/runs/52023705438) | [queued · 0 passed](https://github.com/ch-leon/nrl-sim/actions/runs/52023721257) |
+| [#1971](https://github.com/ch-leon/nrl-sim/pull/1971) | [03097012](https://github.com/ch-leon/nrl-sim/commit/03097012c081462b4256f6854c62f2b53f0779e5) | [queued · 3 passed](https://github.com/ch-leon/nrl-sim/actions/runs/52023612426) | [queued · 1 passed](https://github.com/ch-leon/nrl-sim/actions/runs/52023609183) |
+| [#1974](https://github.com/ch-leon/nrl-sim/pull/1974) | [47bb854c](https://github.com/ch-leon/nrl-sim/commit/47bb854c4a5d7ea150b3cdeb25fcceea6d433af4) | [queued · 2 passed](https://github.com/ch-leon/nrl-sim/actions/runs/52023710720) | [queued · 0 passed](https://github.com/ch-leon/nrl-sim/actions/runs/52023705456) |
 
 ## Independent evidence and dependencies
 
@@ -86,7 +136,7 @@ head before changing any status. The earlier runs below remain historical.
 - Compare the combined policy to the built game and studio copy (#455).
   Distinguish optional play stats and fixed failure codes from support email,
   optional trial coach name, store checks and web account or sync processing.
-  Verify queued opt-out with Android preflight. Confirm iOS scope and the
+  Recheck queued opt-out on a signed Android build. Confirm iOS scope and the
   effective date before publishing. Do not infer live consent from test data.
 
 ## Owner checklist
