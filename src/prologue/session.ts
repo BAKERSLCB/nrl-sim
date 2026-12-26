@@ -4,6 +4,7 @@
 // ordinary save of its own (finalsTrial.ts), and only its last result lands here.
 // Version 1 is the five scripted days. Nobody starts one now, but one already
 // under way is still played out and its licence still counts.
+import { gameEntitlements, ownsCareer } from '../commercial/gameStore';
 import { PROLOGUE_KEY } from '../core/storageKeys';
 import { browserStorage, careerNamespace } from '../core/storage/local';
 import { newDeviceId } from '../core/storage/meta';
@@ -12,7 +13,6 @@ import type { SlotSummary } from '../core/save';
 import { cleanName } from '../data/names';
 import { isLiveMatchRecord, type LiveMatchRecord } from '../systems/liveMatchRecord';
 import { commercialEnabled } from '../commercial/flags';
-import { getEntitlementService, hasFullGame, PLATFORM } from '../commercial/entitlements';
 
 export const FINALS_DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'] as const;
 export type Decision = 0 | 1;
@@ -52,7 +52,7 @@ const busy = { ok: false, message: 'Grand Final Week changed. Return to the titl
 const failed = { ok: false, message: 'Couldn’t save Grand Final Week. Check your storage and try again.' } as const;
 
 export function needsDemo(): boolean {
-  return commercialEnabled() && !careerNamespace() && !hasFullGame(getEntitlementService().snapshot(), PLATFORM);
+  return commercialEnabled() && !careerNamespace() && !ownsCareer(gameEntitlements().snapshot());
 }
 
 function valid(run: Prologue): boolean {

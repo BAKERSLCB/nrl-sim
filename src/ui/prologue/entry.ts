@@ -6,7 +6,9 @@ import { readFinals } from '../../prologue/finalsTrial';
 import { NAME_MAX } from '../../data/names';
 import { el } from '../dom';
 import { fillWordmark } from '../wordmark';
-import { openLoginDialog, openPaywall } from '../screens/paywall';
+import { nativeStore } from '../../commercial/gameStore';
+import { openCareerOffer } from '../screens/careerOffer';
+import { openLoginDialog } from '../screens/paywall';
 import { COLOR_TOKENS as C } from '../tokens';
 
 export const ENTRY_CSS = `
@@ -107,8 +109,8 @@ export function showPrologueEntry(page: ProloguePage, previous: Prologue | null,
   const error = el('p', {class:'gf-error', attrs:{role:'alert'}});
   const links = el('div', {class:'gf-links'},
     titleButton('‹ Careers', 'data-nrl-back', leave),
-    titleButton('Full game', 'data-nrl-full-game', () => openPaywall({reason:'title'})),
-    titleButton('Log in', 'data-nrl-login', () => openLoginDialog()));
+    titleButton('Full game', 'data-nrl-full-game', () => openCareerOffer({reason:'title'})));
+  if (!nativeStore) links.append(titleButton('Log in', 'data-nrl-login', () => openLoginDialog()));
   const name = el('input', {class:'nrl-title-input',attrs:{
     type:'text', maxlength:String(NAME_MAX), placeholder:'Coach', 'data-nrl-prologue-name':'',
     autocapitalize:'words', autocomplete:'off', enterkeyhint:'go',

@@ -132,9 +132,9 @@ update, above). There is no cloud save and no account — this is a local-only t
 - **No service worker.** The PWA service worker is turned off inside the app
   (`vite.config.ts`, and `src/fx/pwa.ts` skips registration), so a stale web cache can
   never shadow the bundled build.
-- **Commercial, with a test store.** The APK workflow sets `VITE_COMMERCIAL=1` (Leon,
+- **Commercial, with a test store.** The APK workflow sets `VITE_APP_ENV=android-test VITE_COMMERCIAL=1` (Leon,
   18 Dec 2026), so a fresh install plays as a player's will: Grand Final Week, the demo
-  and the paywall. Buying goes through the local test store and charges nothing; Developer
+  and the paywall. Buying uses the local mock, separate from [RevenueCat testing](specs/native-purchases.md). Developer
   settings' "Reset prologue & test purchase" undoes it. A local `npm run build:android`
   without the variable, the launch check (`android-launch.yml`) and the Play bundle
   (`android-aab.yml`) stay non-commercial.

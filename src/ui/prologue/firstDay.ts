@@ -1,3 +1,4 @@
+import { gameEntitlements } from '../../commercial/gameStore';
 import { track } from '../../analytics';
 import { facilityArt } from '../../art/grounds/facilities';
 import { kitPreviewArt } from '../../art/kitPreview';
@@ -6,7 +7,6 @@ import { kitFromColors } from '../../art/match/kit';
 import { LOOKS, drawPlayerFrame } from '../../art/match/players';
 import { encodeCanvas, portraitDataUrl } from '../../art/portrait';
 import { clubReady, demoBlocked } from '../../commercial/demo';
-import { getEntitlementService } from '../../commercial/entitlements';
 import { DEFAULT_PLAYER_COLORS } from '../../config';
 import { bus } from '../../core/events';
 import { getState } from '../../core/state';
@@ -19,7 +19,8 @@ import { fmtMoney } from '../../utils/money';
 import { reloadApp, setBackLayer } from '../back';
 import { coachLine } from '../coachVoice';
 import { button, closeModal, el, openModal } from '../dom';
-import { buildPaywall, ensurePaywallStyles } from '../screens/paywall';
+import { buildCareerOffer } from '../screens/careerOffer';
+import { ensurePaywallStyles } from '../screens/paywall';
 import { LOCAL_CSS } from './localStyle';
 
 const BENEFIT: Record<FirstBuild['id'], string> = {
@@ -63,7 +64,7 @@ export function showFirstDay(): Promise<void> {
   let stepBack = later;
   const back = () => action('‹ Careers', 'exit', later);
   const done = new Promise<void>(resolve => {
-    const release = getEntitlementService().onChange(() => {
+    const release = gameEntitlements().onChange(() => {
       if (!demoBlocked() && root.isConnected) closeModal();
     });
     openModal(root, { fullScreen: true, onRemove: () => {
@@ -122,7 +123,7 @@ export function showFirstDay(): Promise<void> {
   function showOffer() {
     stepBack = showGround;
     ensurePaywallStyles();
-    const offer = buildPaywall({
+    const offer = buildCareerOffer({
       reason: 'demo', club: { name, ground, jersey, later: showGround, replay },
       devLogin: import.meta.env.DEV, webCheckoutUrl: import.meta.env.VITE_WEB_CHECKOUT_URL || undefined,
     }, () => { if (root.isConnected && !demoBlocked()) closeModal(); });

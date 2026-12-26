@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { execFileSync, execSync } from 'node:child_process';
 import { basename, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { defineConfig, type Plugin } from 'vite';
+import { defineConfig, loadEnv, type Plugin } from 'vite';
 import { releaseFrom, devSettingsFrom } from './src/labs/flags';
 import callerManifest from './scripts/caller-c-lines.json';
 import { VitePWA } from 'vite-plugin-pwa';
@@ -12,6 +12,7 @@ import { claudeDirIgnored } from './src/utils/devWatch';
 import { minifyCssConsts } from './src/utils/cssMinify';
 import { PWA_MANIFEST, brandIndexHtml } from './src/brandBuild';
 import { resolveMatchPreview } from './src/match/preview';
+import { storeBuild } from './src/commercial/storeBuild';
 import { platformFromEnv } from './src/platform';
 
 // BAK-204 (WU-16): installable, offline-capable PWA via generateSW.
@@ -116,7 +117,12 @@ function callerCAssets(): Plugin {
   };
 }
 
-export default defineConfig(({ command }) => ({
+function purchaseConfig(mode: string) {
+  const env = loadEnv(mode, process.cwd(), ['VITE_', 'NRL_RC_']);
+  return storeBuild(platform, env, releaseFrom(env));
+}
+
+export default defineConfig(({ command, mode }) => ({
   base,
   resolve: command === 'build' ? { alias: [{ find: /^phaser$/, replacement: PHASER_SLIM }] } : {},
   // No source maps in any build (the APK must not ship them, #89); this is Vite's
@@ -136,6 +142,7 @@ export default defineConfig(({ command }) => ({
   },
   define: {
     __NRL_CALLER_CLIPS__: JSON.stringify(Object.fromEntries(callerManifest.lines.map(({ key, seconds }) => [key, seconds]))),
+    __NRL_STORE__: JSON.stringify(command === 'build' ? purchaseConfig(mode) : null),
     __NRL_CLOSED_TEST__: JSON.stringify(closedTest),
     __NRL_BUILD__: JSON.stringify(BUILD_LABEL),
     // #89: src/fx/pwa.ts skips service-worker registration in the native app.
@@ -145,6 +152,14 @@ export default defineConfig(({ command }) => ({
     __NRL_MATCH_PREVIEW__: JSON.stringify(matchPreview),
   },
   plugins: [
+    native && {
+      name: 'native-store-mode',
+      generateBundle() {
+        const env = loadEnv(mode, process.cwd(), ['VITE_', 'NRL_RC_']);
+        const source = env.VITE_COMMERCIAL !== '1' ? 'off' : env.NRL_RC_MODE || 'private-demo';
+        this.emitFile({ type: 'asset', fileName: 'native-store-mode.txt', source });
+      },
+    },
     callerCAssets(),
     // Emit these module workers in the page's graph. Rollup then shares the
     // simulation and painters instead of bundling a copy for each worker.

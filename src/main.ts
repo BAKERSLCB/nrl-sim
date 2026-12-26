@@ -95,14 +95,15 @@ import { commitUndo, initUndo } from './systems/undo';
 import { closeLoading, lazyOpener, screenDeps } from './ui/lazyScreen';
 import { clearLiveMatch, readLiveMatch } from './systems/liveMatchRecord';
 import { isLabHash } from './match/lab/controller';
+import { startStore } from './commercial/gameStore';
 import { COMMERCIAL_AVAILABLE, commercialEnabled } from './commercial/flags';
-import { demoBlocked, initCommercial, recordFirstRun, setDemoSlot } from './commercial/demo';
+import { demoBlocked, initCommercial, paidCareerGate, recordFirstRun, setDemoSlot } from './commercial/demo';
 import { followReunionNews } from './prologue/reunion';
 import { introduceReunion } from './ui/prologue/reunion';
 import { showFirstDay } from './ui/prologue/firstDay';
 import { inFinalsTrial, openFinalsCareer, trialOver } from './prologue/finalsTrial';
 import { initFinalsGuide, openTrialOver } from './ui/prologue/finalsGuide';
-import { openPaywall } from './ui/screens/paywall';
+import { openCareerOffer } from './ui/screens/careerOffer';
 import { announcePlaytest, applyPlaytestPreset, bootCareerNamespace, freshPlaytestLeagueStart, markPlaytestBuilt, setMatchSceneProbe } from './labs/devCareer';
 import { currentCareerMode } from './labs/coordinateSwitch';
 import { syncDevMarker } from './labs/marker';
@@ -209,10 +210,11 @@ async function boot(): Promise<void> {
   window.addEventListener('pagehide', leaveTitle);
   window.addEventListener('pageshow', restoreTitle);
   syncDevMarker();
-  // #362: the careers already here before the first commercial run keep the full game.
-  // A playtest career's slots are not those careers, so it records nothing.
-  // A Classic career reads as an empty slot (#819), but the first-run record keeps what main records.
-  if (commercialEnabled() && !playtest) recordFirstRun(firstRunSlotSummaries());
+  // #835: only a private demo may use the old first-run slot/name rule.
+  if (commercialEnabled() && !playtest) {
+    if (!paidCareerGate()) recordFirstRun(firstRunSlotSummaries());
+    await startStore();
+  }
   if (playtest) {
     setActiveSlot(1);
     if (slotWriterLocksSupported()) {
@@ -361,7 +363,7 @@ async function boot(): Promise<void> {
   // The demo gate (#362), and the paywall at the demo's end (#364).
   if (commercialEnabled()) initCommercial(getActiveSlot(), () => {
     // The Local overlay owns its offer and keeps it behind both saved choices.
-    if (!getState().prologue) openPaywall({ reason: 'demo' });
+    if (!getState().prologue) openCareerOffer({ reason: 'demo' });
   });
   // The player's kit design (#79) feeds every kit drawn from here on.
   syncKitDesign(getState());

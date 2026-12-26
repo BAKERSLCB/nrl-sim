@@ -79,6 +79,8 @@ What's in the game, with the PR that added each.
   and walkover checks. No career is opted in yet.
   [Selection](https://github.com/ch-leon/nrl-sim/issues/1926) · [Club absences](https://github.com/ch-leon/nrl-sim/issues/1930)
 
+- **Full-career unlock (native test builds only).** Play Week 1 can now ask the store for one local price. Buy once or restore on the same store and keep the club you built. [Dashboard and signed-device checks](../specs/native-purchases.md) remain open. Live purchases are off.
+
 - **Why the ball changed hands (private Caller C trial).** Hear the strip, handover, scrum or penalty and see which side benefits. Rocket, Chook and Big Red now show up on a clean break as well as the try replay. The editor marks them as text only. [Trial details](../specs/caller-c-career-stories.md#an-ordinary-saturday)
 
 - **More Caller C moments (private trial).** Hear a chosen name when a runner breaks clear, “One to beat!” when a single defender remains, and two more calls at the play-the-ball. A knock-on can earn a chuckle and a cheeky caption. Rocket, Chook and Big Red are available as try replay text in Player → Rename. [Trial coverage](../specs/caller-c-career-stories.md#an-ordinary-saturday).

@@ -1,6 +1,6 @@
 # Marketing
 
-Last updated: 2026-12-20 (status as of 20 Dec 2026)
+Last updated: 2026-12-27 (pricing and payments)
 
 Sources: `src/brand.ts`, `src/commercial/`, `docs/specs/commercial-*.md` and the
 issues on [apps](https://github.com/ch-leon/nrl-sim/issues/335),
@@ -39,31 +39,30 @@ From `src/brand.ts`, shown in Settings and meant for the store listing:
 
 ## Pricing
 
-Premium, with a free demo and a one-off unlock. Tiers in the code: **demo**,
-**standard** (full game on the platform it was bought on) and **all platforms**
-(full game everywhere).
+**Decided by Leon on 27 December 2026** in [#1959](https://github.com/ch-leon/nrl-sim/issues/1959).
+The finals trial is free. One **A$9.99** Australian consumer purchase unlocks
+the full career on that platform. No subscription, cross-buy, second tier or
+launch discount. Display the store's local price once. Never convert the Australian
+price in the game. Store prices, fees, tax and checkout still need verification.
 
-- **Price: Open.** None set. The paywall shows a placeholder dash until a store
-  supplies the price.
-- **Cross-buy: Open.** Is cross-buy included in standard, or only in all platforms?
-  The code switch is off (standard unlocks its own platform).
 - **Launch demo.** [Grand Final Week](../specs/demo-prologue.md) aims for 8–12 minutes.
   Coach a Premier side, then build and sign once at your own Local club.
   Show the saved club, kit and ground. Offer the one-off unlock only when the coach taps
   Play Week 1, with Not now beside it.
-  Replay stays free. Only older demo careers keep the three-week allowance.
-- **Today's web players: Open.** Code placeholder: careers already on a device keep
-  the full game.
+  Replay stays free. The old three-week allowance is limited to private demos.
+- **Existing free testers.** Keep the save and offer the paid unlock on
+  continuation. A slot or club name confers no production ownership
+  ([#835](https://github.com/ch-leon/nrl-sim/issues/835)).
 
 ## Payments
 
-- **RevenueCat: planned** for who owns what across Apple, Google and web. Today
-  the game uses a local stub with a RevenueCat-shaped seam: no account, SDK or keys.
-- **Web checkout: Open.** Paddle or Stripe?
-- Each country's store rules (in-app only, link out, "Already bought? Log in") drive
-  what the paywall shows (`src/commercial/storeRules.ts`).
-- The demo gate, paywall and login sit behind the commercial switch, which is off on
-  the live build. The storage adapter, content packs and brand config are in use.
+- **Native.** [RevenueCat setup and test plan](../specs/native-purchases.md).
+  Anonymous purchase and restore with the same store account. Careers stay local.
+  Test builds only. No external checkout link, game account or web entitlement.
+- **Web.** [#1679](https://github.com/ch-leon/nrl-sim/issues/1679) needs authenticated
+  server-confirmed checkout and automatic cloud saves. Provider still open.
+- The public commercial switch stays off. The private demo and CI use the local
+  mock. They do not test the price or the connection to either store.
 
 ### Ratings guardrail for IAP and shops
 

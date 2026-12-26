@@ -87,7 +87,7 @@ or a score for the two club weeks.
 ## Entry and recovery (#1323)
 
 The commercial switch stays off by default. Use `?commercial=1` on the dev server
-or build with `VITE_COMMERCIAL=1` for this path. Fresh demo players go straight
+or follow the [private test build steps](native-purchases.md). Fresh demo players go straight
 to the poster. Careers stays available for loading and importing, and owners can
 start a career normally. Developer Playtest uses its own namespace.
 
@@ -187,10 +187,10 @@ on or removing a building later cannot award another first day.
 On commercial builds every advance waits for ownership. The offer
 never opens by itself. After both saves the ground shows Play Week 1, on that visit
 or after a reload, and that tap opens it. Not now and Back return to the ground.
-Replay opens the isolated prologue. The existing store
-rules decide which prices, links and tiers to show. A test purchase costs
-nothing. Restore, login and a successful unlock keep the same club in place
-and take the tutorial to Play Week. Only older demos retain the Week 3
+Replay opens the isolated prologue. [Native test builds](native-purchases.md)
+show one store-supplied local price for the full career. Purchase and same-store
+restore keep the same club and take the tutorial to Play Week. Native players
+do not sign in. The private demo retains its local mock. Only private older demos retain the Week 3
 allowance. See [coach analytics](../hub/coach-analytics.md#the-demo-and-one-off-unlock).
 
 Mick recognises the first competitive fixture against `rival-reapers`, home
