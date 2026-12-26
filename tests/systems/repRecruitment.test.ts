@@ -126,7 +126,7 @@ describe('the first rep series in a depleted league', () => {
     expect(noDeal.state).toBe(state);
     expect(state).toEqual(before);
     expect(draw(noDeal.state)).toBeNull();
-    const only = others.at(-1)!;
+    const only = others[others.length - 1]!;
     only.cash = 100000;
     const paid = recruitRepCover(state);
     expect(paid.signed).toBe(REP_RECRUITMENT.offers);
