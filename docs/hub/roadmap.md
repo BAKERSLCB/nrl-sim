@@ -155,7 +155,7 @@ live gameplay change; work still open below has not shipped.
   is a tester surface. No rollout is authorised.
   - P0 covers consent and privacy (#455), reliable error delivery (#1953),
     funnel evidence (#1954), player support (#1958), recovery (#1957), phone
-    acceptance (#1328) and the platform release blockers (#1677–79, #1959, #1961).
+    acceptance (#1328) and the platform release blockers (#1677–79, #1961). Apply the decisions on platform pricing (#1959) and free tester saves (#835).
   - P1 still required for launch includes opt-in push (#449) and withdrawable
     pop-ups (#451). Coordinate presentation flags (#452), email (#453), campaign
     controls (#1955) and native store reviews (#1956). The existing

@@ -22,6 +22,21 @@ and evidence link. Leave unknown facts blank.
 | iOS production | no verified archive | none | App Store Connect record, production identity, signing, TestFlight, device and store proof |
 | iPhone Home Screen | web origin, separate from native iOS | none | installed web push, denial, offline Continue and update |
 
+## Dashboard rows for #1952
+
+Append missing issue IDs only. Preserve existing notes, statuses and manual
+tester count. All six are on launch hold. Review CI and QA at the current PR
+head before changing any status. The earlier runs below remain historical.
+
+| Priority | Work | Local test evidence | Next gate |
+|---|---|---|---|
+| P0 | #1953 · #1960 | 608493c9 includes the synchronous League failure fix. 198 targeted tests at a1f36f17 | Verify #1961 native events separately, consent withdrawal, EU delivery and alert acknowledgement |
+| P0 | #1954 · #1962 | 4305f416 includes retry and settled results. Failed New then Continue at 661e67bf preserved firsts | Verify dashboard filters and build labels on each authorised test surface |
+| P0 | #1958 · #1963 | 8f88dfa9 both Settings paths and draft preview | Check mailbox receipt, reply, native handoff and #455 |
+| P0 | #1957 · #1964 | 0efbec40 cached web Continue and Squad | Test in-place device upgrade, save compatibility, monitoring and recovery |
+| P1 | #1955 · #1965 | 1fb87a5c stale and changed cards withdrawn locally | #449 and #451 required for launch, test audiences only. Validate withdrawal before #452 or #453 |
+| P1 | #1956 · #1966 | d4f4f3e3 invalid cooldowns skipped with simulated adapters | Verify idle saved report exit, native bridge and signed devices |
+
 ## Independent evidence and dependencies
 
 - **P0 reliability** [#1960](https://github.com/ch-leon/nrl-sim/pull/1960)
@@ -65,7 +80,9 @@ and evidence link. Leave unknown facts blank.
 - Keep #1967 native store handling separate from the stub offer. Verify
   restore failure, cancellation, pending and verified-but-locked outcomes
   independently. Preserve #1962 dismissal on both routes. Keep native guest
-  play and defer web sign-in until unlock. Recheck #1968 iOS build stamps.
+  play and defer web sign-in until unlock. Recheck #1968 archive
+  privacy manifests and #1969 bundle identity. Verify iOS environment stamps
+  separately under #1678.
 - Compare the combined policy to the built game and studio copy (#455).
   Distinguish optional play stats and fixed failure codes from support email,
   optional trial coach name, store checks and web account or sync processing.
