@@ -343,8 +343,8 @@ describe('settlement and recovery', () => {
     expect(veteran.xp).toBeCloseTo(((player.xp ?? 0) + 12.5) % PROGRESSION.XP_PER_LEVEL);
   });
 
-  it('credits an injury replacement in the deciding game and finishes all three real club weeks', () => {
-    call();
+  it('credits an injury replacement on the original four-player draw across all three club weeks', () => {
+    repWeek(9, 1);
     const stop = registerGameSystems();
     try {
       for (let week = 9; week <= 15; week++) {

@@ -29,12 +29,16 @@ function live() {
   if (!result.ok) throw Error(result.message);
   return result.session;
 }
+function originalCall() {
+  loadState(upgrade(asOldSave(repWeek(9, 1), REP_LIVE_SAVE_VERSION)));
+  return getState();
+}
 const saved = (state: GameState) => upgrade(JSON.parse(JSON.stringify(state)));
 const booking = () => currentRepGame(getState()) as RepBooking;
 
 describe('terms travel with the Hotplate series', () => {
   it('keeps every pre-tuning series on its original terms and refuses an anachronistic or missing rule', () => {
-    const state = repWeek();
+    const state = originalCall();
     for (const version of [REP_FOOTY_SAVE_VERSION, REP_COACH_SAVE_VERSION, REP_LIVE_SAVE_VERSION]) {
       const old = upgrade(asOldSave(state, version));
       expect(currentRepSeries(old)?.terms).toBe(1);
@@ -46,9 +50,21 @@ describe('terms travel with the Hotplate series', () => {
     expect(migrateState({ ...clone(state) }).ok).toBe(false);
   }, 20000);
 
+  it('keeps four as a real limit on upgraded series and allows five only on the new draw', () => {
+    const original = originalCall();
+    const fresh = repWeek();
+    const mostNamed = (state: GameState) => Math.max(...currentRepSeries(state)!.clubs.map(id =>
+      (currentRepGame(state) as RepCall).named.filter(p => p.clubId === id).length));
+    expect(mostNamed(saved(original))).toBe(4);
+    expect(mostNamed(saved(fresh))).toBe(5);
+    const wrong = clone(fresh);
+    currentRepSeries(wrong)!.terms = 1;
+    expect(migrateState({ ...wrong }).ok).toBe(false);
+    expect(migrateState(asOldSave(fresh, REP_LIVE_SAVE_VERSION)).ok).toBe(false);
+  }, 20000);
+
   it.each([true, false])('shows, saves and deducts the same repeat cost with an old series = %s', legacy => {
-    const start = repWeek();
-    if (legacy) loadState(upgrade(asOldSave(start, REP_LIVE_SAVE_VERSION)));
+    const start = legacy ? originalCall() : repWeek();
     const id = (currentRepGame(start) as RepCall).named.find(p => p.clubId === start.clubId)!.playerId;
     const costs = legacy ? [10, 20, 30] : [10, 15, 20];
     fixtureHooks();

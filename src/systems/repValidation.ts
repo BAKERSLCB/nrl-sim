@@ -44,7 +44,7 @@ function validSides(s: RepSeries, week: number, picks: RepPick[], people: People
         : people.active.get(p.playerId) !== p.clubId)) return false;
     ids.add(p.playerId);
     const n = (counts.get(p.clubId) ?? 0) + 1;
-    if (n > REP_RULES.maxAway) return false;
+    if (n > repTerms(s).maxAway) return false;
     counts.set(p.clubId, n);
   }
   return REP_SIDES.every(side => {
@@ -77,7 +77,7 @@ function validCover(state: GameState, s: RepSeries, game: RepBooking, people: Pe
       || !continuous.every(p => registeredSquad.includes(p.id))
       || !stopped.every(id => missing.includes(id) && !held.has(id) && registeredSquad.includes(id))) return false;
     for (const id of stopped) held.add(id);
-    const limit = Math.min(REP_RULES.maxAway, Math.max(0, fit.length - REP_RULES.minimumLeft));
+    const limit = Math.min(repTerms(s).maxAway, Math.max(0, fit.length - REP_RULES.minimumLeft));
     if (released.length > limit || (stopped.some(id => fit.includes(id)) && released.length !== limit)
       || released.some(id => id === game.keep || held.has(id) || !fit.includes(id))
       || !game.travellers.every(p => p.clubId !== clubId || released.includes(p.playerId))
@@ -171,7 +171,7 @@ function validReceipt(s: RepSeries, g: RepReceipt, club: string, people: People,
   const r = g.refusal;
   if (r !== undefined) {
     if (!fields(r, 'playerId name cost') || !name(r.name) || !registered(people, r.playerId, club, s.season, g.week)
-      || ours.length >= REP_RULES.maxAway || g.players.some(p => p.playerId === r.playerId)) return false;
+      || ours.length >= repTerms(s).maxAway || g.players.some(p => p.playerId === r.playerId)) return false;
     const repeats = refusals.get(r.playerId) ?? 0;
     if (r.cost !== repTerms(s).refusalCosts[repeats]) return false;
     refusals.set(r.playerId, repeats + 1);

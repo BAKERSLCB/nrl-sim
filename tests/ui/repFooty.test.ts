@@ -107,8 +107,10 @@ describe('Bush v Beach on the phone', () => {
     const page = CLUB_PAGES.find(p => p.id === 'events')!;
     const guide = () => JSON.stringify(guidePageForCareer(page, state));
     expect(guide()).toContain('10, then 15, then 20');
+    expect(guide()).toContain('up to 5 players');
     state.competitions!.repFooty![0]!.terms = 1;
     expect(guide()).toContain('10, then 20, then 30');
+    expect(guide()).toContain('up to 4 players');
     expect(guide()).toContain('at least 13 fit');
     delete state.competitions!.repFooty;
     expect(guide()).not.toContain('Hotplate');

@@ -1,6 +1,7 @@
 import type { GameState } from '../core/state';
 import type { RepJob, RepPick, RepSide } from '../data/repFooty';
-import { REP_RULES } from '../data/repFooty';
+import { REP_RULES, repTerms } from '../data/repFooty';
+import { currentRepSeries } from './repDuty';
 import { repPool } from './repFooty';
 import { repTally } from './repHonours';
 
@@ -45,7 +46,8 @@ export function coachedTeams(state: GameState, side: RepSide, baseline: RepPick[
     room.set(p.clubId, room.get(p.clubId)! - 1);
     return true;
   };
-  if (!chosen.every(take)) return { ok: false, message: 'That club would send more than four or have fewer than 13 fit.' };
+  if (!chosen.every(take)) return { ok: false,
+    message: `That club would send more than ${repTerms(currentRepSeries(state)).maxAway} or have fewer than ${REP_RULES.minimumLeft} fit.` };
   const rivals = baseline.filter(p => p.side !== side)
     .sort((a, b) => b.rating - a.rating || (a.playerId < b.playerId ? -1 : 1));
   const other = rivals.filter(take);

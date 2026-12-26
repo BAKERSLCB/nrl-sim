@@ -4,6 +4,7 @@ import { setCareerNamespace } from '../../src/core/storage/local';
 import { getState, loadState, type GameState } from '../../src/core/state';
 import { advanceWeeks, clearTickHooks } from '../../src/core/time';
 import { acceptLeagueEntry, previewLeagueEntry } from '../../src/systems/leagueEntry';
+import { currentRepSeries } from '../../src/systems/repDuty';
 import { openRepSeries } from '../../src/systems/repSeries';
 import { fixtureHooks } from './openCupCareer';
 
@@ -27,8 +28,11 @@ export function repStart(renew = true) {
   return nextYear(migrated.state);
 }
 
-export function repWeek(week = 9): GameState {
-  loadState(openRepSeries(repStart()));
+export function repWeek(week = 9, terms: 1 | 2 = 2): GameState {
+  const start = openRepSeries(repStart());
+  // Generate historical calls with their original limit before the draw.
+  currentRepSeries(start)!.terms = terms;
+  loadState(start);
   fixtureHooks();
   advanceWeeks(week - 1);
   clearTickHooks();

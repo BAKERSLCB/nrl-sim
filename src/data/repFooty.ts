@@ -5,7 +5,7 @@ import type { FinanceTier } from './financeRules';
 export const REP_RULES = {
   weeks: [9, 12, 15],
   hashVersion: 1,
-  maxAway: 4,
+  maxAway: 5,
   minimumLeft: 13,
   refusalCosts: [10, 15, 20],
   morale: 8,
