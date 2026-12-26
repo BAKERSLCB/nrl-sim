@@ -12,7 +12,8 @@
 // is never added. Styled with the SuperCOOKED tokens (--nrl-*) and dom.ts's buttons and
 // dialog frame only (SuperCOOKED 64: a reskin; the layout is as it was).
 
-import { reportHandledFailure, track } from '../../analytics';
+import { track } from '../../analytics';
+import { reportHandledFailure } from '../../analytics';
 import { button, closeModal, el, openModal } from '../dom';
 import { bus } from '../../core/events';
 import { BRAND, type Brand } from '../../brand';
