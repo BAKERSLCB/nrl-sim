@@ -4,7 +4,7 @@
 <dict>
 	<key>com.apple.security.application-groups</key>
 	<array>
-		<string>group.au.com.supercooked.bigrugbycoach.dev</string>
+		<string>$(BIGCOACH_APP_GROUP)</string>
 	</array>
 </dict>
 </plist>

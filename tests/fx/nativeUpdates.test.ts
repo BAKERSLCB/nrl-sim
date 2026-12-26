@@ -1,9 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
+import { App } from '@capacitor/app';
 import { CapacitorHttp } from '@capacitor/core';
 import { AppUpdate, AppUpdateAvailability, AppUpdateResultCode, FlexibleUpdateInstallStatus } from '@capawesome/capacitor-app-update';
 import { checkIphone, checkPlay, claimLookup, shouldShowUpdate } from '../../src/fx/nativeUpdates';
 import { APP_VERSION } from '../../src/content/releases';
 
+const iphone = { id: 'com.example.coach', name: 'Coach', version: '2.3.4', build: '12' };
+vi.mock('@capacitor/app', () => ({ App: { getInfo: vi.fn(async () => iphone) } }));
 vi.mock('@capacitor/core', () => ({ CapacitorHttp: { get: vi.fn() } }));
 vi.mock('@capawesome/capacitor-app-update', async () => ({
   ...await import('@capawesome/capacitor-app-update/dist/esm/definitions'),
@@ -50,8 +53,8 @@ describe('native updates', () => {
   });
 
   it('looks up the configured AU listing and opens its Apple URL only on tap', async () => {
-    const bundleId = 'au.straightcooked.bigrugbycoach';
-    const version = Number(APP_VERSION.split('.')[0]) + 1 + '.0.0';
+    const bundleId = iphone.id;
+    const version = '2.3.5';
     vi.mocked(CapacitorHttp.get).mockResolvedValueOnce({ status: 200, url: '', headers: {},
       data: { results: [{ bundleId, version, trackId: 42 }] } });
     const show = vi.fn();
@@ -59,12 +62,41 @@ describe('native updates', () => {
     expect(CapacitorHttp.get).toHaveBeenLastCalledWith(expect.objectContaining({
       url: 'https://itunes.apple.com/lookup?bundleId=' + bundleId + '&country=au',
     }));
+    expect(show).toHaveBeenCalledWith(expect.objectContaining({ installed: iphone.version, version }));
     const open = vi.fn();
     vi.stubGlobal('window', { open });
     try {
       await show.mock.calls[0][0].accept();
       expect(open).toHaveBeenCalledWith('https://apps.apple.com/au/app/id42', '_blank');
     } finally { vi.unstubAllGlobals(); }
+  });
+
+  it.each(['', 'com.example.coach.dev', 'unresolved', 'bad.id&country=us'])('skips invalid or test ID %s without using the daily attempt', async id => {
+    vi.mocked(App.getInfo).mockResolvedValueOnce({ ...iphone, id });
+    vi.mocked(CapacitorHttp.get).mockClear();
+    const store = storage();
+    await checkIphone(store, vi.fn());
+    expect(CapacitorHttp.get).not.toHaveBeenCalled();
+    expect(claimLookup(store, Date.now())).toBe(true);
+  });
+
+  it('never substitutes a Play ID when native metadata is unavailable', async () => {
+    vi.mocked(App.getInfo).mockRejectedValueOnce(new Error('no bridge'));
+    vi.mocked(CapacitorHttp.get).mockClear();
+    await expect(checkIphone(storage(), vi.fn())).rejects.toThrow('no bridge');
+    expect(CapacitorHttp.get).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [503, iphone.id, '3.0.0', 42], [200, 'other.bundle', '3.0.0', 42],
+    [200, iphone.id, '3.0.0', 0], [200, iphone.id, 'bad', 42],
+    [200, iphone.id, '2.3.4', 42], [200, iphone.id, '2.3.3', 42],
+  ] as const)('ignores unrelated or unavailable Apple response %s %s %s %s', async (status, bundleId, version, trackId) => {
+    vi.mocked(CapacitorHttp.get).mockResolvedValueOnce({ status, url: '', headers: {},
+      data: { results: [{ bundleId, version, trackId }] } });
+    const show = vi.fn();
+    await checkIphone(storage(), show);
+    expect(show).not.toHaveBeenCalled();
   });
 
   it('starts a flexible download on tap and waits for a separate restart tap', async () => {
