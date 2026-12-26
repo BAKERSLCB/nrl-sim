@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { __resetDemo, demoBlocked, FIRST_RUN_KEY, isGrandfathered, recordFirstRun, setDemoSlot } from '../../src/commercial/demo';
-import { __resetEntitlementService, CACHE_KEY, entitlementsFor, STUB_KEY } from '../../src/commercial/entitlements';
+import { EMPTY, RevenueCatProvider, type StoreClient } from '../../src/commercial/revenuecat';
+import { __resetEntitlementService, EntitlementService, CACHE_KEY, entitlementsFor, STUB_KEY } from '../../src/commercial/entitlements';
 import { __setCommercial } from '../../src/commercial/flags';
 import { needsDemo } from '../../src/prologue/session';
 import { slotKey, writeSlot } from '../../src/core/save';
@@ -11,6 +12,10 @@ import { StubNode, stubDocument } from '../ui/stubDom';
 import { stubLocalStorage } from './memStorage';
 import * as offer from '../../src/ui/screens/careerOffer';
 import * as access from '../../src/commercial/gameStore';
+
+vi.mock('../../src/platform', async importOriginal => ({
+  ...await importOriginal<typeof import('../../src/platform')>(), APP_PLATFORM: 'android',
+}));
 
 beforeEach(() => {
   stubLocalStorage();
@@ -49,8 +54,26 @@ it('gates an existing tester at Continue without changing a byte or hiding recov
   expect(root.querySelector('[data-nrl-recover-1]')).toBeTruthy();
   expect(localStorage.getItem(slotKey(1))).toBe(raw);
   expect(localStorage.getItem(FIRST_RUN_KEY)).toBe(record);
-  // A verified answer on this platform allows the original continuation.
-  vi.spyOn(access.gameEntitlements(), 'snapshot').mockReturnValue(entitlementsFor('standard', 'revenuecat'));
+  // Fresh anonymous installation with a recovered local save. Simulate only
+  // the native store's reply. There is no reusable game login or customer ID.
+  const client = {
+    addCustomerInfoUpdateListener: async () => 'listener',
+    restorePurchases: vi.fn(async () => ({ customerInfo: {
+      requestDate: new Date().toISOString(), originalAppUserId: 'new-anonymous-install',
+      entitlements: { verification: 'VERIFIED', active: { full_career_android: {
+        identifier: 'full_career_android', productIdentifier: 'career_android', store: 'PLAY_STORE',
+        expirationDate: null, isActive: true, isSandbox: true, verification: 'VERIFIED',
+      } } },
+    } })),
+  };
+  const provider = new RevenueCatProvider({
+    mode: 'sandbox', platform: 'android', appId: 'example.app', product: 'career_android', apiKey: '',
+  }, async () => client as unknown as StoreClient);
+  const restored = new EntitlementService(provider, EMPTY);
+  vi.spyOn(access, 'gameEntitlements').mockReturnValue(restored);
+  expect(demoBlocked(state)).toBe(true);
+  await provider.restore();
+  expect(client.restorePurchases).toHaveBeenCalledExactlyOnceWith();
   expect(demoBlocked(state)).toBe(false);
   resume.click();
   expect(await result).toEqual({ mode: 'continue' });

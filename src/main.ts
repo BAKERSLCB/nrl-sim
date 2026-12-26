@@ -362,8 +362,11 @@ async function boot(): Promise<void> {
   setDemoSlot(getActiveSlot());
   // The demo gate (#362), and the paywall at the demo's end (#364).
   if (commercialEnabled()) initCommercial(getActiveSlot(), () => {
-    // The Local overlay owns its offer and keeps it behind both saved choices.
-    if (!getState().prologue) openCareerOffer({ reason: 'demo' });
+    // The Local overlay owns its offer until both free choices are saved.
+    // After a refund an already-open club also needs a way to restore.
+    if (!getState().prologue || (paidCareerGate() && !document.querySelector('[data-nrl-local]'))) {
+      openCareerOffer({ reason: 'demo' });
+    }
   });
   // The player's kit design (#79) feeds every kit drawn from here on.
   syncKitDesign(getState());
