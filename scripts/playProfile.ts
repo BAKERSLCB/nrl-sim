@@ -1,0 +1,38 @@
+// #1677. Android only. Do not treat a key, a demo or a boolean as proof of live billing.
+import { loadEnv, type Plugin } from 'vite';
+import { releaseFrom } from '../src/labs/flags';
+
+type Env = Record<string, string | undefined>;
+
+export function playProfile(env: Env, closed: boolean): 'closed' | 'private' {
+  const stamp = env.VITE_APP_ENV?.trim().toLowerCase();
+  if (!closed && stamp !== 'android-play' && stamp !== 'prod' && !releaseFrom(env)) return 'private';
+  if (Object.entries(env).some(([key, value]) =>
+    (/^VITE_(RC_|REVENUECAT)/i.test(key) || /^NRL_RC_/.test(key)) && value ||
+    key.startsWith('VITE_') && value?.trim().startsWith('test_'))) {
+    throw new Error('Play release cannot include Test Store or unverified store configuration.');
+  }
+  if (!closed) {
+    // Replace this stop only with #1961's verified production provider and product checks.
+    throw new Error('Public Play release on hold (#1959, #1961). No free fallback or mock checkout.');
+  }
+  if (env.VITE_RELEASE !== '1' || env.VITE_DEV_SETTINGS !== '0' || env.VITE_COMMERCIAL !== '0'
+    || env.VITE_POSTHOG_KEY || env.VITE_WEB_CHECKOUT_URL || stamp === 'prod') {
+    throw new Error('Unsafe closed Play test settings.');
+  }
+  return 'closed';
+}
+
+export function playProfilePlugin(closed: boolean): Plugin {
+  let profile: ReturnType<typeof playProfile>;
+  return {
+    name: 'android-play-profile',
+    apply: 'build',
+    configResolved({ env, mode, envDir }) {
+      profile = playProfile({ ...loadEnv(mode, envDir, 'NRL_RC_'), ...env }, closed);
+    },
+    generateBundle() {
+      this.emitFile({ type: 'asset', fileName: 'android-profile.txt', source: profile });
+    },
+  };
+}

@@ -1,5 +1,7 @@
 name: Android release bundle (Play)
 
+# Public builds are held in scripts/playProfile.ts until #1961 verifies production billing.
+# Only an explicit free closed test can reach signing.
 # Builds the signed Android App Bundle (.aab) for the Play Console closed test (#940):
 # the same Vite build as the test APK (npm run build:android: native config, no service
 # worker, obfuscated bundle), wrapped by Capacitor, then `bundleRelease` signed with the
@@ -51,6 +53,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
+      VITE_RELEASE: '1'
+      VITE_DEV_SETTINGS: '0'
+      # Never fall through to the unlocked game for a public tag or dispatch.
+      # The release guard stops before signing until the real provider is ready.
+      VITE_COMMERCIAL: ${{ inputs.closed_test && '0' || '1' }}
       NRL_CLOSED_TEST: ${{ inputs.closed_test && '1' || '0' }}
       ANDROID_VERSION_CODE: ${{ inputs.version_code || github.run_number }}
       # Empty when the secret does not exist: the game then builds with analytics off.

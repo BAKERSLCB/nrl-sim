@@ -84,6 +84,14 @@ android {
     }
 }
 
+// Even a manual signed bundle must check what cap sync actually copied.
+if (uploadSigningReady) {
+    def verifyPlayProfile = tasks.register('verifyPlayProfile', Exec) {
+        commandLine 'sh', rootProject.file('../scripts/check-play-profile.sh'), file('src/main/assets/public')
+    }
+    tasks.matching { it.name == 'preReleaseBuild' }.configureEach { dependsOn verifyPlayProfile }
+}
+
 repositories {
     flatDir{
         dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
