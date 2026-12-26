@@ -27,7 +27,8 @@ import { RENEWAL_FEE_RATE } from '../../data/financeRules';
 import { sponsorReturn } from '../../systems/economy';
 import { matchIncomeTier } from '../../systems/matchIncome';
 import { showRepFooty } from '../repView';
-import { REP_FIXTURE, REP_RULES, REP_TITLE } from '../../data/repFooty';
+import { currentRepSeries } from '../../systems/repDuty';
+import { REP_FIXTURE, REP_RULES, REP_TITLE, repTerms } from '../../data/repFooty';
 import { leagueSeasonView } from '../../systems/leagueSeasonView';
 import { officeUnlockLine } from '../coachCallsText';
 import { LEAGUE_TITLE_CASH } from '../../data/leagueCareer';
@@ -569,7 +570,7 @@ function leagueCareerPage(page: GuidePage, state: GameState | null): GuidePage {
     text: `From Season 2, the selectors ring in Weeks ${REP_RULES.weeks.join(', ')}. They pick nine starters by position and rating, then up to four reserves. Each bloke has his side for life. Find the series in Season ▸ Events and the winners in History ▸ Trophies.`,
     bullets: [
       `Every club in your league can lose up to ${REP_RULES.maxAway} players across both sides. Selectors leave at least ${REP_RULES.minimumLeft} fit for Saturday. Your preferences stay put.`,
-      `Let them go or keep one home. Turning down the same bloke in a series costs him ${REP_RULES.refusalCosts.join(', then ')} morale. Your answer is final.`,
+      `Let them go or keep one home. Turning down the same bloke in a series costs him ${repTerms(currentRepSeries(state)).refusalCosts.join(', then ')} morale. Your answer is final.`,
       `Travellers get ${REP_RULES.baseXp} base XP instead of training and +${REP_RULES.morale} morale. The club gets a quarter of its match base per player. Injuries come home too.`,
       'Finish top of the ladder or win the grand final to coach your side next season. Swap players from across the league. Keep home still costs morale. Win the series to stay in the job. If you draw or lose, qualify again in a later club season.',
       'Confirm and watch before Saturday, or coach live if you’ve earned the job. Save & exit keeps your place. Resume from the dock or Season ▸ Events. If you only confirm, Play Week runs the rep match for you.',

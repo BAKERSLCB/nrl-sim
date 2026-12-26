@@ -143,6 +143,7 @@ describe('the big job', () => {
       expect(answerRepCall(state, { ...reply, selection }).ok).toBe(false);
     const old = openRepSeries(clone(premiers));
     delete currentRepSeries(old)!.job;
+    Reflect.deleteProperty(currentRepSeries(old)!, 'terms');
     const read = migrateState({ ...old, version: REP_FOOTY_SAVE_VERSION });
     expect(read.ok && currentRepSeries(read.state)?.job).toBeUndefined();
     delete currentRepSeries(state)!.job;

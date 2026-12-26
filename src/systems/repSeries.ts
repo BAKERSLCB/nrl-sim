@@ -30,7 +30,7 @@ export function openRepSeries(state: GameState): GameState {
   const support = previous[previous.length - 1]?.support;
   const job = repJob(state, state.season);
   const series: RepSeries = {
-    season: state.season, hashVersion: REP_RULES.hashVersion, clubs: [...clubs], tier: matchIncomeTier(state),
+    terms: 2, season: state.season, hashVersion: REP_RULES.hashVersion, clubs: [...clubs], tier: matchIncomeTier(state),
     ...(support ? { support } : {}), ...(job ? { job } : {}), games: [],
   };
   return { ...state, competitions: { ...c, repFooty: [...previous, series] } };

@@ -10,7 +10,7 @@ const player = (id: string, side: RepSide, name: string, tries: number, played =
 const match = (week: number, bush: number, beach: number, players: RepLine[] = []): RepReceipt =>
   ({ week, status: 'played', bush, beach, players, payment: 0 });
 const season = (year: number, games: RepSeries['games'], support: RepSide = 'bush'): RepSeries =>
-  ({ season: year, games, support, hashVersion: 1, clubs: [], tier: 'local' });
+  ({ terms: 2, season: year, games, support, hashVersion: 1, clubs: [], tier: 'local' });
 function state(...repFooty: RepSeries[]) {
   return { season: repFooty[repFooty.length - 1]!.season, competitions: { repFooty } } as GameState;
 }

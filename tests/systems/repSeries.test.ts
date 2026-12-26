@@ -369,15 +369,16 @@ describe('settlement and recovery', () => {
       const state = getState();
       expect(state.week).toBe(week);
       const series = currentRepSeries(state)!;
-      expect(refusalCost(series, id)).toBe((i + 1) * 10);
+      const cost = [10, 15, 20][i]!;
+      expect(refusalCost(series, id)).toBe(cost);
       const choice = { ...release, week, keep: id };
       expect(answerRepCall(state, { ...choice, support: 'beach' }).ok).toBe(i === 0);
       expect(confirmRepCall(state, choice)).toMatchObject({ ok: true });
       const before = getState().squad.find(p => p.id === id)!.morale;
       advanceWeeks(3);
       const saved = reload(getState());
-      expect(saved.squad.find(p => p.id === id)!.morale).toBe(Math.max(1, before - (i + 1) * 10));
-      expect(currentRepSeries(saved)!.games[i]).toMatchObject({ refusal: { playerId: id, cost: (i + 1) * 10 } });
+      expect(saved.squad.find(p => p.id === id)!.morale).toBe(Math.max(1, before - cost));
+      expect(currentRepSeries(saved)!.games[i]).toMatchObject({ refusal: { playerId: id, cost } });
     }
     expect(repHonours(getState(), id)).toMatchObject({ calls: 0, appearances: 0, wins: 0 });
     expect(repHonours(getState(), other).calls).toBe(3);
