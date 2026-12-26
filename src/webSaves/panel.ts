@@ -187,7 +187,8 @@ export function openWebSaves(guest: SlotInspection, titleCurrent: () => boolean,
           if (free) section.append(action('Keep both…', 'both', () => confirm(
             `Move the device copy to slot ${free} and keep the cloud copy in slot ${slot}?`,
             'Keep both', () => sync.keepBoth(slot, free, state))));
-          else section.append(note('No free slot. Both copies remain separate.'));
+          else section.append(note('No empty account slot is available. This browser holds one version and the cloud holds the other.'),
+            note('Keep this browser’s data. This pilot can’t free account slots. Deleting a guest club won’t help. If space opens, tap Check again here, then Keep both.'));
         } else if (free && (state.kind === 'synced' || state.kind === 'invalid')) {
           section.append(action('Check backup', 'backup', () => { void backup(slot, free); }));
         }

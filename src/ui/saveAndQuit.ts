@@ -4,11 +4,11 @@ import { reloadApp } from './back';
 import type { Nav } from './nav';
 import { confirmDialog } from './parts';
 
-export function registerSaveAndQuit(nav: Nav, reload = reloadApp): void {
+export function registerSaveAndQuit(nav: Nav, reload = reloadApp, afterSave = reload): void {
   const quit = (): void => {
     const result = saveForQuit();
     if (result.kind === 'saved') {
-      reload();
+      afterSave();
       return;
     }
     const dialog = result.kind === 'reopen' ? confirmDialog({
