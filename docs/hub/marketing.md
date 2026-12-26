@@ -39,14 +39,13 @@ From `src/brand.ts`, shown in Settings and meant for the store listing:
 
 ## Pricing
 
+**Launch decision, 27 December 2026.** [#1959](https://github.com/ch-leon/nrl-sim/issues/1959) sets one A$9.99 Australian purchase per platform. No cross-buy. Web sign-in starts at unlock or when returning. See the [disabled email-code pilot](../specs/web-accounts.md). Native stores keep guest play and same-store restore.
+
 Premium, with a free demo and a one-off unlock. Tiers in the code: **demo**,
 **standard** (full game on the platform it was bought on) and **all platforms**
 (full game everywhere).
 
-- **Price: Open.** None set. The paywall shows a placeholder dash until a store
-  supplies the price.
-- **Cross-buy: Open.** Is cross-buy included in standard, or only in all platforms?
-  The code switch is off (standard unlocks its own platform).
+- **Rehearsal only.** The old two-tier screens and placeholder pricing are not the launch offer.
 - **Launch demo.** [Grand Final Week](../specs/demo-prologue.md) aims for 8–12 minutes.
   Coach a Premier side, then build and sign once at your own Local club.
   Show the saved club, kit and ground. Offer the one-off unlock only when the coach taps
@@ -57,11 +56,8 @@ Premium, with a free demo and a one-off unlock. Tiers in the code: **demo**,
 
 ## Payments
 
-- **RevenueCat: planned** for who owns what across Apple, Google and web. Today
-  the game uses a local stub with a RevenueCat-shaped seam: no account, SDK or keys.
-- **Web checkout: Open.** Paddle or Stripe?
-- Each country's store rules (in-app only, link out, "Already bought? Log in") drive
-  what the paywall shows (`src/commercial/storeRules.ts`).
+- [RevenueCat](https://github.com/ch-leon/nrl-sim/issues/1961) is the separate native store workstream.
+- Web checkout provider approval is open. The web account pilot cannot take payment.
 - The demo gate, paywall and login sit behind the commercial switch, which is off on
   the live build. The storage adapter, content packs and brand config are in use.
 

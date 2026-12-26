@@ -1,6 +1,8 @@
 # Commercial foundations 03: entitlements, the demo gate and the `commercial` flag
 **GitHub:** [#362](https://github.com/ch-leon/nrl-sim/issues/362) | **Code:** `src/commercial/` | **Tests:** `tests/commercial/`
 
+> **27 December 2026.** This is the historical foundation. The [web account pilot](web-accounts.md) supersedes the proposed shared identity and cache for web. [#1959](https://github.com/ch-leon/nrl-sim/issues/1959) specifies separate purchases and no cross-buy.
+
 NRL Sim will be a premium game: a free demo, then a one-off unlock. This ticket
 lays the logic underneath that: who owns what, where the demo ends, and the flag
 that keeps all of it out of the live game until it is ready. There is no UI (the

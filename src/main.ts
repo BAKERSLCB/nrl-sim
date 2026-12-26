@@ -95,6 +95,7 @@ import { commitUndo, initUndo } from './systems/undo';
 import { closeLoading, lazyOpener, screenDeps } from './ui/lazyScreen';
 import { clearLiveMatch, readLiveMatch } from './systems/liveMatchRecord';
 import { isLabHash } from './match/lab/controller';
+import { startWebSession, WEB_ACCOUNTS } from './commercial/webAccount';
 import { COMMERCIAL_AVAILABLE, commercialEnabled } from './commercial/flags';
 import { demoBlocked, initCommercial, recordFirstRun, setDemoSlot } from './commercial/demo';
 import { followReunionNews } from './prologue/reunion';
@@ -238,6 +239,7 @@ async function boot(): Promise<void> {
       return primed;
     };
   }
+  if (WEB_ACCOUNTS && commercialEnabled() && !playtest) await startWebSession();
   const firstTitle = playtest ? null : showTitleFlow(uiRoot);
   const stopGroundsWarmup = firstTitle ? warmInitialGroundsArt() : undefined;
   // #1663: the title is up, so errors and handled failures from here (the title and slot

@@ -1,10 +1,7 @@
 // src/commercial/login.ts — "Already bought? Log in" (commercial foundations 05, #364).
 //
-// The seam an account plugs into. Accounts will be Supabase users (DECISION
-// (Leon): Supabase project), signing in with Apple, Google or email; the user's
-// id becomes RevenueCat's app user id (RevenueCatProvider.logIn), so what they
-// bought follows them. None of that exists yet: the game's provider says "coming
-// soon", and a dev build has a fake one that signs straight in.
+// Legacy development rehearsal only. Web OTP has a challenge and a session
+// lifecycle in webAccount.ts. Never pass a web identity to the native stores.
 
 import { type EntitlementService, getEntitlementService } from './entitlements';
 

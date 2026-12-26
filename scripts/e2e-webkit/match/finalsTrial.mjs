@@ -11,7 +11,7 @@ const RUN = 'nrl-sim-grand-final-week';
 const CLUB = 'nrl-sim-finals:nrl-sim-save-slot-1';
 const LIVE = 'nrl-sim-finals:nrl-live-match-1';
 
-export async function playFinalsTrial(browser, url) {
+export async function playFinalsTrial(browser, url, afterLicence) {
   let failures = 0;
   for (const { width, height, seed, answer, fight } of [
     { width: 844, height: 390, seed: '11111111', answer: 1, fight: 'skip' }, { width: 568, height: 320, seed: '22222222', answer: 0, fight: 'whistle' }]) {
@@ -179,6 +179,7 @@ export async function playFinalsTrial(browser, url) {
       // Two free weeks: no offer on the way, no career slot written.
       assert.equal(await page.locator('.nrl-paywall').count(), 0);
       assert.equal(await page.evaluate(() => [1, 2, 3].some(n => localStorage.getItem('nrl-sim-save-slot-' + n) !== null)), false);
+      if (won && afterLicence) await afterLicence(page);
       assert.deepEqual(errors, []);
       log(`ok finals trial ${width}×${height}, seed ${seed}: semi ${won ? 'won, final played' : 'lost, replayed'}`);
     } catch (error) {

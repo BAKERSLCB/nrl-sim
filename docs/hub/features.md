@@ -72,6 +72,8 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **[Web email codes](../specs/web-accounts.md) (disabled).** The paid web pilot supports passwordless sign-in, session restore, sign-out and deletion requests. Checkout and cloud saves remain unavailable. The trial and mobile apps stay guest.
+
 - **Pick a name Caller C can say (private trial).** Player → Rename now offers 33 recorded choices. Try Turbo, Bluey or Wombat, hear a sample and save it alongside any written name. Only eligible players on the two team sheets need their name loaded.
 
 - **Rep footy (tests only).** The selectors pick Bush and Beach and run a seeded match for

@@ -12,6 +12,8 @@
 // (data-nrl-setup-step on the panel), so every field keeps its value going back
 // and forth, and Start reads them all.
 
+import { APP_PLATFORM } from '../platform';
+import { WEB_BOUNDARY } from '../commercial/webAccount';
 import { initReleaseNotes } from './whatsNew';
 import { CLASSIC_RETIRED_TEXT, isClassicSave } from '../core/classicSave';
 import {
@@ -920,9 +922,9 @@ export function showTitleFlow(root: HTMLElement, error?: string | { retrySlot: n
         const full = mkButton('Get the full game', 'data-nrl-full-game');
         full.addEventListener('click', () => void openPaywall({ reason: 'title' }));
         buy.appendChild(full);
-        const login = mkButton('Already bought? Log in', 'data-nrl-login', 'nrl-title-btn-text');
+        const login = mkButton(WEB_BOUNDARY ? 'Web account / sign in' : 'Already bought? Log in', 'data-nrl-login', 'nrl-title-btn-text');
         login.addEventListener('click', () => void openLoginDialog());
-        buy.appendChild(login);
+        if (APP_PLATFORM === 'web') buy.appendChild(login);
         foot.appendChild(buy);
       }
       side.appendChild(foot);

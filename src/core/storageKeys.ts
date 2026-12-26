@@ -80,6 +80,7 @@ export const DEV_TEST_BACKUP_KEY = 'nrl-sim-devtest-backup';
 export const DEV_TEST_DISPLACED_KEY = 'nrl-sim-devtest-displaced';
 
 /** The commercial build's entitlement cache, dev stub and first run (#362, #364). */
+export const WEB_LOGOUT_KEY = 'nrl-sim-web-logout-pending';
 export const ENTITLEMENTS_CACHE_KEY = 'nrl-sim-entitlements-cache';
 export const ENTITLEMENTS_STUB_KEY = 'nrl-sim-entitlements-stub';
 export const COMMERCIAL_FIRST_RUN_KEY = 'nrl-sim-commercial-first-run';
