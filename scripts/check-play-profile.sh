@@ -12,7 +12,8 @@ case "$profile:$store:${NRL_CLOSED_TEST:-}:${NRL_RC_MODE:-}" in
   private:sandbox::sandbox|private:sandbox:0:sandbox)
     # #1961 controls the isolated, explicitly requested store test track.
     # An ordinary Play dispatch must never sign it.
-    test "${VITE_APP_ENV:-}" != android-play
+    test -z "${VITE_APP_ENV:-}"
+    test -z "${VITE_RELEASE:-}"
     sh "$(dirname "$0")/check-native-store.sh" "$public"
     exit 0 ;;
   *) echo 'Refusing to sign these Android assets. Check track and rebuild before cap sync.' >&2; exit 1 ;;

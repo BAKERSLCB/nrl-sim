@@ -1,4 +1,4 @@
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -21,6 +21,7 @@ it('keeps tester tools private and requires a clean closed-test build', () => {
   expect(playProfile({ VITE_APP_ENV: 'android-test', VITE_COMMERCIAL: '1' }, false)).toBe('private');
   expect(playProfile(closed, true)).toBe('closed');
   for (const override of [
+    { NRL_MATCH_PREVIEW_LENGTH: '60' }, { VITE_CALLER_C: '1' }, { VITE_E2E_ADVANCE_PROBE: '1' },
     { VITE_COMMERCIAL: '1' }, { VITE_DEV_SETTINGS: '1' }, { VITE_RELEASE: '0' },
     { VITE_POSTHOG_KEY: 'unexpected' }, { VITE_WEB_CHECKOUT_URL: 'https://example.org' },
     { NRL_RC_MODE: 'test-store' }, { NRL_RC_PUBLIC_KEY: 'test_example' },
@@ -51,4 +52,10 @@ it('checks synced files, including a stale lazy chunk, before upload-key signing
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+it('declares a landscape game for Android 16 large screens', () => {
+  const manifest = readFileSync('android/app/src/main/AndroidManifest.xml', 'utf8');
+  expect(manifest).toMatch(/<application[^>]*android:appCategory="game"/);
+  expect(manifest).toMatch(/<activity[^>]*android:screenOrientation="sensorLandscape"/);
 });
