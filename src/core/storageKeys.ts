@@ -122,3 +122,8 @@ export function retiredNoticeKey(slot: number): string {
 
 /** Latest release seen on this device, shared across careers. */
 export const LAST_SEEN_VERSION_KEY = 'nrlsim.lastSeenVersion';
+
+/** Web-only physical storage prefix. Never use it as the game's developer namespace. */
+export const webOwnerPrefix = (owner: string): string => `nrl-sim-web:${owner}:`;
+/** A guest source can only be attached to one account on this browser. */
+export const webAttachmentKey = (slot: number): string => `nrl-sim-web-attachment-${slot}`;
