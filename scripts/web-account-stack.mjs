@@ -27,12 +27,16 @@ if (process.argv[2] === 'down') {
   }
   compose(['exec', '-T', 'db', 'psql', '-U', 'postgres', '-v', 'ON_ERROR_STOP=1'],
     readFileSync('supabase/migrations/202612270001_web_accounts.sql'));
+  if (process.argv.includes('--saves')) {
+    compose(['exec', '-T', 'db', 'psql', '-U', 'postgres', '-v', 'ON_ERROR_STOP=1'],
+      readFileSync('scripts/web-saves/sandbox.sql'));
+  }
   const payload = [{ alg: 'HS256', typ: 'JWT' }, { role: 'service_role', exp: Math.floor(Date.now()/1000) + 86400 }]
     .map(x => Buffer.from(JSON.stringify(x)).toString('base64url')).join('.');
   const key = payload + '.' + createHmac('sha256', env.LOCAL_JWT).update(payload).digest('base64url');
   console.log('Local account services ready. Mailpit at http://127.0.0.1:55424');
   const game = spawnSync(process.execPath, ['node_modules/vite-node/dist/cli.mjs', 'scripts/web-account-dev.ts'], {
-    env: { ...process.env, VITE_WEB_ACCOUNTS:'1', VITE_COMMERCIAL:'1', LOCAL_COACH_KEY:key },
+    env: { ...process.env, VITE_WEB_SAVES: process.argv.includes('--saves') ? '1' : '0', VITE_WEB_ACCOUNTS:'1', VITE_COMMERCIAL:'1', LOCAL_COACH_KEY:key },
     stdio: 'inherit',
   });
   process.exitCode = game.status ?? 1;

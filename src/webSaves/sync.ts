@@ -205,12 +205,13 @@ export class WebCareerSync {
   }
 
   /** Explicit recovery always creates a separate playable copy. */
-  restoreBackup(slot: number, free: number): Promise<SyncState> {
+  restoreBackup(slot: number, free: number, expectedChecksum?: string): Promise<SyncState> {
     return this.run(free, async current => {
       if (free === slot || this.local.read(free) !== null || (await this.remote.list())[free - 1].present)
         throw new Blocked('occupied');
       const backup = await this.remote.snapshot(slot, true);
       if (!backup) throw new Blocked('unavailable');
+      if (expectedChecksum !== undefined && expectedChecksum !== backup.meta.checksum) throw new StaleCopy();
       validate(backup);
       this.install(free, backup, null, current, false);
       return { kind: 'queued' };

@@ -15,7 +15,7 @@ export const syncMessage: Record<SyncState['kind'] | 'checking', string> = {
   busy: 'This career is open. Try again when it closes.',
   occupied: 'Choose an empty slot to keep both careers.',
   unavailable: 'Cloud copy unavailable. Check the account before retrying.',
-  conflict: 'Both careers are safe. Choose an empty slot to keep both.',
+  conflict: 'Both careers changed. Check the two copies below.',
 };
 
 /** Mount only for the paid web title. Invalidate the session's current()

@@ -107,7 +107,9 @@ it('coalesces writes across reload, disconnect and lost acknowledgement, then re
   expect(server.rows.get(1)?.payload).toBe(latest);
   reopened.play(original, Date.now() + 1000);
   expect((await reopened.check()).kind).toBe('synced');
-  expect((await reopened.sync.restoreBackup(1, 2)).kind).toBe('queued');
+  expect((await reopened.sync.restoreBackup(1, 2, 'changed')).kind).toBe('changed');
+  expect(reopened.local.read(2)).toBeNull();
+  expect((await reopened.sync.restoreBackup(1, 2, checksumOf(latest))).kind).toBe('queued');
   expect(reopened.local.read(2)).toBe(latest);
   expect(reopened.local.read(1)).toBe(original);
   expect((await reopened.sync.restoreBackup(1, 2)).kind).toBe('occupied');
