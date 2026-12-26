@@ -64,6 +64,7 @@ import { CALL_RESULT_MS, COACH_CALLS, callIsBench, callMoment, callIsKickoff, ca
 import { runMatch } from '../match/league/match';
 import { canUseWorker, playMatchesInWorker } from '../systems/matchJobs';
 
+import { track } from '../analytics';
 import { inFinalsTrial } from '../prologue/finalsTrial';
 import { showBiff, type BiffHandle } from '../match/biff/dialog';
 import { initAudio } from '../fx/audio';
@@ -1942,6 +1943,7 @@ export class MatchScene extends Phaser.Scene {
       club:getState(), sound:kind => initAudio().playSfx(kind),
       resume:() => { this.scuffleCard = null; pb.release(); },
     });
+    if (inFinalsTrial()) track('finals_trial', { step: 'biff_shown' });
   }
 
   private restartCard: PlanCardHandle | null = null;

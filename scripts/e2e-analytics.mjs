@@ -26,6 +26,7 @@
 //
 //   npm run e2e:analytics                 (Chromium at CHROMIUM_PATH or /opt/pw-browsers/chromium)
 //   npm run e2e:analytics -- --webkit     (Playwright's WebKit, as CI fetches it)
+//   VITE_APP_ENV=dev npm run e2e:analytics -- --finals  (dev default, free finals entry)
 //   npm run e2e:analytics -- --dump       (print every captured event in full)
 import { spawn } from 'node:child_process';
 import { gunzipSync } from 'node:zlib';
@@ -155,6 +156,43 @@ function checkHandled(e) {
   if (/Leon|@|quota has been|broken|[?#]|nrl-sim-save/.test(JSON.stringify(e))) fail(`${value}: contains private data`);
 }
 
+async function checkFinals(browser) {
+  for (const consent of [false, true]) {
+    const { ctx, page, seen } = await open(browser);
+    try {
+      await page.goto(ROOT);
+      await answerShare(page, consent ? 'Share stats' : 'No thanks');
+      await page.fill('[data-nrl-prologue-name]', 'PrivateCoach');
+      const start = page.locator('[data-nrl-prologue-start]');
+      await start.tap();
+      const guide = page.locator('[data-nrl-finals-guide]');
+      await guide.waitFor({ timeout: 60000 });
+      for (const screen of ['squad', 'lineup']) {
+        await guide.locator('button').tap();
+        await page.locator('[data-screen-key="' + screen + '"]').waitFor();
+        await page.locator('.nrl-nav .nrl-btn[data-screen="' + screen + '"]').tap();
+      }
+      await guide.locator('button').tap();
+      await page.locator('[data-event-choice="0"]').tap();
+      await wait(5000);
+      await page.reload();
+      await start.tap();
+      await guide.waitFor({ timeout: 60000 });
+      await wait(5000);
+      if (seen.errors.length || JSON.stringify(seen.events).includes('PrivateCoach')) throw Error('Page error or unexpected data');
+      if (!consent && (seen.chunk || seen.posthog.length)) throw Error('Request after No thanks');
+      if (consent) {
+        const steps = seen.events.map(e => e.properties.step);
+        if (steps.join() !== 'entered,decision_made,resumed' || seen.events.some(e =>
+          e.event !== 'finals_trial' || e.properties.app_env !== 'dev' || !e.properties.app_build || e.properties.platform !== 'web')) {
+          throw Error('Unexpected dev trial observations: ' + steps.join());
+        }
+      }
+      ok(consent ? 'dev/web finals entry, decision and resume only' : 'finals opt-out, including reload');
+    } finally { await ctx.close(); }
+  }
+}
+
 async function main() {
   await build();
   const browser = WEBKIT
@@ -162,6 +200,10 @@ async function main() {
     : await chromium.launch({ executablePath: process.env.CHROMIUM_PATH ?? '/opt/pw-browsers/chromium', args: ['--no-sandbox'] });
   console.log(`browser: ${WEBKIT ? 'WebKit' : 'Chromium'} ${browser.version()}`);
   try {
+    if (argv.includes('--finals')) {
+      await checkFinals(browser);
+      return;
+    }
     console.log('1–3. title, then a new career');
     {
       const { ctx, page, seen } = await open(browser);

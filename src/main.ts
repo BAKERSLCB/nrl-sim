@@ -255,6 +255,7 @@ async function boot(): Promise<void> {
   const playtestOpening = playtest?.fresh && !shortRun ? choice : undefined;
   // Rejection is not an empty career: stay at recovery instead of installing defaults.
   let freshGame = false;
+  let freshTrial = false;
   let loading: ReturnType<typeof showLeagueLoading>;
   for (;;) {
     loading = showLeagueLoading(uiRoot, choice.mode === 'new' ? 'new' : 'continue');
@@ -263,7 +264,7 @@ async function boot(): Promise<void> {
     if (choice.mode === 'finals') {
       // The launch demo's two club weeks (#1321): the same boot, on a save of their own.
       const club = COMMERCIAL_AVAILABLE ? await openFinalsCareer(choice.prologue) : undefined;
-      if (club?.ok) { loadState(club.state); break; }
+      if (club?.ok) { freshTrial = club.fresh; loadState(club.state); break; }
       loading.remove();
       releaseSlotWriterSession();
       setCareerNamespace(null);
@@ -348,6 +349,9 @@ async function boot(): Promise<void> {
   // any failure leaves the game as it was (src/analytics/index.ts).
   void startAnalytics();
   initGameAnalytics(getState(), freshGame);
+  if (COMMERCIAL_AVAILABLE && inFinalsTrial()) {
+    track('finals_trial', { step: freshTrial ? 'entered' : 'resumed' });
+  } else if (freshGame && getState().prologue) track('local_club_started', {});
   if (getState().prologue) followReunionNews();
   if (freshGame && !getState().competitions?.leagueCareer) {
     for (const [i, text] of expansionIntroLines(getState(), generateObjectives(getState())).slice(0, 2).entries()) {

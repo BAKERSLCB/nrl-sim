@@ -1,6 +1,7 @@
 // The launch demo's only additions to the club (#1321): one line at a time above
 // the dock on the grounds, pointing at the real Squad and Matchday screens, and
 // the card that ends an attempt. The club, the week and the match are the game's own.
+import { track } from '../../analytics';
 import { bus } from '../../core/events';
 import { getState, setState, type GameState } from '../../core/state';
 import { weekHeld } from '../../core/time';
@@ -79,6 +80,12 @@ export function initFinalsGuide(open: (id: string) => void): () => void {
     if (prompt.screen || prompt.decision) strip.append(go); else go.remove();
   };
   const offs = [
+    bus.on('league:fixtures-settled', ({ before, after }) => {
+      const from = finalsStage(before), to = finalsStage(after);
+      if (from?.at === 'semi' && to?.at === 'final') track('finals_trial', { step: 'semi_won' });
+      if (from?.at === 'semi' && to?.at === 'over' && to.result.semi) track('finals_trial', { step: 'semi_lost' });
+      if (from?.at === 'final' && to?.at === 'over') track('finals_trial', { step: to.result.won ? 'final_won' : 'final_lost' });
+    }),
     onScreenChange(key => {
       const state = getState(), mark = key === 'squad' || key === 'lineup' ? SEEN[key] : undefined;
       const seen = state.settings.hintsSeen ?? [];

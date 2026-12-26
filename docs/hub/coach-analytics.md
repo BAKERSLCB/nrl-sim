@@ -22,6 +22,11 @@ Only players who said yes to sharing play stats are counted (opt-in since 24 Dec
 
 ## The demo and one-off unlock
 
+See the [launch funnel and tester filters](../qa/launch-funnel.md) for #1954.
+The free finals club emits only fixed `finals_trial` steps after opt-in. It never
+writes career analytics milestones. `local_club_started` marks a fresh Local club
+after the prologue. `unlock_offer_dismissed` covers Not now or Back there.
+
 | Event | What happened |
 | --- | --- |
 | `demo_completed` | Both first-day actions were saved for the Local club. Count once per enrolled career, including recovery on reload. Legacy demos keep their existing week boundary. |

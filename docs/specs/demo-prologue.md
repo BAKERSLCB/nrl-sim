@@ -191,7 +191,7 @@ Replay opens the isolated prologue. The existing store
 rules decide which prices, links and tiers to show. A test purchase costs
 nothing. Restore, login and a successful unlock keep the same club in place
 and take the tutorial to Play Week. Only older demos retain the Week 3
-allowance. See [coach analytics](../hub/coach-analytics.md#the-demo-and-one-off-unlock).
+allowance. The [trial steps](../qa/launch-funnel.md) are opt-in and kept separate from ordinary career counts. See [coach analytics](../hub/coach-analytics.md#the-demo-and-one-off-unlock).
 
 Mick recognises the first competitive fixture against `rival-reapers`, home
 or away, in News and before live kick-off. A saved live match skips the

@@ -69,6 +69,7 @@ describe('when analytics may run (config.ts)', () => {
 describe('the agreed events and nothing else (events.ts)', () => {
   it('lists the complete anonymous event contract', () => {
     expect(EVENT_NAMES.sort()).toEqual([
+      'finals_trial', 'local_club_started', 'unlock_offer_dismissed',
       'career_started', 'email_signup_completed', 'match_finished', 'popup_clicked', 'popup_dismissed',
       'first_kickoff', 'second_fixture_started', 'first_live_call', 'first_call_payoff', 'halftime_plan_shown',
       'halftime_plan_changed', 'first_signing', 'first_starting_nine_change', 'first_facility_built',
@@ -214,7 +215,24 @@ describe('track and startAnalytics (index.ts): lazy, deduped, fail-open', () => 
     expect(sent.map((e) => e.name)).toEqual(['career_started', 'tab_viewed', 'season_finished']);
   });
 
-  it('sends no events from a namespaced career such as the finals trial, and still does from a normal one', async () => {
+  it('only admits fixed finals steps in the trial, without releasing ordinary queued events', async () => {
+    const opts = { env: PROD, page: { ...PAGE }, load: loader(), defer: (run: () => void) => run() };
+    track('tab_viewed', { tab: 'club' });
+    setCareerNamespace(FINALS_PREFIX);
+    try {
+      await startAnalytics(opts);
+      track('finals_trial', { step: 'entered' });
+      track('finals_trial', { step: 'entered' });
+      track('finals_trial', { step: 'private name' as never });
+      track('finals_trial', { step: 'semi_won' });
+      opts.page.consent = false;
+      track('finals_trial', { step: 'biff_shown' });
+      expect(sent.map(e => e.props.step)).toEqual(['entered', 'semi_won']);
+      expect(Object.keys(sent[0]!.props).sort()).toEqual(['app_build', 'app_env', 'platform', 'step']);
+    } finally { setCareerNamespace(null); }
+  });
+
+  it('sends no ordinary career events from the finals trial, and still does from a normal one', async () => {
     const reported: unknown[] = [];
     client = { ...client, captureHandledFailure: failure => void reported.push(failure) };
     const opts = { env: PROD, page: PAGE, load: loader(), defer: (run: () => void) => run() };
