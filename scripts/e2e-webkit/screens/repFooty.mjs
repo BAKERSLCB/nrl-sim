@@ -217,6 +217,29 @@ async function checkClubScores(page, shot) {
   console.log('Actual club scores with travellers away', tally);
 }
 
+// A club with a transfer can also have a signing fee or release payout.
+// For every unchanged rival roster, Saturday income and the trip fee must
+// account for the entire movement in cash.
+function checkRivalFees(before, after, result) {
+  const series = current(after);
+  assert.equal(series.tier, 'local');
+  let verified = 0;
+  for (const id of series.clubs) {
+    if (id === before.clubId) continue;
+    const club = after.league.clubs.find(c => c.id === id);
+    const old = before.league.clubs.find(c => c.id === id);
+    if (club.squad.length !== old.squad.length || club.squad.some(p => !old.squad.some(q => q.id === p.id))) continue;
+    const income = after.matchIncome.find(m => m.season === before.season && m.fixture.slot === before.week
+      && (m.fixture.homeId === id || m.fixture.awayId === id));
+    const gate = income.receipt[income.fixture.homeId === id ? 'home' : 'away'].total;
+    const sent = result.players.filter(p => p.clubId === id).length;
+    assert.equal(club.cash - old.cash - gate, sent * 1000, 'Rep payment for ' + id);
+    if (sent) verified++;
+  }
+  assert(verified > 0);
+  console.log('Verified rival club payments after Saturday', before.week, verified);
+}
+
 async function playSeries(browser, coach) {
   const page = await browser.newPage(phone);
   page.setDefaultTimeout(30000);
@@ -251,7 +274,7 @@ async function playSeries(browser, coach) {
     assert.equal(season.season, 2);
     assert.equal(current(season).games.length, 0);
     assert.equal(current(season).terms, 2);
-    assert.equal(current(season).terms, 2);
+    assert.equal(new Set(current(season).clubs).size, 8);
     let keptId;
     assert.equal(current(season).job, coach ? 'title' : undefined);
     console.log('Series opened', season.week, current(season).job);
@@ -353,8 +376,10 @@ async function playSeries(browser, coach) {
       }
       await openNav(page, 'club');
       await playSkippedWeek(page);
-      const result = current(await read(page)).games.at(-1);
+      const after = await read(page);
+      const result = current(after).games.at(-1);
       assert.equal(result.status, 'played');
+      checkRivalFees(before, after, result);
       if (pending) {
         assert.equal(result.bush, pending.bush);
         assert.equal(result.beach, pending.beach);
