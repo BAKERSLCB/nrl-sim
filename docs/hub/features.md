@@ -72,8 +72,6 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
-- **Optional finals stats.** With sharing on, the [trial funnel](../qa/launch-funnel.md) separates fresh attempts, returns, decisions, BIFF, results, new Local clubs and “Not now” ([#1954](https://github.com/ch-leon/nrl-sim/issues/1954)).
-
 - **Pick a name Caller C can say (private trial).** Player → Rename now offers 33 recorded choices. Try Turbo, Bluey or Wombat, hear a sample and save it alongside any written name. Only eligible players on the two team sheets need their name loaded.
 
 - **Rep footy (tests only).** The selectors pick Bush and Beach and run a seeded match for
@@ -109,6 +107,8 @@ What's in the game, with the PR that added each.
 - **Who stays?** Keeping a player now costs a signing-on fee, and you pick one, two or three seasons. A longer deal costs more today and locks his pay, even if he fades. The fee moves with what he thinks of you: morale, how often you picked him, promises kept or broken, long service, titles together, and whether he's loyal or money first. Every reason sits beside the price. At season's end the best players come first, each to keep or let go. A player you've just kept can't be sold until halfway through the season, so there's no quick flip. [Keeping a player](../specs/finance-prototype.md#keeping-a-player)
 - **Players stop flicking left and right on the spot.** Men waiting in the line or shuffling back now hold their view and keep their eyes on the ball, with every result the same as before. Faces and pictures on cards are cleaner, the blank building in the corner of the ground has windows, a door and a proper roof, and BIFF shows the last blow empty the bar, with a referee you can't mistake for a team-mate.
 - **Play Week no longer gets stuck on a prop offer.** If a rival trained a player past the gains you were promised while **Make me a prop** was waiting for your answer, the week stopped with an error. The prop offer now lapses and the week finishes. You can still sign him the ordinary way. [#1360](https://github.com/ch-leon/nrl-sim/issues/1360)
+- **Optional finals stats.** With sharing on, the [trial funnel](../qa/launch-funnel.md) separates fresh attempts, returns, decisions, BIFF, results, new Local clubs and “Not now” ([#1954](https://github.com/ch-leon/nrl-sim/issues/1954)).
+
 - **You choose whether to share play stats.** The title asks once, with two equal answers, and nothing is sent before a yes. **Share play stats** in Settings changes it any time; off stops it straight away. Browsers set to Do Not Track are never asked. [#455](https://github.com/ch-leon/nrl-sim/issues/455)
 - **See what you won, and what you missed.** Win an Open Cup tie, finish a mission or reach a decision's goal and a gold card shows each prize and why you got it. Get knocked out of the Cup or the finals and it says you're out, why, and what went with it. Cup ties now say they're a knockout before kick-off, with the prize on the line. [Win and miss cards](../specs/reward-moments.md)
 - **See your play come off.** When a set play you called busts a tackle or breaks the line, the match slows for a beat, the camera pulls in, and a PLAY CALLED banner names the play and the runner. A try off it says so on the try banner. Most line breaks off a called play used to get only small text. The CALLED banner now shows whole on the tap, in front of the tray. Match results are unchanged. [#825](https://github.com/ch-leon/nrl-sim/issues/825)

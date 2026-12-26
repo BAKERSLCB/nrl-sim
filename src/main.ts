@@ -254,7 +254,6 @@ async function boot(): Promise<void> {
   // The rough short run starts from an ordinary Roguelite club, not the pinned playtest one.
   const playtestOpening = playtest?.fresh && !shortRun ? choice : undefined;
   // Rejection is not an empty career: stay at recovery instead of installing defaults.
-  let freshGame = false;
   let freshTrial = false;
   let loading: ReturnType<typeof showLeagueLoading>;
   for (;;) {
@@ -303,7 +302,6 @@ async function boot(): Promise<void> {
       choice = await showTitleFlow(uiRoot);
       continue;
     }
-    freshGame = !playtest;
     const clubName = choice.clubName ?? 'Cavehole Crushers';
     let failure: string | undefined;
     try {
@@ -333,6 +331,8 @@ async function boot(): Promise<void> {
     releaseSlotWriterSession();
     choice = await showTitleFlow(uiRoot, failure);
   }
+  // Only the successful choice counts. A failed New can return to Continue.
+  const freshGame = choice.mode === 'new' && !playtest;
   loading.grounds();
   if (getState().league.clubs.length === 0) initLeague(getState(), choice.colors);
   if (playtest?.fresh) {

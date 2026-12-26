@@ -26,6 +26,7 @@
 //
 //   npm run e2e:analytics                 (Chromium at CHROMIUM_PATH or /opt/pw-browsers/chromium)
 //   npm run e2e:analytics -- --webkit     (Playwright's WebKit, as CI fetches it)
+//   npm run e2e:analytics -- --retry      (failed New then Continue)
 //   VITE_APP_ENV=dev npm run e2e:analytics -- --finals  (dev default, free finals entry)
 //   npm run e2e:analytics -- --dump       (print every captured event in full)
 import { spawn } from 'node:child_process';
@@ -202,6 +203,44 @@ async function main() {
   try {
     if (argv.includes('--finals')) {
       await checkFinals(browser);
+      return;
+    }
+    if (argv.includes('--retry')) {
+      const { ctx, page, seen } = await open(browser);
+      await page.goto(ROOT);
+      await answerShare(page, 'Share stats');
+      await newCareer(page);
+      const marks = () => page.evaluate(() => localStorage.getItem('nrl-sim-coach-milestones-1'));
+      for (let i = 0; i < 40 && !seen.events.some(e => e.event === 'career_started'); i++) await wait(500);
+      const previous = await marks();
+      if (!previous) throw new Error('missing first career milestones');
+      await page.reload();
+      await page.click('[data-nrl-new-2]');
+      await setupStep(page, 1);
+      await page.fill('[data-nrl-clubname]', 'Failed FC');
+      await setupStep(page, 2);
+      await page.evaluate(() => {
+        const set = Storage.prototype.setItem;
+        Storage.prototype.setItem = function (key, value) {
+          if (key === 'nrl-sim-save-slot-2') {
+            window.failedWrite = true;
+            throw new DOMException('Full', 'QuotaExceededError');
+          }
+          return set.call(this, key, value);
+        };
+      });
+      await page.click('[data-nrl-start]');
+      await page.locator('[data-nrl-continue-1]').click({ timeout: 60000 });
+      await page.waitForSelector('.nrl-dock');
+      await wait(4000);
+      const starts = seen.events.filter(e => ['career_started', 'local_club_started'].includes(e.event));
+      if (!await page.evaluate(() => window.failedWrite)) throw Error('write failure did not run');
+      if (previous !== await marks()) throw Error('retry changed firsts');
+      if (starts.length !== 1 || starts[0].event !== 'career_started' || seen.errors.length) {
+        throw Error('unexpected retry starts or page errors: ' + starts.length + '/' + seen.errors.length);
+      }
+      ok('failed second New then Continue preserves firsts and counts one career');
+      await ctx.close();
       return;
     }
     console.log('1–3. title, then a new career');

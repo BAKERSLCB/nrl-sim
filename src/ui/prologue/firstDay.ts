@@ -120,14 +120,10 @@ export function showFirstDay(): Promise<void> {
 
   // Only the coach asking to play on brings the offer up (#1321).
   function showOffer() {
-    const dismiss = () => {
-      track('unlock_offer_dismissed', { entry: 'demo' });
-      showGround();
-    };
-    stepBack = dismiss;
+    stepBack = showGround;
     ensurePaywallStyles();
     const offer = buildPaywall({
-      reason: 'demo', club: { name, ground, jersey, later: dismiss, replay },
+      reason: 'demo', club: { name, ground, jersey, later: showGround, replay },
       devLogin: import.meta.env.DEV, webCheckoutUrl: import.meta.env.VITE_WEB_CHECKOUT_URL || undefined,
     }, () => { if (root.isConnected && !demoBlocked()) closeModal(); });
     area.replaceChildren(el('div', { class: 'gf-local-panel gf-local-offer' }, offer));
@@ -135,6 +131,8 @@ export function showFirstDay(): Promise<void> {
   }
 
   function showGround() {
+    // Both Not now and Back return here from the offer panel.
+    if (area.querySelector('.gf-local-offer')) track('unlock_offer_dismissed', { entry: 'demo' });
     stepBack = later;
     const s = getState();
     const built = s.facilities.find(f => f.id === s.prologue?.firstFacility);
