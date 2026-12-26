@@ -202,6 +202,29 @@ The run carries on through Skip and three ×4 advances, with rows for the hand-o
 a week, so a cost only the Workers of the app build carry fails it too (#1626).
 `device:perf` (above) is the check on a real phone.
 
+## Which Android build should I test?
+
+Use **Big Coach (Test)**, the sideloaded `.test` APK, to test developer tools.
+On the careers screen tap the Big Coach wordmark five times in two seconds,
+then open Settings → Developer settings. The separate app ID keeps its data
+apart from the Play install. A test career, a mock buy or a stored switch
+never qualifies as a production purchase (#835).
+
+| Profile | How to select it | What to expect |
+| --- | --- | --- |
+| Local tools | Use [Locally](#locally) with `assembleDebug`, release and closed-test switches unset and no commercial flag. | Free play, five taps, Labs, test careers and overrides. |
+| Private demo QA | Use the Android test APK or build Debug with `VITE_APP_ENV=android-test`, `VITE_COMMERCIAL=1`, release and closed-test switches unset, no store keys. | Developer tools and the simulated checkout, no real purchase. Leave `VITE_POSTHOG_KEY` empty for offline QA. |
+| Designated store QA (#1961) | Only after the adapter and account setup are verified. The isolated sandbox uses `NRL_RC_MODE=sandbox` and the matching store configuration. Leave `VITE_APP_ENV`, `VITE_RELEASE` and `NRL_CLOSED_TEST` unset. | Restricted testers only. Tools may remain available in this non-production profile. Verify license testers and test payment instruments first. Never promote it. |
+| Free Play closed rehearsal | `VITE_APP_ENV=android-play` and `NRL_CLOSED_TEST=1` (the workflow's **closed_test** switch). | Free game with developer tools, commerce and reporting disabled. This is the 20 December release-style rehearsal, including when unsigned. |
+| Public Play candidate | A normal Play dispatch or tag sets `VITE_APP_ENV=android-play`, `VITE_RELEASE=1`, `VITE_DEV_SETTINGS=0` and requests commerce. | Blocked pending verified production billing. Require a guest demo, real Play-only unlock, and no developer entry even with saved flags, URL probes or five taps. |
+
+The build profile decides which tools are present. Signing and the Play
+track do not change that choice. A closed audience can be designated for
+developer testing, but **closed_test** specifically rehearses the locked
+interface. Keep diagnostics, build details, privacy and support accessible.
+The unsigned AAB in the APK workflow is a packaging check only. To test
+the locked interface, build the explicit free closed profile below.
+
 ## Play Store bundle (closed testing)
 
 `.github/workflows/android-aab.yml` builds the signed Android App Bundle for the Play
