@@ -85,3 +85,20 @@ it('separates dismissal and link taps and caps campaign across tabs and session 
   expect(next.observe).toHaveBeenLastCalledWith('other', 'clicked');
   expect(next.openLink).toHaveBeenCalledWith(cta.url);
 });
+it.each([
+  { title: '' }, { body: 'Replacement' }, { cta: { ...message.cta, action: 'bad' } },
+  { cta: { ...message.cta, label: 'Changed' } }, { image: { src: 'promo/new.png' } },
+])('withdraws on invalid or changed content under the same ID %j', change => {
+  const h = harness();
+  const current = { ...message };
+  expect(h.update(current, now)).toBe(true);
+  const button = card()!.querySelector('.nrl-btn-primary')!;
+  expect(h.update({ ...message }, now)).toBe(true);
+  expect(card()!.querySelector('.nrl-btn-primary')).toBe(button);
+  Object.assign(current, change);
+  expect(h.update(current, now)).toBe(false);
+  expect(card()).toBeNull();
+  button.click();
+  expect(h.openAction).not.toHaveBeenCalled();
+  expect(h.observe.mock.calls).toEqual([[message.id, 'shown'], [message.id, 'withdrawn']]);
+});

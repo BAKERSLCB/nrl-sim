@@ -1,7 +1,7 @@
 // #451/#1955. Offline rehearsal only. Nothing imports this at boot.
 // The host controls eligibility, age of its fetch and allowed destinations.
 // A message cannot opt itself in or enable live delivery.
-import { createAnnouncementPresenter } from './announcement';
+import { createAnnouncementPresenter, readAnnouncement } from './announcement';
 
 const FRESH_MS = 15 * 60_000;
 const ID = /^[a-z0-9][a-z0-9_-]{0,39}$/;
@@ -16,7 +16,7 @@ type Options = Parameters<typeof createAnnouncementPresenter>[0] & {
 };
 
 export function campaignPreview(host: Options) {
-  let active: { id: string; from: number; until: number } | undefined;
+  let active: { id: string; snapshot: string; from: number; until: number } | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
   function allowed(): boolean {
     try {
@@ -51,16 +51,20 @@ export function campaignPreview(host: Options) {
           typeof expiry !== 'number' || !Number.isSafeInteger(expiry) ||
           !target || (target.kind !== 'action' && !(target.kind === 'link' && typeof target.url === 'string'
             && host.approvedLinks.includes(target.url)))) return withdraw();
+      // Compare only the validated, normalized fields the presenter renders.
+      const message = readAnnouncement(input, host.appBase);
+      if (!message) return withdraw();
+      const snapshot = JSON.stringify(message);
       const until = Math.min(expiry, fetchedAt + FRESH_MS);
       if (active) {
-        if (active.id !== id) return withdraw();
+        if (active.id !== id || active.snapshot !== snapshot) return withdraw();
         active.until = Math.min(active.until, until);
         if (!allowed()) return withdraw();
         schedule(active.until);
         presenter.surfaceChanged();
         return !!active;
       }
-      active = { id, from: fetchedAt, until };
+      active = { id, snapshot, from: fetchedAt, until };
       const key = 'nrl-sim-preview-seen:' + id;
       if (!allowed() || host.seen.getItem(key) !== null || !presenter.show(input)) return withdraw();
       host.seen.setItem(key, '1');

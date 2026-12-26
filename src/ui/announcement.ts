@@ -35,7 +35,7 @@ function httpsLink(value: unknown): string | null {
 }
 
 /** Plain copy; optional images are relative to the trusted game base, including a Pages subpath. */
-function readAnnouncement(raw: unknown, appBase: URL): Announcement | null {
+export function readAnnouncement(raw: unknown, appBase: URL): Announcement | null {
   const input = fields(raw);
   const title = copy(input.title, 100);
   const body = copy(input.body, 1200);
