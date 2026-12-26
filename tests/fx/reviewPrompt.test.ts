@@ -36,8 +36,11 @@ it('fails closed on corrupt, missing, blocked or non-persisting storage and swal
   tryReviewAfterReport(eligible, null, request);
   tryReviewAfterReport(eligible, { ...store, setItem: () => {} }, request);
   tryReviewAfterReport(eligible, { ...store, setItem: () => { throw Error(); } }, request);
-  store.values.set(REVIEW_ATTEMPT_KEY, 'corrupt');
-  tryReviewAfterReport(eligible, store, request);
+  for (const raw of ['corrupt', '0xff', '1e2', ' 500 ', '1.0', '005']) {
+    store.values.set(REVIEW_ATTEMPT_KEY, raw);
+    tryReviewAfterReport(eligible, store, request, now);
+    expect(store.values.get(REVIEW_ATTEMPT_KEY)).toBe(raw);
+  }
   expect(request).not.toHaveBeenCalled();
   expect(() => tryReviewAfterReport(eligible, memory(), () => { throw Error(); })).not.toThrow();
 });

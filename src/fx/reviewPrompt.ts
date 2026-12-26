@@ -26,7 +26,7 @@ export function tryReviewAfterReport(exit: ReportExit, storage: StorageLike | nu
     const raw = storage.getItem(REVIEW_ATTEMPT_KEY);
     if (raw !== null) {
       const last = Number(raw);
-      if (!Number.isSafeInteger(last) || last <= 0 || now - last < COOLDOWN) return;
+      if (!Number.isSafeInteger(last) || String(last) !== raw || last <= 0 || now - last < COOLDOWN) return;
     }
     storage.setItem(REVIEW_ATTEMPT_KEY, String(now));
     if (storage.getItem(REVIEW_ATTEMPT_KEY) !== String(now)) return;
