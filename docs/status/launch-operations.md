@@ -2,16 +2,17 @@
 
 **HOLD** · [#1952](https://github.com/ch-leon/nrl-sim/issues/1952) · 26 Dec 2026 UTC
 · source [10fc5108](https://github.com/ch-leon/nrl-sim/commit/10fc51085c2e1d39c1f3bd5b9cc3678f36d268b2).
-No production release tag found. A successful build is distinct from a live
+Read-only Cloudflare Pages inventory on 26 Dec UTC confirmed dev's canonical SHA
+and **zero deployments** for the production project. No production release tag found. A successful build is distinct from a live
 observation. Keep each build's row when adding its successor. Record full SHA,
 title label, version/build, origin or track, UTC time, test device, reviewer
 and evidence link. Leave unknown facts blank.
 
 | Surface and build | Configured or recorded | Verified here | Still blocked |
 |---|---|---|---|
-| Dev web 10fc5108 | Cloudflare Pages, dev/web, token from secret if present | GitHub push deployment succeeded | title SHA on device, EU ingestion and routing |
+| Dev web 10fc5108 | Cloudflare Pages, dev/web, token from secret if present | GitHub push succeeded and Cloudflare canonical SHA matched at 13:26 UTC | title SHA on device, EU ingestion and routing |
 | GitHub Pages 10fc5108 | pages/web, tester only | push deployment succeeded | browser and ingestion unverified |
-| Prod web | prod/web on approved tag | no tagged build verified | uptime, offer, auth, sync, ingestion, restore and rollback |
+| Prod web | prod/web on approved tag | play.straightcooked.com mapped, zero Pages deployments | uptime, offer, auth, sync, ingestion, restore and rollback |
 | Web release rehearsal 2026-12-26 10fc5108 | local, prod flags, no analytics key | Chromium 156 online start, cached offline reopen, Continue and Squad passed | same-build only, no device update or production traffic |
 | Android APK 10fc5108 | android-test/android, tester build, PR key omitted | push APK workflow succeeded | install, WebView events, offline update, crash diagnostics |
 | Play Alpha 0.1.0 (8) | available to selected testers per [#1677](https://github.com/ch-leon/nrl-sim/issues/1677) | no device proof here | v6 → 8, signed flags, vitals, active opt-ins, continuous duration, access approval. Tester count unknown |
@@ -41,6 +42,14 @@ and evidence link. Leave unknown facts blank.
   stays guest until paid unlock. Verify authenticated server entitlement,
   offline retry, conflict copies, second browser and bounded backup recovery.
   Keep local-first saves. Never charge a real account in a drill.
+- **P0 release** [#1964](https://github.com/ch-leon/nrl-sim/pull/1964)
+  f85ade1f. Repeated the full cached Continue drill on this exact web build.
+  Title SHA matched before and after the offline reopen.
+- **P1 local controls** [#1965](https://github.com/ch-leon/nrl-sim/pull/1965)
+  8162c479. Chromium fixture at the title dismissed a withdrawn announcement
+  and refused a stale link. The club route preserved local saves and RNG.
+  [#1966](https://github.com/ch-leon/nrl-sim/pull/1966) 761b19ca tested the
+  proposed review eligibility and cooldown with substitutes only. Both disconnected.
 - **P1 after controls** #451 and #452 need a tested withdrawal path before
   targeting. #449 requires separate opt-in and physical devices. #453 needs
   verified sender and unsubscribe proof. Use #1955 to review test isolation
