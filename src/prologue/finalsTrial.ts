@@ -82,13 +82,14 @@ export function clearFinals(storage: StorageLike): void {
 /** Open this attempt's club, building it first when the save belongs to another attempt or none.
  * Call it in the finals namespace with its writer lease held. The run key goes in last: a page
  * closed part-way through builds the same club again, and nothing has been played on it yet. */
-export async function openFinalsCareer(run: Prologue): Promise<{ ok: true; state: GameState } | { ok: false; message: string }> {
+export async function openFinalsCareer(run: Prologue): Promise<{ ok: true; state: GameState; fresh: boolean } | { ok: false; message: string }> {
   const failed = { ok: false, message: 'Couldn’t open the Reapers. Check your storage and try again.' } as const;
   if (!inFinalsTrial() || run.version !== 2 || run.result) return failed;
   try {
     const storage = browserStorage();
     if (!storage) return failed;
-    if (readFinals(run).at === 'fresh') {
+    const fresh = readFinals(run).at === 'fresh';
+    if (fresh) {
       const { buildFinalsCareer } = await import('./finalsCareer');
       const state = await buildFinalsCareer(run.coachName, Number.parseInt(run.id.slice(0, 8), 16));
       if (!inFinalsTrial()) return failed;
@@ -99,7 +100,7 @@ export async function openFinalsCareer(run: Prologue): Promise<{ ok: true; state
       if (storage.getItem(FINALS_RUN_KEY) !== run.id) return failed;
     }
     const loaded = loadCareer(FINALS_SLOT);
-    if (loaded.status === 'ok') return { ok: true, state: loaded.state };
+    if (loaded.status === 'ok') return { ok: true, state: loaded.state, fresh };
     if (loaded.status === 'future') return { ok: false, message: loaded.message };
   } catch { /* The message below covers a full or blocked store and a chunk that did not load. */ }
   return failed;

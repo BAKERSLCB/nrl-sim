@@ -9,6 +9,8 @@ and sign a player before the first paid week. The guided route aims for 8–12 m
 
 ## Two club weeks (#1321, 20 December 2026)
 
+The [trial steps](../qa/launch-funnel.md) are opt-in and kept separate from ordinary career counts.
+
 The launch demo is now two real weeks at the Reapers: a semi-final and, if it is
 won, the grand final. New attempts play this. The five scripted days below stay
 only so a week saved by an older version can still be finished and claimed.

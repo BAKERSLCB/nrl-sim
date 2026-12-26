@@ -21,7 +21,8 @@ import { chooseEvent } from '../../src/systems/events';
 import { getCurrentFixture } from '../../src/systems/fixtures';
 import { leagueCareerStateProblem } from '../../src/systems/leagueEntryValidation';
 import { settledMoments } from '../../src/systems/rewardMoments';
-import { finalsPrompt } from '../../src/ui/prologue/finalsGuide';
+import * as analytics from '../../src/analytics';
+import { finalsPrompt, observeFinalsResults } from '../../src/ui/prologue/finalsGuide';
 import type { MemStorage } from '../commercial/memStorage';
 import { localStore } from './local';
 
@@ -57,6 +58,22 @@ const own = () => getState().competitions!.instances.find(i => i.season === TRIA
   && i.definition.format.kind === 'league' && i.entrantIds.includes('player'))!;
 
 describe('the finals club (#1321)', () => {
+  it.each([
+    [false, false, ['semi_lost']],
+    [true, false, ['semi_won', 'final_lost']],
+    [true, true, ['semi_won', 'final_won']],
+  ] as const)('observes settled results through the week tick (%s, %s)', async (semi, final, expected) => {
+    await open(start());
+    const spy = vi.spyOn(analytics, 'track');
+    const stop = observeFinalsResults();
+    try {
+      controlledSportingInterval(semi);
+      if (semi) controlledSportingInterval(final);
+      expect(spy.mock.calls.filter(([name]) => name === 'finals_trial'))
+        .toEqual(expected.map(step => ['finals_trial', { step }]));
+    } finally { stop(); spy.mockRestore(); }
+  });
+
   it('is a sound, established Premier club on the eve of a home semi', async () => {
     const run = start(), s = await open(run);
     expect(leagueCareerStateProblem(s)).toBeNull();

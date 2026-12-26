@@ -36,12 +36,13 @@ import { APP_PLATFORM } from '../platform';
 import { appEnvFrom } from './appEnv';
 import { HANDLED_MAX, handledValue, isHandledFailure, type HandledFailure, type HandledOperation } from './handledFailures';
 import { observeSaveFailures } from '../core/saveFailures';
+import { FINALS_PREFIX } from '../core/storageKeys';
 import { careerNamespace } from '../core/storage/local';
 import { keepShareChoice, shareChoice } from './consent';
 
 /** The post-title guard has admitted this page. No local milestone writes on excluded boots. */
 export function gameAnalyticsEnabled(): boolean {
-  return admitted && (status === 'loading' || status === 'ready');
+  return admitted === 'career' && (status === 'loading' || status === 'ready');
 }
 
 /** What the SDK chunk hands back (posthogClient.ts). */
@@ -66,7 +67,7 @@ let exceptionAllowed: (() => boolean) | null = null;
 declare const __NRL_CLOSED_TEST__: boolean;
 let status: Status = __NRL_CLOSED_TEST__ ? 'off' : 'idle';
 /** startAnalytics() (after the title) has passed the guard: curated events may go. */
-let admitted = false;
+let admitted: false | 'career' | 'finals' = false;
 let loading: Promise<void> | null = null;
 let client: AnalyticsClient | null = null;
 type QueuedFailure = { failure: HandledFailure; props: EventContext };
@@ -83,6 +84,10 @@ function context(): EventContext {
 
 function send(name: EventName, props: Record<string, string | boolean>): void {
   if (status === 'off') return;
+  // The finals club can emit only its own steps. Never flush pre-trial title events into it.
+  if (admitted === 'finals' || name === 'finals_trial') {
+    if (admitted !== 'finals' || name !== 'finals_trial' || careerNamespace() !== FINALS_PREFIX || !exceptionAllowed?.()) return;
+  }
   // Another tab may have switched sharing off since this page started (#455).
   if (admitted && shareChoice() === 'no') { stop(); return; }
   if (status === 'ready' && client && admitted) {
@@ -140,6 +145,8 @@ export function track<K extends EventName>(name: K, props: EventProps[K], key?: 
 
 /** Events that go once per page whatever the caller passes, keyed by what makes them distinct. */
 const ONCE_PER_PAGE: Partial<Record<EventName, (p: Record<string, unknown>) => string>> = {
+  finals_trial: (p) => String(p.step),
+  local_club_started: () => 'page',
   career_started: () => 'page',
   email_signup_completed: () => 'page',
   popup_shown: (p) => String(p.popup_id),
@@ -342,10 +349,10 @@ export function startAnalytics(opts: StartOptions = {}): Promise<void> {
       stop();
       return Promise.resolve();
     }
-    // The launch demo's finals club (#1321), like any namespaced career, sends no curated
-    // events. Error reports, already running since the title, are left as they are.
-    if (careerNamespace() !== null) return Promise.resolve();
-    admitted = true;
+    // The trial gets a separate, fixed vocabulary and no career milestone writes.
+    const namespace = careerNamespace();
+    if (namespace !== null && namespace !== FINALS_PREFIX) return Promise.resolve();
+    admitted = namespace === FINALS_PREFIX ? 'finals' : 'career';
     if (status === 'ready') {
       flush();
       return Promise.resolve();

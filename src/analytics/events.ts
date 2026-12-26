@@ -26,10 +26,15 @@ export type OfferReason = 'demo' | 'title';
 type OfferProps = { entry: OfferReason };
 type CheckoutProps = OfferProps & { route: 'store' | 'web_link' };
 
+export const TRIAL_STEPS = ['entered', 'resumed', 'decision_made', 'biff_shown', 'semi_won', 'semi_lost', 'final_won', 'final_lost'] as const;
+
 export type MatchOutcome = 'win' | 'loss' | 'draw';
 
 /** Every event and its properties. */
 export interface EventProps {
+  finals_trial: { step: (typeof TRIAL_STEPS)[number] };
+  local_club_started: Record<string, never>;
+  unlock_offer_dismissed: OfferProps;
   career_started: { difficulty: Difficulty };
   first_kickoff: { fixture_type: FixtureType; time_to_kickoff: KickoffDelay };
   second_fixture_started: { fixture_type: FixtureType };
@@ -76,6 +81,9 @@ const offer = { entry: oneOf('demo', 'title') };
 const checkout = { ...offer, route: oneOf('store', 'web_link') };
 
 const SCHEMA: { [K in EventName]: { [P in keyof EventProps[K]]-?: Check } } = {
+  finals_trial: { step: oneOf(...TRIAL_STEPS) },
+  local_club_started: {},
+  unlock_offer_dismissed: offer,
   career_started: { difficulty: DIFFICULTY },
   first_kickoff: { ...fixture, time_to_kickoff: oneOf(...KICKOFF_DELAYS) },
   second_fixture_started: fixture,

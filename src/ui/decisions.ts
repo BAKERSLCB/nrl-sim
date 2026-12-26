@@ -13,6 +13,8 @@
 // The cards live in GameState (systems/events.ts); this module renders them and
 // passes the tapped choice back through chooseEvent(). No Phaser.
 
+import { track } from '../analytics';
+import { FINALS_EVENT, inFinalsTrial } from '../prologue/finalsTrial';
 import { coachLine, EVENT_COMMENTS, EVENT_MOODS } from './coachVoice';
 import { bus } from '../core/events';
 import { retryPendingAdvanceSave } from '../core/save';
@@ -371,7 +373,8 @@ export function openDecisions(opts: {
     }
     const v = views[0]!;
     const card = decisionCard(v, (id, index) => {
-      chooseEvent(id, index);
+      const trial = inFinalsTrial() && getState().eventDeck.pending.some(e => e.id === id && e.cardId === FINALS_EVENT);
+      if (chooseEvent(id, index) && trial) track('finals_trial', { step: 'decision_made' });
       render();
     }, views.length > 1 ? `Decision · 1 of ${views.length}` : 'Decision', () => {
       void loadMiniMission(module => {

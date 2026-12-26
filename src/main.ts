@@ -254,7 +254,7 @@ async function boot(): Promise<void> {
   // The rough short run starts from an ordinary Roguelite club, not the pinned playtest one.
   const playtestOpening = playtest?.fresh && !shortRun ? choice : undefined;
   // Rejection is not an empty career: stay at recovery instead of installing defaults.
-  let freshGame = false;
+  let freshTrial = false;
   let loading: ReturnType<typeof showLeagueLoading>;
   for (;;) {
     loading = showLeagueLoading(uiRoot, choice.mode === 'new' ? 'new' : 'continue');
@@ -263,7 +263,7 @@ async function boot(): Promise<void> {
     if (choice.mode === 'finals') {
       // The launch demo's two club weeks (#1321): the same boot, on a save of their own.
       const club = COMMERCIAL_AVAILABLE ? await openFinalsCareer(choice.prologue) : undefined;
-      if (club?.ok) { loadState(club.state); break; }
+      if (club?.ok) { freshTrial = club.fresh; loadState(club.state); break; }
       loading.remove();
       releaseSlotWriterSession();
       setCareerNamespace(null);
@@ -302,7 +302,6 @@ async function boot(): Promise<void> {
       choice = await showTitleFlow(uiRoot);
       continue;
     }
-    freshGame = !playtest;
     const clubName = choice.clubName ?? 'Cavehole Crushers';
     let failure: string | undefined;
     try {
@@ -332,6 +331,8 @@ async function boot(): Promise<void> {
     releaseSlotWriterSession();
     choice = await showTitleFlow(uiRoot, failure);
   }
+  // Only the successful choice counts. A failed New can return to Continue.
+  const freshGame = choice.mode === 'new' && !playtest;
   loading.grounds();
   if (getState().league.clubs.length === 0) initLeague(getState(), choice.colors);
   if (playtest?.fresh) {
@@ -348,6 +349,9 @@ async function boot(): Promise<void> {
   // any failure leaves the game as it was (src/analytics/index.ts).
   void startAnalytics();
   initGameAnalytics(getState(), freshGame);
+  if (COMMERCIAL_AVAILABLE && inFinalsTrial()) {
+    track('finals_trial', { step: freshTrial ? 'entered' : 'resumed' });
+  } else if (freshGame && getState().prologue) track('local_club_started', {});
   if (getState().prologue) followReunionNews();
   if (freshGame && !getState().competitions?.leagueCareer) {
     for (const [i, text] of expansionIntroLines(getState(), generateObjectives(getState())).slice(0, 2).entries()) {

@@ -131,6 +131,8 @@ export function showFirstDay(): Promise<void> {
   }
 
   function showGround() {
+    // Both Not now and Back return here from the offer panel.
+    if (area.querySelector('.gf-local-offer')) track('unlock_offer_dismissed', { entry: 'demo' });
     stepBack = later;
     const s = getState();
     const built = s.facilities.find(f => f.id === s.prologue?.firstFacility);

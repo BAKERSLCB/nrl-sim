@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import * as analytics from '../../src/analytics';
 import { __resetDemo, demoBlocked } from '../../src/commercial/demo';
 import { __resetEntitlementService, getEntitlementService } from '../../src/commercial/entitlements';
 import { __setCommercial } from '../../src/commercial/flags';
@@ -21,6 +22,7 @@ function page() {
   vi.stubGlobal('history', { replaceState: vi.fn() });
 }
 afterEach(() => {
+  vi.restoreAllMocks();
   closeModal();
   bus.clear();
   __setCommercial(null);
@@ -57,6 +59,7 @@ it('Back on the first day steps back or leaves to the title, never into the lock
   sheet().querySelector('[data-nrl-local-sign-' + firstChoices(getState()).signings[0]!.id + ']')!.click();
   expect(sheet().querySelector('[data-nrl-paywall]')).toBeNull();
   // Back and "Not now" both return to the ground, with the club still locked.
+  const stats = vi.spyOn(analytics, 'track');
   for (const leave of [() => closeTopMost(), () => sheet().querySelector('[data-nrl-paywall-later]')!.click()]) {
     sheet().querySelector('[data-nrl-local-play-on]')!.click();
     expect(sheet().querySelector('[data-nrl-paywall-buy]')!.textContent).toBe('Unlock full career');
@@ -65,6 +68,9 @@ it('Back on the first day steps back or leaves to the title, never into the lock
     expect(sheet().querySelector('[data-nrl-paywall]')).toBeNull();
     expect(demoBlocked()).toBe(true);
   }
+  expect(stats.mock.calls.filter(([name]) => name === 'unlock_offer_dismissed')).toEqual([
+    ['unlock_offer_dismissed', { entry: 'demo' }], ['unlock_offer_dismissed', { entry: 'demo' }],
+  ]);
   expect(reload).toHaveBeenCalledOnce();
   expect(closeTopMost()).toBe(true);
   expect(dialogOpen()).toBe(true);
