@@ -10,13 +10,13 @@ export const REP_RULES = {
   refusalCosts: [10, 15, 20],
   morale: 8,
   baseXp: 50,
-  matchBaseShare: 0.25,
+  matchBaseShare: 0.125,
 } as const;
 
 /** Keep the terms agreed at annual entry, even for an unfinished old series.
  * The allegiance hash is a separate lifetime rule. */
-const ORIGINAL_TERMS = { maxAway: 4, refusalCosts: [10, 20, 30] } as const;
-export const repTerms = (series?: RepSeries) => !series || series.terms === 2 ? REP_RULES : ORIGINAL_TERMS;
+const ORIGINAL_TERMS = { maxAway: 4, refusalCosts: [10, 20, 30], matchBaseShare: 0.25 } as const;
+export const repTerms = (series?: Pick<RepSeries, 'terms'>) => !series || series.terms === 2 ? REP_RULES : ORIGINAL_TERMS;
 
 export const REP_SIDES = ['bush', 'beach'] as const;
 export type RepSide = typeof REP_SIDES[number];

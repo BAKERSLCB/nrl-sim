@@ -72,6 +72,7 @@ describe('terms travel with the Hotplate series', () => {
       const cost = costs[index]!;
       const draft = repPreview(getState(), 'bush', id)!;
       expect(draft.cost).toBe(cost);
+      expect(draft.payment).toBe(draft.sent * (legacy ? 2000 : 1000));
       const answered = confirmRepCall(getState(), draft.answer);
       if (!answered.ok) throw Error(answered.message);
       const before = getState().squad.find(p => p.id === id)!.morale;
@@ -88,6 +89,10 @@ describe('terms travel with the Hotplate series', () => {
         expect(resumed.finish(score).ok).toBe(true);
         loadState(reload());
         expect(booking().pending?.refusal).toMatchObject({ playerId: id, cost });
+        expect(booking().pending?.payment).toBe(draft.payment);
+        const repriced = clone(getState());
+        (currentRepGame(repriced) as RepBooking).pending!.payment += 1000;
+        expect(migrateState({ ...repriced }).ok).toBe(false);
         const altered = clone(getState());
         (currentRepGame(altered) as RepBooking).pending!.refusal!.cost = legacy ? 15 : 20;
         expect(migrateState({ ...altered }).ok).toBe(false);
@@ -96,7 +101,7 @@ describe('terms travel with the Hotplate series', () => {
       advanceWeeks(3);
       const after = saved(getState());
       expect(after.squad.find(p => p.id === id)!.morale).toBe(Math.max(1, before - cost));
-      expect(currentRepSeries(after)!.games[index]).toMatchObject({ status: 'played', refusal: { playerId: id, cost } });
+      expect(currentRepSeries(after)!.games[index]).toMatchObject({ status: 'played', payment: draft.payment, refusal: { playerId: id, cost } });
     }
     const previous = clone(currentRepSeries(getState()));
     advanceWeeks(8);

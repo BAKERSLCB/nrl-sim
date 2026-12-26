@@ -34,11 +34,11 @@ describe('Bush v Beach on the phone', () => {
     const release = repPreview(state)!;
     expect(release.picks.length).toBeGreaterThanOrEqual(2);
     expect(release.sent).toBe(release.picks.length);
-    expect(release.payment).toBe(release.sent * 2000);
+    expect(release.payment).toBe(release.sent * 1000);
     expect(release.picks.some(p => /covers|onto the bench/.test(p.reason))).toBe(true);
     const keep = release.picks[0]!.playerId;
     const draft = repPreview(state, 'beach', keep)!;
-    expect(draft).toMatchObject({ sent: release.sent - 1, payment: release.payment - 2000, cost: 10 });
+    expect(draft).toMatchObject({ sent: release.sent - 1, payment: release.payment - 1000, cost: 10 });
     expect(draft.picks[0]!.reason).toBe('Stays home');
     const booked = answerRepCall(state, draft.answer);
     if (!booked.ok) throw Error(booked.message);
@@ -117,7 +117,7 @@ describe('Bush v Beach on the phone', () => {
       if ((f.homeId === s.clubId) !== home) [f.homeId, f.awayId] = [f.awayId, f.homeId];
       f.status = 'completed';
       f.result = { homeScore: home ? us : them, awayScore: home ? them : us, decider: us === them ? 'draw' : 'score' };
-      return { week, status: 'played', bush: 4, beach: 2, payment: 2000, players: [away] };
+      return { week, status: 'played', bush: 4, beach: 2, payment: 1000, players: [away] };
     };
     series.support = 'bush';
     series.games = [dated(9, 12, 8, true), dated(12, 8, 16, false), dated(15, 6, 6, false)];
@@ -167,9 +167,11 @@ describe('Bush v Beach on the phone', () => {
     const guide = () => JSON.stringify(guidePageForCareer(page, state));
     expect(guide()).toContain('10, then 15, then 20');
     expect(guide()).toContain('up to 5 players');
+    expect(guide()).toContain('$1,000 per player');
     state.competitions!.repFooty![0]!.terms = 1;
     expect(guide()).toContain('10, then 20, then 30');
     expect(guide()).toContain('up to 4 players');
+    expect(guide()).toContain('$2,000 per player');
     expect(guide()).toContain('at least 13 fit');
     delete state.competitions!.repFooty;
     expect(guide()).not.toContain('Hotplate');

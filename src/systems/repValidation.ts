@@ -157,7 +157,7 @@ function validReceipt(s: RepSeries, g: RepReceipt, club: string, people: People,
   if (g.status !== 'played' || !fields(g, 'week status bush beach players payment refusal') || !integer(g.bush) || !integer(g.beach)
     || !validSides(s, g.week, g.players, people, true)) return false;
   const ours = g.players.filter(p => p.clubId === club);
-  if ((ours.length || g.refusal || s.job) && !s.support || g.payment !== ours.length * repPayment(s.tier)) return false;
+  if ((ours.length || g.refusal || s.job) && !s.support || g.payment !== ours.length * repPayment(s)) return false;
   for (const p of g.players) {
     if (!name(p.name) || typeof p.played !== 'boolean' || !integer(p.tries) || !integer(p.tackles) || !integer(p.injury)
       || !p.played && (p.tries || p.tackles || p.injury)

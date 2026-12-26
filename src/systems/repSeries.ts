@@ -139,7 +139,7 @@ export function repResult(state: GameState, booking: RepBooking, job: MatchJob, 
   });
   const keep = booking.keep;
   const refused = keep && findRefused(state, keep);
-  const payment = players.filter(p => p.clubId === state.clubId).length * repPayment(series.tier);
+  const payment = players.filter(p => p.clubId === state.clubId).length * repPayment(series);
   return {
     week: state.week, status: 'played', bush: result.homeScore, beach: result.awayScore, players, payment,
     ...(refused && (booking.live ? !booking.keptInjury : injuryClearsByKickoff(refused, state)) ? { refusal: { playerId: refused.id, name: refused.name, cost: refusalCost(series, refused.id) } } : {}),

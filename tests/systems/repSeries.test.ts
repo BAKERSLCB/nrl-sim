@@ -188,7 +188,7 @@ describe('annual entry and the saved call', () => {
     const trip = departForReps(confirmed);
     const result = trip.result!;
     expect(departForReps(reload(confirmed))).toEqual(trip);
-    expect(result.payment).toBe(ours.length * 2000);
+    expect(result.payment).toBe(ours.length * 1000);
     const settled = settleReps(trip.state, result);
     expect(settleReps(settled, result)).toBe(settled);
     expect(settled.money - confirmed.money).toBe(result.payment);
@@ -326,8 +326,11 @@ describe('settlement and recovery', () => {
     const record = currentRepGame(returned) as RepReceipt;
     expect(record.players.find(p => p.playerId === oursId)!.xp).toBeGreaterThan(0);
     expect(record.players.find(p => p.playerId === rival.playerId)!.xp).toBeUndefined();
-    expect(repPayment('championship')).toBe(3000);
-    expect(repPayment('premier')).toBe(4500);
+  });
+
+  it.each([['local', 1000], ['championship', 1500], ['premier', 2250]] as const)('pays the saved rate in %s', (tier, amount) => {
+    expect(repPayment({ tier, terms: 2 })).toBe(amount);
+    expect(repPayment({ tier, terms: 1 })).toBe(amount * 2);
   });
 
   it('admits a fractional veteran award and never gives him ordinary training too', () => {
