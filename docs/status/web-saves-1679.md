@@ -99,12 +99,12 @@ used 227 bytes and the season 10 recovery payload used 160,133 bytes.
 No transport compression assumed. Gzipping that request separately yielded
 94,438 bytes. The sandbox payload guard is 2 MiB per slot and 4 KiB per sidecar.
 
-For 1,000 accounts filling three slots with a recovery each, budget 7.09 GB
+For 1,000 accounts filling three slots with a recovery each, the alternatives are 7.09 GB
 raw at season 11 sizes, or about 0.98 GB at the measured column compression
 before database overhead. The fixture ceiling is 12 MiB of raw payload per
 account. Ten changed snapshots per account per day cost about 13.6 GB/day
 of uncompressed inbound JSON at that size. One full restore per account costs
-about 1.36 GB outbound. These are planning scenarios, not provider quotas.
+about 1.36 GB outbound. These are alternative sizing scenarios. Hosted disk, egress, pricing and quotas are unverified.
 Three local copies plus a retained guest save use about 4.73 MB before other
 keys. Test a full Safari origin and shared-device usage before setting limits.
 
@@ -112,6 +112,50 @@ Two isolated Chromium contexts at 844×390 both tapped Continue and loaded
 QA AU League at season 4 week 25 and again at season 11 week 25. Offline
 attachment caused zero RPCs. The online event started the upload. The
 older v32 fixture also continued at season 1 week 19 after migration.
+
+### Pre-host size check
+
+The original 1,181,285-byte season 11 save leaves 915,867 bytes under the
+2,097,152-byte cloud limit. For a richer sample, a controlled AU scouting
+stress run completed 48 seasons, 1,200 intervals and 100 save round trips
+with no reported problems. These are generated QA careers. The crossing
+season depends on play and is not a forecast.
+
+| Closed week 25 | History rows | Save bytes | Headroom or excess |
+| --- | ---: | ---: | ---: |
+| Season 11 | 11 | 1,364,868 | 732,284 under |
+| Season 27 | 27 | 2,046,949 | 50,203 under |
+| Season 28 | 28 | 2,087,882 | 9,270 under |
+| Season 29 | 29 | 2,138,870 | 41,718 over |
+| Season 48 | 48 | 2,964,142 | 866,990 over |
+
+In disposable PostgreSQL 16 the season 28 payload occupied 304,561 column
+bytes and its season 27 backup occupied 297,923. The season 29 JSON request
+took 2,458,134 bytes, still below the separate 3 MiB request limit. A direct
+same-origin write returned HTTP 413. The original row and backup stayed
+unchanged. The game made zero oversize write requests across Check again,
+reload and Continue here. A second Chromium session recovered the last good
+save and restored its backup to a free slot, both byte for byte.
+
+- Oversized changes remain on the originating browser. The panel checks
+  the server-side owner, writer lock and shared base again before Continue
+  here. A divergence still needs conflict review. The cloud contains the
+  last accepted checkpoint. Another device cannot see a local-only change.
+- A full browser store needs local space. Do not clear site data. Network
+  failures can retry. An occupied destination needs a different free slot.
+  None of these is fixed by increasing the payload cap.
+- Use the existing season 11 alternatives of 7.09 GB raw or about 0.98 GB
+  measured compressed-column storage per 1,000 full accounts, three slots
+  plus one backup each. Do not add those figures together. Both exclude
+  overhead. Hosted disk and egress still need measurement.
+
+Run the second command with the [disposable account stack](web-save-integration-1679.md)
+started with `--saves`. Keep all generated files local.
+
+```sh
+npx vite-node scripts/qa-league-career.ts -- --pack au --seasons 48 --controlled-only --recruitment-stress scouts --out e2e-output/rich
+node scripts/web-saves/e2e.mjs --save-limit e2e-output/rich/au-season-{27,28,29}-closed.json
+```
 
 ### Local Supabase cross-check
 

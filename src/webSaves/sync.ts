@@ -9,11 +9,12 @@ import { LocalSaveStore, prefixedStorage, type StorageLike } from '../core/stora
 import { checksumOf, factsFromSource, nextMeta } from '../core/storage/meta';
 import type { SaveMeta } from '../core/storage/types';
 import { canWriteSlot, slotWriterLocksSupported, withSlotWriter } from '../core/storage/writerSession';
+import { bytes, MAX_SAVE_BYTES, OversizedSave } from './limits';
 import { checkSlot, InvalidSave, StaleCopy, WebRemote, type Snapshot } from './remote';
 
 export type SyncState =
   | { kind: 'empty' | 'queued' | 'synced' | 'offline' | 'failed' | 'changed' | 'signed-out'
-      | 'invalid' | 'update-required' | 'parked-match' | 'busy' | 'occupied' | 'unavailable' }
+      | 'too-large' | 'storage-full' | 'invalid' | 'update-required' | 'parked-match' | 'busy' | 'occupied' | 'unavailable' }
   | { kind: 'conflict'; device: SaveMeta; cloud: SaveMeta };
 
 type Result = SyncState['kind'];
@@ -22,6 +23,15 @@ type Action = (current: Guard) => Promise<SyncState>;
 
 class Blocked extends Error {
   constructor(readonly kind: Exclude<Result, 'conflict'>) { super(kind); }
+}
+
+function failure(error: unknown): SyncState {
+  if (error instanceof Blocked) return { kind: error.kind };
+  if (error instanceof StaleCopy) return { kind: 'changed' };
+  if (error instanceof InvalidSave) return { kind: 'invalid' };
+  if (error instanceof OversizedSave) return { kind: 'too-large' };
+  if (error instanceof Error && error.name === 'QuotaExceededError') return { kind: 'storage-full' };
+  return { kind: 'failed' };
 }
 
 function validate({ payload, meta }: Snapshot): void {
@@ -68,10 +78,7 @@ export class WebCareerSync {
       return 'value' in lock ? lock.value : { kind: 'busy' };
     } catch (err) {
       if (!this.remote.current()) return { kind: 'signed-out' };
-      if (err instanceof Blocked) return { kind: err.kind };
-      if (err instanceof StaleCopy) return { kind: 'changed' };
-      if (err instanceof InvalidSave) return { kind: 'invalid' };
-      return { kind: 'failed' };
+      return failure(err);
     }
   }
 
@@ -96,6 +103,7 @@ export class WebCareerSync {
       if (!payload || checksumOf(payload) !== consent.checksum) throw new StaleCopy();
       const source = { payload, meta: guest.listing(slot, payload).meta! };
       validate(source);
+      if (bytes(payload) > MAX_SAVE_BYTES) throw new OversizedSave();
       return this.run(slot, async owns => {
         const current = () => guestCurrent() && owns();
         intact(guest, slot, payload, current);
@@ -179,10 +187,7 @@ export class WebCareerSync {
       if (this.local.storage.getItem(liveMatchKey(slot)) !== null) return { kind: 'parked-match' };
       return { kind: latest === payload ? 'synced' : 'queued' };
     } catch (error) {
-      if (error instanceof Blocked) return { kind: error.kind };
-      if (error instanceof StaleCopy) return { kind: 'changed' };
-      if (error instanceof InvalidSave) return { kind: 'invalid' };
-      return { kind: 'failed' };
+      return failure(error);
     }
   }
 
@@ -218,6 +223,7 @@ export class WebCareerSync {
       if (!payload || checksumOf(payload) !== choice.device.checksum) throw new StaleCopy();
       const local = { payload, meta: this.local.listing(slot, payload).meta! };
       validate(local);
+      if (bytes(payload) > MAX_SAVE_BYTES) throw new OversizedSave();
       const cloud = await this.remote.snapshot(slot);
       if (!cloud || cloud.meta.checksum !== choice.cloud.checksum) throw new StaleCopy();
       validate(cloud);

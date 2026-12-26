@@ -81,7 +81,7 @@ What's in the game, with the PR that added each.
   and walkover checks. No career is opted in yet.
   [Selection](https://github.com/ch-leon/nrl-sim/issues/1926) · [Club absences](https://github.com/ch-leon/nrl-sim/issues/1930)
 
-- **[Cloud saves on loopback](../status/web-save-integration-1679.md).** A private Careers panel can copy one selected guest club, continue it under an account writer lock, keep both conflicting careers when space is available and recover a previous version. Save & quit waits for cloud confirmation or offers a local exit. Full slots leave both versions intact. Released builds remain local-only.
+- **[Cloud saves on loopback](../status/web-save-integration-1679.md).** A private Careers panel can copy one selected guest club, continue it under an account writer lock, keep both conflicting careers when space is available and recover a previous version. Save & quit waits for cloud confirmation or offers a local exit. Full slots leave both versions intact. A career above the [cloud size limit](../status/web-saves-1679.md#pre-host-size-check) can continue on its original browser. Released builds remain local-only.
 
 - **Why the ball changed hands (private Caller C trial).** Hear the strip, handover, scrum or penalty and see which side benefits. Rocket, Chook and Big Red now show up on a clean break as well as the try replay. The editor marks them as text only. [Trial details](../specs/caller-c-career-stories.md#an-ordinary-saturday)
 

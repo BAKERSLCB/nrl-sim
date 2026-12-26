@@ -3,6 +3,7 @@ import { webAccount } from '../commercial/webAccount';
 import { flushSaveMeta, saveForQuit, SLOT_COUNT } from '../core/save';
 import { prefixedStorage, type StorageLike } from '../core/storage/local';
 import { bindPlayingStorage } from '../core/storage/playing';
+import type { SaveMeta } from '../core/storage/types';
 import { checksumOf, parseMeta } from '../core/storage/meta';
 import { acquireSlotWriterSession, canWriteSlot, releaseSlotWriterSession, slotWriterLocksSupported } from '../core/storage/writerSession';
 import { liveMatchKey, recoveryKey, saveMetaKey, slotKey, webOwnerPrefix } from '../core/storageKeys';
@@ -11,6 +12,8 @@ import { button, el } from '../ui/dom';
 import { WebRemote } from './remote';
 import { WebCareerSync } from './sync';
 import { syncMessage } from './title';
+
+export type OpenMode = 'synced' | 'parked-match' | 'too-large';
 
 export interface PrivateCareer {
   ready(): boolean;
@@ -22,8 +25,8 @@ type Request = (args: Record<string, unknown>, current: () => boolean) => Promis
 
 let opening = false;
 
-export async function openPrivateCareer(storage: StorageLike, remote: WebRemote, slot: number, expected: string,
-  parked: boolean, request: Request, current: () => boolean): Promise<PrivateCareer | string> {
+export async function openPrivateCareer(storage: StorageLike, remote: WebRemote, slot: number, meta: SaveMeta,
+  mode: OpenMode, request: Request, current: () => boolean): Promise<PrivateCareer | string> {
   if (!slotWriterLocksSupported()) return 'This browser cannot lock a private career. Try another browser.';
   const prefix = webOwnerPrefix(remote.owner);
   if (opening) return syncMessage.busy;
@@ -38,10 +41,13 @@ export async function openPrivateCareer(storage: StorageLike, remote: WebRemote,
     // rechecks the session, partition and paid grant against the server.
     const cloud = (await remote.list())[slot - 1].meta;
     const raw = view.getItem(slotKey(slot));
-    if (!current() || !owns() || !raw || checksumOf(raw) !== expected ||
-      (view.getItem(liveMatchKey(slot)) !== null) !== parked ||
-      (!parked && cloud?.checksum !== expected)) return syncMessage.changed;
-    const career = play(storage, view, remote.owner, slot, expected, request, owns, parked);
+    // For an oversized local edit, the server must still be at the shared
+    // base. An intervening change on either side requires another review.
+    if (!current() || !owns() || !raw || checksumOf(raw) !== meta.checksum ||
+      (view.getItem(liveMatchKey(slot)) !== null) !== (mode === 'parked-match') ||
+      (mode === 'synced' && cloud?.checksum !== meta.checksum) ||
+      (mode === 'too-large' && cloud?.checksum !== meta.lastSyncedChecksum)) return syncMessage.changed;
+    const career = play(storage, view, remote.owner, slot, meta.checksum, request, owns, mode);
     bound = true;
     return career;
   } catch { return 'Couldn’t verify this career. Check your connection and storage, then try again.'; }
@@ -49,7 +55,7 @@ export async function openPrivateCareer(storage: StorageLike, remote: WebRemote,
 }
 
 function play(storage: StorageLike, view: StorageLike, owner: string, slot: number, expected: string,
-  request: Request, owns: () => boolean, parked: boolean): PrivateCareer {
+  request: Request, owns: () => boolean, mode: OpenMode): PrivateCareer {
   let generation = 0;
   let verified = webAccount.current();
   let ended = false;
@@ -199,14 +205,16 @@ function play(storage: StorageLike, view: StorageLike, owner: string, slot: numb
     if (!current()) return;
     if (result.kind === 'queued') { schedule(); return; }
     if (result.kind === 'synced') attempts = 0;
-    report(result.kind === 'conflict' ? 'Two copies. Save & quit, then review both in Cloud saves.'
+    report(result.kind === 'too-large' ? 'Cloud limit reached. Saved here only.'
+      : result.kind === 'conflict' ? 'Two copies. Save & quit, then review both in Cloud saves.'
       : result.kind === 'failed' ? 'Cloud sync failed. Tap to retry.' : syncMessage[result.kind]);
     if (exit.open) {
       if (result.kind === 'synced') return finishQuit();
       progress.textContent = result.kind === 'conflict'
         ? 'Two saves differ. Quit with the local save and review both in Cloud saves.'
-        : result.kind === 'parked-match' ? syncMessage[result.kind] : 'Couldn’t confirm the latest save in the cloud.';
-      retryQuit.hidden = false;
+        : result.kind === 'parked-match' || result.kind === 'too-large' || result.kind === 'storage-full'
+          ? syncMessage[result.kind] : 'Couldn’t confirm the latest save in the cloud.';
+      retryQuit.hidden = result.kind === 'too-large';
       return;
     }
     if ((result.kind === 'failed' || result.kind === 'changed') && attempts < 3)
@@ -247,7 +255,7 @@ function play(storage: StorageLike, view: StorageLike, owner: string, slot: numb
     removeItem: key => write(key, null),
   });
   webAccount.watch(() => { void recheck(); });
-  report(parked ? syncMessage['parked-match'] : syncMessage.synced);
+  report(mode === 'too-large' ? 'Cloud limit reached. Saved here only.' : syncMessage[mode]);
   return {
     quit,
     ready: () => {

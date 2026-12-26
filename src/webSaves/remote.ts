@@ -1,5 +1,6 @@
 // Disconnected #1679 adapter. The caller owns auth and binds RPC to one
 // session. Never cache a token here or follow a client across user changes.
+import { bytes, MAX_SAVE_BYTES, OversizedSave } from './limits';
 import { isNativeApp } from '../platform';
 import { SLOT_COUNT } from '../core/save';
 import { checksumOf, parseMeta } from '../core/storage/meta';
@@ -85,6 +86,7 @@ export class WebRemote implements RemoteSaveStore {
 
   async write(slot: number, payload: string, meta: SaveMeta, ifChecksum?: string | null): Promise<void> {
     if (ifChecksum === undefined || metadata(meta).checksum !== checksumOf(payload)) throw new InvalidSave();
+    if (bytes(payload) > MAX_SAVE_BYTES) throw new OversizedSave();
     const ok = await this.call('write', slot, { p_expected: ifChecksum, p_payload: payload, p_meta: meta });
     if (ok !== true) throw new StaleCopy();
   }

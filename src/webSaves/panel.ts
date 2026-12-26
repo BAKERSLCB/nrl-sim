@@ -1,5 +1,6 @@
 // Opt-in loopback title only. Select an account slot before entering play.
-import { openPrivateCareer, type PrivateCareer } from './play';
+import { bytes, MAX_REQUEST_BYTES, OversizedSave } from './limits';
+import { openPrivateCareer, type OpenMode, type PrivateCareer } from './play';
 import { slotWriterLocksSupported } from '../core/storage/writerSession';
 import { webAccount } from '../commercial/webAccount';
 import type { SlotInspection } from '../core/save';
@@ -20,12 +21,15 @@ const note = (text: string) => el('p', { text });
 const label = (m: SaveMeta) => `${m.club} · Season ${m.season}, week ${m.week}`;
 
 async function request(args: Record<string, unknown>, current: () => boolean): Promise<unknown> {
+  const body = JSON.stringify(args);
+  if (args.p_op === 'write' && bytes(body) > MAX_REQUEST_BYTES) throw new OversizedSave();
   const response = await fetch('/api/web-saves', {
     method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Coach-Request': '1' },
     credentials: 'same-origin', redirect: 'error', cache: 'no-store',
-    body: JSON.stringify(args), signal: AbortSignal.timeout(14000),
+    body, signal: AbortSignal.timeout(14000),
   });
   if ((response.status === 401 || response.status === 403) && current()) webAccount.invalidate(true);
+  if (response.status === 413 && args.p_op === 'write') throw new OversizedSave();
   if (!response.ok) throw new Error('Could not check cloud storage');
   return response.json();
 }
@@ -145,10 +149,10 @@ export function openWebSaves(guest: SlotInspection, titleCurrent: () => boolean,
       content.append(retry());
     }
 
-    async function resume(slot: number, checksum: string, parked: boolean) {
+    async function resume(slot: number, meta: SaveMeta, mode: OpenMode) {
       if (!current() || !storage) return;
       pause('Checking your career…');
-      const result = await openPrivateCareer(storage, remote, slot, checksum, parked, request, current);
+      const result = await openPrivateCareer(storage, remote, slot, meta, mode, request, current);
       if (typeof result !== 'string') {
         closeModal();
         enter(slot, result);
@@ -171,10 +175,10 @@ export function openWebSaves(guest: SlotInspection, titleCurrent: () => boolean,
         const state = states[slot - 1];
         const section = el('section', { attrs: { 'data-save-slot': String(slot), 'data-sync-state': state.kind } });
         section.append(el('strong', { text: `Slot ${slot}${meta ? ' · ' + label(meta) : ''}` }), note(syncMessage[state.kind]));
-        if (meta && (state.kind === 'synced' || state.kind === 'parked-match')) {
-          section.append(action(state.kind === 'synced' ? 'Continue ▸' : 'Resume match ▸', 'continue', () => {
-            void resume(slot, meta.checksum, state.kind === 'parked-match');
-          }));
+        const mode = state.kind;
+        if (meta && (mode === 'synced' || mode === 'parked-match' || mode === 'too-large')) {
+          const label = mode === 'synced' ? 'Continue ▸' : mode === 'too-large' ? 'Continue here ▸' : 'Resume match ▸';
+          section.append(action(label, 'continue', () => { void resume(slot, meta, mode); }));
         }
         const source = guest.listings.find(row => row.slot === slot)?.meta;
         const summary = guest.summaries.find(row => row.slot === slot);
