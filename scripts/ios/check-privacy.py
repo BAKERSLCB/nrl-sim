@@ -9,14 +9,22 @@ def check(folder, widget):
     path = folder / "PrivacyInfo.xcprivacy"
     with path.open("rb") as stream:
         entries = plistlib.load(stream)["NSPrivacyAccessedAPITypes"]
+    if not isinstance(entries, list):
+        raise ValueError(f"{path} expected an array of API entries")
+    declared = set()
+    for entry in entries:
+        category = entry["NSPrivacyAccessedAPIType"]
+        reasons = entry["NSPrivacyAccessedAPITypeReasons"]
+        if (not isinstance(reasons, list) or not reasons
+                or not all(isinstance(item, str) and item for item in reasons)):
+            raise ValueError(f"{path} expected an array of reason strings for {category}")
+        declared.update((category, item) for item in reasons)
     expected = {"UserDefaults": "1C8F.1"}
     if not widget:
         expected["FileTimestamp"] = "C617.1"
     for category, reason in expected.items():
         key = "NSPrivacyAccessedAPICategory" + category
-        if not any(entry["NSPrivacyAccessedAPIType"] == key
-                   and reason in entry["NSPrivacyAccessedAPITypeReasons"]
-                   for entry in entries):
+        if (key, reason) not in declared:
             raise ValueError(f"{path} missing {category} reason {reason}")
     print(f"{path} includes {', '.join(expected.values())}")
 

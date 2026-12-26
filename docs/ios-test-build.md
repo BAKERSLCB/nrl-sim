@@ -136,9 +136,8 @@ Phase 2 of the spec ([commercial-saves.md, "Native mirror"](specs/commercial-sav
 5. **Import through the file picker.** Settings > Import save, pick that file from
    Files: the career loads into the slot.
 
-**For a later phase:** the Filesystem plugin reads and writes files, so Apple's privacy
-declarations file (`PrivacyInfo.xcprivacy`) will need an entry for it before App Store
-submission (spec Phase 6).
+The app declares private file access in `PrivacyInfo.xcprivacy`.
+[Check the packaged declarations](#check-the-iphone-privacy-manifests) before App Store submission.
 
 ## What the iPhone build does differently
 
