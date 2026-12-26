@@ -109,12 +109,15 @@ file, then Continue the imported career.
 Open Play week to try the rep match before playing your club fixture.
 
 ${withCalls ? `01 / 02 / 03   Answer the call in weeks 9, 12 or 15. In the later saves Taj
-               Scrumworth missed the previous calls. Try keeping him again.
+               Scrumworth stayed home earlier. Try keeping him again.
+               Check the morale cost and how much the club earns.
 ` : ''}04             Back Beach to pick the side. Try swapping a player.
 05             Resume match as Beach coach with a call already made.
 
 These test careers already have an active series. To play another series,
 turn on Rep footy in Developer settings before the next season starts.
+If the setting is hidden, tap the BIG COACH logo on the save slots screen
+five times in quick succession. Use a test slot and back up any real career.
 `);
   return 0;
 }
@@ -241,6 +244,7 @@ async function playSeries(browser, coach) {
     assert.equal(season.season, 2);
     assert.equal(current(season).games.length, 0);
     assert.equal(current(season).terms, 2);
+    assert.equal(current(season).terms, 2);
     let keptId;
     assert.equal(current(season).job, coach ? 'title' : undefined);
     console.log('Series opened', season.week, current(season).job);
@@ -253,7 +257,7 @@ async function playSeries(browser, coach) {
       const game = current(before).games.at(-1);
       assert.equal(game.week, week);
       console.log('Week', week, game.status);
-      let incoming, pending;
+      let incoming, pending, expectedPayment;
       const expectedCost = { 9: 10, 12: 15, 15: 20 }[week];
       if (coach) assert.equal(game.status, 'called');
       if (game.status === 'called') {
@@ -306,7 +310,13 @@ async function playSeries(browser, coach) {
           const price = '−' + expectedCost + ' morale';
           assert((await card.textContent()).includes(price));
           await card.locator('[data-rep-pick]').tap();
-          assert((await page.locator('[data-rep-payment]').textContent()).includes(price));
+          assert.equal(current(before).tier, 'local');
+          const sent = game.named.filter(p => p.clubId === before.clubId).length - 1;
+          assert(sent > 0);
+          expectedPayment = sent * 1000;
+          const quote = await page.locator('[data-rep-payment]').textContent();
+          assert(quote.includes(price));
+          assert(quote.includes(sent + ' away · +$' + expectedPayment.toLocaleString('en-US')));
           assert.equal(await card.getAttribute('data-kept'), 'true');
           await shot('keep-' + week);
         }
@@ -350,14 +360,17 @@ async function playSeries(browser, coach) {
       if (!coach) {
         assert.equal(result.refusal?.playerId, keptId);
         assert.equal(result.refusal?.cost, expectedCost);
+        assert.equal(result.payment, expectedPayment);
+        assert((await summary.textContent()).includes('Club payment +$' + expectedPayment.toLocaleString('en-US')));
         assert((await summary.textContent()).includes('−' + expectedCost + ' morale'));
-        console.log('Week', week, 'matched the call, stored answer and summary at', expectedCost, 'morale.');
+        console.log('Week', week, 'matched the call, stored answer and summary at', expectedCost, 'morale and', expectedPayment, 'dollars.');
       }
       await shot('summary-' + week);
       await summary.tap();
       if (coach) {
         await openNav(page, 'events');
         await tap('[data-rep-open]');
+        assert.equal(result.payment, 0);
         const memory = await rival('bush', 'rival-memory');
         assert(memory.includes('Last meeting · S2 W9') && memory.includes('You as coach'));
         await checkControls(page);
