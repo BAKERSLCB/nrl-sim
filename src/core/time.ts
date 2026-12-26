@@ -341,12 +341,12 @@ export function activePaidCupCheckpoint(): IntervalCheckpoint | undefined {
   return leagueInterval && verifiedCupInterval(leagueInterval) && ownsInterval(leagueInterval) && !leagueInterval.published ? leagueInterval : undefined;
 }
 
-function failLeagueInterval(interval: LeagueInterval, reason: string, error?: unknown): void {
+function failLeagueInterval(interval: LeagueInterval, reason: string, error?: unknown, matchFailed = false): void {
   if (!ownsInterval(interval) || interval.published) return;
   if (error) console.error('nrl-sim: career interval failed', error);
   held = null;
   leagueInterval = undefined;
-  blockInterval(reason, interval);
+  blockInterval(reason, interval, matchFailed);
 }
 
 function runIntervalWork(interval: LeagueInterval | undefined, work: () => void): void {
@@ -433,11 +433,11 @@ export function advanceWeek(scheduleTask?: TickTaskScheduler): void {
       checkpointed: !!interval,
       fail: (error: unknown) => {
         if (!ownsToken()) return;
-        if (interval) return failLeagueInterval(interval, INVALID_SETTLED_INTERVAL, error);
+        if (interval) return failLeagueInterval(interval, INVALID_SETTLED_INTERVAL, error, true);
         // Classic also needs to stop before a missing match can be saved as a played week.
         console.error('nrl-sim: match failed', error);
         held = null;
-        blockInterval('A match could not finish. Reload your saved week to recover.', checkpoint);
+        blockInterval('A match could not finish. Reload your saved week to recover.', checkpoint, true);
       },
     });
     tokens.add(release);
@@ -479,6 +479,16 @@ export function advanceWeek(scheduleTask?: TickTaskScheduler): void {
     else settle();
   }
 
+  // A synchronous match can fail before a hold exists. Preserve the usual
+  // League rollback and ownership checks for both initial and resumed ticks.
+  function runEntry(entry: TickEntry, context: TickContext): void {
+    try { entry.fn(context); }
+    catch (error) {
+      if (!interval || entry.order !== TICK_ORDER.match) throw error;
+      failLeagueInterval(interval, INVALID_SETTLED_INTERVAL, error, true);
+    }
+  }
+
   function runEntries(entries: readonly TickEntry[], start: number): void {
     for (let i = start; i < entries.length; i++) {
       const entry = entries[i]!;
@@ -493,7 +503,7 @@ export function advanceWeek(scheduleTask?: TickTaskScheduler): void {
         pause(() => runEntries(entries, i));
         return;
       }
-      entry.fn(ctx);
+      runEntry(entry, ctx);
       if (interval && !ownsInterval(interval)) return;
       // Finish this order before waiting for the player's match and rival round.
       if (tokens.size > 0 && entries[i + 1]?.order !== entry.order) {
@@ -501,7 +511,7 @@ export function advanceWeek(scheduleTask?: TickTaskScheduler): void {
           const restContext = { week, season, fastForward: ctx.fastForward };
           for (let after = i + 1; after < entries.length; after++) {
             if (interval && !ownsInterval(interval)) return;
-            entries[after]!.fn(restContext);
+            runEntry(entries[after]!, restContext);
           }
           finish();
         };
@@ -542,13 +552,14 @@ export function failedIntervalCheckpoint(): IntervalCheckpoint | undefined {
   return failedInterval?.installation === stateInstallation() ? failedInterval.checkpoint : undefined;
 }
 
-function blockInterval(reason: string, checkpoint: IntervalCheckpoint | LeagueInterval): void {
+function blockInterval(reason: string, checkpoint: IntervalCheckpoint | LeagueInterval, matchFailed = false): void {
+  const failure = matchFailed ? { matchFailed: true as const } : {};
   failedInterval = {installation: stateInstallation(), reason, checkpoint};
   if ('installation' in checkpoint) {
-    bus.emitSettled('week:blocked', {week: checkpoint.source.week, season: checkpoint.source.season, reason},
+    bus.emitSettled('week:blocked', {week: checkpoint.source.week, season: checkpoint.source.season, reason, ...failure},
       () => checkpoint.installation === stateInstallation());
   } else {
-    const s = getState(); bus.emit('week:blocked', {week: s.week, season: s.season, reason});
+    const s = getState(); bus.emit('week:blocked', {week: s.week, season: s.season, reason, ...failure});
   }
 }
 

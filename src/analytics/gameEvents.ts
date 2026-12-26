@@ -8,7 +8,7 @@ import { fixtureBridge } from '../systems/competitionCalendar';
 import { isFinalsRound, PLAYER_ID } from '../systems/fixtures';
 import { kickoffDelay, localDay, openMilestones } from './careerMilestones';
 import type { FixtureType, MatchOutcome } from './events';
-import { gameAnalyticsEnabled, track } from './index';
+import { gameAnalyticsEnabled, reportHandledFailure, track } from './index';
 
 export function playerOutcome(f: Fixture, club = PLAYER_ID): MatchOutcome | null {
   if (!f.result || (f.homeId !== club && f.awayId !== club)) return null;
@@ -134,6 +134,9 @@ export function initGameAnalytics(start: GameState, fresh: boolean, options: Car
     bus.on('player:signed', () => first('first_signing')),
     bus.on('lineup:starters-edited', () => first('first_starting_nine_change')),
     bus.on('facility:built', () => first('first_facility_built')),
+    bus.on('week:blocked', ({ matchFailed }) => {
+      if (matchFailed && current()) reportHandledFailure('match', 'blocked');
+    }),
     bus.on('week:advanced', () => { if (!state.prologue && current() && demoBlocked(state)) first('demo_completed'); }),
     bus.on('commercial:demoEnded', () => { if (!state.prologue) first('demo_completed'); }),
     bus.on('commercial:clubReady', () => { if (clubReady(state) && demoBlocked(state)) first('demo_completed'); }),
