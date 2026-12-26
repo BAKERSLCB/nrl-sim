@@ -14,19 +14,25 @@ it('blocks unverified public builds, including the old free default, mock and su
     { VITE_APP_ENV: 'android-play' }, closed, { VITE_RELEASE: 'yes' },
     { VITE_APP_ENV: ' PROD ', VITE_COMMERCIAL: '1' },
     { ...closed, VITE_COMMERCIAL: '1', NRL_RC_PUBLIC_KEY: 'goog_example' },
-  ]) expect(() => playProfile(env, false)).toThrow(/Play release/);
+  ]) expect(() => playProfile(env, false, true)).toThrow(/Play release/);
+});
+
+it('blocks development-only URL overrides even with the release switches set', () => {
+  expect(() => playProfile(closed, true, false)).toThrow(/production Vite/);
+  expect(() => playProfile(closed, false, false)).toThrow(/production Vite/);
+  expect(playProfile({ VITE_APP_ENV: 'android-test' }, false, false)).toBe('private');
 });
 
 it('keeps tester tools private and requires a clean closed-test build', () => {
-  expect(playProfile({ VITE_APP_ENV: 'android-test', VITE_COMMERCIAL: '1' }, false)).toBe('private');
-  expect(playProfile(closed, true)).toBe('closed');
+  expect(playProfile({ VITE_APP_ENV: 'android-test', VITE_COMMERCIAL: '1' }, false, true)).toBe('private');
+  expect(playProfile(closed, true, true)).toBe('closed');
   for (const override of [
     { NRL_MATCH_PREVIEW_LENGTH: '60' }, { VITE_CALLER_C: '1' }, { VITE_E2E_ADVANCE_PROBE: '1' },
     { VITE_COMMERCIAL: '1' }, { VITE_DEV_SETTINGS: '1' }, { VITE_RELEASE: '0' },
     { VITE_POSTHOG_KEY: 'unexpected' }, { VITE_WEB_CHECKOUT_URL: 'https://example.org' },
     { NRL_RC_MODE: 'test-store' }, { NRL_RC_PUBLIC_KEY: 'test_example' },
     { VITE_REVENUECAT_KEY: 'test_example' }, { VITE_OTHER: 'test_example' },
-  ]) expect(() => playProfile({ ...closed, ...override }, true)).toThrow();
+  ]) expect(() => playProfile({ ...closed, ...override }, true, true)).toThrow();
 });
 
 it('checks synced files, including a stale lazy chunk, before upload-key signing', () => {

@@ -4,9 +4,12 @@ import { releaseFrom } from '../src/labs/flags';
 
 type Env = Record<string, string | undefined>;
 
-export function playProfile(env: Env, closed: boolean): 'closed' | 'private' {
+export function playProfile(env: Env, closed: boolean, productionMode: boolean): 'closed' | 'private' {
   const stamp = env.VITE_APP_ENV?.trim().toLowerCase();
   if (!closed && stamp !== 'android-play' && stamp !== 'prod' && !releaseFrom(env)) return 'private';
+  // import.meta.env.DEV alone enables ?commercial=1, even with the release
+  // switches set. Check Vite's resolved mode before stamping a locked build.
+  if (!productionMode) throw new Error('Play release requires a production Vite build.');
   if (Object.entries(env).some(([key, value]) =>
     ((/^VITE_(RC_|REVENUECAT)/i.test(key) || /^NRL_RC_/.test(key)) && value) ||
     (key.startsWith('VITE_') && value?.trim().startsWith('test_')))) {
@@ -29,8 +32,9 @@ export function playProfilePlugin(closed: boolean): Plugin {
   return {
     name: 'android-play-profile',
     apply: 'build',
-    configResolved({ env, mode, envDir }) {
-      profile = playProfile({ ...loadEnv(mode, envDir, ['NRL_RC_', 'NRL_MATCH_PREVIEW_LENGTH']), ...env }, closed);
+    configResolved({ env, mode, envDir, isProduction }) {
+      const privateEnv = loadEnv(mode, envDir, ['NRL_RC_', 'NRL_MATCH_PREVIEW_LENGTH']);
+      profile = playProfile({ ...privateEnv, ...env }, closed, isProduction && !env.DEV && env.PROD === true);
     },
     generateBundle() {
       this.emitFile({ type: 'asset', fileName: 'android-profile.txt', source: profile });

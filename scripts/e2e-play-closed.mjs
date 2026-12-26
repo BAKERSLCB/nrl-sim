@@ -8,7 +8,7 @@ const root = resolve('android/app/src/main/assets/public');
 assert.equal(readFileSync(resolve(root, 'android-profile.txt'), 'utf8'), 'closed');
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH ?? '/opt/pw-browsers/chromium' });
 try {
-  for (const suffix of ['', '?labs=1&e2e#lab', '?labs=1&e2e#artlab']) {
+  for (const suffix of ['', '?commercial=1', '?labs=1&e2e#lab', '?labs=1&e2e#artlab']) {
     const ctx = await browser.newContext({
       viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true, serviceWorkers: 'block',
     });
@@ -37,7 +37,9 @@ try {
       if (e.message !== 'Not implemented on web.') errors.push(e.message);
     });
     await page.goto('https://localhost/' + suffix);
-    await page.locator('[data-nrl-settings]').first().waitFor();
+    await page.locator('[data-nrl-settings], [data-nrl-prologue-start]').first().waitFor();
+    assert.equal(await page.locator('[data-nrl-prologue-start], [data-nrl-full-game]').count(), 0,
+      'a development-only commercial override must never open the mock store');
     if (await page.locator('[data-nrl-back]').count()) await page.locator('[data-nrl-back]').click();
     const logo = page.locator('.nrl-title-brand > :first-child');
     await logo.waitFor();
@@ -56,7 +58,7 @@ try {
     assert.deepEqual(errors, []);
     assert.deepEqual(external, []);
     console.log(suffix || 'clean install', body.replaceAll('\n', ' '));
-    if (process.env.E2E_OUT) await page.screenshot({ path: resolve(process.env.E2E_OUT, suffix.split('#')[1] ?? 'clean') + '.png' });
+    if (process.env.E2E_OUT) await page.screenshot({ path: resolve(process.env.E2E_OUT, suffix.split('#')[1] ?? (suffix ? 'commercial' : 'clean')) + '.png' });
     await ctx.close();
   }
 } finally {
