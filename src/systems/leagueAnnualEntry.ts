@@ -1,3 +1,8 @@
+import { demoBlocked } from '../commercial/demo';
+import { experimentOn } from '../labs/flags';
+import { createOpenCupOffer } from './openCupEntry';
+import { openRepSeries } from './repSeries';
+import { recruitRepCover } from './repRecruitment';
 import { expireSeasonDecree } from './cardWeek';
 import { emptyFinance, openMiniMissions, type GameState } from '../core/state';
 import { careerActionClock } from '../core/season';
@@ -62,12 +67,15 @@ export function annualLeagueEntry(source: GameState, fields: LeagueFields, recei
   const raised = new Map(levels.filter(l => l.to > l.from).map(l => [l.clubId, l.to] as const));
   const settled = raised.size === 0 ? rivals.state : { ...rivals.state, league: { ...rivals.state.league,
     clubs: chasePreseason(rivals.state.league.clubs, raised, season, rivals.rngSeed) } };
+  const offered = createOpenCupOffer(settled);
+  const opened = experimentOn('rep-footy') && !demoBlocked(offered) ? openRepSeries(offered) : offered;
+  const { state: recruited, signed } = recruitRepCover(opened);
   next = reconcileClubProtection({
-    ...settled, rngSeed: rivals.rngSeed,
-    freeAgents: settled.freeAgents.map(p => normaliseContractForAction(p, clock)),
-    squad: applyTenure(settled.squad, source.season, season).map(p => normaliseContractForAction(p, clock)),
+    ...recruited, rngSeed: rivals.rngSeed,
+    freeAgents: recruited.freeAgents.map(p => normaliseContractForAction(p, clock)),
+    squad: applyTenure(recruited.squad, source.season, season).map(p => normaliseContractForAction(p, clock)),
     league: {
-      ...settled.league, clubs: settled.league.clubs.map(club => club.squad ?
+      ...recruited.league, clubs: recruited.league.clubs.map(club => club.squad ?
         { ...club, squad: club.squad.map(p => normaliseContractForAction(p, clock)) } : club)
     }
   });
@@ -90,7 +98,7 @@ export function annualLeagueEntry(source: GameState, fields: LeagueFields, recei
     opponents: after.opponents, commitments: after.commitments,
     retirements: next.playerPopulation.retired.filter(p => p.retiredAt.season === season).length,
     academyBirths: youth.state.freeAgents.length - aging.state.freeAgents.length + youth.state.squad.length - aging.state.squad.length,
-    marketBirths: next.freeAgents.filter(p => !preMarketIds.has(p.id)).length, rivalRenewals
+    marketBirths: next.freeAgents.filter(p => !preMarketIds.has(p.id)).length + signed, rivalRenewals
   };
   next = { ...next, competitions: { ...next.competitions!, leagueCareer: { ...next.competitions!.leagueCareer!, accepted: { ...receipt, annualChanges } } } };
   return { state: reconcileMatchEffects(next), notices: [...expiry.notices, ...poached.notices, ...aging.notices, ...youth.notices, ...rivals.notices] };

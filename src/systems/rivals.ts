@@ -582,7 +582,7 @@ function seatReserve(held: number): number {
 }
 
 /** One pre-season signing for a club, or null when it has enough men or nobody it can afford. */
-function signOneAtRollover(club: RivalClub, pool: readonly Player[], season: number, giant: boolean): { club: RivalClub; pool: Player[] } | null {
+export function signOneAtRollover(club: RivalClub, pool: readonly Player[], season: number, giant: boolean): { club: RivalClub; pool: Player[] } | null {
   const squad = club.squad!;
   if (squad.length >= RIVAL_SQUAD_MIN) return null;
   const cash = club.cash ?? AI_OPENING_CASH;

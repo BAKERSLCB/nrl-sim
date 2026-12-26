@@ -14,6 +14,9 @@ export const REP_RULES = {
   payRivals: true,
 } as const;
 
+/** Two travelling squads of 13. Each short rival can make two paid offers at annual entry. */
+export const REP_RECRUITMENT = { target: 26, offers: 2 } as const;
+
 /** Keep the terms agreed at annual entry, even for an unfinished old series.
  * The allegiance hash is a separate lifetime rule. */
 const ORIGINAL_TERMS = { maxAway: 4, refusalCosts: [10, 20, 30], matchBaseShare: 0.25, payRivals: false } as const;
