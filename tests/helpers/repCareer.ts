@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { expect } from 'vitest';
 import { migrateState } from '../../src/core/save';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { getState, loadState, type GameState } from '../../src/core/state';
@@ -6,7 +7,22 @@ import { advanceWeeks, clearTickHooks } from '../../src/core/time';
 import { acceptLeagueEntry, previewLeagueEntry } from '../../src/systems/leagueEntry';
 import { currentRepSeries } from '../../src/systems/repDuty';
 import { openRepSeries } from '../../src/systems/repSeries';
-import { fixtureHooks } from './openCupCareer';
+import type { RepReceipt } from '../../src/data/repFooty';
+import { fixtureHooks, received } from './openCupCareer';
+
+/** Subtract the normal League receipts to isolate the Hotplate prize. */
+export function checkRepWallets(before: GameState, after: GameState, score: RepReceipt, rate: number) {
+  for (const c of before.league.clubs) {
+    const now = after.league.clubs.find(r => r.id === c.id)!;
+    if (c.id === before.clubId) expect(now.cash).toBe(c.cash);
+    else {
+      const count = score.players.filter(p => p.clubId === c.id).length;
+      const normal = received(after, c.id) - received(before, c.id);
+      expect(now.cash).toBe(c.cash! + normal + count * rate);
+    }
+    expect(now.capAccount).toEqual(c.capAccount);
+  }
+}
 
 export function nextYear(state: GameState) {
   const choice = previewLeagueEntry(state, state.competitions!.world!.profile.startingDivisionId);

@@ -31,7 +31,7 @@ import { answerRepCall, callForReps, departForReps, openRepSeries, settleReps } 
 import { applyTraining, registerTrainingSystem } from '../../src/systems/training';
 import { finishMatch } from '../helpers/clubLoopCareer';
 import { bytes, clone, fixtureHooks, installCupTestHooks } from '../helpers/openCupCareer';
-import { nextYear, repStart, repWeek } from '../helpers/repCareer';
+import { checkRepWallets, nextYear, repStart, repWeek } from '../helpers/repCareer';
 
 installCupTestHooks();
 let first: GameState;
@@ -270,6 +270,7 @@ describe('settlement and recovery', () => {
     expect(loadSlot()).toMatchObject({ status: 'ok', state: settled });
     finishMatch(resumed);
     expect(getState()).toBe(settled);
+    checkRepWallets(confirmed, settled, expected, 1000);
   });
 
   it('keeps ordinary training and clears every commitment when the sides run out of starters', () => {
@@ -282,6 +283,7 @@ describe('settlement and recovery', () => {
     expect(currentRepGame(trip.state)).toEqual({ week: 9, status: 'cancelled' });
     expect(repDuty(trip.state)).toBeUndefined();
     expect(trip.state.money).toBe(state.money);
+    expect(trip.state.league.clubs.map(c => c.cash)).toEqual(state.league.clubs.map(c => c.cash));
     expect(trip.state.squad).toEqual(state.squad);
     loadState(trip.state);
     const trained = applyTraining(trip.state);

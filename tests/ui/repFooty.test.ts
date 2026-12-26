@@ -167,11 +167,11 @@ describe('Bush v Beach on the phone', () => {
     const guide = () => JSON.stringify(guidePageForCareer(page, state));
     expect(guide()).toContain('10, then 15, then 20');
     expect(guide()).toContain('up to 5 players');
-    expect(guide()).toContain('$1,000 per player');
+    expect(guide()).toContain('Each club gets $1,000 per player');
     state.competitions!.repFooty![0]!.terms = 1;
     expect(guide()).toContain('10, then 20, then 30');
     expect(guide()).toContain('up to 4 players');
-    expect(guide()).toContain('$2,000 per player');
+    expect(guide()).toContain('Your club gets $2,000 per player');
     expect(guide()).toContain('at least 13 fit');
     delete state.competitions!.repFooty;
     expect(guide()).not.toContain('Hotplate');

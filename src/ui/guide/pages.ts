@@ -574,7 +574,7 @@ function leagueCareerPage(page: GuidePage, state: GameState | null): GuidePage {
     bullets: [
       `Every club in your league can lose up to ${terms.maxAway} players across both sides. Selectors leave at least ${REP_RULES.minimumLeft} fit for Saturday. Your preferences stay put.`,
       `Let them go or keep one home. Turning down the same bloke in a series costs him ${terms.refusalCosts.join(', then ')} morale. Your answer is final.`,
-      `Travellers get ${REP_RULES.baseXp} base XP instead of training and +${REP_RULES.morale} morale. The club gets ${fmtMoney(repPayment(series ?? { terms: 2, tier: matchIncomeTier(state) }))} per player. Injuries come home too.`,
+      `Travellers get ${REP_RULES.baseXp} base XP instead of training and +${REP_RULES.morale} morale. ${terms.payRivals ? 'Each club' : 'Your club'} gets ${fmtMoney(repPayment(series ?? { terms: 2, tier: matchIncomeTier(state) }))} per player. Injuries come home too.`,
       'Finish top of the ladder or win the grand final to coach your side next season. Swap players from across the league. Keep home still costs morale. Win the series to stay in the job. If you draw or lose, qualify again in a later club season.',
       'Confirm and watch before Saturday, or coach live if you’ve earned the job. Save & exit keeps your place. Resume from the dock or Season ▸ Events. If you only confirm, Play Week runs the rep match for you.',
       'The other coach remembers your meetings. See who has played the most rep games and scored the most tries in Season ▸ History ▸ Records. Every tied player gets a place.',
