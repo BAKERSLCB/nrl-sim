@@ -57,6 +57,18 @@ beforeEach(() => {
 afterEach(() => { __setStorage(null); bus.clear(); time.clearHeldWeek(); time.clearTickHooks(); time.clearSeasonHooks(); setCareerNamespace(null); selectPack('au'); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe('whole-save validation in a League week (#739)', () => {
+  it.each(['match', 'training'] as const)('classifies a synchronous %s block only at match order', async kind => {
+    loadState(await activeLeague());
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const blocked = vi.fn();
+    bus.on('week:blocked', blocked);
+    time.registerTickHook('throw', time.TICK_ORDER[kind], () => { throw new Error('private'); });
+    time.advanceWeek();
+    expect(blocked).toHaveBeenCalledTimes(1);
+    expect(blocked.mock.calls[0]![0].matchFailed).toBe(kind === 'match' ? true : undefined);
+    expect(JSON.stringify(blocked.mock.calls)).not.toContain('private');
+  });
+
   it('walks the whole save 7 times in an interactive week with a full rival round, not once per result', async () => {
     loadState(await activeLeague()); registerAllSystems();
     const week = getState().week;

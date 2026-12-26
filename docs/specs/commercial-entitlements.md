@@ -11,6 +11,10 @@ code; the table at the end lists them.
 
 ## Verification failures ([#1953](https://github.com/ch-leon/nrl-sim/issues/1953))
 
+These codes cover the existing paywall. The separate #1961 native offer
+needs its own adapter tests before counting restore or purchase failures.
+Pending, test and cancelled outcomes must never count as a locked purchase.
+
 Restore keeps the last entitlement on failure. The offer distinguishes cancellation,
 a failed check and an answered check with no access. Only an explicit live store
 purchase with no local unlock warns against buying again. These outcomes never grant

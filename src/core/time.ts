@@ -479,6 +479,16 @@ export function advanceWeek(scheduleTask?: TickTaskScheduler): void {
     else settle();
   }
 
+  // A synchronous match can fail before a hold exists. Preserve the usual
+  // League rollback and ownership checks for both initial and resumed ticks.
+  function runEntry(entry: TickEntry, context: TickContext): void {
+    try { entry.fn(context); }
+    catch (error) {
+      if (!interval || entry.order !== TICK_ORDER.match) throw error;
+      failLeagueInterval(interval, INVALID_SETTLED_INTERVAL, error, true);
+    }
+  }
+
   function runEntries(entries: readonly TickEntry[], start: number): void {
     for (let i = start; i < entries.length; i++) {
       const entry = entries[i]!;
@@ -493,7 +503,7 @@ export function advanceWeek(scheduleTask?: TickTaskScheduler): void {
         pause(() => runEntries(entries, i));
         return;
       }
-      entry.fn(ctx);
+      runEntry(entry, ctx);
       if (interval && !ownsInterval(interval)) return;
       // Finish this order before waiting for the player's match and rival round.
       if (tokens.size > 0 && entries[i + 1]?.order !== entry.order) {
@@ -501,7 +511,7 @@ export function advanceWeek(scheduleTask?: TickTaskScheduler): void {
           const restContext = { week, season, fastForward: ctx.fastForward };
           for (let after = i + 1; after < entries.length; after++) {
             if (interval && !ownsInterval(interval)) return;
-            entries[after]!.fn(restContext);
+            runEntry(entries[after]!, restContext);
           }
           finish();
         };
