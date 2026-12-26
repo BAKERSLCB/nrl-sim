@@ -210,7 +210,22 @@ try {
     });
     await status;
     await by('otp').fill(deletionCode);
+    // Hold the verification request so a second tap cannot hide a successful result.
+    const pendingVerify = page.waitForRequest(r =>
+      r.url().endsWith('/api/web-account') && r.postDataJSON()?.action === 'verify');
+    const release = Promise.withResolvers();
+    await page.route('**/api/web-account', async route => {
+      if (route.request().postDataJSON()?.action === 'verify') {
+        await release.promise;
+      }
+      await route.fallback();
+    });
     await tap('verify');
+    await pendingVerify;
+    try {
+      await tap('new-code');
+      assert.equal(await by('otp').count(), 1, 'Verification must keep its original form');
+    } finally { release.resolve(); }
     await page.getByText('Deletion requested',{exact:true}).waitFor();
     await expectWebAccess(false);
     assert.equal((await call({action:'status'})).state, 'guest');

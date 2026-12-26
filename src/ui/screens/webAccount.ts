@@ -77,7 +77,7 @@ export function webPanel(offer: boolean, club?: Club): HTMLElement {
       : 'Use the email you bought with. No new account will be created.';
     const controls = row(action(verify ? (removing ? 'Confirm deletion request' : 'Verify code') : 'Send code',
       verify ? 'verify' : 'send-code', go, true), back());
-    if (verify) controls.append(action('New code', 'new-code', () => form(intent)));
+    if (verify) controls.append(action('New code', 'new-code', () => { if (!busy) form(intent); }));
     const help = note('Lost access? Contact support@straightcooked.com. Never share your code.');
     root.replaceChildren(title(removing ? 'Request account deletion' : verify ? 'Check your email' : 'Sign in on web'),
       note(verify ? 'If eligible, a code is on its way. It expires in 10 minutes.' : text),
