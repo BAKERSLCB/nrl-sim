@@ -30,7 +30,7 @@ try {
     localStorage.setItem('nrl-sim-entitlements-stub', 'allPlatforms');
     const api = window.testStore = { calls: [], result: 'cancel', config: null };
     const info = (owned = false) => ({
-      requestDate: new Date().toISOString(), entitlements: { verification: 'VERIFIED',
+      requestDate: new Date().toISOString(), nonSubscriptionTransactions: [], entitlements: { verification: 'VERIFIED',
         active: owned ? { full_career_android: { identifier: 'full_career_android', productIdentifier: product,
           store: 'PLAY_STORE', isSandbox: true, isActive: true, verification: 'VERIFIED', expirationDate: null } } : {} },
     });
@@ -47,7 +47,7 @@ try {
       ],
       nativeCallback(plugin, method, options, listener) {
         if (typeof options === 'function') listener = options;
-        if (plugin === 'Purchases' && method === 'addCustomerInfoUpdateListener') api.approve = () => listener(info(true));
+        if (plugin === 'Purchases' && method === 'addCustomerInfoUpdateListener') api.update = owned => listener(info(owned));
         return 'listener';
       },
       async nativePromise(plugin, method, args) {
@@ -91,6 +91,9 @@ try {
       await page.locator('[data-nrl-full-game]').first().tap();
       await page.getByText(/Waiting for store approval/).waitFor();
       assert.ok(await buy.isDisabled());
+      await page.locator('[data-nrl-paywall-restore]').tap();
+      await page.getByText(/Still awaiting approval/).waitFor();
+      assert.ok(await buy.isDisabled());
       await page.evaluate(() => {
         window.testStore.result = 'approved';
         document.dispatchEvent(new Event('visibilitychange'));
@@ -101,6 +104,18 @@ try {
     const calls = await page.evaluate(() => window.testStore.calls);
     assert.equal(calls.filter(call => call === 'configure').length, 1);
     assert.equal(calls.filter(call => call === 'purchasePackage').length, action === 'pending' ? 0 : action === 'restore' ? 1 : 2);
+    assert.equal(await page.locator('[data-nrl-full-game]').count(), 0);
+    if (action === 'restore') {
+      await page.locator('[data-nrl-prologue-entry]').tap();
+      await page.locator('[data-nrl-prologue-start]').waitFor();
+      assert.equal(await page.locator('[data-nrl-full-game]').count(), 0);
+      await page.locator('[data-nrl-back]').tap();
+      await page.evaluate(() => window.testStore.update(false));
+      await page.locator('[data-nrl-full-game]').waitFor();
+      await page.evaluate(() => window.testStore.update(true));
+      await page.locator('[data-nrl-full-game]').waitFor({ state: 'detached' });
+      console.log('Mock Capacitor bridge passed: owner replay, refund and restored slot actions');
+    }
     console.log('Mock Capacitor bridge passed:', action);
   }
   await page.evaluate(() => sessionStorage.setItem('cold', 'owned'));

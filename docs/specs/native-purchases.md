@@ -137,7 +137,9 @@ must match the configured SKU, active lifetime entitlement, environment and
 store. Do not import JS ownership caches. A separate local marker scoped to
 the app, mode and product pauses repeat purchases while a payment is pending
 or interrupted. It cannot unlock anything. On reopen, recheck ownership and
-use Restore. After an empty restore wait for a confirmed decline before retrying.
+use Restore. An empty restore cannot clear a pending payment. Only if the store
+has confirmed a decline, use **Store confirmed decline** to check again.
+A new purchase still needs a separate tap after a clean result.
 If a payment is recorded without access, contact support instead. Check real
 offline and background behaviour, including an anonymous reinstall.
 

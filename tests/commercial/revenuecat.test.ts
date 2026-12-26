@@ -13,7 +13,7 @@ const item = {
   store: 'PLAY_STORE', expirationDate: null, isSandbox: true, verification: 'VERIFIED',
 };
 function info(owned: boolean, time = 1000, fields = {}, verification = 'VERIFIED') {
-  return { requestDate: new Date(time).toISOString(), entitlements: { verification,
+  return { nonSubscriptionTransactions: [], requestDate: new Date(time).toISOString(), entitlements: { verification,
     active: owned ? { [item.identifier]: { ...item, ...fields } } : {},
   } } as unknown as CustomerInfo;
 }
@@ -153,6 +153,18 @@ describe('scoped RevenueCat ownership', () => {
     expect(client.purchasePackage).not.toHaveBeenCalled();
   });
 
+  it('rechecks a recorded payment that arrived while the quote loaded', async () => {
+    const { store, client, update } = setup();
+    const interrupted = info(false, 2000);
+    Object.assign(interrupted, { nonSubscriptionTransactions: [{ productIdentifier: config.product }] });
+    client.getOfferings.mockImplementationOnce(async () => {
+      update(interrupted);
+      return { current: { identifier: 'career', lifetime: quote() } };
+    });
+    await expect(store.purchase('standard', quote())).rejects.toBe('recover');
+    expect(client.purchasePackage).not.toHaveBeenCalled();
+  });
+
   it('blocks another charge after an apparently successful payment without access', async () => {
     const { store, client, service } = setup();
     client.purchasePackage.mockResolvedValueOnce({ productIdentifier: config.product, customerInfo: info(false) });
@@ -169,7 +181,7 @@ describe('scoped RevenueCat ownership', () => {
 describe('native offer', () => {
   it('one price, no login, retry after cancel, wait for pending approval without a second purchase', async () => {
     const { store, client, update, service } = setup();
-    const { root, price, buy, status } = mount(store);
+    const { root, price, buy, status, restore } = mount(store);
     expect(buy.disabled).toBe(true);
     await tick();
     expect(root.querySelectorAll('[data-nrl-paywall-buy]')).toHaveLength(1);
@@ -184,9 +196,31 @@ describe('native offer', () => {
     expect(status.textContent).toMatch(/approval/);
     expect(buy.disabled).toBe(true);
     expect(service.snapshot().tier).toBe('demo');
+    restore.click();
+    await tick();
+    expect(status.textContent).toMatch(/awaiting approval/);
+    expect(buy.disabled).toBe(true);
+    await expect(store.purchase('standard', quote())).rejects.toBe('pending');
     expect(client.purchasePackage).toHaveBeenCalledTimes(2);
     update(info(true, 2000));
     expect(service.snapshot().tier).toBe('standard');
+  });
+
+  it('checks again after the store confirms a decline, without buying automatically', async () => {
+    const { store, client } = setup();
+    const { root, buy, restore } = mount(store);
+    await tick();
+    client.purchasePackage.mockRejectedValueOnce({ code: '20' });
+    buy.click();
+    await tick();
+    restore.click();
+    await tick();
+    const declined = root.querySelector('[data-nrl-paywall-declined]')!;
+    declined.click();
+    await tick();
+    expect(client.restorePurchases).toHaveBeenCalledTimes(2);
+    expect(client.purchasePackage).toHaveBeenCalledOnce();
+    expect(buy.disabled).toBe(false);
   });
 
   it('keeps restore available without a quote and distinguishes errors from empty and successful restores', async () => {

@@ -1501,9 +1501,18 @@ export function showTitleFlow(root: HTMLElement, error?: string | { retrySlot: n
       else if (summaries.every(x => x.status === 'empty')) prepareSetup(summaries[0]!, summaries);
       else showSlots(undefined, 'danger', inspection);
     };
-    if (commercialEnabled()) unsubscribe = gameEntitlements().onChange(() => {
-      if (!settled && !needsDemo() && main.classList.contains('gf-entry')) showSlots();
-    });
+    if (commercialEnabled()) {
+      let locked = needsDemo();
+      unsubscribe = gameEntitlements().onChange(() => {
+        const next = needsDemo();
+        if (settled || next === locked) return;
+        locked = next;
+        // A late owner check, restore or refund changes the available actions.
+        // A routine refresh must not interrupt a replay or a save operation.
+        if ((!locked && main.classList.contains('gf-entry'))
+          || (nativeStore && main.classList.contains('nrl-title-main-slots'))) showSlots();
+      });
+    }
     if (slotWriterLocksSupported()) void retireClassicSavesForPlayer(currentCareerMode).then(renderTitle, () => renderTitle(false));
     else renderTitle(retireClassicSaves());
 

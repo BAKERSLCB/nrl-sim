@@ -30,6 +30,9 @@ function nativeOffer(store: RevenueCatProvider, { reason, club }: PaywallOptions
   let busy = false;
   const buy = button('Unlock full career', () => void request(false), { class: 'nrl-btn-primary' });
   const restore = button(PAYWALL_TEXT.restore, () => void request(true));
+  const declined = button('Store confirmed decline', () => void request(true, true));
+  declined.setAttribute('data-nrl-paywall-declined', '');
+  declined.hidden = true;
   const retry = button('Retry price', () => void loadPrice());
   buy.setAttribute('data-nrl-paywall-buy', 'standard');
   restore.setAttribute('data-nrl-paywall-restore', '');
@@ -38,6 +41,7 @@ function nativeOffer(store: RevenueCatProvider, { reason, club }: PaywallOptions
     buy.disabled = busy || !quote || !!store.hold;
     restore.disabled = busy;
     retry.disabled = busy;
+    declined.disabled = busy;
   }
 
   async function loadPrice() {
@@ -55,24 +59,26 @@ function nativeOffer(store: RevenueCatProvider, { reason, club }: PaywallOptions
     controls();
   }
 
-  async function request(restoring: boolean) {
+  async function request(restoring: boolean, confirmedDecline = false) {
     if (busy || (!restoring && buy.disabled)) return;
-    const wasPending = store.hold === 'pending';
+    if (confirmedDecline && (declined.hidden || store.hold !== 'pending')) return;
+    declined.hidden = true;
     busy = true;
     controls();
     status.textContent = restoring ? 'Checking this store account…' : 'Waiting for the store…';
     try {
       if (!restoring) track('purchase_tapped', props);
       const result = restoring ? null : await store.purchase('standard', quote, () => root.isConnected);
-      const ent = result ? result.entitlements : await store.restore();
+      const ent = result ? result.entitlements : await store.restore(confirmedDecline);
       if (result) track('purchase_result', { ...props, outcome: result.disposition === 'already_owned' ? 'already_owned' : 'test' });
       if (ent.tier === 'standard') {
         if (root.isConnected) close();
         bus.emit('ui:notify', { text: restoring ? PAYWALL_TEXT.restored : PAYWALL_TEXT.unlocked, kind: 'success' });
       } else {
-        status.textContent = store.hold ? messages[store.hold] : wasPending
-          ? 'No unlock yet. Wait for approval or confirm the payment was declined before trying again.'
-          : 'No unlock found. Check the store account you bought it with.';
+        declined.hidden = store.hold !== 'pending';
+        status.textContent = store.hold === 'pending'
+          ? 'Still awaiting approval. Only confirm if the store says your payment was declined.'
+          : store.hold ? messages[store.hold] : 'No unlock found. Check the store account you bought it with.';
       }
     } catch (error) {
       const why = problem(error);
@@ -98,7 +104,7 @@ function nativeOffer(store: RevenueCatProvider, { reason, club }: PaywallOptions
     root.append(el('h2', { class: 'nrl-paywall-brand', text: 'Full career' }),
       el('p', { class: 'nrl-paywall-lead', text: reason === 'title' ? 'Play the finals free or unlock every season.' : PAYWALL_TEXT.demoEnded }));
   }
-  const foot = el('div', { class: 'nrl-paywall-foot' }, restore, retry);
+  const foot = el('div', { class: 'nrl-paywall-foot' }, restore, retry, declined);
   if (club) {
     const replay = button('Replay the finals', club.replay);
     replay.setAttribute('data-nrl-paywall-replay', '');

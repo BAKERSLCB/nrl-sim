@@ -1,7 +1,7 @@
 // A title page, before any career is opened or autosave is enabled.
 import { BRAND } from '../../brand';
 import { encodeCanvas } from '../../art/portrait';
-import { FINALS_DAYS, finishFinal, readPrologue, retryFinals, startPrologue, type GrandFinalResult, type Prologue } from '../../prologue/session';
+import { FINALS_DAYS, finishFinal, needsDemo, readPrologue, retryFinals, startPrologue, type GrandFinalResult, type Prologue } from '../../prologue/session';
 import { readFinals } from '../../prologue/finalsTrial';
 import { NAME_MAX } from '../../data/names';
 import { el } from '../dom';
@@ -108,8 +108,8 @@ export function showPrologueEntry(page: ProloguePage, previous: Prologue | null,
   main.replaceChildren(el('style',{text:ENTRY_CSS}), nightPoster(), copy);
   const error = el('p', {class:'gf-error', attrs:{role:'alert'}});
   const links = el('div', {class:'gf-links'},
-    titleButton('‹ Careers', 'data-nrl-back', leave),
-    titleButton('Full game', 'data-nrl-full-game', () => openCareerOffer({reason:'title'})));
+    titleButton('‹ Careers', 'data-nrl-back', leave));
+  if (!nativeStore || needsDemo()) links.append(titleButton('Full game', 'data-nrl-full-game', () => openCareerOffer({reason:'title'})));
   if (!nativeStore) links.append(titleButton('Log in', 'data-nrl-login', () => openLoginDialog()));
   const name = el('input', {class:'nrl-title-input',attrs:{
     type:'text', maxlength:String(NAME_MAX), placeholder:'Coach', 'data-nrl-prologue-name':'',

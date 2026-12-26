@@ -153,17 +153,19 @@ export class RevenueCatProvider implements EntitlementProvider {
     return current.lifetime;
   }
 
-  async restore(): Promise<Entitlements> {
+  async restore(confirmedDecline = false): Promise<Entitlements> {
     if (this.busy) throw 'busy';
     this.busy = true;
     try {
       const client = await this.client();
       const { customerInfo } = await client.restorePurchases();
       const ent = this.accept(customerInfo);
-      // An explicit restore can recover a cancelled/declined pending request.
-      // An automatic foreground refresh must never clear this lock on empty info.
-      if (ent.tier === 'demo' && ent.checkedAt === Date.parse(customerInfo.requestDate)
-        && !customerInfo.nonSubscriptionTransactions?.some(tx => tx.productIdentifier === this.config.product)) {
+      // Pending orders are absent from purchase history until approved.
+      // Require a confirmed decline and a second, clean restore before retry.
+      if ((this.blocked !== 'pending' || confirmedDecline) && ent.tier === 'demo'
+        && ent.checkedAt === Date.parse(customerInfo.requestDate)
+        && Array.isArray(customerInfo.nonSubscriptionTransactions)
+        && !customerInfo.nonSubscriptionTransactions.some(tx => tx.productIdentifier === this.config.product)) {
         this.setHold(null);
       }
       return ent;
@@ -185,8 +187,10 @@ export class RevenueCatProvider implements EntitlementProvider {
       const pkg = await this.offer();
       if (priceFor(quote, this.config) !== pkg.product.priceString || quote.product.price !== pkg.product.price
         || quote.product.currencyCode !== pkg.product.currencyCode) throw 'changed';
-      if (this.latest.tier === 'standard') return { entitlements: this.latest, disposition: 'already_owned' };
       const client = await this.client();
+      // A customer update can arrive while the quote is loading.
+      if (this.latest.tier === 'standard') return { entitlements: this.latest, disposition: 'already_owned' };
+      if (this.blocked) throw this.blocked;
       if (!stillOpen()) throw { userCancelled: true };
       this.setHold('recover'); // the process can die while the store sheet is open
       const reply = await client.purchasePackage({ aPackage: pkg });
