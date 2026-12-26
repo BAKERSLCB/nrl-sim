@@ -29,7 +29,8 @@ async function inbox(address) {
 }
 
 const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
-const page = await browser.newPage({viewport:{width:844,height:390},hasTouch:true,isMobile:true});
+const context = await browser.newContext({viewport:{width:844,height:390},hasTouch:true,isMobile:true});
+let page = await context.newPage();
 page.setDefaultTimeout(15000);
 const by = name => page.locator('[data-nrl-' + name + ']').first();
 const tap = name => by(name).tap();
@@ -38,6 +39,14 @@ const bob = 'b' + randomUUID() + '@example.invalid';
 const call = action => page.evaluate(async body => (await fetch('/api/web-account', {
   method:'POST', headers:{'Content-Type':'application/json','X-Coach-Request':'1'}, body:JSON.stringify(body),
 })).json(), action);
+// Probe the same service the game uses, after driving the real visible controls.
+async function expectWebAccess(owned) {
+  const ent = await page.evaluate(async () =>
+    (await import('/src/commercial/entitlements.ts')).getEntitlementService().snapshot());
+  assert.equal(ent.source, 'web');
+  assert.equal(ent.tier, owned ? 'standard' : 'demo');
+  assert.deepEqual(ent.platforms, owned ? ['web'] : []);
+}
 async function requestCode(address) {
   await tap('full-game');
   await tap('web-unlock');
@@ -98,54 +107,80 @@ try {
     assert.ok(journeys > 0, 'Need a winning semi to prove club continuity');
     console.log('PASS guest finals through real OTP, Not now, reload, same club, logout');
   } else {
-    await page.route('**/*', route => new URL(route.request().url()).origin === site ? route.continue() : route.abort());
+    await context.route('**/*', route => new URL(route.request().url()).origin === site ? route.continue() : route.abort());
     await page.goto(site);
     await by('prologue-start').waitFor();
     assert.equal(await by('email').count(), 0);
     assert.equal(await page.evaluate(() => '__nrlEntitlements' in window), false);
+    const expired = 'expired-' + randomUUID() + '@example.invalid';
+    const stale = await requestCode(expired);
+    sql("update auth.users set confirmation_sent_at=now()-interval '1 day' where email='" + expired + "'");
+    await by('otp').fill(stale);
+    await tap('verify');
+    await page.getByText('Invalid or expired code', {exact:false}).waitFor();
+    assert.equal((await call({action:'status'})).state,'guest');
+    await page.reload();
+    const challenge = page.waitForResponse(r => r.url().endsWith('/api/web-account') && r.request().postDataJSON()?.action === 'send');
     const code = await requestCode(alice);
+    const {flow} = await (await challenge).json();
     await by('otp').fill(code === '000000' ? '000001' : '000000');
     await tap('verify');
     await page.getByText('Invalid or expired code', {exact:false}).waitFor();
     await verify(code);
-    assert.deepEqual(await call({action:'verify',code}), {state:'expired'});
+    assert.deepEqual(await call({action:'verify',intent:'unlock',flow,code}), {state:'expired'});
     assert.equal((await call({action:'status'})).owned, false);
     assert.equal(await page.evaluate(() => /coach-session/.test(document.cookie)), false);
     assert.ok((await page.context().cookies()).some(c => c.name.endsWith('coach-session') && c.httpOnly));
     const stored = await page.evaluate(() => JSON.stringify([localStorage,sessionStorage]));
     assert.ok(!stored.includes(alice) && !stored.includes(code) && !stored.includes('access_token'));
-    console.log('PASS guest, actual Supabase email, wrong code, single use, private cookie, no grant');
+    console.log('PASS guest, actual Supabase email, expired and wrong code, single use, private cookie, no grant');
     // A synthetic grant in the disposable database, never through a payment service.
     sql("insert into coach_private.web_grants(owner_id,verified_order) select id, id::text from auth.users where email='" + alice + "'");
     await page.reload();
     await by('back').tap();
     await tap('login');
     await page.getByText('Web purchase verified').waitFor();
+    await expectWebAccess(true);
     assert.equal(await page.evaluate(() => localStorage.getItem('nrl-sim-entitlements-cache')), null);
     await tap('logout');
     await by('email').waitFor();
     await page.reload();
     const second = await requestCode(bob);
     await verify(second);
+    await expectWebAccess(false);
     const other = await call({action:'status'});
     assert.ok(other.state === 'signed' && !other.owned && other.hint.startsWith('b'));
     console.log('PASS restore verified grant, logout, switch, no ownership carried over');
+    await page.evaluate(() => {
+      const set = Storage.prototype.setItem;
+      Storage.prototype.setItem = function(k,v) {
+        if (k === 'nrl-sim-web-logout-pending') throw new DOMException('Full','QuotaExceededError');
+        set.call(this,k,v);
+      };
+    });
     await page.context().setOffline(true);
     await tap('logout');
     await page.getByText('Finish signing out', {exact:true}).waitFor();
-    await page.context().setOffline(false);
-    await page.waitForFunction(() => !localStorage.getItem('nrl-sim-web-logout-pending'));
+    assert.ok(await page.evaluate(() => !localStorage.getItem('nrl-sim-web-logout-pending') && document.cookie.includes('coach-logout=1')));
+    await page.close();
+    // Reload the same browser profile after offline sign-out.
+    page = await context.newPage();
+    await context.setOffline(false);
+    const first = page.waitForRequest(r => r.url().endsWith('/api/web-account'));
+    await page.goto(site);
+    assert.equal((await first).postDataJSON().action,'logout');
+    await page.waitForFunction(() => !document.cookie.includes('coach-logout=1'));
     assert.equal((await call({action:'status'})).state, 'guest');
     assert.equal(sql("select has_function_privilege('authenticated','public.coach_account(text,text,text,text,text,text,uuid,uuid)','execute')"), 'f');
     assert.equal(sql("select has_schema_privilege('anon','coach_private','usage')"), 'f');
-    console.log('PASS offline logout barrier and database privilege checks');
+    console.log('PASS offline logout with full storage, reload and database privilege checks');
     // Prove a return cannot implicitly create an account. Expire the local
     // challenge independently of the OTP service to exercise our own lifetime.
     const unknown = randomUUID() + '@example.invalid';
-    await call({action:'send', intent:'return', email:unknown});
+    const pending = await call({action:'send', intent:'return', email:unknown});
     assert.equal(sql("select count(*) from auth.users where email='" + unknown + "'"), '0');
     sql("update coach_private.challenges set expires_at=now() where address='" + unknown + "'");
-    assert.equal((await call({action:'verify',code:'123456'})).state, 'expired');
+    assert.equal((await call({action:'verify',intent:'return',flow:pending.flow,code:'123456'})).state, 'expired');
     console.log('PASS returning user only, challenge expiry');
     await page.reload();
     await tap('login');
@@ -153,15 +188,33 @@ try {
     await tap('send-code');
     await verify(await inbox(alice));
     await page.getByText('Web purchase verified').waitFor();
+    await expectWebAccess(true);
     await tap('delete-account');
     await wait(1500); // Disposable SMTP cooldown is one second.
     await tap('send-code');
     await by('otp').waitFor();
-    await by('otp').fill(await inbox(alice));
+    const deletionCode = await inbox(alice);
+    const current = await call({action:'status'});
+    assert.ok(current.flow && current.owned);
+    for (const attempt of [{intent:'return',flow:current.flow},{intent:'delete',flow}]) {
+      assert.equal((await call({...attempt, action:'verify',code:deletionCode})).state,'expired');
+    }
+    // Simulate leaving the tab for the mailbox and returning to the same form.
+    const status = page.waitForResponse(r => r.url().endsWith('/api/web-account') && r.request().postDataJSON()?.action === 'status');
+    await page.evaluate(() => {
+      for (const value of [true,false]) {
+        Object.defineProperty(document,'hidden',{configurable:true,value});
+        document.dispatchEvent(new Event('visibilitychange'));
+      }
+      delete document.hidden;
+    });
+    await status;
+    await by('otp').fill(deletionCode);
     await tap('verify');
     await page.getByText('Deletion requested',{exact:true}).waitFor();
+    await expectWebAccess(false);
     assert.equal((await call({action:'status'})).state, 'guest');
     assert.equal(sql("select count(*) from coach_private.deletion_requests d join auth.users u on d.owner_id=u.id where u.email='" + alice + "'"), '1');
-    console.log('PASS email recovery and reauthenticated deletion request');
+    console.log('PASS paid recovery, mailbox return, form and intent binding, reauthenticated deletion lock');
   }
 } finally { await browser.close(); }

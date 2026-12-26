@@ -18,6 +18,7 @@ export function webPanel(offer: boolean, club?: Club): HTMLElement {
   const message = el('p', {class:'nrl-paywall-status', attrs:{role:'status'}});
   let busy = false;
   let view = 0;
+  let deletionFlow: string | undefined;
   const back = () => action('‹ Back', 'login-back', () => {
     if (busy) return;
     if (offer || webAccount.current()) home();
@@ -35,24 +36,27 @@ export function webPanel(offer: boolean, club?: Club): HTMLElement {
     message.textContent = '';
     switch (result.state) {
       case 'signed': case 'guest': return home();
-      case 'code': return form(intent, true);
+      case 'code': return form(intent, result.flow);
       case 'requested':
         view++;
         root.replaceChildren(title('Deletion requested'), note('Access is locked while your request is reviewed. Local saves stay on this device.'), back());
         return;
       case 'switch': return submit({action:'status'}, intent);
       case 'limited': message.textContent = 'Too many tries. Wait a minute and try again.'; break;
-      case 'expired': form(intent, false); message.textContent = 'Code expired. Request a fresh one.'; break;
+      case 'expired': form(intent); message.textContent = 'Code expired. Request a fresh one.'; break;
       case 'invalid': message.textContent = input.action === 'send' ? 'Check the email address.' : 'Invalid or expired code. Check it or request a new one.'; break;
       case 'unavailable':
         home();
         message.textContent = webAccount.pendingLogout()
-          ? 'Locked here. Reconnect to finish signing out before switching accounts.'
+          ? webAccount.logoutSaved() ? 'Locked here. Reconnect to finish signing out before switching accounts.'
+            : 'Sign-out could not be saved. Stay on this page and reconnect before leaving this device.'
           : 'Couldn’t check your account. Check your connection and try again. Your local club stays here.';
     }
   }
 
-  function form(intent: Intent, verify: boolean) {
+  function form(intent: Intent, flow?: string) {
+    const verify = !!flow;
+    deletionFlow = intent === 'delete' ? flow : undefined;
     view++;
     message.textContent = '';
     const removing = intent === 'delete';
@@ -62,7 +66,7 @@ export function webPanel(offer: boolean, club?: Club): HTMLElement {
     const go = () => {
       if (verify && !/^\d{6}$/.test(input.value)) { message.textContent = 'Enter all six digits.'; return; }
       if (!verify && !removing && (!input.value.trim() || !input.validity.valid)) { message.textContent = 'Enter your email address.'; return; }
-      void submit(verify ? {action:'verify', code:input.value} : {action:'send', intent, email:input.value}, intent);
+      void submit(verify ? {action:'verify', intent, flow, code:input.value} : {action:'send', intent, email:input.value}, intent);
     };
     input.addEventListener('keydown', event => {
       event.stopPropagation();
@@ -73,7 +77,7 @@ export function webPanel(offer: boolean, club?: Club): HTMLElement {
       : 'Use the email you bought with. No new account will be created.';
     const controls = row(action(verify ? (removing ? 'Confirm deletion request' : 'Verify code') : 'Send code',
       verify ? 'verify' : 'send-code', go, true), back());
-    if (verify) controls.append(action('New code', 'new-code', () => form(intent, false)));
+    if (verify) controls.append(action('New code', 'new-code', () => form(intent)));
     const help = note('Lost access? Contact support@straightcooked.com. Never share your code.');
     root.replaceChildren(title(removing ? 'Request account deletion' : verify ? 'Check your email' : 'Sign in on web'),
       note(verify ? 'If eligible, a code is on its way. It expires in 10 minutes.' : text),
@@ -82,6 +86,7 @@ export function webPanel(offer: boolean, club?: Club): HTMLElement {
   }
 
   function home() {
+    deletionFlow = undefined;
     view++;
     message.textContent = '';
     const member = webAccount.current();
@@ -100,19 +105,23 @@ export function webPanel(offer: boolean, club?: Club): HTMLElement {
         note(member.hint), note(member.owned ? 'Web access is active. Saves are still local to this browser.'
           : 'No web purchase found. Try the email you bought with. Checkout is not open yet.'),
         row(action('Sign out / switch', 'logout', () => void submit({action:'logout'},'return')),
-          action('Delete account', 'delete-account', () => form('delete', false))), message, controls);
-    } else if (!offer) form('return', false);
+          action('Delete account', 'delete-account', () => form('delete'))), message, controls);
+    } else if (!offer) form('return');
     else {
       root.replaceChildren(title(club ? club.name : 'Full career on web'),
         note('A$9.99 once in Australia · Web only. ' + (webCheckout.available ? '' : 'Checkout is not open yet.')),
-        row(action('Unlock on web', 'web-unlock', () => form('unlock', false), true),
-          action('Already paid? Sign in', 'paywall-login', () => form('return', false))), message, controls);
+        row(action('Unlock on web', 'web-unlock', () => form('unlock'), true),
+          action('Already paid? Sign in', 'paywall-login', () => form('return'))), message, controls);
     }
   }
   home();
   // Remove stale identity text immediately on logout from another tab.
   const stop = webAccount.watch(() => {
-    if (!busy && root.isConnected && (root.querySelector('[data-nrl-logout]') || webAccount.current())) home();
+    if (busy || !root.isConnected) return;
+    // On return from the mail app, retain only the original deletion form.
+    // It contains no account information while the session is rechecked.
+    if (deletionFlow && (webAccount.needsCheck() || webAccount.current()?.flow === deletionFlow)) return;
+    if (deletionFlow || root.querySelector('[data-nrl-logout]') || webAccount.current()) home();
   });
   const observer = new MutationObserver(() => {
     if (!root.isConnected) { stop(); observer.disconnect(); }

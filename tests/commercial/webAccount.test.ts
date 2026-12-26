@@ -34,7 +34,7 @@ describe('web access and session boundary (#1679)', () => {
     const logout = account.run({action:'logout'});
     expect(account.current()).toBeNull();
     await logout;
-    await account.run({action:'verify',code:'123456'});
+    await account.run({action:'verify',intent:'return',flow:'abc',code:'123456'});
     finish(signed);
     await stale;
     expect(account.current()?.owned).toBe(false);
@@ -86,7 +86,7 @@ describe('web account Pages handler', () => {
     expect(JSON.parse(http.mock.calls[1]![1].body)).toEqual({email,create_user:intent === 'unlock'});
     expect(result.headers.get('Set-Cookie')).toMatch(/^__Host-coach-challenge=[a-f0-9]{64}; Path=\/; HttpOnly; SameSite=Strict; Max-Age=600; Secure$/);
     expect(result.headers.get('Cache-Control')).toContain('no-store');
-    expect(await result.json()).toEqual({state:'code'});
+    expect(await result.json()).toEqual({state:'code', flow:expect.stringMatching(/^[a-f0-9]{64}$/)});
   });
   it('never returns Auth tokens or a raw server failure to the browser', async () => {
     const http = vi.fn().mockResolvedValueOnce(Response.json({...signed, refresh_token:'private',id:'private'}))
@@ -97,12 +97,21 @@ describe('web account Pages handler', () => {
     expect(await (await run({action:'status'},opts)).json()).toEqual({state:'unavailable'});
   });
   it('requires a browser challenge, limits retries and requires fresh proof for deletion', async () => {
-    const http = vi.fn().mockResolvedValueOnce(Response.json({state:'expired'}));
+    const http = vi.fn().mockResolvedValueOnce(Response.json({state:'code',address:'a@example.invalid'}))
+      .mockResolvedValueOnce(Response.json({})).mockResolvedValueOnce(Response.json({state:'expired'}));
     vi.stubGlobal('fetch',http);
-    const verify = {action:'verify',code:'123456'};
+    const verify = {action:'verify',intent:'return',flow:'abc',code:'123456'};
     expect(await (await run(verify)).json()).toEqual({state:'expired'});
     expect((await run({action:'delete'})).status).toBe(400);
     expect(await (await run(verify,{cookie:'__Host-coach-challenge=' + 'a'.repeat(64)})).json()).toEqual({state:'expired'});
-    expect(http).toHaveBeenCalledOnce();
+    expect(http).not.toHaveBeenCalled();
+    const sent = await run({action:'send',intent:'return',email:'a@example.invalid'});
+    const cookie = sent.headers.get('Set-Cookie')!.split(';')[0]!;
+    const {flow} = await sent.json();
+    expect(await (await run(verify,{cookie})).json()).toEqual({state:'expired'});
+    expect(http).toHaveBeenCalledTimes(2);
+    expect(await (await run({...verify,flow},{cookie})).json()).toEqual({state:'expired'});
+    expect(JSON.parse(http.mock.calls[2]![1].body)).toMatchObject({op:'attempt',intent:'return'});
+    expect(http).toHaveBeenCalledTimes(3);
   });
 });

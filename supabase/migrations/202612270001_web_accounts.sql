@@ -73,7 +73,7 @@ begin
   elsif op = 'attempt' or op = 'finish' then
     select * into ticket from coach_private.challenges
       where digest = challenge_hash and expires_at > now() for update;
-    if not found or (ticket.purpose = 'delete' and
+    if not found or ticket.purpose is distinct from intent or (ticket.purpose = 'delete' and
         (viewer is null or ticket.bound_session is distinct from browser_hash))
         or (ticket.purpose <> 'delete' and viewer is not null) then
       return '{"state":"expired"}';

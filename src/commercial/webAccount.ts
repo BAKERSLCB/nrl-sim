@@ -14,10 +14,10 @@ export const WEB_BOUNDARY = APP_PLATFORM === 'web' && (WEB_ACCOUNTS || releaseBu
 
 export type Intent = 'unlock' | 'return' | 'delete';
 export type AccountAction = {action: 'status' | 'logout'} |
-  {action: 'send'; intent: Intent; email: string} | {action: 'verify'; code: string};
-type Member = {state: 'signed'; hint: string; owned: boolean};
-type Status = 'guest' | 'unavailable' | 'limited' | 'code' | 'invalid' | 'expired' | 'requested' | 'switch';
-export type AccountResult = Member | {state: Status};
+  {action: 'send'; intent: Intent; email: string} | {action: 'verify'; intent: Intent; code: string; flow: string};
+type Member = {state: 'signed'; hint: string; owned: boolean; flow?: string};
+type Status = 'guest' | 'unavailable' | 'limited' | 'invalid' | 'expired' | 'requested' | 'switch';
+export type AccountResult = Member | {state: 'code'; flow: string} | {state: Status};
 
 async function request(action: AccountAction): Promise<AccountResult> {
   if (!WEB_ACCOUNTS) return {state:'unavailable'};
@@ -28,14 +28,28 @@ async function request(action: AccountAction): Promise<AccountResult> {
   });
   const result = await response.json();
   if (response.ok && result.state === 'signed' && typeof result.hint === 'string' && typeof result.owned === 'boolean')
-    return {state:'signed', hint:result.hint, owned:result.owned};
-  if (['guest','limited','code','invalid','expired','requested','switch'].includes(result.state))
+    return {state:'signed', hint:result.hint, owned:result.owned, flow:result.flow};
+  if (response.ok && result.state === 'code' && typeof result.flow === 'string') return {state:'code', flow:result.flow};
+  if (['guest','limited','invalid','expired','requested','switch'].includes(result.state))
     return {state:result.state};
   return {state:'unavailable'};
 }
 
 // A closed checkout boundary. No quote, provider request or client-side grant.
 export const webCheckout = { available: false } as const;
+
+// A full localStorage must not bring an offline sign-out back to life on reload.
+// This host-only marker contains no identity and can only force a sign-out.
+function logoutCookie(write?: boolean): boolean {
+  try {
+    const secure = location.protocol === 'https:';
+    const name = (secure ? '__Host-' : 'local-') + 'coach-logout';
+    if (write !== undefined) {
+      document.cookie = name + '=1; Path=/; SameSite=Strict; Max-Age=' + (write ? 8 * 86400 : 0) + (secure ? '; Secure' : '');
+    }
+    return document.cookie.split(';').some(part => part.trim() === name + '=1');
+  } catch { return false; }
+}
 
 export class WebAccount {
   private member: Member | null = null;
@@ -66,13 +80,18 @@ export class WebAccount {
   // Keep just a logout barrier across offline reloads. No account, token or
   // ownership facts are stored in the game, including the shared store cache.
   pendingLogout(): boolean {
-    try { return this.locking || browserStorage()?.getItem(WEB_LOGOUT_KEY) === '1'; }
-    catch { return this.locking; }
+    return this.locking || this.logoutSaved();
+  }
+  logoutSaved(): boolean {
+    if (logoutCookie()) return true;
+    try { return browserStorage()?.getItem(WEB_LOGOUT_KEY) === '1'; }
+    catch { return false; }
   }
   async run(action: AccountAction): Promise<AccountResult> {
     const logout = action.action === 'logout' || this.pendingLogout();
     if (logout) {
       this.locking = true;
+      logoutCookie(true);
       try { browserStorage()?.setItem(WEB_LOGOUT_KEY, '1'); } catch { /* retain the in-page barrier */ }
       this.invalidate();
       this.invalidations?.postMessage('clear');
@@ -88,6 +107,7 @@ export class WebAccount {
     if (logout) {
       if (result.state !== 'guest') return {state:'unavailable'};
       this.locking = false;
+      logoutCookie(false);
       try { browserStorage()?.removeItem(WEB_LOGOUT_KEY); } catch { /* safe to retry */ }
       this.set(null);
     } else if (result.state === 'signed') this.set(result);

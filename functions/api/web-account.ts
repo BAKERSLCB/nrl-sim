@@ -30,7 +30,7 @@ function hex(bytes: Uint8Array): string {
   return Array.from(bytes, n => n.toString(16).padStart(2, '0')).join('');
 }
 const randomHandle = () => hex(crypto.getRandomValues(new Uint8Array(32)));
-async function digest(value: string | undefined) {
+async function digest(value: string | undefined | null) {
   if (!value || !/^[a-f0-9]{64}$/.test(value)) return null;
   return hex(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value))));
 }
@@ -65,23 +65,26 @@ export async function onRequest({ request, env }: { request: Request; env: Env }
     .map(part => part.trim()).find(part => part.startsWith(prefix + name + '='))?.split('=')[1];
   const browser_hash = await digest(read('session'));
   const challenge_hash = await digest(read('challenge'));
+  // Non-secret form identifier. Never expose the cookie or the database key.
+  // A second tab may have replaced the browser's shared cookie since Send.
+  const flow = await digest(challenge_hash);
   async function rpc(op: string, fields = {}) {
     const result = await post(config!.rest + '/rpc/coach_account', config!.service,
       { op, browser_hash, challenge_hash, ...fields });
     if (!result.ok) throw new Error('Account service unavailable');
     return await result.json() as {state: string; address?: string; hint?: string; owned?: boolean};
   }
-  const session = (result: Awaited<ReturnType<typeof rpc>>) => result.state === 'signed' &&
+  const session = (result: Awaited<ReturnType<typeof rpc>>, activeForm?: string | null) => result.state === 'signed' &&
     typeof result.hint === 'string' && typeof result.owned === 'boolean'
-    ? reply('signed', 200, { hint: result.hint, owned: result.owned }) : reply('guest');
+    ? reply('signed', 200, { hint: result.hint, owned: result.owned, ...(activeForm ? {flow: activeForm} : {}) }) : reply('guest');
   const size = Number(request.headers.get('content-length'));
   if (size > 1024) return reply('invalid', 413);
   const body = await request.json().catch(() => null);
-  if (!body || Object.keys(body).some(k => !['action','email','intent','code'].includes(k))) return reply('invalid', 400);
+  if (!body || Object.keys(body).some(k => !['action','email','intent','code','flow'].includes(k))) return reply('invalid', 400);
   try {
     switch (body.action) {
       case 'status':
-        return browser_hash ? session(await rpc('status')) : reply('guest');
+        return browser_hash ? session(await rpc('status'), flow) : reply('guest');
       case 'logout':
         if (browser_hash || challenge_hash) await rpc('logout');
         cookie('session', '', 0);
@@ -93,7 +96,8 @@ export async function onRequest({ request, env }: { request: Request; env: Env }
         const mail = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
         if (intent !== 'delete' && (mail.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail))) return reply('invalid', 400);
         const handle = randomHandle();
-        const ticket = await rpc('send', { intent, mail, new_hash: await digest(handle) });
+        const new_hash = await digest(handle);
+        const ticket = await rpc('send', { intent, mail, new_hash });
         if (!ticket.address) return reply(ticket.state);
         const sent = await post(config.auth + '/otp', config.anon,
           { email: ticket.address, create_user: intent === 'unlock' });
@@ -101,12 +105,13 @@ export async function onRequest({ request, env }: { request: Request; env: Env }
         // An unknown address on the returning route must not reveal membership.
         if (!sent.ok && !(intent === 'return' && [400, 422].includes(sent.status))) return reply('unavailable', 503);
         cookie('challenge', handle, 600);
-        return reply('code');
+        return reply('code', 200, {flow: await digest(new_hash)});
       }
       case 'verify': {
-        if (!challenge_hash) return reply('expired');
+        const intent = body.intent;
+        if (!flow || body.flow !== flow || !['unlock','return','delete'].includes(intent)) return reply('expired');
         if (typeof body.code !== 'string' || !/^\d{6}$/.test(body.code)) return reply('invalid', 400);
-        const ticket = await rpc('attempt');
+        const ticket = await rpc('attempt', {intent});
         if (!ticket.address) return reply('expired');
         const checked = await post(config.auth + '/verify', config.anon,
           { type: 'email', email: ticket.address, token: body.code });
@@ -118,7 +123,7 @@ export async function onRequest({ request, env }: { request: Request; env: Env }
         const claims = JSON.parse(atob(proof.access_token.split('.')[1]!.replace(/-/g, '+').replace(/_/g, '/')));
         if (!claims.session_id || claims.sub !== proof.user.id) return reply('invalid', 403);
         const handle = randomHandle();
-        const result = await rpc('finish', { new_hash: await digest(handle),
+        const result = await rpc('finish', { intent, new_hash: await digest(handle),
           verified_user: proof.user.id, verified_session: claims.session_id });
         cookie('challenge', '', 0);
         if (result.state === 'requested') {
