@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEV_PROLOGUE_MODE_KEY, FINALS_PREFIX, FINALS_RUN_KEY, PROLOGUE_KEY } from '../../src/core/storageKeys';
+import { REVIEW_ATTEMPT_KEY, DEV_PROLOGUE_MODE_KEY, FINALS_PREFIX, FINALS_RUN_KEY, PROLOGUE_KEY } from '../../src/core/storageKeys';
 import {
   LAST_SEEN_VERSION_KEY, LABS_KEY, DEV_SETTINGS_UNLOCK_KEY, ACADEMY_CLUB_KEY, ACADEMY_PIN_KEY, ROGUELITE_CARD_PREFIX, DEV_TEST_BACKUP_KEY, DEV_TEST_DISPLACED_KEY, DEV_TEST_PREFIX, CORRUPT_SAVE_KEY, DEVICE_ID_KEY, IOS_INSTALL_HINT_KEY, LEGACY_SAVE_KEY, LIVE_MATCH_PREFIX,
   coachMilestonesKey, liveMatchKey, recoveryKey, RECRUIT_VIEW_KEY, SQUAD_VIEW_KEY, retiredNoticeKey, retiredSaveKey, SAVE_META_PREFIX, SAVE_SLOT_PREFIX, saveMetaKey, slotKey,
@@ -14,6 +14,7 @@ import { liveMatchKey as recordKey } from '../../src/systems/liveMatchRecord';
 
 describe('frozen storage keys (#360)', () => {
   it('pins every key string', () => {
+    expect(REVIEW_ATTEMPT_KEY).toBe('nrlsim.reviewAttemptAt');
     expect(LAST_SEEN_VERSION_KEY).toBe('nrlsim.lastSeenVersion');
 
     expect(PROLOGUE_KEY).toBe('nrl-sim-grand-final-week');
