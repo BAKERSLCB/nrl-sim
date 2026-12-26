@@ -239,7 +239,7 @@ async function main() {
       if (starts.length !== 1 || starts[0].event !== 'career_started' || seen.errors.length) {
         throw Error('unexpected retry starts or page errors: ' + starts.length + '/' + seen.errors.length);
       }
-      ok('failed second New then Continue preserves firsts and counts one career');
+      ok('injected slot 2 quota error, then Continue preserved slot 1 milestones and counted exactly one start');
       await ctx.close();
       return;
     }

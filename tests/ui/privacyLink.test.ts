@@ -26,6 +26,15 @@ describe('public/privacy.html', () => {
     }
   });
 
+  it('separates optional stats from web sessions, private saves and mobile purchase checks', () => {
+    expect(html).not.toContain('The game itself sets no cookies');
+    for (const phrase of ['Guest play and play stats need no cookies', 'essential cookies',
+      'Signing in alone does not upload a guest save', 'full save, including names and progress',
+      'RevenueCat uses an anonymous purchase ID', 'without a game account']) {
+      expect(html).toContain(phrase);
+    }
+  });
+
   it('has its privacy contact and no placeholder left', () => {
     expect(html).toContain('mailto:support@straightcooked.com');
     expect(html).not.toMatch(/TODO/);

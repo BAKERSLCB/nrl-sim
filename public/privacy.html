@@ -33,18 +33,18 @@
   <h1>Privacy policy</h1>
   <p class="meta">Big Coach: Rugby League, made by Straight Cooked. Effective 24 December 2026.</p>
 
-  <p>Free play needs no game account. Your career is stored locally. There are no ads and we don't sell anything about you. If you say yes, the game sends a small amount of anonymous information about how it is played, so we can fix problems and make it better. This page explains exactly what.</p>
+  <p>Free play needs no game account. Guest careers are stored locally. There are no ads and we don't sell anything about you. If you say yes, the game sends a small amount of anonymous information about how it is played, so we can fix problems and make it better. This page explains exactly what.</p>
 
   <h2>Who we are</h2>
   <p>Big Coach: Rugby League is made by Straight Cooked, an independent game studio in Australia (<a href="https://straightcooked.com/">straightcooked.com</a>). In this policy, "we" means Straight Cooked.</p>
 
   <h2>What stays on your device</h2>
-  <p>Your career, settings and progress are saved on the device you play on: in your browser for the web version, or in the mobile app’s own storage. Sharing play stats never uploads them. That also means we can't recover a save for you: if you clear the game's site data or uninstall the app, the save is gone unless you exported a copy from Settings.</p>
+  <p>Guest careers, settings and progress are saved on the device you play on, in your browser for the web version, or in the mobile app’s own storage. Sharing play stats never uploads them. We can’t recover a local-only save for you. Export a copy from Settings before clearing the game’s site data or uninstalling the app.</p>
 
   <h2>Optional play stats and error reports</h2>
   <p>The game sends no play stats or error reports unless you agree. The game asks once, on the title screen, and you can change your answer at any time with <strong>Share play stats</strong> in Settings. When it is on, the game sends a short list of anonymous events to PostHog, our analytics provider, on its European (EU) servers:</p>
   <ul>
-    <li>starting or resuming the free finals trial, making the club decision, seeing BIFF, each finals result, starting a Local club and putting off the unlock offer. Your name and choices stay private.</li>
+    <li>starting or resuming the free finals trial, making the club decision, seeing BIFF, each finals result, starting a Local club and putting off the unlock offer. These events exclude your name and the answers you picked.</li>
     <li>that a new career was started, and its difficulty.</li>
     <li>when a career reaches its first and second live fixtures, a broad time range to the first kick-off, and whether the same career is opened on a later day;</li>
     <li>the type and outcome of a match, how it finished (watched, skipped, simulated or forfeited), its difficulty, and when a season finishes;</li>
@@ -61,23 +61,27 @@
   <p>Play stats are off until you turn them on, on the website and in the apps, and you can turn them off again in Settings. The website also keeps them off, without asking, if your browser sends a Do Not Track or Global Privacy Control signal.</p>
 
   <h2>Cookies and other services</h2>
-  <p>The game itself sets no cookies. Our websites are hosted on Cloudflare (and, for a test version of the game, GitHub Pages), which, like any web host, handle your connection details (such as your IP address) to deliver the pages. The Android app is distributed through Google Play, which has its own privacy policy for what it collects when you install or update an app.</p>
+  <p>Guest play and play stats need no cookies.</p>
+  <p>In test builds with web accounts, you can play free as a guest. Creating an account is offered at web unlock. Returning owners can sign in. We use Supabase and an email delivery service to verify your email address with a code and check access. The website uses essential cookies for the code check (up to 10 minutes) and your session (up to 7 days). Signing in alone does not upload a guest save.</p>
+  <p>In test builds with cloud saves, choosing to copy a career to your web account sends the full save, including names and progress, to the save service. Later saves of that private career can sync too. Clearing this browser does not delete a server copy.</p>
+  <p>In mobile builds with store checks, you play without a game account. RevenueCat uses an anonymous purchase ID and store transaction details to check and restore access on that platform. Turning off play stats does not turn off account or purchase checks.</p>
+  <p>Our websites are hosted on Cloudflare (and, for a test version of the game, GitHub Pages), which, like any web host, handle your connection details (such as your IP address) to deliver the pages. The Android app is distributed through Google Play, which has its own privacy policy for what it collects when you install or update an app.</p>
 
   <h2>No ads, no selling</h2>
   <p>There are no ads in the game, and we don't sell or rent any information about you to anyone. We don't share the game's analytics with anyone other than PostHog, who process it on our behalf.</p>
 
   <h2>Children</h2>
-  <p>Big Coach is not directed at children under 13 and we don't knowingly collect personal information from them. Free play uses no accounts. The optional coach name stays on your device. Please use a nickname. If you are a parent or guardian and think your child has sent us personal information, contact us (below) and we'll look into it and delete it.</p>
+  <p>Big Coach is not directed at children under 13 and we don't knowingly collect personal information from them. Free play uses no accounts. The optional coach name is part of your save. Please use a nickname. If you are a parent or guardian and think your child has sent us personal information, contact us (below) and we'll look into it and delete it.</p>
 
   <h2>Your choices and your rights</h2>
   <ul>
     <li>You can turn play stats on or off at any time with <strong>Share play stats</strong> in Settings. On the website, a Do Not Track or Global Privacy Control signal from your browser keeps them off too.</li>
-    <li>You can delete your save at any time from the title screen, or by clearing the game's site data or uninstalling the app.</li>
+    <li>You can delete your local save from the title screen, or by clearing the game's site data or uninstalling the app.</li>
     <li>Because the analytics is anonymous, we can't look up or delete one person's events. If you'd still like to ask what we hold about you or request correction or deletion, contact us and we'll help where we can. Under the Australian Privacy Act 1988 you may also ask us to access or correct personal information we hold, and make a complaint to the Office of the Australian Information Commissioner (<a href="https://www.oaic.gov.au/">oaic.gov.au</a>) if we can't resolve it.</li>
   </ul>
 
   <h2>Where your information goes</h2>
-  <p>Analytics goes to PostHog's EU region. PostHog, Cloudflare and GitHub are global companies and may handle some data in other countries, including the United States, under their own policies and safeguards.</p>
+  <p>Analytics goes to PostHog's EU region. Depending on the features available, Supabase, email providers, RevenueCat, PostHog, Cloudflare and GitHub are global companies and may handle some data in other countries, including the United States, under their own policies and safeguards.</p>
 
   <h2>Changes to this policy</h2>
   <p>If the game starts doing something new with information (for example push notifications, email sign-up or paid features), we will update this page first and change the effective date above.</p>
