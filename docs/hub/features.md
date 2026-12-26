@@ -72,6 +72,8 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Help & Support.** Open Settings before or during a career to read recovery tips offline and review an optional email draft ([#1958](https://github.com/ch-leon/nrl-sim/issues/1958)).
+
 - **Pick a name Caller C can say (private trial).** Player → Rename now offers 33 recorded choices. Try Turbo, Bluey or Wombat, hear a sample and save it alongside any written name. Only eligible players on the two team sheets need their name loaded.
 
 - **Rep footy (tests only).** The selectors pick Bush and Beach and run a seeded match for

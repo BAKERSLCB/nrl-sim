@@ -22,10 +22,5 @@ export function privacyHref(native: boolean = isNativeApp(), base: string = impo
 export function privacyLink(): HTMLElement {
   const row = el('p', { class: 'nrl-settings-privacy' },
     el('a', { text: 'Privacy policy', attrs: { href: privacyHref(), target: '_blank', rel: 'noopener noreferrer', 'data-privacy-link': '' } }));
-  if (isNativeApp()) {
-    row.append(el('a', { text: 'Support', attrs: {
-      href: 'https://straightcooked.com/support', target: '_blank', rel: 'noopener noreferrer', 'data-support-link': '',
-    } }));
-  }
   return row;
 }

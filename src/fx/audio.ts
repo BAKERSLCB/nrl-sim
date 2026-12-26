@@ -37,6 +37,7 @@ import { BRAND } from '../brand';
 import { startTutorial } from '../ui/tutorial';
 import { leagueSeasonView } from '../systems/leagueSeasonView';
 import { canInstall, promptInstall } from './pwa';
+import { supportPanel } from '../ui/support';
 import { privacyLink } from '../ui/privacyLink';
 import { shareStatsRow } from '../ui/shareStats';
 import { careerNamespace } from '../core/storage/local';
@@ -1321,7 +1322,7 @@ export function initAudioUi(): () => void {
         // The launch demo's club is not a career to take away or swap out (#1321).
         ...(inFinalsTrial() ? [] : [label('Your save', 'nrl-settings-save-label'),
           el('div', { class: 'nrl-audio-row nrl-audio-btnrow nrl-settings-pair' }, exportBtn, replayBtn), importRow]),
-        installRow, openAllRow, changesRow(), ...(shareStats ? [shareStats.row] : []), privacyLink()),
+        installRow, openAllRow, changesRow(), ...(shareStats ? [shareStats.row] : []), supportPanel(), privacyLink()),
     ),
     // #398: text only, so it costs the popup no row; under the right column, as in the mockup.
     el('p', { class: 'nrl-settings-disclaimer', text: BRAND.disclaimer }),
@@ -1424,7 +1425,7 @@ export function openTitleSettings(onRemove?: () => void, onArchiveDelete?: () =>
   const retiredSaves = el('section', { class: 'nrl-retired-saves' });
   renderRetiredSaves(retiredSaves, onArchiveDelete);
   const shareStats = shareStatsRow();
-  content.append(changesRow(), retiredSaves, ...(shareStats ? [shareStats.row] : []), privacyLink());
+  content.append(changesRow(), retiredSaves, ...(shareStats ? [shareStats.row] : []), supportPanel(), privacyLink());
   openModal(content, { ...SETTINGS_MODAL, ...(onRemove ? { onRemove } : {}) });
 }
 
@@ -1478,7 +1479,12 @@ function ensureAudioStyles(): void {
 .nrl-settings-head h2 { flex: 0 0 auto; margin: 0; }
 /* The not-affiliated line (#398) sits under the right column. */
 .nrl-settings-privacy { margin: 8px 0 0; font-size: 0.75rem; }
-.nrl-settings-privacy a + a { margin-left: 12px; }
+.nrl-help { margin-top: 8px; line-height: 1.4; font-size: .875rem; overflow-wrap: anywhere; }
+.nrl-help summary, .nrl-help label, .nrl-help a { cursor: pointer; min-height: 44px; padding: 12px 0; box-sizing: border-box; }
+.nrl-help label, .nrl-help a { display: block; }
+.nrl-help input { width: 20px; height: 20px; vertical-align: middle; }
+.nrl-help summary, .nrl-help a { color: var(--nrl-accent); font-weight: bold; }
+.nrl-help p { margin: 4px 0 10px; user-select: text; -webkit-user-select: text; }
 .nrl-settings-privacy a { color: var(--nrl-muted); text-decoration: underline; display: inline-block; padding: 8px 0; }
 .nrl-settings-disclaimer { margin: 6px 0 0 calc(50% + 12px); font-size: 0.6875rem; line-height: 1.25; color: var(--nrl-muted); }
 /* Import save and the names file side by side; asking, Export / Import names / Cancel share a row. */
