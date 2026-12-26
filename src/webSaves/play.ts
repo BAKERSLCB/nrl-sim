@@ -1,6 +1,6 @@
 // Loaded only by the opt-in loopback Careers panel.
 import { webAccount } from '../commercial/webAccount';
-import { flushSaveMeta, SLOT_COUNT } from '../core/save';
+import { flushSaveMeta, saveForQuit, SLOT_COUNT } from '../core/save';
 import { prefixedStorage, type StorageLike } from '../core/storage/local';
 import { bindPlayingStorage } from '../core/storage/playing';
 import { checksumOf } from '../core/storage/meta';
@@ -71,7 +71,15 @@ function play(storage: StorageLike, view: StorageLike, owner: string, slot: numb
   const cover = document.createElement('dialog');
   cover.setAttribute('data-private-locked', '');
   cover.style.cssText = 'color:white;background:#15242b;border:none;border-radius:12px;padding:20px;max-width:min(90vw,420px)';
-  cover.append(message, retry, button('Return to Careers', () => location.reload()));
+  cover.append(message, retry, button('Return to Careers', () => {
+    // Pagehide is best effort. Keep the cover and the open writer if the
+    // checkpoint cannot land. A failed boot has no installed career to save.
+    if (!ended && saveForQuit().kind !== 'saved') {
+      message.textContent = 'Couldn’t save your changes. Check storage or verify the same account, then retry.';
+      return;
+    }
+    location.reload();
+  }));
   cover.oncancel = event => event.preventDefault();
   const style = el('style', { text: '[data-private-locked]::backdrop { background:#101b21 }' });
   document.body.append(indicator, style, cover);

@@ -205,10 +205,29 @@ async function safeguards() {
   await a.locator('[data-private-locked][open]').waitFor();
   await a.context().setOffline(false);
   await a.locator('[data-private-locked][open]').waitFor({ state: 'hidden' });
+  await a.locator("[data-expansion-work]").tap();
+  await a.locator(".nrl-tutorial-skip").first().tap({ timeout: 4000 }).catch(() => {});
+  // A private save fails during play. Logout must not offer an unsafe reload.
+  await a.evaluate(() => {
+    const set = Storage.prototype.setItem;
+    Storage.prototype.setItem = function(key, value) {
+      if (key.startsWith('nrl-sim-web:') && key.endsWith('nrl-sim-save-slot-1'))
+        throw new DOMException('Full', 'QuotaExceededError');
+      set.call(this, key, value);
+    };
+    window.clearPressure = () => { Storage.prototype.setItem = set; };
+  });
+  await a.locator('[data-nav-gear]').tap();
+  await a.locator('.nrl-gear-menu [data-screen="settings"]').tap();
+  await a.locator('.nrl-settings-textsize [data-seg="larger"]').tap();
+  await a.locator('[data-playing-save]').filter({ hasText: 'Storage full' }).waitFor();
   await action(peer, 'back');
   await by(peer, 'login').tap();
   await by(peer, 'logout').tap();
   await a.locator('[data-private-locked][open]').waitFor();
+  await a.getByText('Return to Careers', { exact: true }).tap();
+  await a.locator('[data-private-locked][open]').filter({ hasText: 'Couldn’t save your changes' }).waitFor();
+  await a.evaluate(() => window.clearPressure());
   const stranger = randomUUID() + '@example.invalid';
   await peer.reload();
   await signIn(peer, stranger, true);
@@ -224,6 +243,15 @@ async function safeguards() {
   assert.equal(await guest(b), null);
   assert.equal(sqlRows(), '1');
   console.log('PASS offline lock, same account resume, logout, second paid account stays isolated');
+  const returned = a.waitForEvent('load');
+  await a.getByText('Return to Careers', { exact: true }).tap();
+  await returned;
+  assert.equal(await a.evaluate(() => {
+    const key = Object.keys(localStorage).find(k => k.startsWith('nrl-sim-web:') && k.endsWith('nrl-sim-save-slot-1'));
+    return JSON.parse(localStorage[key]).settings.textSize;
+  }), 'larger');
+  assert.equal(await guest(a), other);
+  console.log('PASS locked quit retained unsaved settings across quota error, account switch and retry');
   assert.deepEqual(errors, []);
 }
 

@@ -72,10 +72,16 @@ repeatable Keep both and backup checks.
   A newer save during upload keeps its payload and advances only the known
   common base. Failure retries after 2, 8 and 30 seconds. Tap the error to
   retry. Save & quit or reload, then open Cloud saves to reconcile any queued
-  checkpoint or use Keep both. Pagehide does not promise network delivery.
+  checkpoint or use Keep both. Save & quit can reload before upload. Reopen
+  Cloud saves on that browser and wait for Synced before switching devices.
+  After several remote updates a shared base may no longer be provable.
+  This still requires Keep both, even for a device that looks unchanged.
+  With no free slot, both versions remain on their respective devices and
+  the slot stays blocked pending a reviewed recovery flow.
 - On hidden, logout or network loss the game is covered. The browser retains
   its writer until it leaves the document. Reopening requires verification of
-  the same partition. Return to Careers reloads the game. A new login cannot
+  the same partition. Return to Careers checks the local save before reloading.
+  If storage is full, the locked page stays open for retry. A new login cannot
   redirect the prior account's writes. This pilot requires online access to
   resume. Clearing site data can still erase unsynced changes.
 
