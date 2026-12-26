@@ -37,6 +37,9 @@ The other builds, and which of them a `vX.Y.Z` tag touches (only the Play bundle
   `closed_test` input builds the free, no-analytics closed-testing bundle (`NRL_CLOSED_TEST=1`,
   native builds only; docs/android-test-build.md). Off by default.
 
+Before considering a rollout, check the [launch matrix and recovery drill](status/launch-operations.md).
+Successful deployment does not establish consent, event delivery or save compatibility.
+
 ## What a prod build switches off
 
 `deploy-prod.yml` builds with `VITE_DEV_SETTINGS=0` and `VITE_RELEASE=1`
@@ -240,9 +243,9 @@ Global Privacy Control, and then does not ask.
 If the analytics changes (a new event, a new service, push, sign-up, paid features), update
 that page in the same PR, and the studio's own privacy page on straightcooked.com.
 
-## Store apps for launch (not started)
+## Store apps for launch
 
-Prod covers the web game only. Real Android and iOS apps need, first:
+Prod covers the web game only. See the [current launch matrix](status/launch-operations.md) for proof per track. Earlier setup notes follow.
 
 - the final app name and app id. Android is settled: "Big Coach"
   (`au.straightcooked.bigrugbycoach`, #940; the debug test APK is "Big Coach (Test)").

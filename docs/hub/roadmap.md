@@ -149,19 +149,19 @@ live gameplay change; work still open below has not shipped.
 
 - **Receiver preparation merged ([PR #707](https://github.com/ch-leon/nrl-sim/pull/707), 17 November):** the ordinary dummy-half chooses his intended recipient during the existing hold, so that runner can call before release. This addresses #672 with explicit cancellation and unchanged interception/spill rules. Wider attack shapes remain #649. The balance comparison records existing target gaps; real-phone playtesting and separate QA remain release work.
 
-- **Launch plumbing (decided 2 Nov 2026):** hosting, push, analytics, pop-ups, flags, email and privacy. Tracking: [issue #456](https://github.com/ch-leon/nrl-sim/issues/456), which has Leon's setup checklist. Decisions are in [marketing.md](marketing.md#engagement-and-launch-plumbing) ([PR #457](https://github.com/ch-leon/nrl-sim/pull/457), merged 6 Nov). Implementation is still open.
-  - **Before launch:** Developer settings is available on every build, including GitHub Pages and the Android test APK, hidden until five quick taps on the title logo unlock it on a device. Set `VITE_DEV_SETTINGS=0`, or remove Developer settings, before launch. Seeing the page does not change a career.
-  - The pop-up has an [offline test component](../specs/451-offline-announcement.md), not wired into the game. [#451](https://github.com/ch-leon/nrl-sim/issues/451) still needs its live targeting and provider integration.
-  - Waiting on Leon's setup:
-    - Firebase Hosting on our own domain ([issue #448](https://github.com/ch-leon/nrl-sim/issues/448))
-    - push ([issue #449](https://github.com/ch-leon/nrl-sim/issues/449))
-    - ~~PostHog analytics~~ done 11 Dec 2026: project and token set up, every build tagged by environment ([issue #450](https://github.com/ch-leon/nrl-sim/issues/450))
-    - remote flags and A/B tests ([issue #452](https://github.com/ch-leon/nrl-sim/issues/452))
-    - EmailOctopus sign-up ([issue #453](https://github.com/ch-leon/nrl-sim/issues/453))
-    - Android tester build via App Distribution ([issue #454](https://github.com/ch-leon/nrl-sim/issues/454))
-    - privacy policy and the children's privacy code check ([issue #455](https://github.com/ch-leon/nrl-sim/issues/455)): the policy page is drafted (`public/privacy.html`, 11 Dec 2026) and has its contact, support@straightcooked.com, and waits for Leon's review; the legal check is still open
-  - The repo goes private at launch, once hosting and the tester build have moved.
-    Until then the live build stays on GitHub Pages.
+- **Commercial launch operations.** Track [#1952](https://github.com/ch-leon/nrl-sim/issues/1952)
+  in the [build and platform matrix](../status/launch-operations.md). The earlier
+  #456 decisions are historical. Dev and prod use Cloudflare Pages. GitHub Pages
+  is a tester surface. No rollout is authorised.
+  - P0 covers consent and privacy (#455), reliable error delivery (#1953),
+    funnel evidence (#1954), player support (#1958), recovery (#1957), phone
+    acceptance (#1328) and the platform release blockers (#1677–79, #1959, #1961).
+  - P1 still required for launch includes opt-in push (#449) and withdrawable
+    pop-ups (#451). Coordinate presentation flags (#452), email (#453), campaign
+    controls (#1955) and native store reviews (#1956). The existing
+    [announcement presenter](../specs/451-offline-announcement.md) is offline.
+
+- The existing plan to take the repository private at launch still needs confirmation before changing access.
 
 ## Recently completed
 
