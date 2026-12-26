@@ -79,8 +79,6 @@ What's in the game, with the PR that added each.
   and walkover checks. No career is opted in yet.
   [Selection](https://github.com/ch-leon/nrl-sim/issues/1926) · [Club absences](https://github.com/ch-leon/nrl-sim/issues/1930)
 
-- **Google Play build checks.** Free closed tests keep developer tools and purchases off. Public bundles are held for verified store billing. [Play checks](../status/google-play-release.md)
-
 - **Why the ball changed hands (private Caller C trial).** Hear the strip, handover, scrum or penalty and see which side benefits. Rocket, Chook and Big Red now show up on a clean break as well as the try replay. The editor marks them as text only. [Trial details](../specs/caller-c-career-stories.md#an-ordinary-saturday)
 
 - **More Caller C moments (private trial).** Hear a chosen name when a runner breaks clear, “One to beat!” when a single defender remains, and two more calls at the play-the-ball. A knock-on can earn a chuckle and a cheeky caption. Rocket, Chook and Big Red are available as try replay text in Player → Rename. [Trial coverage](../specs/caller-c-career-stories.md#an-ordinary-saturday).
@@ -267,6 +265,7 @@ What's in the game, with the PR that added each.
 
 - **Rivals protect a big lead again.** A rival 12 or more points up now tightens its plan (Grind, Compressed) at a try in the last 15% of the match, as the break rule intended. The rule counted match minutes and waited for minute 12, which a 2 × 2:30 match never reaches, so it had been switched off since halves went to 2:30. The threshold is now a share of regulation time (`breaks.tightenFromShare`, 0.85), so it holds at any match length. Matches where no rival leads by 12 late are unchanged. [#1634](https://github.com/ch-leon/nrl-sim/issues/1634)
 
+- **Google Play build checks.** Free closed tests keep developer tools and purchases off. Public bundles are held for verified store billing. [Play checks](../status/google-play-release.md)
 - **New app icon and splash, and the paywall in the test APK.** The icon is now Leon's isometric pitch with goalposts, on the app's ink colour: the home-screen and browser icons, the Android launcher icons and splash, and the iPhone icon and launch screen. The Android test APK now plays as a player's install will: Grand Final Week, the demo and the paywall, buying through the local test store at no charge. The iPhone build does the same when built with `VITE_COMMERCIAL=1`. The Play bundle, the production site and GitHub Pages are unchanged.
 
 - **The anthem.** Music is back, for the big moments only. The title screen plays the vocal anthem, "Big Coach". The teams run out to about 15 seconds of its riff at your kick-off, a win ends on the song's final hit instead of the synth sting, and a Grand Final win gets the sung final chorus. Nothing plays under the footy itself or around the club. The music follows the Sound volume and Mute, and a muted game stays quiet on the title too. [#977](https://github.com/ch-leon/nrl-sim/issues/977)
