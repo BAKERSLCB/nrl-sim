@@ -79,9 +79,9 @@ export const DEV_TEST_BACKUP_KEY = 'nrl-sim-devtest-backup';
 /** A normal key found changed on the way back, kept here before the backup is put back (#519). */
 export const DEV_TEST_DISPLACED_KEY = 'nrl-sim-devtest-displaced';
 
-/** The commercial build's entitlement cache, dev stub and first run (#362, #364). */
 // A pending or interrupted store check can only pause checkout, never grant ownership.
 export const PURCHASE_HOLD_PREFIX = 'nrl-sim-purchase-hold:';
+/** The commercial build's entitlement cache, dev stub and first run (#362, #364). */
 export const ENTITLEMENTS_CACHE_KEY = 'nrl-sim-entitlements-cache';
 export const ENTITLEMENTS_STUB_KEY = 'nrl-sim-entitlements-stub';
 export const COMMERCIAL_FIRST_RUN_KEY = 'nrl-sim-commercial-first-run';

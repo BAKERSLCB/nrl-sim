@@ -39,12 +39,11 @@ From `src/brand.ts`, shown in Settings and meant for the store listing:
 
 ## Pricing
 
-**Decided by Leon on 27 December 2026** in [#1959](https://github.com/ch-leon/nrl-sim/issues/1959).
-The finals trial is free. One **A$9.99** Australian consumer purchase unlocks
-the full career on that platform. No subscription, cross-buy, second tier or
-launch discount. Display the store's local price once. Never convert the Australian
-price in the game. Store prices, fees, tax and checkout still need verification.
+Premium, with a free demo and a one-off unlock. Tiers in the code: **demo**,
+**standard** (full game on the platform it was bought on) and **all platforms**
+(full game everywhere).
 
+- **Rehearsal only.** The old two-tier screens and placeholder pricing are not the launch offer.
 - **Launch demo.** [Grand Final Week](../specs/demo-prologue.md) aims for 8–12 minutes.
   Coach a Premier side, then build and sign once at your own Local club.
   Show the saved club, kit and ground. Offer the one-off unlock only when the coach taps
@@ -54,15 +53,22 @@ price in the game. Store prices, fees, tax and checkout still need verification.
   continuation. A slot or club name confers no production ownership
   ([#835](https://github.com/ch-leon/nrl-sim/issues/835)).
 
+**Decided by Leon on 27 December 2026** in [#1959](https://github.com/ch-leon/nrl-sim/issues/1959).
+The finals trial is free. One **A$9.99** Australian consumer purchase unlocks
+the full career on that platform. No subscription, cross-buy, second tier or
+launch discount. Display the store's local price once. Never convert the Australian
+price in the game. Store prices, fees, tax and checkout still need verification.
+
 ## Payments
 
-- **Native.** [RevenueCat setup and test plan](../specs/native-purchases.md).
-  Anonymous purchase and restore with the same store account. Careers stay local.
-  Test builds only. No external checkout link, game account or web entitlement.
-- **Web.** [#1679](https://github.com/ch-leon/nrl-sim/issues/1679) needs authenticated
-  server-confirmed checkout and automatic cloud saves. Provider still open.
-- The public commercial switch stays off. The private demo and CI use the local
-  mock. They do not test the price or the connection to either store.
+- [RevenueCat](https://github.com/ch-leon/nrl-sim/issues/1961) is the separate native store workstream.
+- Web checkout provider approval is open. The web account pilot cannot take payment.
+- The demo gate, paywall and login sit behind the commercial switch, which is off on
+  the live build. The storage adapter, content packs and brand config are in use.
+
+[Native setup and device checks](../specs/native-purchases.md) cover anonymous
+same-store restore. A verified [web session](https://github.com/ch-leon/nrl-sim/issues/1679)
+can only unlock web. No account or checkout link on native.
 
 ### Ratings guardrail for IAP and shops
 

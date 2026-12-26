@@ -12,7 +12,6 @@
 // (data-nrl-setup-step on the panel), so every field keeps its value going back
 // and forth, and Start reads them all.
 
-import { gameEntitlements, nativeStore, paidCareerGate } from '../commercial/gameStore';
 import { initReleaseNotes } from './whatsNew';
 import { CLASSIC_RETIRED_TEXT, isClassicSave } from '../core/classicSave';
 import {
@@ -40,10 +39,11 @@ import { BRAND, type Brand } from '../brand';
 import { COLOR_TOKENS as C } from './tokens';
 import { titleArt } from './titleArt';
 import { fillParentLine, fillWordmark } from './wordmark';
+import { gameEntitlements, nativeStore, paidCareerGate } from '../commercial/gameStore';
 import { COMMERCIAL_AVAILABLE, commercialEnabled } from '../commercial/flags';
 import { claimedClub, needsDemo, readPrologue, type Prologue } from '../prologue/session';
 import { finalsJustEnded, showPrologueEntry } from './prologue/entry';
-import { openLoginDialog } from './screens/paywall';
+import { openLoginDialog, openPaywall } from './screens/paywall';
 import { openCareerOffer } from './screens/careerOffer';
 import { HOVER_FILL, listenForPress, MOTION_CSS } from './dom';
 import { HINTS } from './tutorial';
@@ -926,16 +926,23 @@ export function showTitleFlow(root: HTMLElement, error?: string | { retrySlot: n
         const demo = mkButton('Grand Final Week ▸', 'data-nrl-prologue-entry', 'nrl-title-btn-row');
         demo.addEventListener('click', () => showPrologue(getSlotSummaries()));
         brand.appendChild(demo);
+        if (nativeStore && needsDemo()) {
+          const offer = mkButton('Get the full game', 'data-nrl-full-game');
+          offer.addEventListener('click', () => void openCareerOffer({ reason: 'title' }));
+          const actions = mk('div', 'nrl-title-buy');
+          actions.appendChild(offer);
+          foot.appendChild(actions);
+        }
+      }
+      if (commercialEnabled() && !nativeStore) {
         const buy = mk('div', 'nrl-title-buy');
         const full = mkButton('Get the full game', 'data-nrl-full-game');
-        full.addEventListener('click', () => void openCareerOffer({ reason: 'title' }));
+        full.addEventListener('click', () => void openPaywall({ reason: 'title' }));
         buy.appendChild(full);
-        if (!nativeStore) {
-          const login = mkButton('Already bought? Log in', 'data-nrl-login', 'nrl-title-btn-text');
-          login.addEventListener('click', () => void openLoginDialog());
-          buy.appendChild(login);
-        }
-        if (!nativeStore || needsDemo()) foot.appendChild(buy);
+        const login = mkButton('Already bought? Log in', 'data-nrl-login', 'nrl-title-btn-text');
+        login.addEventListener('click', () => void openLoginDialog());
+        buy.appendChild(login);
+        foot.appendChild(buy);
       }
       side.appendChild(foot);
       main.appendChild(side);

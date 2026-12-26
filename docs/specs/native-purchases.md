@@ -15,6 +15,16 @@ and export the original. Restore or buy, then continue the same save. Only a
 private QA build honours the old slot and name rule. Classic retirement and
 original recovery are unchanged.
 
+## Shared access check
+
+For paid continuation, accept only a standard unlock for exactly one platform.
+On native that answer comes from the verified RevenueCat provider for the
+installed store. On web it comes from the current server-verified web account
+([#1971](https://github.com/ch-leon/nrl-sim/pull/1971)). The web account pilot
+also disables private tester grants on localhost. A missing or invalid session,
+a different account without ownership, or a mixed-platform answer keeps
+the career locked. This check cannot grant access to cloud saves.
+
 ## Owner checklist
 
 1. In [RevenueCat](https://app.revenuecat.com/), find the existing project and

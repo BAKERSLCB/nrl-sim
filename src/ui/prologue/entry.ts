@@ -8,7 +8,7 @@ import { el } from '../dom';
 import { fillWordmark } from '../wordmark';
 import { nativeStore } from '../../commercial/gameStore';
 import { openCareerOffer } from '../screens/careerOffer';
-import { openLoginDialog } from '../screens/paywall';
+import { openLoginDialog, openPaywall } from '../screens/paywall';
 import { COLOR_TOKENS as C } from '../tokens';
 
 export const ENTRY_CSS = `
@@ -98,6 +98,12 @@ export function finalsJustEnded(): boolean {
   return saved.ok && saved.run?.version === 2 && !saved.run.result && readFinals(saved.run).at === 'over';
 }
 
+function nativeLinks(leave: () => void): HTMLElement {
+  const links = el('div', {class:'gf-links'}, titleButton('‹ Careers', 'data-nrl-back', leave));
+  if (needsDemo()) links.append(titleButton('Full game', 'data-nrl-full-game', () => openCareerOffer({reason:'title'})));
+  return links;
+}
+
 export function showPrologueEntry(page: ProloguePage, previous: Prologue | null, replay: boolean): void {
   const { main, leave } = page;
   const resume = previous && !replay ? previous : null;
@@ -107,10 +113,10 @@ export function showPrologueEntry(page: ProloguePage, previous: Prologue | null,
   const copy = el('section', {class:'gf-copy', attrs:{'data-nrl-prologue':''}});
   main.replaceChildren(el('style',{text:ENTRY_CSS}), nightPoster(), copy);
   const error = el('p', {class:'gf-error', attrs:{role:'alert'}});
-  const links = el('div', {class:'gf-links'},
-    titleButton('‹ Careers', 'data-nrl-back', leave));
-  if (!nativeStore || needsDemo()) links.append(titleButton('Full game', 'data-nrl-full-game', () => openCareerOffer({reason:'title'})));
-  if (!nativeStore) links.append(titleButton('Log in', 'data-nrl-login', () => openLoginDialog()));
+  const links = nativeStore ? nativeLinks(leave) : el('div', {class:'gf-links'},
+    titleButton('‹ Careers', 'data-nrl-back', leave),
+    titleButton('Full game', 'data-nrl-full-game', () => openPaywall({reason:'title'})),
+    titleButton('Log in', 'data-nrl-login', () => openLoginDialog()));
   const name = el('input', {class:'nrl-title-input',attrs:{
     type:'text', maxlength:String(NAME_MAX), placeholder:'Coach', 'data-nrl-prologue-name':'',
     autocapitalize:'words', autocomplete:'off', enterkeyhint:'go',
