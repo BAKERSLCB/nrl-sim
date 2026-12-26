@@ -142,6 +142,23 @@ try {
   assert.ok((await b.locator('[data-save-slot="3"] strong').innerText()).includes(fixture.clubName));
   assert.equal(sqlRows(), '3');
   console.log('PASS Keep both and restore previous version to third slot');
+  // A tab missed the logout broadcast. Replace only its disposable cookie
+  // with another paid user's, deliberately giving both the same masked hint.
+  const c = await device(844);
+  const other = email[0] + randomUUID() + '@example.invalid';
+  await signIn(c, other, true);
+  sql(`insert into coach_private.web_grants(owner_id,verified_order) select id,id::text from auth.users where email='${other}'`);
+  const saved = await b.context().cookies();
+  const session = (await c.context().cookies()).find(cookie => cookie.name === 'local-coach-session');
+  await b.context().addCookies([session]);
+  await action(b, 'retry');
+  await b.getByText('Couldn’t check your account.', { exact: false }).waitFor();
+  assert.equal(await b.locator('[data-save-slot]').count(), 0);
+  assert.equal(sql(`select count(*) from career_private.slots s join auth.users u on u.id=s.owner_id where u.email='${other}'`), '0');
+  await b.context().addCookies(saved);
+  await action(b, 'retry');
+  await state(b, 1, 'synced');
+  console.log('PASS missed account switch, same masked hint, fresh verification');
   const owner = sql(`select id from auth.users where email='${email}'`);
   sql(`update coach_private.web_grants set revoked_at=now() where owner_id='${owner}'`);
   await action(b, 'retry');

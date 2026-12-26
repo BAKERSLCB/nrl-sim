@@ -57,8 +57,9 @@ export async function handleSave(request: Request, serviceKey: string): Promise<
   if (!serviceKey || request.method !== 'POST' || request.url !== origin + '/api/web-saves' ||
     request.headers.get('Origin') !== origin || request.headers.get('Content-Type') !== 'application/json' ||
     request.headers.get('X-Coach-Request') !== '1') return reply(403);
-  const handles = (request.headers.get('cookie') ?? '').split(';').map(s => s.trim())
-    .filter(s => s.startsWith('local-coach-session='));
+  const cookies = (request.headers.get('cookie') ?? '').split(';').map(s => s.trim());
+  if (cookies.includes('local-coach-logout=1')) return reply(401);
+  const handles = cookies.filter(s => s.startsWith('local-coach-session='));
   const handle = handles[0]?.slice('local-coach-session='.length);
   if (handles.length !== 1 || !handle || !/^[a-f0-9]{64}$/.test(handle)) return reply(401);
   let input: unknown;
@@ -68,12 +69,24 @@ export async function handleSave(request: Request, serviceKey: string): Promise<
   try {
     const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(handle));
     const browser_hash = Array.from(new Uint8Array(digest), n => n.toString(16).padStart(2, '0')).join('');
-    const response = await fetch('http://127.0.0.1:55422/rpc/web_careers', {
-      method: 'POST', redirect: 'error', signal: AbortSignal.timeout(12000),
-      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + serviceKey },
-      body: JSON.stringify({ ...input, browser_hash }),
-    });
+    const signal = AbortSignal.timeout(12000);
+    const rpc = (name: 'coach_account' | 'web_careers', args: Record<string, unknown>) =>
+      fetch('http://127.0.0.1:55422/rpc/' + name, {
+        method: 'POST', redirect: 'error', signal,
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + serviceKey },
+        body: JSON.stringify({ ...args, browser_hash }),
+      });
+    const response = await rpc('web_careers', input);
     if (!response.ok) return reply([401, 403].includes(response.status) ? 403 : 503);
-    return reply(200, await response.json());
+    const data: unknown = await response.json();
+    if (input.p_op !== 'scope') return reply(200, data);
+    // Never pair the tab's cached hint with a different cookie's partition.
+    // Both lookups use the digest from this one HTTP request.
+    const status = await rpc('coach_account', { op: 'status', challenge_hash: null });
+    if (!status.ok) return reply(503);
+    const account: unknown = await status.json();
+    if (!object(account) || account.state !== 'signed' || account.owned !== true ||
+      typeof account.hint !== 'string' || typeof data !== 'string' || !/^[0-9a-f]{32}$/.test(data)) return reply(403);
+    return reply(200, { scope: data, hint: account.hint });
   } catch { return reply(503); }
 }

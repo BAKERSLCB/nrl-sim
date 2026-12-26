@@ -23,6 +23,7 @@ it('fails closed before any RPC on cross-origin, no cookie, oversized, extra or 
     request(undefined, { Origin: 'http://127.0.0.1:8888' }),
     request(undefined, { 'X-Coach-Request': '0' }),
     request(undefined, { Cookie: '' }),
+    request(undefined, { Cookie: cookie + '; local-coach-logout=1' }),
     request(undefined, { Cookie: cookie + '; ' + cookie }),
     request(undefined, {}, '?foo=1'),
     request({ p_op: 'scope', browser_hash: 'forged' }),
@@ -57,4 +58,15 @@ it('never reflects database or provider errors', async () => {
   const result = await handleSave(request(), key);
   expect(result.status).toBe(403);
   expect(await result.json()).toBeNull();
+});
+
+it('resolves the displayed hint and opaque scope with the same server session', async () => {
+  const post = vi.fn(async (url: string, _init: RequestInit) => Response.json(url.endsWith('web_careers')
+    ? p_scope : { state: 'signed', owned: true, hint: 't•••@example.invalid', extra: 'omitted' }));
+  vi.stubGlobal('fetch', post);
+  const response = await handleSave(request(), key);
+  expect(await response.json()).toEqual({ scope: p_scope, hint: 't•••@example.invalid' });
+  const hashes = post.mock.calls.map(([, init]) => JSON.parse(String(init.body)).browser_hash);
+  expect(hashes).toHaveLength(2);
+  expect(hashes[0]).toBe(hashes[1]);
 });

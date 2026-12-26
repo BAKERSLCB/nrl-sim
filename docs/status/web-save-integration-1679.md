@@ -7,13 +7,13 @@ save handler, production entitlement, changes to native saves or cross-buy.
 ## Review and landing order
 
 1. [Web account draft #1971](https://github.com/ch-leon/nrl-sim/pull/1971)
-   at `0db68159d8f89c0cc689c1404513b6ac9e393708` owns login, the session cookie
+   at `03097012c081462b4256f6854c62f2b53f0779e5` owns login, the session cookie
    and verified grants. Its account handler and migration run unchanged.
 2. [Storage draft #1972](https://github.com/ch-leon/nrl-sim/pull/1972)
    at `63399cd0492fd8e7add5f035d5770afab0bacb3d` supplies the local queue,
    conditional remote store and isolated SQL. Its patch was replayed on #1971
-   as `05f65ccdcb81df36ffa27081ac80f2e10859f99a` on this integration branch.
-3. Review only the commits after `05f65ccd` for this slice. Hold the draft.
+   as `9bc53cd3035fafba3104ed68b4b304664610bdd4` on this integration branch.
+3. Review only the commits after `9bc53cd3` for this slice. Hold the draft.
    After both dependencies land, replay only those integration commits against
    refreshed main, reconcile any session contract changes and rerun every check.
 
@@ -51,6 +51,11 @@ panel. Neither the existing login nor ownership alone starts an upload.
   League season 11 week 25 through the same-origin endpoint. Cancel, one
   selected slot, HTTP 503, reconnect, both conflict branches, previous-version
   restore, revoked grant and logout passed. Guest bytes were unchanged.
+  A third browser supplied a different paid account with the same masked
+  address. Switching the cookie without a tab notification hid all private
+  slots on refresh until the account was reverified. The server returns the
+  hint and partition from the same session. The panel pins the partition for
+  each verified account generation and drops stale responses.
 - The [original measurements](web-saves-1679.md) used a closed week 25 with
   11 history rows and controlled match results. The 1,181,285-byte career
   needs about 1.36 MB per JSON update. Latest plus one equal-sized recovery

@@ -29,6 +29,11 @@ async function request(args: Record<string, unknown>, current: () => boolean): P
   return response.json();
 }
 
+// The account service issues a new member object on each verified session
+// check. Pin its partition across panel closes and retries, even if two
+// accounts have the same masked address. Never persist a login binding.
+const partitions = new WeakMap<object, string>();
+
 export function openWebSaves(guest: SlotInspection): void {
   const panel = el('div', { attrs: { 'data-web-saves': '' } });
   const status = el('p', { attrs: { role: 'status' } });
@@ -71,16 +76,23 @@ export function openWebSaves(guest: SlotInspection): void {
     const storage = browserStorage();
     if (!storage) { status.textContent = 'Browser storage is unavailable. No saves changed.'; return; }
     status.textContent = syncMessage.checking;
-    let scope: unknown;
-    try { scope = await request({ p_op: 'scope' }, current); } catch { /* fail closed */ }
+    let binding: unknown;
+    try { binding = await request({ p_op: 'scope' }, current); } catch { /* fail closed */ }
     if (!current()) return;
-    if (typeof scope !== 'string' || !/^[a-f0-9]{32}$/.test(scope)) {
+    if (!binding || typeof binding !== 'object' || !('scope' in binding) || !('hint' in binding) ||
+      typeof binding.scope !== 'string' || !/^[a-f0-9]{32}$/.test(binding.scope)) {
       status.textContent = 'Private saves unavailable. Check your account and retry.';
       content.append(action('Retry', 'retry', () => { void webAccount.run({ action: 'status' }); }));
       return;
     }
-    const owner = scope;
-    const hint = account.hint;
+    const pinned = partitions.get(account);
+    if (binding.hint !== account.hint || (pinned !== undefined && binding.scope !== pinned)) {
+      webAccount.invalidate(true);
+      return;
+    }
+    const owner = binding.scope;
+    const hint = binding.hint;
+    partitions.set(account, owner);
     const remote = new WebRemote({ owner, current, rpc: async (_, args) => ({
       data: await request(args, current), error: null,
     }) });
