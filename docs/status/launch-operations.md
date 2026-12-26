@@ -15,7 +15,8 @@ and evidence link. Leave unknown facts blank.
 | Prod web | prod/web on approved tag | play.straightcooked.com mapped, zero Pages deployments | uptime, offer, auth, sync, ingestion, restore and rollback |
 | Web release rehearsal 2026-12-26 10fc5108 | local, prod flags, no analytics key | Chromium 156 online start, cached offline reopen, Continue and Squad passed | same-build only, no device update or production traffic |
 | Android APK 10fc5108 | android-test/android, tester build, PR key omitted | push APK workflow succeeded | install, WebView events, offline update, crash diagnostics |
-| Play Alpha 0.1.0 (8) | available to selected testers per [#1677](https://github.com/ch-leon/nrl-sim/issues/1677) | no device proof here | v6 → 8, signed flags, vitals, active opt-ins, continuous duration, access approval. Tester count unknown |
+| Play Alpha 0.1.0 (8) | historical per [#1677](https://github.com/ch-leon/nrl-sim/issues/1677) | no device proof here | v6 → 8 update unverified |
+| Play Alpha 9 | Live historically on 2026-12-20 at 21:50 UTC per Leon. Source `cc476c4a8b5285487bbcadd06eb5017a578da8b1` | [Bundle run 50629971637](https://github.com/ch-leon/nrl-sim/actions/runs/50629971637/job/156226325873) succeeded | Current track and opt-ins unverified. Check duration, access approval, upgrade from 8, signed flags, vitals and device saves. Leave manual tester count untouched. |
 | Play production | android-play/android. Closed-test flag forces reporting off. Stamp alone does not prove public track | no candidate | signed version code, sandbox checkout and same-store restore |
 | iOS dev | development bundle ID, platform ios. No distinct iOS environment stamps in appEnv.ts | source only | signing, phone, WebView, diagnostics |
 | iOS production | no verified archive | none | App Store Connect record, production identity, signing, TestFlight, device and store proof |
@@ -36,8 +37,10 @@ and evidence link. Leave unknown facts blank.
 - **P0 support** [#1963](https://github.com/ch-leon/nrl-sim/pull/1963)
   dbb31218. Chromium 667×375, both Settings panels and offline email preview
   passed. No handoff, actual mail, acknowledgement or reply tested (#1958).
-- **P0 launch blockers** #1328 physical phone acceptance, #835 existing owners,
-  #1959 one-off A$9.99 in Australia per platform, #1961 real provider,
+- **Decided** #1959 costs A$9.99 once per purchasing platform. Under #835
+  free testers receive no automatic paid access. Preserve all local saves.
+  Test an existing free save through the locked and restored states.
+- **P0 launch blockers** #1328 physical phone acceptance, #1961 real provider,
   #1677 Android and #1678 iOS guest play and same-store restore. #1679 web
   stays guest until paid unlock. Verify authenticated server entitlement,
   offline retry, conflict copies, second browser and bounded backup recovery.
@@ -50,11 +53,24 @@ and evidence link. Leave unknown facts blank.
   and refused a stale link. The club route preserved local saves and RNG.
   [#1966](https://github.com/ch-leon/nrl-sim/pull/1966) 761b19ca tested the
   proposed review eligibility and cooldown with substitutes only. Both disconnected.
-- **P1 after controls** #451 and #452 need a tested withdrawal path before
+- **Launch requirements, test only** #451 announcements and #449 push
+  remain required. Prove withdrawal with isolated testers before #452
   targeting. #449 requires separate opt-in and physical devices. #453 needs
   verified sender and unsubscribe proof. Use #1955 to review test isolation
   across these channels. #1956 follows safe report exit and signed store
   integration. No launch approval implied by priority.
+
+## Combined review before approval
+
+- Keep #1967 native store handling separate from the stub offer. Verify
+  restore failure, cancellation, pending and verified-but-locked outcomes
+  independently. Preserve #1962 dismissal on both routes. Keep native guest
+  play and defer web sign-in until unlock. Recheck #1968 iOS build stamps.
+- Compare the combined policy to the built game and studio copy (#455).
+  Distinguish optional play stats and fixed failure codes from support email,
+  optional trial coach name, store checks and web account or sync processing.
+  Verify queued opt-out with Android preflight. Confirm iOS scope and the
+  effective date before publishing. Do not infer live consent from test data.
 
 ## Owner checklist
 
