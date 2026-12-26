@@ -182,12 +182,24 @@ export class EntitlementService {
 
   current(): Promise<Entitlements> { return this.ask(() => this.provider.current()); }
   refresh(): Promise<Entitlements> { return this.ask(() => this.provider.refresh()); }
-  restore(): Promise<Entitlements> { return this.ask(() => this.provider.restore()); }
+  async restore(): Promise<Entitlements> { return (await this.restoreWithResult()).entitlements; }
+
+  /** A cached answer keeps offline play working, but cannot prove a restore succeeded. */
+  async restoreWithResult(): Promise<{ entitlements: Entitlements; outcome: 'answered' | 'failed' | 'cancelled' }> {
+    try {
+      const entitlements = await this.provider.restore();
+      this.keep(entitlements);
+      return { entitlements, outcome: 'answered' };
+    } catch (error) {
+      return { entitlements: this.last, outcome: purchaseCancelled(error) ? 'cancelled' : 'failed' };
+    }
+  }
+
   async purchase(tier: Tier): Promise<Entitlements> {
     return (await this.purchaseWithResult(tier)).entitlements;
   }
 
-  async purchaseWithResult(tier: Tier): Promise<{ entitlements: Entitlements; outcome: PurchaseOutcome }> {
+  async purchaseWithResult(tier: Tier): Promise<{ entitlements: Entitlements; outcome: PurchaseOutcome; verifiedPurchase?: true }> {
     // A retry can return the original receipt. Count a live sale only when
     // this request adds access. A Standard owner can still buy all platforms.
     const alreadyOwned = hasFullGame(this.last, PLATFORM) && (tier === 'standard' || this.last.tier === tier);
@@ -205,6 +217,10 @@ export class EntitlementService {
         outcome = liveStore && explicit?.disposition === 'purchased' ? 'confirmed' : 'unverified';
       }
       this.keep(ent);
+      // A verified payment can still lack local access. Keep that distinct from a declined charge.
+      if (explicit?.disposition === 'purchased' && (ent.source === 'revenuecat' || ent.source === 'steam')) {
+        return { entitlements: ent, outcome, verifiedPurchase: true };
+      }
       return { entitlements: ent, outcome };
     } catch (error) {
       return { entitlements: this.last, outcome: purchaseCancelled(error) ? 'cancelled' : 'failed' };

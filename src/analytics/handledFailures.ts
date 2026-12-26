@@ -25,6 +25,9 @@ export const HANDLED_CODES = {
   save_write: SAVE_WRITE_CODES,
   save_load: SAVE_LOAD_CODES,
   startup: ['failed'],
+  match: ['blocked'],
+  purchase: ['locked'],
+  restore: ['failed'],
   probe: ['synthetic_probe'],
 } as const satisfies Record<string, readonly string[]>;
 export type HandledOperation = keyof typeof HANDLED_CODES;

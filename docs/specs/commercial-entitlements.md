@@ -9,6 +9,13 @@ paywall is task 05), no login, no SDK, no keys and no network.
 Everything still undecided is a config value marked `// DECISION (Leon)` in the
 code; the table at the end lists them.
 
+## Verification failures ([#1953](https://github.com/ch-leon/nrl-sim/issues/1953))
+
+Restore keeps the last entitlement on failure. The offer distinguishes cancellation,
+a failed check and an answered check with no access. Only an explicit live store
+purchase with no local unlock warns against buying again. These outcomes never grant
+access or change the saved club. See the [report codes](../qa/posthog-error-reporting.md).
+
 ## The `commercial` flag (`src/commercial/flags.ts`)
 
 `commercialEnabled()` is true only when:

@@ -50,6 +50,9 @@ minute, at most 10 a minute.
 | `save_write` | `quota`, `unavailable`, `unknown` | a save (including a new career's first save) did not land: storage full (`QuotaExceededError`, legacy code 22/1014), storage missing or blocked (`SecurityError`, no storage), anything else |
 | `save_load` | `unreadable`, `corrupt`, `unsupported` | a save is there but cannot be used: storage threw while reading, the save is damaged or invalid, or it is from a later version |
 | `startup` | `failed` | the game's boot failed (the title could not become usable); the error itself still goes as an unhandled report |
+| `match` | `blocked` | the active career's match or rival round failed to settle and stopped the week. A worker timeout followed by successful fallback, ordinary decision, pause or stale reply does not qualify |
+| `purchase` | `locked` | the store adapter explicitly verified a live purchase but the offer still sees no access. Stub, test, unverified, failed and cancelled requests cannot trigger this |
+| `restore` | `failed` | the check failed, including offline. The cached entitlement remains usable. A cancelled check or a successful check with no ownership is quiet |
 | `probe` | `synthetic_probe` | the verification probe below |
 
 Not reported: expected conflicts and refusals (another tab, the slot or card deck changed, a retry
@@ -89,6 +92,30 @@ corrupt save on the title sends one `save_load_corrupt`, a full store while savi
 as part of the first release tag's smoke test ([deployment.md](../deployment.md)), filtered to
 `app_env = prod`, and record that build there.
 
+## Proposed alert drill (#1953, routing unverified)
+
+Keep this disabled pending approval. In the existing EU project group by `app_env`,
+`platform`, `app_build` and `$exception_fingerprint`. For unhandled exceptions use
+the PostHog issue and filtered type instead. Require the released build allowlist,
+exclude probes, and keep dev in its own test view. Do not page on all Android Play traffic.
+
+- P0 candidate on first `purchase_locked`, `startup_failed`, `save_load_corrupt` or
+  `match_blocked` on a new release. Hold expansion and reproduce immediately. Escalate
+  any confirmed loss of a save, access or ability to play. Preserve local bytes.
+- Queue isolated restore, storage and other errors for daily triage. Escalate a new
+  blocking JS issue, or five occurrences of one fingerprint in 15 minutes. Compare
+  last build and volume of opted-in events. Occurrences are not unique players.
+- Proposed duty owner Leon or named delegate. Acknowledge a page in 15 minutes,
+  nominate a backup before rollout, and escalate to that backup if missed. Send only
+  severity, group, UTC first/last seen, count, dashboard link and runbook. Deduplicate
+  the group for 30 minutes, update the same incident on repeats, and re-open on
+  regression. No payload dump. If the configured destination cannot do this, keep
+  manual watch and mark automatic alerts blocked.
+- Rehearse with an approved isolated dev destination and probe-only filter. Check
+  one notice, repeat suppression, acknowledgement and resolution, then remove the
+  drill rule. Record exact build, time, evidence link and response lag. No live drill
+  or production crash without separate approval.
+
 ## Not covered
 
 - Native crashes and freezes: Android vitals only (eligible devices, Google Play Console). The
@@ -96,7 +123,7 @@ as part of the first release tag's smoke test ([deployment.md](../deployment.md)
 - The Android and iOS WebView: the same JavaScript runs there, but its reporting, native coverage,
   privacy disclosures and store declarations have not been verified. Verify before relying on it
   for a native build.
-- Follow-ups after this first slice: a match that cannot finish, and a purchase that succeeded
-  while the career stays locked.
+- A silent freeze without a terminal match failure, the namespaced finals trial's match
+  results and a lock after relaunch. The current stub cannot prove a real store transaction.
 - Save writes outside the slot write path (the live-match record, optional counters, What's New)
   fail silently by design and are not reported.

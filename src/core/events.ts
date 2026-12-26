@@ -66,7 +66,7 @@ export interface Events {
   'state:changed': GameState;
   'clubLoop:paid': ClubLoopPayment;
   'week:advanced': { week: number; season: number };
-  'week:blocked': { week: number; season: number; reason: string };
+  'week:blocked': { week: number; season: number; reason: string; matchFailed?: true };
   'season:ended': { season: number; ladderPosition: number; premiership: boolean; unlockedLeagueId?: string };
   'career:completed': NonNullable<GameState['careerCompletion']>;
   'season:minorPremier': NonNullable<ReturnType<typeof import('../systems/minorPremiership').settleMinorPremiership>['celebration']>;

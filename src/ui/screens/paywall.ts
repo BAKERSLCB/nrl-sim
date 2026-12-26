@@ -12,7 +12,7 @@
 // is never added. Styled with the SuperCOOKED tokens (--nrl-*) and dom.ts's buttons and
 // dialog frame only (SuperCOOKED 64: a reskin; the layout is as it was).
 
-import { track } from '../../analytics';
+import { reportHandledFailure, track } from '../../analytics';
 import { button, closeModal, el, openModal } from '../dom';
 import { bus } from '../../core/events';
 import { BRAND, type Brand } from '../../brand';
@@ -43,6 +43,8 @@ export const PAYWALL_TEXT = {
   login: 'Already bought? Log in',
   unlocked: 'Full game unlocked. Your career carries on.',
   restored: 'Purchases restored. Your career carries on.',
+  retryRestore: 'Couldn’t check your purchase. Try Restore purchases again when connected.',
+  locked: 'Still locked after purchase. Try Restore purchases or contact support before buying again.',
   nothingToRestore: 'No purchase found to restore.',
   notBought: "The purchase didn't go through.",
   webNotOpen: "The web checkout isn't open yet.",
@@ -201,7 +203,10 @@ export function buildPaywall(opts: PaywallOptions, close: () => void): HTMLEleme
           const result = await service.purchaseWithResult(t.tier);
           track('purchase_result', { ...props, outcome: result.outcome });
           if (owns(result.entitlements)) unlocked(PAYWALL_TEXT.unlocked);
-          else status.say(PAYWALL_TEXT.notBought);
+          else if (result.verifiedPurchase) {
+            reportHandledFailure('purchase', 'locked');
+            status.say(PAYWALL_TEXT.locked);
+          } else status.say(PAYWALL_TEXT.notBought);
         }), { class: i === 0 ? 'nrl-btn-primary' : '' });
         buy.setAttribute('data-nrl-paywall-buy', t.tier);
         buy.setAttribute('aria-label', `${label} ${t.name}`);
@@ -212,7 +217,12 @@ export function buildPaywall(opts: PaywallOptions, close: () => void): HTMLEleme
 
     const foot = el('div', { class: 'nrl-paywall-foot' });
     const restore = button(PAYWALL_TEXT.restore, status.act(async () => {
-      if (owns(await service.restore())) unlocked(PAYWALL_TEXT.restored);
+      const result = await service.restoreWithResult();
+      if (result.outcome === 'cancelled') return;
+      if (result.outcome === 'failed') {
+        reportHandledFailure('restore', 'failed');
+        status.say(PAYWALL_TEXT.retryRestore);
+      } else if (owns(result.entitlements)) unlocked(PAYWALL_TEXT.restored);
       else status.say(PAYWALL_TEXT.nothingToRestore);
     }));
     restore.setAttribute('data-nrl-paywall-restore', '');
