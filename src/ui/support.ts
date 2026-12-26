@@ -1,4 +1,5 @@
 // #1958. Local help remains readable offline. Only the player's mail app can send a report.
+import { BRAND } from '../brand';
 import { APP_VERSION } from '../content/releases';
 import { APP_PLATFORM } from '../platform';
 import { buildLabel } from './buildInfo';
@@ -6,7 +7,7 @@ import { el } from './dom';
 
 const ADDRESS = 'support@straightcooked.com';
 const HELP = 'https://straightcooked.com/support';
-const SUBJECT = 'Big Coach Rugby League help';
+const SUBJECT = BRAND.name + ' help';
 const QUESTIONS = 'What happened?\r\n\r\nWhat did you tap just before it happened?\r\n\r\nWhat did you expect?\r\n';
 
 export function supportPanel(): HTMLElement {

@@ -1,4 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
+import { BRAND } from '../../src/brand';
 import { supportPanel } from '../../src/ui/support';
 import { stubDocument, type StubNode } from './stubDom';
 
@@ -14,6 +15,7 @@ it('previews only optional version details and never mistakes a draft for delive
   const draft = panel.querySelector('[data-support-draft]')!;
   const body = () => new URL(draft.attrs.href!).searchParams.get('body')!;
   expect(new URL(draft.attrs.href!).pathname).toBe('support@straightcooked.com');
+  expect(new URL(draft.attrs.href!).searchParams.get('subject')).toBe(BRAND.name + ' help');
   expect(opt.checked).toBe(false);
   const plain = body();
   expect(plain).not.toMatch(/Build|device|token|save|@/i);
