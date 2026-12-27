@@ -81,7 +81,9 @@ The music is separate: Leon's anthem, [decision log](project/records/decision-lo
 
 ## Caller C · 27 December 2026
 
-The [dev playtest](specs/caller-c-commentary.md#ordinary-dev-visits) makes 58 AI-generated game clips available on the normal dev site. The production and offline packages exclude them.
+The [dev playtest](specs/caller-c-commentary.md#ordinary-dev-visits) makes 90 AI-generated game clips available on the normal dev site. The production and offline packages exclude them.
+
+The [Redcliffe finals session](specs/caller-c-commentary.md#redcliffe-finals) continues the selected OpenAI Sound Caller C audition. Six club lines and 26 surname cuts were high-pass filtered at 80 Hz, faded and level matched. Two long lines were tightened to fit the four-second limit. Mono AAC at 32 kHz targets 40 kb/s for club lines and 32 kb/s for names. Trylingham and Leggett were left out after listening. The raw take stays private.
 
 Two [dev-only edits](specs/caller-c-commentary.md#kick-or-run) come from the selected OpenAI Sound Caller C audition. “He shapes to kick” and “Oh, they’re running it!” were trimmed, faded, high-pass filtered at 80 Hz and matched to the existing speech level. The mono AAC cuts use 32 kHz at a target of 48 kb/s. The new banter take produced no audio.
 

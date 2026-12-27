@@ -4,9 +4,9 @@
 
 ## Ordinary dev visits
 
-**27 December 2026 · Approved [#1984](https://github.com/ch-leon/nrl-sim/issues/1984).** Leon chose “For everyone who opens the normal dev site”. This replaces the invitation requirement below for dev. The original 56 game cuts and two additional dev calls are public on dev only. Audition files, previews, credentials and raw takes stay private. Production clearance and a physical iPhone match are outstanding.
+**27 December 2026 · Approved [#1984](https://github.com/ch-leon/nrl-sim/issues/1984).** Leon chose “For everyone who opens the normal dev site”. This replaces the invitation requirement below for dev. The original 56 game cuts and the additions below are public on dev only. Audition files, previews, credentials and raw takes stay private. Production clearance and a physical iPhone match are outstanding.
 
-Open [dev](https://nrl-sim-dev.pages.dev/) and play the semi at 1×. No prompt or extra tab is required. Keep the opening finals anonymous and use the existing Australian League Career rules for named and milestone calls.
+Open [dev](https://nrl-sim-dev.pages.dev/) and play the semi at 1×. No prompt or extra tab is required. The opening finals can use recorded surnames. Player career milestones remain limited to eligible Australian League Career matches.
 
 **27 December 2026 · Approved [#1995](https://github.com/ch-leon/nrl-sim/issues/1995).** Leon chose **Match commentary**, on by default. Use that name in title and in-game Settings. Respect master sound and saved voice preferences. Earlier builds stored no value for Off, so those devices start with the default. Off and Reset all now persist the opt-out. The normal caller alone never marks a developer session or changes analytics consent.
 
@@ -14,13 +14,22 @@ Open [dev](https://nrl-sim-dev.pages.dev/) and play the semi at 1×. No prompt o
 
 See [deployment](../deployment.md#dev-commentary) for staging and rollback. Keep the authenticated player for private comparisons.
 
+## Redcliffe finals
+
+**27 December 2026 · Dev playtest [#2001](https://github.com/ch-leon/nrl-sim/issues/2001).** Leon set the blocked general session aside and asked to move ahead with new material. This separate finals session uses the selected voice. No new captions. The former anonymous finals restriction below is superseded on normal dev.
+
+- Offer one introduction on the first kick-off. For the home semi against Toowoomba, alternate by match seed between Reaper Park and the fixture. In the grand final use the actual Southport or Wolves pairing, or the Reapers’ pursuit of three straight. The demo establishes two titles. Never infer a player milestone or previous club from that backstory.
+- At the second-half kick-off, offer the shelf joke only if Redcliffe are ahead outside the close finish restriction. It uses the second-half joke slot. Consume kick-offs during silent catch-up. No repeat after points, in golden point or during Skip. Ordinary speeds, interruptions, mute and missed-load rules apply.
+- On dev, match a rostered player’s last word against 26 new recorded surnames on both team sheets. Only the fixed audio keys can be loaded. The 26 surnames match 292 entries in the opening catalogue before line-up and ambiguity checks. A chosen nickname or None wins. Drop a shared name across starters and both benches. Use a unique name on eligible breaks and tries, and in ordinary careers on verified milestones. The three original full-name aliases and the Rename list stay as before.
+- The 90 game files total 789,627 bytes. A normal match schedules at most 500,000 encoded bytes. Load the selected introduction first. Prioritise existing nickname choices and rulings over extra surname files. Never wait for a missing file. Keep the two-load and 12 MB decoded/reserved limits. The older invitation still transfers its original pack separately, so that visit can exceed 500 kB.
+
 ## Kick or run
 
 **27 December 2026 · Approved [#1991](https://github.com/ch-leon/nrl-sim/issues/1991).** Leon chose voice only and two unused takes from the original Caller C session. No added captions. The new recording session was blocked. New spoken jokes and additional events remain open.
 
 At 1× and 2×, offer “He shapes to kick” on the actual open-play wind-up before contact. Ignore restarts, drop-outs and goal attempts. Offer “Oh, they’re running it!” only when the side has the ball and commits to running on the last. Consume the opportunity once per play, including during a silent seek. Keep the existing four-second gap, forty seconds before the same phrase, and immediate priority for scores and rulings.
 
-The old 56-cut invitation remains byte-for-byte identical. Dev hosts two extra cuts totalling 18,950 bytes, also fetched from dev during an invited live game. The entire server library is 516,981 bytes. A match with the 26 largest distinct name files would request at most 480,075 bytes. The original invitation transfers its full 498,031-byte pack before the match. Its two extra requests can bring the total visit above 500 kB. Warm the extra calls last so a full 12 MB audio pool can omit them without displacing names or rule explanations. Keep the two concurrent loads and the release and offline exclusions.
+The original invitation transfers its 56 clips (498,031 bytes) before the match. The two kick and run additions total 18,950 bytes. The [finals session](#redcliffe-finals) extends the dev library separately.
 
 ## Opening finals for invited testers
 
@@ -28,7 +37,7 @@ The old 56-cut invitation remains byte-for-byte identical. Dev hosts two extra c
 
 - Run `node scripts/build-caller-trial.mjs --testers` with the same private folder as below. The generated `e2e-output/caller-testers.html` contains the verified game pack. Only serve it behind tester authentication, separately from access to the listening library. Never include the invitation, generated file or access key in Git or CI artifacts.
 - Open Big Coach from the invitation. The optional sound check uses “One to beat!” from the verified pack. Play with Caller C stops the sample. Watch at 1×. Reopen the invitation after a refresh.
-- Match eligibility still checks the active league, calendar, coached side and both sheets. Only the finals save's current semi and earned final get the new calls. The Reapers have an authored past. Use the picture and referee decisions, including the usual joke limits. Keep player names, career claims and title history out of both opening matches. Personal commentary continues in eligible League Career rounds and finals.
+- Match eligibility still checks the active league, calendar, coached side and both sheets. Only the finals save's current semi and earned final get the new calls. The Reapers have an authored past. Use the picture and referee decisions, including the usual joke limits. The original private trial left out names and history. See [Redcliffe finals](#redcliffe-finals) for the current dev rules. Personal commentary continues in eligible League Career rounds and finals.
 - Verify with and without the voice on the same seed. Compare scores, week, club cash and random state after Skip and Back to Club. Live iPhone testing and public distribution clearance remain open.
 
 ## Full matches on dev

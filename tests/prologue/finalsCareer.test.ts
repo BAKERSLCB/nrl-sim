@@ -36,6 +36,7 @@ afterEach(() => {
   __setCommercial(null);
   bus.clear();
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
 });
 
 const ok = <T>(r: { ok: true } & T | { ok: false; message: string }): T => { if (!r.ok) throw new Error(r.message); return r; };
@@ -109,6 +110,33 @@ describe('the finals club (#1321)', () => {
       expect(context!.cue(event, commentator, payoff)).toEqual({ payoff: true });
       expect(context!.cue({ ...event, side: side === 'home' ? 'away' : 'home' }, commentator, payoff)).toBeUndefined();
       expect(callerContext(state, { ...fixture, id: 'wrong' }, { planSide: side }, sheets)).toBeUndefined();
+      controlledSportingInterval(true);
+    }
+  });
+
+  it('names players on both finals sheets on dev without calling authored career milestones', async () => {
+    vi.stubEnv('VITE_APP_ENV', 'dev');
+    vi.stubEnv('VITE_DEV_COMMENTARY', '1');
+    const run = start();
+    await open(run);
+    for (const stage of ['semi', 'final']) {
+      expect(await reload(run)).toBe(stage);
+      const state = getState();
+      const fixture = getCurrentFixture(state, state.clubId)!;
+      const side = fixture.homeId === state.clubId ? 'home' : 'away';
+      const sheets = { home: sideSheet(fixture.homeId, {}), away: sideSheet(fixture.awayId, {}) };
+      const scorer = state.squad.find(p => p.name === 'Jarrah Ironbark')!;
+      Object.assign(sheets[side].roster![0]!, { name: scorer.name, id: scorer.id });
+      const context = callerContext(state, fixture, { planSide: side, seed: 4 }, sheets)!;
+      const commentator = new Commentator(5, { home: 'Home', away: 'Away' }, sheets);
+      expect(context.names).toContain('ironbark');
+      const kickoff = { tick: 1, kind: 'kickoff', text: '', side } as const;
+      const opening = stage === 'semi' ? 'semi' : [fixture.homeId, fixture.awayId].includes('rival-wolves') ? 'wolves' : 'southport';
+      expect(context.cue(kickoff, commentator, [])).toEqual({ finals: { side, opening } });
+      for (let tick = 2; tick <= 4; tick++) {
+        const event = { tick, kind: 'try', text: '', side, playerId: scorer.id } as const;
+        expect(context.cue(event, commentator, commentator.said(event, { home: 4, away: 0 }))).toEqual({ name: 'ironbark' });
+      }
       controlledSportingInterval(true);
     }
   });

@@ -255,3 +255,24 @@ it('withdraws the wind-up at contact even though the play phase continues', () =
   expect(sim.snapshot().phase?.since).toBe(phase);
   expect(sim.openPlayChoice).toBeUndefined();
 });
+
+it('consumes only the opening kick of each half, even through a silent seek', () => {
+  const general = new CallerCGeneral(5, 2.5);
+  const finals = { opening: 'semi', side: 'home' } as const;
+  const opening = general.choose('kickoff', early, { finals });
+  expect(callerRoutine('kickoff', opening)).toBe('semi');
+  expect(general.choose('kickoff', early, { finals })).toBeUndefined();
+  expect(general.choose('kickoff', second, { finals })).toEqual({ opener: 'shelf' });
+  expect(general.choose('kickoff', second, { finals })).toBeUndefined();
+  expect(general.choose(scrum, second, undefined, 'cheeky')).toBeUndefined();
+  expect(general.choose('kickoff', frame(3, 5, 7), { finals })).toBeUndefined();
+});
+
+it('keeps the trophy joke out of close games, interruptions and losing positions', () => {
+  const finals = { opening: 'wolves', side: 'away' } as const;
+  for (const picture of [second, frame(2, 3, 0), frame(2, 3, -8, [{ kind: 'injury', text: '', tick: 200 }])]) {
+    const general = new CallerCGeneral(2, 2.5);
+    expect(general.choose('kickoff', picture, { finals })).toBeUndefined();
+    expect(general.choose('kickoff', frame(2, 3, -10), { finals })).toBeUndefined();
+  }
+});

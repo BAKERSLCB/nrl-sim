@@ -76,6 +76,8 @@ What's in the game, with the PR that added each.
 - **One screen to start a club.** Name your club, coach and ground, choose your colours and tap **Start career**. New clubs use Normal Management. Buildings and Club tiles open through play. [Developer Settings](../specs/1313-roguelite-start.md) holds the optional Roguelite switch, unlock shortcuts and legacy difficulties.
 - **One test purchase per storefront.** Both offers show a single full-game unlock for the current platform. Testing remains free. [Launch conditions](marketing.md#pricing).
 
+- **Redcliffe are chasing three straight.** Listen at kick-off in the [dev finals](https://nrl-sim-dev.pages.dev/) at 1× or 2×. Caller C can name players like Ironbark on a break or a try. Give the Reapers a decent half-time lead and he might start measuring the trophy shelf ([#2001](https://github.com/ch-leon/nrl-sim/issues/2001)).
+
 - **Kick or run?** On [dev](https://nrl-sim-dev.pages.dev/) at 1× or 2×, listen for “He shapes to kick” as the kicker winds up, or “Oh, they’re running it!” when the attack runs the last. Both come from Caller C’s original session ([#1991](https://github.com/ch-leon/nrl-sim/issues/1991)).
 
 - **More live commentary on dev.** At 1× and 2×, Caller C can call the second tackle of the opening set, come back to the last tackle later in the half and vary his calls on clean breaks. A strip, penalty or try still cuts through ([#1987](https://github.com/ch-leon/nrl-sim/issues/1987)).

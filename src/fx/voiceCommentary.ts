@@ -2,8 +2,9 @@ import { bus } from '../core/events';
 import { getState, type Fixture } from '../core/state';
 import { watchTitle, type CallerTitle } from './callerCTitle';
 import { hasCallerClip } from './callerCAssets';
+import type { FinalsCalls } from './callerFinals';
 import type { CallerName } from './callerC';
-import { commentaryNicknames } from '../data/commentaryNames';
+import { commentaryNicknames, isCommentaryName } from '../data/commentaryNames';
 import { awardClip, callerInterruption, callerRoutine, type CallerLine } from './callerCGeneral';
 import { CallerCCache } from './callerCCache';
 import type { AudioEngine } from './audio';
@@ -77,7 +78,7 @@ export class VoiceCommentary {
   private breakName: CallerName | undefined;
   private clearAside: (() => void) | undefined;
 
-  constructor(private readonly mode: Exclude<CommentaryMode, 'off'>, private readonly audio: VoiceAudio, names: readonly CallerName[] = [], former = false, final?: Fixture) {
+  constructor(private readonly mode: Exclude<CommentaryMode, 'off'>, private readonly audio: VoiceAudio, names: readonly CallerName[] = [], former = false, final?: Fixture, intro?: FinalsCalls) {
     this.volume = audio.commentaryVolume;
     const offState = bus.on('state:changed', () => this.syncVolume());
     const offStalled = audio.onStalled(() => this.stop());
@@ -93,7 +94,7 @@ export class VoiceCommentary {
       window.removeEventListener('pagehide', this.stop);
     };
     if (mode === 'caller-c') {
-      this.caller = new CallerCCache(audio, names, former, !!watch);
+      this.caller = new CallerCCache(audio, names, former, !!watch, intro);
       if (this.volume > 0) this.caller.warm();
     }
     if (mode === 'stock') {
@@ -150,13 +151,14 @@ export class VoiceCommentary {
     }
     const isBreak = key === 'line-break';
     const routine = callerRoutine(key, cue);
+    const repeatKey = cue.opener ?? key;
     if (!score && !isBreak && !routine) return;
     const priority = score ? 2 : 1;
     if (!score && (this.speed >= 4 || this.pending?.priority === 2)) return;
     // Explain a referee's decision before more chatter, even just after a routine call.
     const now = performance.now();
     if (!score && !award && (this.pending?.award || now < this.nextRoutine
-      || (isBreak && now < this.nextBreak) || now < (this.repeatAfter.get(key) ?? 0))) return;
+      || (isBreak && now < this.nextBreak) || now < (this.repeatAfter.get(repeatKey) ?? 0))) return;
     const limit = durationLimit(priority, this.speed);
     // Keep the score at fast speeds, even if a short joke would also fit.
     const payoff = cue.payoff && !cue.milestone && !cue.story;
@@ -172,14 +174,14 @@ export class VoiceCommentary {
     if (!selection) return;
     let aside = cue.award;
     if (routine === 'scrum-joke' && cue.scrumJoke) aside = aside ? aside + '\n' + cue.scrumJoke : cue.scrumJoke;
-    if (isBreak && cue.name && !hasCallerClip(cue.name)) {
+    if (isBreak && cue.name && !hasCallerClip(cue.name) && isCommentaryName(cue.name)) {
       aside = commentaryNicknames[cue.name] + (line.one ? ' · One to beat!' : ' · Straight through!');
     }
     this.pending = {
       priority, seconds: selection.seconds,
       ...(routine === 'shape' ? { choice: 'kick' as const } : routine === 'running' ? { choice: 'run' as const } : {}),
       ...(award ? { award: key.startsWith('penalty') ? 'penalty' as const : 'turnover' as const } : {}),
-      joke: routine === 'scrum-joke' || (!!payoff && this.speed < 4),
+      joke: routine === 'shelf' || routine === 'scrum-joke' || (!!payoff && this.speed < 4),
       ...(aside ? { aside } : {}),
       ...(!score && phaseStart !== undefined ? { phaseStart } : {}),
       play: end => {
@@ -192,7 +194,7 @@ export class VoiceCommentary {
             this.lastBreakWasOne = !!line.one && !line.payoff;
             this.breakName = selection.name ? cue.name : undefined;
           } else if (routine && !award) {
-            this.repeatAfter.set(key, started + PHRASE_REPEAT_MS);
+            this.repeatAfter.set(repeatKey, started + PHRASE_REPEAT_MS);
           }
         }
         return cancel;

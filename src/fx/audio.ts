@@ -20,6 +20,7 @@ import { clubLoopOn } from '../systems/clubLoop';
 //    pointer/key listener that resume()s it on the first user gesture.
 
 import { spendsPointsMyself, setSpendPointsMyself } from '../systems/training';
+import { openers, surnames } from './callerFinals';
 import { devCalls } from './callerCGeneral';
 import { currentTrial } from '../labs/callerTrial';
 import { syncDevMarker } from '../labs/marker';
@@ -44,6 +45,8 @@ import { shareStatsRow } from '../ui/shareStats';
 import { careerNamespace } from '../core/storage/local';
 import { currentCareerMode } from '../labs/coordinateSwitch';
 import { withSlotWriter } from '../core/storage/writerSession';
+
+const devSupplementPaths = new Set([...devCalls, ...openers, ...surnames].map(key => key + '.m4a'));
 
 // ── Public sfx names (BAK-200) ─────────────────────────────────────────────
 
@@ -535,7 +538,7 @@ export class AudioEngine {
       const trial = currentTrial();
       const prefix = import.meta.env.BASE_URL + 'audio/caller-c/';
       if (trial && url.startsWith(prefix)
-        && !(devCommentaryOn() && devCalls.some(key => url === prefix + key + '.m4a'))) {
+        && !(devCommentaryOn() && devSupplementPaths.has(url.slice(prefix.length)))) {
         const clip = trial.clips.get(url);
         // decodeAudioData takes ownership. Keep the verified original for later matches.
         return clip && !signal?.aborted ? await this.decodePilotClip(this.ctx, clip.slice(0), signal) : null;

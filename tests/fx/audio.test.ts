@@ -295,15 +295,15 @@ describe('AudioEngine (fake context)', () => {
     } finally { session.mockRestore(); }
   });
 
-  it('lets an older invitation fetch only the two new dev calls from the game', async () => {
+  it('lets an older invitation fetch only the approved dev supplements from the game', async () => {
     vi.stubEnv('VITE_APP_ENV', 'dev');
     vi.stubEnv('VITE_DEV_COMMENTARY', '1');
     const session = vi.spyOn(trial, 'currentTrial').mockReturnValue({ mode: 'caller-c', clips: new Map() });
     try {
-      for (const id of ['shape', 'running', 'try', 'unknown']) await engine.loadCommentaryClip('/audio/caller-c/' + id + '.m4a');
+      for (const id of ['shape', 'running', 'ironbark', 'park', 'try', 'unknown']) await engine.loadCommentaryClip('/audio/caller-c/' + id + '.m4a');
       vi.stubEnv('VITE_RELEASE', '1');
       await engine.loadCommentaryClip('/audio/caller-c/shape.m4a');
-      expect(vi.mocked(fetch).mock.calls.map(([url]) => url)).toEqual(['/audio/caller-c/shape.m4a', '/audio/caller-c/running.m4a']);
+      expect(vi.mocked(fetch).mock.calls.map(([url]) => url)).toEqual(['shape', 'running', 'ironbark', 'park'].map(key => '/audio/caller-c/' + key + '.m4a'));
     } finally { session.mockRestore(); vi.unstubAllEnvs(); }
   });
 

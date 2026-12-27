@@ -2,6 +2,7 @@ import { SET_TACKLES } from '../config';
 import { FIELD_LENGTH } from '../match/core/field';
 import type { Side, SimEvent, Snapshot } from '../match/core/snapshot';
 import { CLOSE_LATE_MINUTES, CLOSE_MARGIN, variantIndex } from '../match/view/commentary';
+import type { Opener } from './callerFinals';
 import type { CallerCue } from './callerC';
 
 // The award is authoritative. A loose ball, advantage or a choice of kick isn't a whistle.
@@ -54,8 +55,8 @@ export function awardCaption(key: string, actor?: Side, coach?: Side): string | 
 }
 
 export const devCalls = ['shape', 'running'] as const;
-export type CallerRoutine = AwardClip | typeof devCalls[number] | 'two' | 'twenty' | 'last' | 'short' | 'bomb' | 'intercept' | 'held' | 'scrum-joke';
-export type CallerLine = CallerCue & { scrumJoke?: string; award?: string };
+export type CallerRoutine = Opener | AwardClip | typeof devCalls[number] | 'two' | 'twenty' | 'last' | 'short' | 'bomb' | 'intercept' | 'held' | 'scrum-joke';
+export type CallerLine = CallerCue & { opener?: Opener; scrumJoke?: string; award?: string };
 const scrumCaptions = [
   'That’s going straight in the group chat.',
   'Someone’s buttered the footy.',
@@ -66,6 +67,7 @@ type Picture = Pick<Snapshot, 'clock' | 'score' | 'tick' | 'events'>;
 /** Use the live ticker keys. A handling error and the scrum it causes get one call. */
 export function callerRoutine(key: string, cue?: CallerLine): CallerRoutine | undefined {
   switch (key) {
+    case 'kickoff': return cue?.opener;
     case 'caller:shape': return 'shape';
     case 'caller:running': return 'running';
     case 'caller:two': return 'two';
@@ -107,6 +109,7 @@ export function oneToBeat(event: Pick<SimEvent, 'side' | 'slot'>, { clock, playe
 /** The joke budget follows match events, even on a silent seek. Only the audio layer reads real time. */
 export class CallerCGeneral {
   private readonly used = new Set<'payoff' | 'scrum'>();
+  private kickoffHalf = 0;
   private lastHalf = 0;
 
   constructor(private readonly seed: number, private readonly halfMinutes: number) {}
@@ -153,6 +156,20 @@ export class CallerCGeneral {
   }
 
   choose(key: string, picture: Picture, cue?: CallerCue, trial?: 'straight' | 'cheeky'): CallerLine | undefined {
+    if (key === 'kickoff' && cue?.finals) {
+      const { clock, score, events } = picture;
+      if (!clock || clock.half <= this.kickoffHalf || clock.half > 2) return;
+      // Consume the opportunity even on a silent replay or a cold cache.
+      this.kickoffHalf = clock.half;
+      if (!score || clock.siren || clock.finished || events.some(e => callerInterruption(e.kind))) return;
+      if (clock.half === 1) return { opener: cue.finals.opening };
+      const side = cue.finals.side;
+      const lead = score[side] - score[side === 'home' ? 'away' : 'home'];
+      if (lead < 0 || this.lastHalf === 2
+        || (2 * this.halfMinutes - clock.minute <= CLOSE_LATE_MINUTES && lead <= CLOSE_MARGIN)) return;
+      this.lastHalf = 2;
+      return { opener: 'shelf' };
+    }
     const scrum = key === 'scrum:knock-on';
     if (!scrum && (!cue?.payoff || cue.milestone || cue.story)) return cue;
     const { clock, score, tick, events } = picture;
