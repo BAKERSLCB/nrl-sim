@@ -343,6 +343,12 @@ Agreed 24 December 2026, part of [#832](https://github.com/ch-leon/nrl-sim/issue
 
 **Cover.** A rival with fewer than 13 fit players forfeits, and squads thin out over a career. So any other club left short is topped up to 15 with one-season emergency juniors, not 13. They rate in the 30s, so they cover for the injured and leave the club's rating alone.
 
+**Hotplate cover.** In the [private AU trial](rep-footy.md#cover-before-a-new-series),
+the seven rivals in the coach’s division can run short together. After the ordinary
+draft and the Big Three's second pass, short clubs outside the Big Three can pay for
+extra players within the usual cap. The 15-player emergency rule stays the same.
+The coach's market is still available.
+
 **The chase.** Each top-league finals title the player's club wins lifts all three clubs' levels by 3 for the next season, up to 84. That applies even if the club steps down a league afterwards. After a rise each club trains toward the new level before the season starts, never past a player's potential. The limit is what an 18-man squad can cost under their $750k cap. Levels do not fall again.
 
 **Shown, never silent.** The league chooser names the new levels before the coach confirms. Once the season is confirmed, a card says how each club's rating moved, who it signed and what it is aiming for. It opens when the club is in their league, or whenever a title has lifted them, and again on Continue until Week 1 is played.

@@ -95,6 +95,9 @@ What's in the game, with the PR that added each.
   In a [new series](../status/rep-footy-tuning.md) up to five can go from a club with
   enough cover. The selectors leave 13 fit. Keep the same player home for 10, 15 then
   20 morale. Every club gets a fee for each traveller. Save v70 keeps earlier deals intact.
+  In a [thin league](../status/rep-footy-depth.md) rivals can sign extra cover before
+  the season. They pay the usual fees and stay under their cap. Even when your whole
+  squad stays home, you can watch from Season → Events.
   [Selection](https://github.com/ch-leon/nrl-sim/issues/1926) · [Club absences](https://github.com/ch-leon/nrl-sim/issues/1930) · [Saved series](https://github.com/ch-leon/nrl-sim/issues/1932) · [Screens](https://github.com/ch-leon/nrl-sim/issues/1934)
 
 - **Why the ball changed hands (private Caller C trial).** Hear the strip, handover, scrum or penalty and see which side benefits. Rocket, Chook and Big Red now show up on a clean break as well as the try replay. The editor marks them as text only. [Trial details](../specs/caller-c-career-stories.md#an-ordinary-saturday)
