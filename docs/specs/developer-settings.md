@@ -13,6 +13,8 @@ Android test APK and local dev. The build switch is `VITE_DEV_SETTINGS`, on unle
 remove Developer settings.** The switch is not saved on the browser, so turning
 it off hides the entry again for anyone who never opened `?labs=1`.
 
+Opening the [private Caller C trial](caller-c-commentary.md#full-matches-on-dev) shows the entry for that dev tab and starts spoken commentary with Caller C. Changing the voice there applies to the tab. A reload returns to the saved preference. Reset all still clears the saved developer settings and switches the current voice off.
+
 **Release builds (`VITE_RELEASE`).** `VITE_DEV_SETTINGS=0` only hides the logo-tap
 entry: `?labs=1`, a stored page and a playtest career still open it. The production
 site sets `VITE_RELEASE=1` (`true`, `on` and `yes` count too; unset is a testing
