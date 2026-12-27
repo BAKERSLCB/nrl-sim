@@ -26,6 +26,10 @@ thrown inside 10 m in open play was replayed with the ball kept instead.
 | Cover 1 to 1.5 m inside reach | 0.36 | 28% | 33% |
 | Covered by more than that | 3.24 | 34% | 15% |
 
+These figures are for ordinary passes; the matches had no set plays. The independent
+review replayed both. Ordinary passes: 77% kept, 36% passed (261 cases). Set play
+passes: 59% kept, 48% passed (95 cases), a smaller gain that could be luck.
+
 So passing is right most of the time close in, and wrong when he is clear.
 
 ## The rule
