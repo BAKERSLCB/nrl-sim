@@ -1,5 +1,5 @@
 {
-  "source": "OpenAI Sound, Caller C listening trial. Private local use only. See docs/audio-credits.md.",
+  "source": "OpenAI Sound, Caller C. Game cuts for dev playtesting. Keep original recordings private. No production release. See docs/audio-credits.md.",
   "channels": 1,
   "sampleRate": 32000,
   "lines": [
