@@ -43,7 +43,7 @@ passes thrown, because he often passed anyway, only later.
 
 ## What it does to matches
 
-`balance/plans/run-on.json`, 400 matches a row.
+`balance/plans/run-on.json`, 400 matches a row: [report](https://github.com/ch-leon/nrl-sim/blob/balance-log/runs/20261227-074152-run-on/report.md).
 
 | Matchup | Tries a match | Points a match | Line breaks a match |
 | --- | ---: | ---: | ---: |
@@ -80,5 +80,7 @@ more than 10 m out with a man within 4.5 m behind and another within 4.5 m in fr
 | More ahead than across (227) | 1.9 | 6.4 | 5.3 (-1.0 ± 0.9) | 21% | 10% |
 | More across than ahead (154) | 1.3 | 5.6 | 7.4 (+1.7 ± 0.9) | 26% | 10% |
 
-With a man in his path the pass is fair. With him off to the side, keeping it looks better,
-but that split was picked after seeing the data, so it needs fresh matches. Not built.
+With a man in his path the pass is fair. That split was picked after seeing the data, so it
+was measured again on 220 fresh matches. It held: with the front man more across than ahead
+(268 cases), 5.6 m passing and 8.9 m keeping it (+3.3 ± 0.8), ball lost 23% against 13%. With
+him more ahead than across (413 cases), keeping it was worse by 1.5 ± 0.6 m. Not built yet.

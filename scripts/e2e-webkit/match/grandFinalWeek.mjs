@@ -324,8 +324,9 @@ export async function runGrandFinalWeek(browser) {
       // Revision 52 (set plays that finish, #1814): fast was seed 28 at 42–18, skip was seed 12 at 6–26. Seed 33 wins 22–10 whoever wins the scuffle.
       // Revision 55 (direct plays that hold a defender, #1817): fast is unchanged, skip was seed 13 at 12–16.
       // Revision 57 (meet the pass near the line, #1629): fast was seed 33 at 22–10, skip was 10–30. Seed 28 wins 24–19 whoever wins the scuffle.
-      if (path === 'fast') assert.deepEqual([result.scored, result.conceded], [24, 19]);
-      if (path === 'skip') assert.deepEqual([result.scored, result.conceded], [10, 16]);
+      // Revision 62 (a man level with him no longer makes a runner pass): fast was 24–19, skip was 10–16. Fast still wins and skip still loses.
+      if (path === 'fast') assert.deepEqual([result.scored, result.conceded], [22, 16]);
+      if (path === 'skip') assert.deepEqual([result.scored, result.conceded], [4, 28]);
       if (result.won) {
         assert.ok(await page.locator('.gf-cup').evaluate(cup => {
           const copy = document.querySelector('.gf-poster-copy');
