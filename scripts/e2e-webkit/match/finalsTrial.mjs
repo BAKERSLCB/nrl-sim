@@ -106,12 +106,19 @@ export async function playFinalsTrial(browser, url) {
         // verdict is in, a reload does not offer another.
         const biff = page.locator('.biff');
         const verdict = () => page.evaluate(k => JSON.parse(localStorage.getItem(k)).scuffles, LIVE);
+        // The match waits for the coach at a drop-out or a kick-off, so answer any that comes before the fight.
+        const reachBiff = async () => {
+          for (const end = Date.now() + 90000; Date.now() < end && !await biff.isVisible(); await page.waitForTimeout(250)) {
+            if (await lane.isVisible()) await lane.tap({ timeout: 2000 }).catch(() => {});
+          }
+          await biff.waitFor({ timeout: 1000 });
+        };
         await setMatchSpeed(page, 8);
-        await biff.waitFor({ timeout: 90000 });
+        await reachBiff();
         assert.equal(await page.locator('[data-hb-skip]').isVisible(), true);
         await snap('05-biff');
         await resume();
-        await biff.waitFor({ timeout: 90000 });
+        await reachBiff();
         assert.equal((await verdict()).decision, undefined);
         if (fight === 'skip') await page.locator('[data-hb-skip]').tap();
         else {
