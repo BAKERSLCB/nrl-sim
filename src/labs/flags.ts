@@ -15,6 +15,7 @@
 // releaseBuild() is that one rule; main.ts and fx/pwa.ts ask it before booting #lab,
 // #artlab or the ?e2e hooks.
 /// <reference types="vite/client" />
+import { currentTrial } from './callerTrial';
 import { browserStorage } from '../core/storage/local';
 import { DEV_SETTINGS_UNLOCK_KEY, LABS_KEY } from '../core/storageKeys';
 import type { CommentaryMode } from '../fx/voiceCommentary';
@@ -201,7 +202,7 @@ export function setDevSettingsUnlocked(on: boolean): void {
  * The Settings entry: this build after the logo unlock, or the old unlock (?labs=1, a playtest
  * career). Showing or hiding it writes nothing else.
  */
-export function devSettingsEntryVisible(): boolean { return (devSettingsBuildOn() && devSettingsUnlocked()) || labsVisible(); }
+export function devSettingsEntryVisible(): boolean { return (devSettingsBuildOn() && (devSettingsUnlocked() || !!currentTrial())) || labsVisible(); }
 /** What the page sets applies: this build, or the old unlock. Not the logo unlock, so hiding the entry changes nothing. */
 function devSettingsApply(): boolean { return devSettingsBuildOn() || labsVisible(); }
 export function experimentOn(id: string): boolean {
@@ -211,15 +212,19 @@ export function experimentOn(id: string): boolean {
 }
 export function setExperiment(id: string, on: boolean): void { if (releaseBuild()) return; state().on[id] = on; persist(); }
 export function callerCEnabled(): boolean {
-  return import.meta.env.VITE_CALLER_C === '1' && devSettingsBuildOn();
+  return devSettingsBuildOn() && (import.meta.env.VITE_CALLER_C === '1' || !!currentTrial());
 }
 export function commentaryMode(): CommentaryMode {
+  const trial = currentTrial();
+  if (trial && devSettingsBuildOn()) return trial.mode;
   const mode = devSettingsApply() ? applied().commentary ?? 'off' : 'off';
   return mode === 'caller-c' && !callerCEnabled() ? 'off' : mode;
 }
 export function setCommentaryMode(mode: CommentaryMode): void {
   if (releaseBuild()) return;
   const s = state();
+  const trial = currentTrial();
+  if (trial && devSettingsBuildOn()) { trial.mode = mode; return; }
   if (mode === 'off') delete s.commentary;
   else s.commentary = mode;
   persist();
@@ -277,6 +282,8 @@ export function setOverride(id: string, on: boolean): void {
 export function turnAllOff(): void {
   if (releaseBuild()) return;
   const s = state();
+  const trial = currentTrial();
+  if (trial) trial.mode = 'off';
   cached = { ...empty(), hintsSeen: [...s.hintsSeen], ...(s.testCareer ? { testCareer: s.testCareer } : {}) };
   persist();
 }

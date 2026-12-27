@@ -2,6 +2,21 @@
 
 [Roadmap](../hub/roadmap.md#designs-and-ideas) · [Implementation plan](../superpowers/plans/2026-12-24-caller-c.md) · [Existing voice experiment](voice-commentary-spike.md)
 
+## Full matches on dev
+
+**27 December 2026 · Approved private trial.** Leon asked about hearing Caller C on the dev site and approved proceeding after the distinction between the dev voices and private recordings was explained. [#1912](https://github.com/ch-leon/nrl-sim/issues/1912) stays open for live iPhone sound, smooth play, navigation and distribution clearance.
+
+1. Finish any match and close other dev tabs. Use the private listening page to open dev in Safari. Apply any pending game update first.
+2. Tap **Play with Caller C**. Continue an Australian League Career on dev. Your existing dev saves and normal autosaves apply. For a named call pick a unique spoken nickname under Player → Rename.
+3. Check sound and watch at 1×. Listen for a possession change or try. Repeat Play Week, Skip and Back to Club, including a second match. Compare with Off under Settings → Developer settings → Experiments.
+4. Reopen the private link after refreshing. A plain dev visit keeps the saved commentary preference. A missing or outdated recording pack offers a way to continue without it.
+
+The authenticated listening page opens a fresh dev tab. Each side checks the other window and exact origin. Only the audio bytes cross to dev. The receiving tab verifies the manifest sizes and digests before enabling the voice. It holds the 498,031 encoded bytes in memory, copies selected clips for decoding and keeps the existing two-load and 12 MB decoded limits. No recording, listening key or trial mode goes into dev storage. Player nickname choices still save normally.
+
+For a private update, run `node scripts/build-caller-trial.mjs` with `CALLER_C_DIR` set to the private pack. Serve the generated `e2e-output/caller-trial.html` only through the existing authenticated listening site. Never publish this file in Pages, the service worker, source control or CI artifacts. Production and other builds do not launch this trial.
+
+## Original pilot
+
 **Next proposal** — [Career stories](caller-c-career-stories.md) builds on the three pilot milestones after the full-match phone checks.
 
 **Edited names · 25 December** — With Caller C enabled in a private build, use the [nickname picker](caller-c-career-stories.md#spoken-nicknames-in-the-player-editor) to select and preview a spoken name. Automatic keeps the original unnamed fallback for unrecognised names.
