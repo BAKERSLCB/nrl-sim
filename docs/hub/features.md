@@ -78,12 +78,16 @@ What's in the game, with the PR that added each.
 
 - **[Cloud saves on loopback](../status/web-save-integration-1679.md).** A private Careers panel can copy one selected guest club, continue it under an account writer lock, keep both conflicting careers when space is available and recover a previous version. Save & quit waits for cloud confirmation or offers a local exit. Full slots leave both versions intact. A career above the [cloud size limit](../status/web-saves-1679.md#pre-host-size-check) can continue on its original browser even after another device changes the cloud copy. The panel shows which version other devices can Continue. Released builds remain local-only.
 
+- **Play a full dev match with Caller C (private trial).** Launch from the private listening page and watch a League Career match with your usual dev saves. The voice selection lasts for that tab until you reload. An ordinary visit keeps your saved sound settings.
+
 - **Pick a name Caller C can say (private trial).** Player → Rename now offers 33 recorded choices. Try Turbo, Bluey or Wombat, hear a sample and save it alongside any written name. Only eligible players on the two team sheets need their name loaded.
 
 - **Rep footy (tests only).** The selectors pick Bush and Beach and run a seeded match for
   the Hotplate. Confirmed travellers miss their club game, including in scouting, quick scores
   and walkover checks. No career is opted in yet.
   [Selection](https://github.com/ch-leon/nrl-sim/issues/1926) · [Club absences](https://github.com/ch-leon/nrl-sim/issues/1930)
+
+- **iPhone privacy manifests.** The app and widget specify their shared club snapshot access. The app also declares native save file timestamp access ([#1678](https://github.com/ch-leon/nrl-sim/issues/1678)).
 
 - **Why the ball changed hands (private Caller C trial).** Hear the strip, handover, scrum or penalty and see which side benefits. Rocket, Chook and Big Red now show up on a clean break as well as the try replay. The editor marks them as text only. [Trial details](../specs/caller-c-career-stories.md#an-ordinary-saturday)
 

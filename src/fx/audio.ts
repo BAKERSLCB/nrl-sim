@@ -21,6 +21,7 @@ import { clubLoopOn } from '../systems/clubLoop';
 
 import { openAllUnlocks } from '../systems/unlocks';
 import { spendsPointsMyself, setSpendPointsMyself } from '../systems/training';
+import { currentTrial } from '../labs/callerTrial';
 import { callerCEnabled, commentaryMode, devSettingsEntryVisible } from '../labs/flags';
 import { unlockPhoneVoice } from './voiceCommentary';
 import { musicAllowed, writeSoundPrefs } from './titleMusic';
@@ -530,6 +531,12 @@ export class AudioEngine {
   async loadCommentaryClip(url: string, signal?: AbortSignal): Promise<AudioBuffer | null> {
     if (!this.ctx) return null;
     try {
+      const trial = currentTrial();
+      if (trial && url.startsWith(import.meta.env.BASE_URL + 'audio/caller-c/')) {
+        const clip = trial.clips.get(url);
+        // decodeAudioData takes ownership. Keep the verified original for later matches.
+        return clip && !signal?.aborted ? await this.decodePilotClip(this.ctx, clip.slice(0), signal) : null;
+      }
       const response = await fetch(url, signal ? { signal } : undefined);
       if (!response.ok) return null;
       const data = await response.arrayBuffer();
