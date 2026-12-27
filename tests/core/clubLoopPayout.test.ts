@@ -112,7 +112,12 @@ describe('each settled League slot pays once', () => {
     try { advanceWeeks(4); } finally { bus.off('week:advanced', hook); }
     expect(elapsed()).toBe(4);
     expect(snagsAt).toHaveLength(4);
-    expect(loop()).toEqual({ ...paidFor(5), snags: snagsAt.reduce((n, s) => n + 4 + s, 4), lastPaidSlot: { season: 1, elapsedIntervals: 4 }, ...afterWin });
+    // How many of the four he won is the match engine's business: the pizza quest (#1018) counts them, up to its target of 3.
+    const { winDerby } = loop().sponsors.quests;
+    expect(winDerby).toBeGreaterThanOrEqual(1);
+    expect(winDerby).toBeLessThanOrEqual(3);
+    const sponsors = { ...afterWin.sponsors, quests: { ...afterWin.sponsors.quests, winDerby } };
+    expect(loop()).toEqual({ ...paidFor(5), snags: snagsAt.reduce((n, s) => n + 4 + s, 4), lastPaidSlot: { season: 1, elapsedIntervals: 4 }, ...afterWin, sponsors });
     expect(saved().clubLoop).toEqual(loop());
   }, 30_000);
 

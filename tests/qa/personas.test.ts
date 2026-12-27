@@ -101,7 +101,8 @@ describe('AI personas (#534)', () => {
     expect(season.clubLoop).toBeDefined();
     // Seed 7919, 13 weeks. One outreach day plus early-season decisions.
     // No Sponsor Board, so no sit-down (#1025) touches these.
-    expect(season.clubLoop).toEqual({ supporters: 1260, snags: 3, outreachDays: 1, sitDowns: 0, sponsors: 0, signed: [] });
+    // Engine revision 64 (better choices with the ball) moves his results: supporters were 1260, and still are with its four knobs at 0.
+    expect(season.clubLoop).toEqual({ supporters: 1290, snags: 3, outreachDays: 1, sitDowns: 0, sponsors: 0, signed: [] });
     const md = leaguePersonaMarkdown([loop]);
     expect(md).toContain('| Supporters | Snags banked | Outreach days |');
     expect(md).toContain(`| ${season.clubLoop!.supporters} | ${season.clubLoop!.snags} | ${season.clubLoop!.outreachDays} | 0 | 0 | none |`);
