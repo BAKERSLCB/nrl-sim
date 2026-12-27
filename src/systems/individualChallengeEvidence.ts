@@ -164,7 +164,7 @@ export function individualChallengeOwnerProblem(state:GameState, runningChalleng
     if (r.season<state.season) {
       const h = state.history.find(h=>h.season===r.season)?.league;
       const ordinal = Number(r.fixtureId.slice(r.instanceId.length+2));
-      const start = (challengeRound(r.editionId)-1)*(h?.fieldSize ?? 0)/2;
+      const start = (challengeRound(r.editionId,h?.slotCount)-1)*(h?.fieldSize ?? 0)/2;
       if (!h || h.instanceId!==r.instanceId || !integer(ordinal,start,start+h.fieldSize/2-1)
         || competitionFixtureId(r.instanceId,ordinal)!==r.fixtureId) return 'challenge historical fixture';
     }

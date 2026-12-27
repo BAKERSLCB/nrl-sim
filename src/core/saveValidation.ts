@@ -34,7 +34,7 @@ import { ACADEMY_CLUB_SAVE_VERSION, BOOT_DEAL_SAVE_VERSION, CAREER_SCORE_SAVE_VE
 import { SUPPORTER_MILESTONE_IDS } from '../data/supporters';
 import { OUTREACH_DAY_IDS } from '../data/outreach';
 import { GEAR_IDS, GEAR_SOURCES, WHITE_BOOTS_PAYS_A_SEASON } from '../data/gear';
-import { BUSH_BUS_MAX_AGE, lunchOfferSponsor, MISSION_IDS, MISSION_LAST_AWAY_WEEK, MISSION_OFFER_REASONS, MISSION_REWARD_KINDS, MISSIONS, missionReservationId, type MissionId } from '../data/missions';
+import { BUSH_BUS_MAX_AGE, lunchOfferSponsor, MISSION_IDS, lastAwayWeek, MISSION_OFFER_REASONS, MISSION_REWARD_KINDS, MISSIONS, missionReservationId, type MissionId } from '../data/missions';
 import { LUNCH_SPONSOR_IDS, SPONSOR_IDS, SPONSOR_QUEST_IDS, sponsorQuestFull, SPONSORS } from '../data/sponsors';
 import { clubReservations } from '../systems/playerAvailability';
 import type { IndividualChallengeRecord } from '../data/individualChallenges';
@@ -591,7 +591,7 @@ function clubLoopMissionsProblem(state: GameState): string | null {
       || (out.recruitTerms.maxAge !== null && out.recruitTerms.maxAge !== BUSH_BUS_MAX_AGE))) return 'mission recruit terms';
     if (out.season !== state.season || !count(out.leftAt)) return 'mission out date';
     const lastWeek = state.week + (out.weeksToGo as number) - 1;
-    if (lastWeek > MISSION_LAST_AWAY_WEEK) return 'mission back before the finals';
+    if (lastWeek > lastAwayWeek(state.competitions?.calendar?.slots?.length)) return 'mission back before the finals';
     if (!state.squad.some(p => p.id === out.playerId)) return 'mission player';
     // Compared with the camp and contests only: the mission's own reservation is this record.
     const own = missionReservationId(out.season, out.missionId as MissionId);

@@ -1,3 +1,4 @@
+import { ROUND_ONE_YEAR, productionRate, roundOneProfile } from '../content/career/calendar';
 // #541: fixed-workload player development measurement, with no career/store writes.
 // #964 adds the club loop's drill setups: the matchday 13's growth from XP and drills.
 // #1000 adds missions: the same setups for a squad of 17, with and without them.
@@ -187,7 +188,7 @@ function commonWorkload(seed: number, base: Player): {
   const home = teamSheetFromSquad(homeSquad, 'qa-progression-home', 'QA Home', ['#285157', '#eee']);
   const away = teamSheetFromSquad(squad('QA Away'), 'qa-progression-away', 'QA Away', ['#903136', '#eee']);
   if (home.roster?.filter(p => p.id === base.id).length !== 1) throw new Error('Fixed workload player did not start');
-  const profile = AU_CAREER_PROFILE;
+  const profile = roundOneProfile(AU_CAREER_PROFILE);
   const division = profile.divisions.find(entry => entry.id === profile.startingDivisionId);
   if (!division) throw new Error('No starting division for the AU progression calendar');
   const trialSlots = new Set(profile.trialSlots);
@@ -264,10 +265,11 @@ function runDrillSetups(fixture: ReturnType<typeof commonWorkload>, benchSeed: n
         const before = shownTotal(career.squad);
         let squad = career.squad.map(p => spendByFocus(trainWeek(p, [], 'balanced', true)));
         const played = matches.get(slot);
-        if (played) squad = applyMatchXp(squad, sheet, played.result, fixture.home.clubId, fixture.away.clubId, [], 'balanced', true).map(p => spendByFocus(p));
+        if (played) squad = applyMatchXp(squad, sheet, played.result, fixture.home.clubId, fixture.away.clubId, [], 'balanced', true, undefined, fixture.schedule.length).map(p => spendByFocus(p));
         xpPoints += shownTotal(squad) - before;
+        const rate = productionRate(fixture.schedule.length, slot);
         const { electrolytes, smarts, snags } = career.clubLoop;
-        career = { squad, clubLoop: { ...career.clubLoop, electrolytes: electrolytes + weekly.electrolytes, smarts: smarts + weekly.smarts, snags: snags + weekly.snags } };
+        career = { squad, clubLoop: { ...career.clubLoop, electrolytes: electrolytes + rate * weekly.electrolytes, smarts: smarts + rate * weekly.smarts, snags: snags + rate * weekly.snags } };
         for (let session = bestSession(drillClubOf(career, facilities)); session; session = bestSession(drillClubOf(career, facilities))) {
           career = applyDrill(career, session);
           drillPoints += session.players.reduce((sum, p) => sum + p.gain, 0);
@@ -275,7 +277,8 @@ function runDrillSetups(fixture: ReturnType<typeof commonWorkload>, benchSeed: n
         }
         for (const p of career.squad) checkCeilings(p, matchday.find(q => q.id === p.id)!);
       }
-      const made = { electrolytes: weekly.electrolytes * fixture.schedule.length, smarts: weekly.smarts * fixture.schedule.length, snags: weekly.snags * fixture.schedule.length };
+      const paidWeeks = fixture.schedule.reduce((n, slot) => n + productionRate(fixture.schedule.length, slot.id), 0);
+      const made = { electrolytes: weekly.electrolytes * paidWeeks, smarts: weekly.smarts * paidWeeks, snags: weekly.snags * paidWeeks };
       return { season: index + 1, made, sessions, xpPoints, drillPoints, fullRatePoints: sessions * 3 * 0.5 };
     });
     return { setup, buildings: facilities.map(({ defId, level }) => ({ defId, level })), weekly, seasons };
@@ -324,7 +327,7 @@ function missionClub(season: number, week: number, elapsedIntervals: number, sch
   facilities: readonly PlacedFacility[], career: { squad: Player[]; clubLoop: ClubLoopState }): GameState {
   return {
     season, week, facilities: [...facilities], squad: career.squad, clubLoop: career.clubLoop, cardWeek: undefined,
-    competitions: { leagueCareer: { phase: 'active', scheduleSeed }, calendar: { elapsedIntervals } },
+    competitions: { leagueCareer: { phase: 'active', scheduleSeed }, calendar: { elapsedIntervals, slots: ROUND_ONE_YEAR.slots } },
   } as unknown as GameState;
 }
 
@@ -363,12 +366,13 @@ function runMissionArms(fixture: ReturnType<typeof commonWorkload>, benchSeed: n
           const { own, result } = trip
             ? replayStarter(sheet, played.result, trip.playerId, trip.standIn)
             : { own: sheet, result: played.result };
-          squad = applyMatchXp(squad, own, result, fixture.home.clubId, fixture.away.clubId, [], 'balanced', true).map(p => spendByFocus(p));
+          squad = applyMatchXp(squad, own, result, fixture.home.clubId, fixture.away.clubId, [], 'balanced', true, undefined, fixture.schedule.length).map(p => spendByFocus(p));
         }
         out.xpPoints += shownTotal(squad) - before;
         if (away) out.awayWeeks++;
+        const rate = productionRate(fixture.schedule.length, slot);
         const { electrolytes, smarts, snags } = career.clubLoop;
-        career = { squad, clubLoop: { ...career.clubLoop, electrolytes: electrolytes + weekly.electrolytes, smarts: smarts + weekly.smarts, snags: snags + weekly.snags } };
+        career = { squad, clubLoop: { ...career.clubLoop, electrolytes: electrolytes + rate * weekly.electrolytes, smarts: smarts + rate * weekly.smarts, snags: snags + rate * weekly.snags } };
         if (arm === 'with') {
           // The slot settles: the man away counts a week (and is back after his last), then the offers.
           if (away && --away.weeksToGo === 0) {
@@ -480,7 +484,7 @@ export function runProgressionReport(seed = DEFAULT_PROGRESSION_REPORT_SEED): Pr
           if (played) {
             const { own, result } = replayStarter(fixture.home, played.result, base.id, player.id);
             player = spendByFocus(applyMatchXp([player], own, result,
-              own.clubId, fixture.away.clubId, facilities, 'balanced', true)[0]!);
+              own.clubId, fixture.away.clubId, facilities, 'balanced', true, undefined, fixture.schedule.length)[0]!);
             checkCeilings(player, initial);
           }
           if (weeksToFirstLevel === null && (player.level ?? 1) > 1) weeksToFirstLevel = weeks;

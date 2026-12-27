@@ -62,7 +62,7 @@ beforeAll(async () => {
   const giants = bigThreeOf(getState().competitions!.world);
   setState({ league: { ...getState().league, clubs: getState().league.clubs.map(c => giants.has(c.id) ? { ...c, cash: 400_000 } : c) } });
   // The deck is shown a title year; the career itself keeps the season it really had, which its saves check.
-  while (!bidIn(getState()) && getState().week < 23) {
+  while (!bidIn(getState()) && getState().week < getState().competitions!.calendar!.slots.length - 2) {
     playSlot();
     const { eventDeck } = eventsTick(champions(getState())).state;
     if (bidIn({ ...getState(), eventDeck })) setState({ eventDeck });

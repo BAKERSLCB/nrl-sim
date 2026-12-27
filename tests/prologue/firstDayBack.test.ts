@@ -55,7 +55,7 @@ it('Back on the first day steps back or leaves to the title, never into the lock
   expect(sheet().textContent).not.toContain('First facility');
   expect(reload).toHaveBeenCalledOnce();
 
-  // No purchase before the free trial, even if a stray request arrives.
+  // No purchase before the free league opener, even if a stray request arrives.
   showLocalOffer();
   expect(sheet().querySelector('[data-nrl-paywall]')).toBeNull();
   closeModal();

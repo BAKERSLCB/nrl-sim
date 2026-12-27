@@ -97,7 +97,7 @@ describe('time away and the matches missed', () => {
     expect(p.backWeek).toBe(6);
     expect(p.matches.map(m => m.id)).toEqual(fixtureWeeks(s).get(5));
     expect(p.matches).toHaveLength(1);
-    expect(p.matches[0]!.label).toMatch(/^Round 1 v /);
+    expect(p.matches[0]!.label).toMatch(/^Round 5 v /);
     expect(p).toMatchObject({ ask: null, cost: { electrolytes: 0, smarts: 0, snags: 0 }, balanceAfter: { smarts: 40 },
       reward: { kind: 'cash', amount: 3000 } });
   });
@@ -121,7 +121,7 @@ describe('time away and the matches missed', () => {
     expect(preview(s, 'roundabout')).toMatchObject({ weeks: [7], matches: [], backWeek: 8 });
   });
 
-  it('a two-week mission leaving in Week 5 misses Rounds 1 and 2', async () => {
+  it('a two-week mission leaving in Week 5 misses Rounds 5 and 6', async () => {
     await leagueCareer();
     const s = ready(until(5));
     const p = preview(s, 'bushBus');
@@ -129,12 +129,12 @@ describe('time away and the matches missed', () => {
     expect(p.weeks).toEqual([5, 6]);
     expect(p.backWeek).toBe(7);
     expect(p.matches.map(m => m.id)).toEqual([...dates.get(5)!, ...dates.get(6)!]);
-    expect(p.matches.map(m => m.label.split(' v ')[0])).toEqual(['Round 1', 'Round 2']);
+    expect(p.matches.map(m => m.label.split(' v ')[0])).toEqual(['Round 5', 'Round 6']);
     expect(p).toMatchObject({ ask: 'forwards', cost: { smarts: 16 }, balanceAfter: { smarts: 24 },
       reward: { kind: 'recruit', group: 'forwards', maxAge: null } });
   });
 
-  it('a two-week mission leaving in Week 6 misses Round 2 and the opening cup tie drawn as Week 6 settles', async () => {
+  it('a two-week mission leaving in Week 6 misses Round 6 and the opening cup tie drawn as Week 6 settles', async () => {
     await cupCareer();
     const s = ready(until(6));
     // Not drawn yet: the tie comes from the same draw registration closing makes.
@@ -142,7 +142,7 @@ describe('time away and the matches missed', () => {
     const p = preview(s, 'bushBus');
     expect(p.weeks).toEqual([6, 7]);
     expect(p.backWeek).toBe(8);
-    expect(p.matches[0]!.label).toMatch(/^Round 2 v /);
+    expect(p.matches[0]!.label).toMatch(/^Round 6 v /);
     expect(p.matches).toHaveLength(2);
     const drawn = until(7);
     const tie = fixtureWeeks(drawn).get(7)!;
@@ -150,7 +150,7 @@ describe('time away and the matches missed', () => {
     expect(p.matches[1]!.id).toBe(tie[0]);
   });
 
-  it('a two-week mission leaving in Week 6 misses only Round 2 when the club is out of the cup', async () => {
+  it('a two-week mission leaving in Week 6 misses only Round 6 when the club is out of the cup', async () => {
     await leagueCareer();
     const s = ready(until(6));
     const p = preview(s, 'bushBus');
@@ -158,22 +158,22 @@ describe('time away and the matches missed', () => {
     expect(p.matches).toHaveLength(1);
   });
 
-  it('a two-week mission leaving in Week 22 misses the last two rounds and is back for the finals; none leaves later', async () => {
+  it('a two-week mission leaving in Week 18 misses the last round and an idle Cup date and is back for the finals; none leaves later', async () => {
     await leagueCareer();
-    const at22 = ready(until(22));
-    const p = preview(at22, 'bushBus');
-    const dates = fixtureWeeks(at22);
-    expect(p.weeks).toEqual([22, 23]);
-    expect(p.backWeek).toBe(24);
-    expect(p.matches.map(m => m.id)).toEqual([...dates.get(22)!, ...dates.get(23)!]);
+    const at18 = ready(until(18));
+    const p = preview(at18, 'bushBus');
+    const dates = fixtureWeeks(at18);
+    expect(p.weeks).toEqual([18, 19]);
+    expect(p.backWeek).toBe(20);
+    expect(p.matches.map(m => m.id)).toEqual([...dates.get(18)!, ...(dates.get(19) ?? [])]);
 
-    const at23 = ready(until(23));
-    expect(previewMission(at23, 'bushBus', ace(at23).id, 'forwards')).toMatchObject({ ok: false, reason: 'too-late' });
-    expect(preview(at23, 'roundabout')).toMatchObject({ weeks: [23], backWeek: 24 });
-    expect(missionOptions(at23).map(o => [o.offer.missionId, o.block?.reason ?? null])).toEqual([['roundabout', null], ['bushBus', 'too-late']]);
+    const at19 = ready(until(19));
+    expect(previewMission(at19, 'bushBus', ace(at19).id, 'forwards')).toMatchObject({ ok: false, reason: 'too-late' });
+    expect(preview(at19, 'roundabout')).toMatchObject({ weeks: [19], backWeek: 20 });
+    expect(missionOptions(at19).map(o => [o.offer.missionId, o.block?.reason ?? null])).toEqual([['roundabout', null], ['bushBus', 'too-late']]);
 
-    const finals = ready(until(24));
-    expect(finals.week).toBe(24);
+    const finals = ready(until(20));
+    expect(finals.week).toBe(20);
     for (const id of ['roundabout', 'bushBus'] as const)
       expect(previewMission(finals, id, ace(finals).id, id === 'bushBus' ? 'forwards' : null)).toMatchObject({ ok: false, reason: 'too-late' });
   });

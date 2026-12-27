@@ -1,3 +1,4 @@
+import { productionRate } from '../content/career/calendar';
 // src/systems/clubLoop.ts — the club loop's weekly payout (#965,
 // docs/specs/club-loop-stage-1.md; Snags and milestones from Stage 2, #986). Pure:
 // time.ts pays the slot that just settled inside the same state change that settles
@@ -57,6 +58,8 @@ export interface WeeklyClubIncome {
 export function weeklyClubIncome(state: Pick<GameState, 'facilities' | 'reputation'> & SponsorPerkState
   & Partial<Pick<GameState, 'squad' | 'season' | 'clubId' | 'week'>>): WeeklyClubIncome {
   const buildings = weeklyProduction(state.facilities);
+  const rate = productionRate(state.competitions?.calendar?.slots?.length, state.week);
+  for (const key of Object.keys(buildings) as ClubCurrency[]) buildings[key] *= rate;
   const fromSupporters = supporterSnags(state.reputation);
   const sponsors = sponsorWeekly(state);
   // The scarf needs a whole career to read its wearer; a bare buildings-and-supporters read has none.

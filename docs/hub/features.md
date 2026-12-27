@@ -72,7 +72,9 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
-- **Your first week is free.** Lose the semi and **Start My Own Club** takes you to Kev and Mick. Sign a player, build a facility and play your first trial. The [demo](../specs/demo-prologue.md) saves the result before offering the full game on your next Play Week.
+- **Round 1 starts in Week 1.** Every new Management club plays for ladder points straight away. A standard season takes 21 weeks. The first league match includes a half-base grant, and buildings pay double in Weeks 4, 9, 14 and 19. [Calendar and balance](../specs/career-competitions.md#round-1-in-week-1) · [#1997](https://github.com/ch-leon/nrl-sim/issues/1997)
+
+- **Your first week is free.** Lose the semi and **Start My Own Club** takes you to Kev and Mick. Sign a player, build a facility and play Round 1 for free. The [demo](../specs/demo-prologue.md) saves the result before offering the full game on your next Play Week.
 - **One screen to start a club.** Name your club, coach and ground, choose your colours and tap **Start career**. New clubs use Normal Management. Buildings and Club tiles open through play. [Developer Settings](../specs/1313-roguelite-start.md) holds the optional Roguelite switch, unlock shortcuts and legacy difficulties.
 - **One test purchase per storefront.** Both offers show a single full-game unlock for the current platform. Testing remains free. [Launch conditions](marketing.md#pricing).
 
@@ -478,7 +480,7 @@ What's in the game, with the PR that added each.
 - **Coaching and unlock analytics.** Big Coach counts a new career’s first kick-off, first tactical payoff, second fixture and later return. Fixture results distinguish watched matches, skips, simulations and walkovers. The demo and checkout report when a coach reaches the offer and what happens after Buy. [PostHog dashboard guide](coach-analytics.md) · [#1230](https://github.com/ch-leon/nrl-sim/issues/1230)
 - **Failed import rollback.** A failed import won't roll an older career over a different valid career that appeared during the write. If the parked match record cannot be checked, the game reports a save conflict and stops autosaving until reload. [Save storage](../specs/commercial-saves.md#verified-replacement-rollback-1243) · [#1243](https://github.com/ch-leon/nrl-sim/issues/1243) · [PR #1257](https://github.com/ch-leon/nrl-sim/pull/1257)
 
-- **Champions Series.** Win Premier with Card Week off and confirm Premier again to face its strongest rival next preseason. Play home in Week 1, away in Week 3 and home in Week 4 if needed. Usual played-trial payments arrive in Weeks 1 and 4. Two wins earn a permanent banner in History. [#581](https://github.com/ch-leon/nrl-sim/issues/581) · [Rules](../specs/career-competitions.md#champions-series) · [PR #1223](https://github.com/ch-leon/nrl-sim/pull/1223)
+- **Champions Series.** Win Premier with Card Week off and confirm Premier again to face its strongest rival after Round 1. Play home in Week 2, away in Week 3 and home in Week 4 if needed. Payments arrive in Weeks 2 and 4. Two wins earn a permanent banner in History. [#581](https://github.com/ch-leon/nrl-sim/issues/581) · [Rules](../specs/career-competitions.md#champions-series) · [PR #1223](https://github.com/ch-leon/nrl-sim/pull/1223)
 - **60m field, more tries.** Matches are now played on a 60m field (it was 80m), and the
   footy's flowing: about 3 tries and 15 points a match between even sides, up from under 2
   and 10. It still looks like a whole paddock: the 10, 20, 30, 40 and halfway lines are

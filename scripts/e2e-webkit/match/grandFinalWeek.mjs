@@ -378,7 +378,7 @@ export async function runGrandFinalWeek(browser) {
           assert.deepEqual(await club(), saved);
         }
       }
-      // Both choices and the club's first pre-season trial are free.
+      // Both choices and the club's opening league round are free.
       await visible('[data-nrl-local-play-on]');
       assert.equal(await page.locator('[data-nrl-paywall]').count(), 0);
       assert.match(await page.locator('.gf-local-caption').textContent(), /Week 1 is free/);
@@ -407,12 +407,13 @@ export async function runGrandFinalWeek(browser) {
       assert.equal(waiting.week, 2);
       assert.deepEqual(waiting.story, ready.story);
       assert.equal(await page.locator('[data-nrl-paywall]').count(), 0);
-      const trial = () => page.evaluate(key => {
+      const freeRound = () => page.evaluate(key => {
         const s = JSON.parse(localStorage.getItem(key));
+        if (s.competitions.calendar.slots.length !== 21 || s.league.ladder.some(r => r.played !== 1)) return null;
         return s.competitions.instances.flatMap(i => i.fixtures)
-          .find(f => f.slot === 1 && [f.homeId, f.awayId].includes(s.clubId))?.result;
+          .find(f => f.stageId === 'regular' && f.round === 1 && f.slot === 1 && [f.homeId, f.awayId].includes(s.clubId))?.result;
       }, SLOT);
-      const resultSaved = await trial();
+      const resultSaved = await freeRound();
       assert.ok(resultSaved);
       await snap('15-free-result');
       await page.evaluate(closeWeekSummary);
@@ -440,7 +441,7 @@ export async function runGrandFinalWeek(browser) {
       await size();
       assert.equal(await page.locator('[data-nrl-local], [data-nrl-paywall]').count(), 0);
       assert.deepEqual(await club(), waiting);
-      assert.deepEqual(await trial(), resultSaved);
+      assert.deepEqual(await freeRound(), resultSaved);
       await tap('[data-hud="advance"]');
       await visible('[data-nrl-paywall]');
       await nrl('paywall-restore');
@@ -454,7 +455,7 @@ export async function runGrandFinalWeek(browser) {
       } else await nrl('paywall-buy="standard"');
       await page.waitForSelector('[data-nrl-local]', { state: 'detached' });
       assert.deepEqual(await club(), waiting);
-      assert.deepEqual(await trial(), resultSaved);
+      assert.deepEqual(await freeRound(), resultSaved);
       await snap('16-unlocked-week-two');
       if (path !== 'normal') {
         await page.evaluate(closeWeekSummary);

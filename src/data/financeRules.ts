@@ -110,6 +110,7 @@ export interface MatchCashQuote {
   total: number;
 }
 export interface MatchCashInput {
+  openingGrant?: boolean;
   /** The host/lower-neutral tier's M, frozen with the event/fixture. */
   matchBase: number;
   kind: 'played' | 'trial' | 'unplayed';
@@ -130,7 +131,7 @@ export function matchCashQuote(input: MatchCashInput): MatchCashQuote {
   let base = 0; let home = 0; let performance = 0; let sponsor = 0;
   if (input.kind === 'trial') base = money(input.matchBase * 0.25);
   else if (input.kind === 'played') {
-    base = money(input.matchBase);
+    base = money(input.matchBase * (input.openingGrant ? 1.5 : 1));
     const homeRate = input.venue === 'home' ? 0.5 + [0, 0.15, 0.45, 0.9][grandstandLevel]!
       : input.venue === 'neutral' ? 0.25 : 0;
     home = money(input.matchBase * homeRate);

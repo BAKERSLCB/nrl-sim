@@ -1,4 +1,5 @@
 // One annual edition has one durable record. Rebooking replaces a pre-departure cancellation.
+import { regularDates } from '../content/career/calendar';
 import type { ChallengeActor, ChallengeClash, ChallengeEdition, ChallengeEditionId, ChallengeProgress, ChallengeRuleVersion } from './individualChallengeRules';
 import { CHALLENGE_EDITIONS, DUEL_CHALLENGE_RULE_VERSION, LEGACY_CHALLENGE_RULE_VERSION } from './individualChallengeRules';
 import type { CompetitionCareerState } from './competition';
@@ -45,7 +46,9 @@ export interface IndividualChallengeRecord {
 }
 
 export const challengeId = (season: number, clubId: string, edition: ChallengeEditionId) => `break-the-line:${edition}:s${season}:${clubId}`;
-export const challengeRound = (edition: ChallengeEditionId) => edition === 'showground' ? 2 : 7;
+export function challengeRound(edition: ChallengeEditionId, length = 25) {
+  return regularDates(length).indexOf(CHALLENGE_EDITIONS[edition].eventWeek) + 1;
+}
 
 /** Keep a version's replay proof even when later builds retire its coaching commands. */
 export interface ChallengeEngineVersion {
@@ -76,7 +79,7 @@ export function contestCheckpoint(contest: ChallengeContest) {
 
 export function challengeFixture(c: CompetitionCareerState, season: number, clubId: string, edition: ChallengeEditionId) {
   const league = c.instances.find(i => i.season === season && i.definition.format.kind === 'league' && i.entrantIds.includes(clubId));
-  const fixture = league?.fixtures.find(f => f.stageId === league.definition.stages[0]?.id && f.round === challengeRound(edition)
+  const fixture = league?.fixtures.find(f => f.stageId === league.definition.stages[0]?.id && f.round === challengeRound(edition,league.definition.slotCount)
     && f.slot === CHALLENGE_EDITIONS[edition].eventWeek && (f.homeId === clubId || f.awayId === clubId));
   return league && fixture ? {league,fixture} : null;
 }

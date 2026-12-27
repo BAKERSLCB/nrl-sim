@@ -16,7 +16,7 @@ import { MISSION_OFFER_RULES, MISSIONS, type MissionId } from '../../src/data/mi
 import { closingEventOpportunities } from '../../src/systems/eventOpportunities';
 import { previewLeagueEntry } from '../../src/systems/leagueEntry';
 import { confirmLeagueEntry } from '../../src/systems/leagueEntryCommit';
-import { missionOfferRoll } from '../../src/systems/missionOffers';
+import { missionOfferRoll, offerChance } from '../../src/systems/missionOffers';
 import { leagueCareer, playSlot } from '../helpers/clubLoopCareer';
 import { bytes, installCupTestHooks } from '../helpers/openCupCareer';
 
@@ -103,7 +103,7 @@ describe('the long-injury trigger', () => {
     const seed = getState().competitions!.leagueCareer!.scheduleSeed;
     while (getState().week < 6) playSlot();
     // A week the dice alone would not offer the Bush Bus: the injury is what does it.
-    for (let g = 0; missionOfferRoll(seed, getState().season, getState().week + 1, 'bushBus') < MISSION_OFFER_RULES.bushBus.chance; g++) { expect(g).toBeLessThan(6); playSlot(); }
+    for (let g = 0; missionOfferRoll(seed, getState().season, getState().week + 1, 'bushBus') < offerChance('bushBus', getState().competitions!.calendar!.slots.length); g++) { expect(g).toBeLessThan(6); playSlot(); }
     const W = getState().week;
     expect(W).toBeLessThanOrEqual(12);
     const clean = { ...getState().clubLoop.missions, offers: offers().filter(o => o.missionId !== 'bushBus'), lastOffered: {} };

@@ -1,5 +1,5 @@
 // #965: the club loop on an iPhone held sideways. A fresh Local career builds a Training
-// Paddock, plays two slots (a trial and a rest week, 4 Protein each), opens TRAINING ▸ Drills
+// Paddock, plays two slots (two league rounds, 4 Protein each), opens TRAINING ▸ Drills
 // (#1377), and at Normal and then Large text checks that the costs and the before → after
 // gains read whole, that locked and unaffordable drills say why, and that selecting players
 // spends nothing. Then it runs a three-player Chase the Ute, reads the gains applied, reloads the
@@ -173,7 +173,7 @@ export async function runDrills(browser) {
       await page.waitForSelector('.nrl-placebar:not([hidden])');
       await page.locator('.nrl-placebar [data-place-go]').tap();
       await page.waitForFunction(() => window.__nrlState().facilities.some((f) => f.defId === 'trainingPaddock'));
-      // Two slots: the first trial and a rest week.
+      // Two slots: the first two league rounds.
       step('play first slot');
       await openNav(page, 'club');
       await playSkippedWeek(page);

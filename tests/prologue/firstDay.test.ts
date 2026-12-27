@@ -48,7 +48,7 @@ it('always has a legal second choice on Normal', async () => {
   }
 }, 30000);
 
-it.each([false, true])('books both actions once, plays one trial and gates every path in Week 2 (champion=%s)', async won => {
+it.each([false, true])('books both actions once, plays Round 1 and gates every path in Week 2 (champion=%s)', async won => {
   const start = await localClub(won);
   expect(start.pack).toBe('au');
   expect(start.squad.length).toBeGreaterThan(9);
@@ -89,8 +89,10 @@ it.each([false, true])('books both actions once, plays one trial and gates every
     const after = reopen();
     expect(after.week).toBe(2);
     expect(after.prologue).toEqual(club.prologue);
+    expect(after.league.ladder.every(row => row.played === 1)).toBe(true);
+    expect(after.competitions!.calendar!.slots).toHaveLength(21);
     expect(after.competitions!.instances.flatMap(i => i.fixtures).some(f =>
-      f.slot === 1 && [f.homeId, f.awayId].includes(after.clubId) && f.status === 'completed')).toBe(true);
+      f.stageId === 'regular' && f.round === 1 && f.slot === 1 && [f.homeId, f.awayId].includes(after.clubId) && f.status === 'completed')).toBe(true);
     expect(demoBlocked()).toBe(true);
     advanceWeek();
     advanceWeeks(4);

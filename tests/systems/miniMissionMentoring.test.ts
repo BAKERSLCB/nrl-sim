@@ -22,7 +22,7 @@ import { limitMissionDraws } from '../helpers/miniMissionDraw';
 import { miniMissionView } from '../../src/systems/miniMissions/view';
 import { settledMoments } from '../../src/systems/rewardMoments';
 import { transferBetweenClubs } from '../../src/systems/playerTransfers';
-import { leagueCareer, playSlot } from '../helpers/clubLoopCareer';
+import { legacyLeagueCareer, playSlot } from '../helpers/clubLoopCareer';
 import { drawLesson, eventId, previewLesson, pupil, reload, startLesson, teacher } from '../helpers/miniMissionMentoring';
 import { clone, installCupTestHooks } from '../helpers/openCupCareer';
 
@@ -276,7 +276,7 @@ describe('Pass it on (#1359)', () => {
   });
 
   it('requires a Finisher defender with the opposing club at the time of the fixture', async () => {
-    await leagueCareer(42);
+    await legacyLeagueCareer(42);
     limitMissionDraws(1, ['veteranMentor']);
     const s = getState();
     // Exercise the Finisher evidence with a real mentorship, independently of a rival offer.
@@ -395,7 +395,7 @@ describe('Pass it on (#1359)', () => {
   });
 
   it.each([[42,'finisher'],[133,'bigBoot'],[6,'offloadKing']] as const)('offers only suitable pairs and skills in career %i', async (seed,skill) => {
-    await leagueCareer(seed);
+    await legacyLeagueCareer(seed);
     const s = getState();
     const options = miniMissionVariant('veteranMentor')?.options(s,{eventId,runKey:'test',ruleVersion:1,season:1,clubId:s.clubId});
     expect(options?.some(t => t.kind === 'veteranMentor' && t.skill === skill)).toBe(true);
@@ -410,7 +410,7 @@ describe('Pass it on (#1359)', () => {
 
 describe('choosing the teacher', () => {
   it('binds the chosen veteran to the card, ordinary replies and frozen pupil combinations across reload', async () => {
-    await leagueCareer(294);
+    await legacyLeagueCareer(294);
     const s = getState();
     setState({eventDeck:{...s.eventDeck,rng:7},miniMissions:{...s.miniMissions,eligibleDrawsPassed:2}});
     playSlot();

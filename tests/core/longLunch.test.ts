@@ -287,7 +287,7 @@ describe('sent and back', () => {
     expect(back[0]).toContain('Big Reg\'s Worm Farm moved two steps.');
     // The Snags were spent once (the week's own Snags come in on top), and no reward is booked as cash.
     expect(getState().clubLoop.snags).toBeGreaterThanOrEqual(snags - 50 - SPONSORS.dazzasUtes.price);
-    expect(getState().finance.find(f => f.season === getState().season)!.other).toBe(other);
+    expect(getState().finance.find(f => f.season === getState().season)!.other).toBe(other + 800); // The round win still pays its performance bonus.
     expect(valid()).toBeNull();
     expect(valid(saved())).toBeNull();
     expect(saved().clubLoop.sponsors.steps.bigRegs).toBe(5);

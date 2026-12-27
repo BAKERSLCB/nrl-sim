@@ -1,3 +1,4 @@
+import { appearanceBase, regularWeeks } from '../../systems/training';
 import { playerChoices } from './playerChoices';
 import { weekHeld } from '../../core/time';
 import { getState, type GameState, type Player, type PlayerStats, type TrainingFocus } from '../../core/state';
@@ -87,7 +88,7 @@ function missingFixture(state: GameState, camp: CampRecord): string {
   const fixture = state.competitions?.instances.find(i => i.id === camp.instanceId)?.fixtures.find(f => f.id === camp.fixtureId);
   const opponent = state.league.clubs.find(club => club.id === camp.opponentId)?.name ?? 'League opponent';
   const venue = fixture ? ` (${fixture.homeId === camp.clubId ? 'home' : 'away'})` : '';
-  return `Misses the Week ${camp.rules.departureWeek} league opener against ${opponent}${venue}. Back before Week ${camp.rules.returnWeek} selection.`;
+  return `Misses the Week ${camp.rules.departureWeek} league match against ${opponent}${venue}. Back before Week ${camp.rules.returnWeek} selection.`;
 }
 
 function coverText(projected: CampProjection): string {
@@ -116,7 +117,7 @@ function development(state: GameState, camp: CampRecord, player: Player, focus: 
   const mode = levelPointSpendMode(spendsPointsMyself(state));
   const clubFocus = state.training?.focus ?? 'balanced';
   const { receipt } = applyCampAward(player, { mode, clubFocus, ...(focus === null ? {} : { campFocus: focus }) });
-  const appearance = projected.role === 'starter' ? PROGRESSION.STARTER_XP : projected.role === 'bench' ? PROGRESSION.BENCH_XP : 0;
+  const appearance = projected.role === 'reserve' ? 0 : appearanceBase(projected.role === 'starter', regularWeeks(state, 5));
   const focusText = focus === null ? 'your club training focus at return' : `the ${focusLabel(focus)} focus`;
   const spend = mode === 'manual'
     ? `You spend level points manually. Camp banks the points. If you switch to automatic spending before return, it uses ${focusText}.`
@@ -272,7 +273,7 @@ export function openSkillsCamp(findOpener: () => HTMLElement | null): HTMLElemen
       const cancelling = review.action.kind === 'cancel';
       detail.append(el('p', { class: 'nrl-camp-confirmation', text: cancelling
         ? `Cancel the booking for ${booking?.participantName}? The player stays with the club for Week ${rules.departureWeek}.`
-        : `Confirm the free place for ${participant?.name}. The player remains on your squad and misses the opener.` }));
+        : `Confirm the free place for ${participant?.name}. The player remains on your squad and misses the Week 5 match.` }));
       const confirmButton = control(cancelling ? 'Confirm cancellation' : 'Confirm booking', 'data-camp-confirm', confirm, true);
       const previewId = detail.querySelector('[data-fatigue-event-preview]')?.getAttribute('id');
       if (previewId) confirmButton.setAttribute('aria-describedby', previewId);

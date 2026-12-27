@@ -1,3 +1,4 @@
+import { appearanceBase, regularWeeks } from '../training';
 // Two weeks on the stairs (#1362). The ordinary reply grants Workhorse I.
 // Two official bench sheets buy the second level and the remaining Stamina.
 import { PROGRESSION } from '../../config';
@@ -24,8 +25,8 @@ function eligible(s: GameState, p: Player) {
 export function conditioningPrice(s: GameState, before: Player, paid: Player) {
   const facilities = xpBonusFacilities(s);
   const weekly = (p: Player) => adjustedXp(p,PROGRESSION.WEEKLY_XP,facilities);
-  const starter = adjustedXp(paid,PROGRESSION.STARTER_XP,facilities);
-  const bench = adjustedXp(paid,PROGRESSION.BENCH_XP,facilities);
+  const starter = adjustedXp(paid,appearanceBase(true,regularWeeks(s)),facilities);
+  const bench = adjustedXp(paid,appearanceBase(false,regularWeeks(s)),facilities);
   const finished = weekly({...paid,traits:withTrait(paid.traits,'workhorse',2)});
   return {weekly:weekly(before),paid:weekly(paid),finished,starter,bench,gap:starter-bench};
 }

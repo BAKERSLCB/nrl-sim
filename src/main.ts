@@ -656,7 +656,7 @@ async function boot(): Promise<void> {
   setTutorialScreens((id) => nav.open(id)); // each step opens its own screen (#337)
   if (!getState().competitions?.leagueCareer) startTutorial();
   initFirstVisitHints(); // a line atop Lineup, News, Finance and Contracts the first time each opens (#370)
-  // Hold the install hint until both setup choices and the first trial tutorial are done.
+  // Hold the install hint until both setup choices and the first match tutorial are done.
   let firstDayHint: (() => void) | undefined;
   initPwa({ holdIosHint: show => {
     if (inFinalsTrial()) return; // The club to install the game for comes after the finals.

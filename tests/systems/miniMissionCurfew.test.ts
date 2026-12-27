@@ -375,7 +375,7 @@ describe('Earn the jumper back (#1361)', () => {
   });
 
   it('allows the same voluntary omission after a trial has served the ban early',async () => {
-    await leagueCareer(132);
+    await leagueCareer(132, true); // Recreate a ban served in a saved trial.
     playSlot();
     startCurfew();
     nextRegular();

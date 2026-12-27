@@ -7,7 +7,7 @@ import { commitLineup, effectiveRating, LINEUP_SLOTS, placeAt } from '../../src/
 import { captureMiniMissionPreview, confirmMiniMission } from '../../src/systems/miniMissionCommit';
 import { miniMissionView } from '../../src/systems/miniMissions/view';
 import { transferBetweenClubs } from '../../src/systems/playerTransfers';
-import { leagueCareer, playSlot } from './clubLoopCareer';
+import { legacyLeagueCareer, playSlot } from './clubLoopCareer';
 
 export const hunterId = (s = getState()) => [...s.squad,...s.league.clubs.flatMap(c => c.squad ?? [])].find(p => p.catalogueId === 'v1-local-138')!.id;
 export const mickId = (s = getState()) => s.squad.find(p => p.catalogueId === 'v1-captain-mick-barrow')!.id;
@@ -25,7 +25,7 @@ export function reload() {
 // Buy the player ahead of Hunter in the real rival squad. No changes to the
 // weekly event roll, eligibility, player stats or squad selection.
 export async function opening(seed = 141) {
-  await leagueCareer(seed);
+  await legacyLeagueCareer(seed);
   const s = getState();
   const first = seed === 141 ? 'v1-local-041' : 'v1-local-021';
   const seller = s.league.clubs.find(c => c.squad?.some(p => p.catalogueId === first))!;

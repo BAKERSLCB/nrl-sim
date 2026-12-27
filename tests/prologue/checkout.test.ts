@@ -40,7 +40,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it('records completion once for the saved first trial, never on setup, an early advance or reload', async () => {
+it('records completion once for the saved Round 1 result, never on setup, an early advance or reload', async () => {
   // No career observer during Saturday.
   bus.emit('facility:built', undefined);
   const start = await localClub();
@@ -64,7 +64,7 @@ it('records completion once for the saved first trial, never on setup, an early 
   expect(JSON.stringify(events)).not.toMatch(/Sam|Bandits|Patch|runId|fixtureId|slot|playerId|firstFacility|seed/i);
 });
 
-it('waits for a failed trial save to recover before reporting completion or opening the offer', async () => {
+it('waits for a failed Round 1 save to recover before reporting completion or opening the offer', async () => {
   const start = await localClub();
   initGameAnalytics(start, true);
   registerFixturesSystem();

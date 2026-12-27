@@ -2,6 +2,7 @@ import {
   competitionFixtureId, competitionInstanceId, validateCompetitions,
   type CompetitionCareerState, type CompetitionDefinition, type CompetitionInstance,
 } from './competition';
+import { ROUND_ONE_VERSION, ROUND_ONE_YEAR, SERIES_YEAR, leagueYearDefinition } from '../content/career/calendar';
 import type { CompetitionCalendarSlot } from './competitionCalendar';
 import type { CompetitionWorldMetadata } from './competitionDivisions';
 import { buildDivisionLeague, buildDivisionTrialFixtures, divisionTrialDefinitionId, type LeagueFields } from './divisions';
@@ -41,6 +42,16 @@ export function savedTrialDefinitions(profileId: string, leagues: readonly Compe
     dates.set(slot, games);
   }
 
+  if (leagues[0]?.definition.version === ROUND_ONE_VERSION) {
+    const year = slots.length === SERIES_YEAR.weeks ? SERIES_YEAR : ROUND_ONE_YEAR;
+    if (slots.length !== year.weeks || slots.some(s => s.kind !== 'competition')
+      || datesByDivision.some(dates => dates.size) || leagues.some(({definition: d}) =>
+        d.version !== ROUND_ONE_VERSION || d.slotCount !== slots.length ||
+        definitionKey(d) !== definitionKey(leagueYearDefinition(d, year === SERIES_YEAR)))) {
+      throw new Error('Invalid Round 1 League calendar');
+    }
+    return [];
+  }
   let ordinal = 0;
   return datesByDivision.map((dates, division) => {
     if (dates.size !== 2) throw new Error('Missing or inconsistent saved trial dates');
@@ -66,7 +77,7 @@ export function savedTrialDefinitions(profileId: string, leagues: readonly Compe
  * snapshots. Definitions are preserved as saved. The caller owns lifecycle
  * gating, retained instances, clocks and validation against runtime policies. */
 export function buildSavedLeagueSchedule(source: CompetitionCareerState, season: number, fields: LeagueFields,
-  scheduleSeed: number, clubIds: readonly string[]): SavedLeagueSchedule {
+  scheduleSeed: number, clubIds: readonly string[], series = false): SavedLeagueSchedule {
   const { world, calendar, leagueCareer } = source;
   if (!world || !calendar) throw new Error('Missing saved League world or calendar');
   if (!Number.isSafeInteger(season) || season !== calendar.season + 1) throw new Error('Invalid target League season');
@@ -103,15 +114,20 @@ export function buildSavedLeagueSchedule(source: CompetitionCareerState, season:
   }
 
   const templates = savedTrialDefinitions(world.profile.id, leagues, current, calendar.slots);
-  const nextLeagues = world.divisions.map((d, i) => buildDivisionLeague(world.profile.id, d.id, leagues[i]!.definition, season, fields[d.id]!, scheduleSeed));
+  const target = world.profile.version === ROUND_ONE_VERSION ? (series ? SERIES_YEAR : ROUND_ONE_YEAR) : undefined;
+  const nextLeagues = world.divisions.map((d, i) => {
+    const definition = leagues[i]!.definition;
+    return buildDivisionLeague(world.profile.id, d.id, target ? leagueYearDefinition(definition, series) : definition,
+      season, fields[d.id]!, scheduleSeed);
+  });
   const nextWorld: CompetitionWorldMetadata = { profile: { ...world.profile }, divisions: world.divisions.map((d, i) => ({ ...d, instanceId: nextLeagues[i]!.id })),
     ...(world.bigThree ? { bigThree: { ...world.bigThree } } : {}) };
   const trials: CompetitionInstance[] = [];
   for (const [i, division] of nextWorld.divisions.entries()) {
-    trials.push(...buildDivisionTrialFixtures(world.profile.id, division.id, nextLeagues[i]!, scheduleSeed, trials.length, templates[i]!));
+    if (templates.length) trials.push(...buildDivisionTrialFixtures(world.profile.id, division.id, nextLeagues[i]!, scheduleSeed, trials.length, templates[i]!));
   }
   const instances = [...nextLeagues, ...trials];
-  const slots = calendar.slots.map(slot => ({ ...slot }));
+  const slots = (target?.slots ?? calendar.slots).map(slot => ({ ...slot }));
   const outputProblem = validateCompetitions({ schemaVersion: 1, world: nextWorld, instances,
     calendar: { mode: 'structural', status: 'active', season, slots, elapsedIntervals: 0 } }, { ...context, season });
   if (outputProblem) throw new Error(`Invalid next League schedule: ${outputProblem}`);

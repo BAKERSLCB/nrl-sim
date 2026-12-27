@@ -6,7 +6,7 @@ import { signingFee } from '../../src/systems/freeagency';
 import { commitLineup, placeAt } from '../../src/systems/lineup';
 import { captureMiniMissionPreview, confirmMiniMission } from '../../src/systems/miniMissionCommit';
 import { transferBetweenClubs } from '../../src/systems/playerTransfers';
-import { leagueCareer, playSlot } from './clubLoopCareer';
+import { legacyLeagueCareer, playSlot } from './clubLoopCareer';
 import { initialStories, limitMissionDraws } from './miniMissionDraw';
 
 export const pupil = (s = getState()) => s.squad.find(p => p.catalogueId === 'v1-local-094')!;
@@ -35,7 +35,7 @@ export function reload() {
 }
 
 export async function drawLesson() {
-  await leagueCareer(1);
+  await legacyLeagueCareer(1);
   limitMissionDraws(1, initialStories);
   for (const [catalogueId,price] of [['v1-local-074',12500],['v1-local-094',14500]] as const) {
     const s = getState();

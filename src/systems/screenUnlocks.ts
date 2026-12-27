@@ -1,3 +1,4 @@
+import { ROUND_ONE_VERSION } from '../content/career/calendar';
 // Office pacing (#482), kept separate from the facility rules (#481).
 // Staff's Office tile is gated here. Finance and Contracts use these milestones for reminders.
 import { bus } from '../core/events';
@@ -34,6 +35,7 @@ export function leagueUnlockProgress(state: LeagueReadState): LeagueUnlockProgre
 /** In a League career "round" is the league round, not the calendar week. */
 export function ladderReason(state: Pick<LeagueReadState, 'competitions'> | undefined, reason: string): string {
   if (!state?.competitions?.leagueCareer) return reason;
+  if (state.competitions.world?.profile.version === ROUND_ONE_VERSION) return reason.replace(/\bround (\d+)/g, 'league round $1');
   return reason.replace('first home game', 'first home game once the trials are done')
     .replace('first win', 'first win once the trials are done')
     .replace(/\bround (\d+)/, 'league round $1');

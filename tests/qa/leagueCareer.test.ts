@@ -1,3 +1,8 @@
+import { challengeFixture } from '../../src/data/individualChallenges';
+import { openingCampFixture } from '../../src/data/playerAssignments';
+import { lastAwayWeek } from '../../src/data/missions';
+import { productionRate } from '../../src/content/career/calendar';
+import { appearanceBase } from '../../src/systems/training';
 import { bus } from '../../src/core/events';
 import { advanceUntil } from '../../src/core/advance';
 import { advanceWeek, advanceWeeks } from '../../src/core/time';
@@ -17,7 +22,7 @@ describe('production League career QA', () => {
     expect(result.seasons.map(s => s.season)).toEqual([1, 2]);
     expect(result.finalSeason).toBe(3);
     expect(result.roundTrips).toBeGreaterThanOrEqual(6);
-    expect(result.intervals).toBe(50);
+    expect(result.intervals).toBe(42);
     expect(result.matches).toBeGreaterThan(0);
     expect(result.seasons.every(s => s.receipts > 0 && s.annualSurvivors > 0)).toBe(true);
     expect(result.seasons.every(s => s.leagueId === result.initialLeagueId)).toBe(true);
@@ -69,8 +74,21 @@ it('settles and reloads both a sweep and a 2–1 Champions Series on the standar
     },
   });
   expect(result.problems).toEqual([]);
-  expect(result.intervals).toBe(125);
-  expect(careerPath(snapshots.get('season-3-closed')!)?.next).toMatch(/^Confirm Premier League to play .+ next preseason\.$/);
+  expect(result.intervals).toBe(3 * 21 + 2 * 24);
+  // Fixed event dates must point at the right round, including after the Series extends a year.
+  for (const [season, weeks, camp, showground, invitational] of [[1,21,5,6,11], [4,24,2,3,8]] as const) {
+    const s = snapshots.get(`season-${season}-accepted`)!;
+    const c = s.competitions!;
+    expect(c.calendar!.slots).toHaveLength(weeks);
+    expect(openingCampFixture(c,season,s.clubId)?.fixture).toMatchObject({ slot: 5, round: camp });
+    expect(challengeFixture(c,season,s.clubId,'showground')?.fixture).toMatchObject({ slot: 6, round: showground });
+    expect(challengeFixture(c,season,s.clubId,'invitational')?.fixture).toMatchObject({ slot: 14, round: invitational });
+    expect(c.openCupEntry?.current.dates).toEqual([7,10,13,16,19]);
+    expect(lastAwayWeek(weeks)).toBe(weeks - 2);
+    expect(c.calendar!.slots.reduce((total, slot) => total + productionRate(weeks, slot.id), 0)).toBe(25);
+    expect([appearanceBase(true,weeks), appearanceBase(false,weeks)]).toEqual(season === 1 ? [49,26] : [41,21]);
+  }
+  expect(careerPath(snapshots.get('season-3-closed')!)?.next).toMatch(/^Confirm Premier League to play .+ next season\.$/);
   const sweep = careerPath(snapshots.get('season-4-series-week-3')!);
   expect(sweep?.seriesLine).toMatch(/^Won 2–0 v /);
   expect(sweep?.firstWinSeason).toBe(4);

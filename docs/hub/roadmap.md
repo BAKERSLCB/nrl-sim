@@ -1,11 +1,13 @@
 # Roadmap
 
-Last updated: 2026-12-26
+Last updated: 2026-12-27
 
 Status checked against GitHub on 7 Nov 2026. Merged tooling is not the same as a
 live gameplay change; work still open below has not shipped.
 
 ## Now
+
+- **[Round 1 in Week 1](https://github.com/ch-leon/nrl-sim/issues/1997).** New Management careers go straight into the league. Verify early cash, progression and club decisions across the [shorter season](../specs/career-competitions.md#round-1-in-week-1). Existing saves retain their calendar.
 
 - **Launch scope agreed 26 December.** Develop, tune and test [Normal Management](../specs/1313-roguelite-start.md) for public careers. Maintain existing saves. Keep Roguelite behind Developer Settings. Verify [one purchase and restore per storefront](marketing.md#pricing) before charging. Defer cross-platform sales until ownership and cloud saves work across devices.
 
@@ -80,7 +82,7 @@ live gameplay change; work still open below has not shipped.
   seasonal registration and cash/reputation/trophies in [PR #736](https://github.com/ch-leon/nrl-sim/pull/736)
   ([evidence and release gates](../status/2026-11-open-cup.md)).
   The first assignment, [Skills Camp](../specs/player-assignments.md), is implemented in
-  [PR #742](https://github.com/ch-leon/nrl-sim/pull/742): book in Week 4, miss the Week 5 opener, return
+  [PR #742](https://github.com/ch-leon/nrl-sim/pull/742): book in Week 4, miss the Week 5 league game, return
   before Week 6 with development. [Delivery evidence](../status/2026-11-player-assignments.md).
   [Big Mick's Break the Line](../specs/individual-challenges.md) now has both Showground
   and Invitational editions implemented in [PR #745](https://github.com/ch-leon/nrl-sim/pull/745), with six coached carry/defend clashes, watched
@@ -297,7 +299,7 @@ records the original design at **In review**.
 [Tracker #323](https://github.com/ch-leon/nrl-sim/issues/323) links 14 scoped issues;
 [#569](https://github.com/ch-leon/nrl-sim/issues/569) publishes the versioned
 [execution contract](../specs/career-competitions.md) and prototype inputs. First deliver the league climb, persistent
-players and Open Cup. [#581](https://github.com/ch-leon/nrl-sim/issues/581) adds a preseason best-of-three after a Premier title. [Career completion](../specs/career-competitions.md#career-completion-and-score) records the first Series victory, scores the run and lets the coach keep playing. [PR #1286](https://github.com/ch-leon/nrl-sim/pull/1286). Sponsor Shield, Rising Stars and the wider event catalogue remain open. Counts, prizes and cap
+players and Open Cup. [#581](https://github.com/ch-leon/nrl-sim/issues/581) adds a best-of-three after a Premier title. [Career completion](../specs/career-competitions.md#career-completion-and-score) records the first Series victory, scores the run and lets the coach keep playing. [PR #1286](https://github.com/ch-leon/nrl-sim/pull/1286). Sponsor Shield, Rising Stars and the wider event catalogue remain open. Counts, prizes and cap
 percentages are explicit working defaults. Reuse finance
 [#555](https://github.com/ch-leon/nrl-sim/issues/555) (annual salary cap, separate
 cash) and player progression [#535](https://github.com/ch-leon/nrl-sim/issues/535),

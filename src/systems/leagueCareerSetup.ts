@@ -1,3 +1,4 @@
+import { roundOneProfile } from '../content/career/calendar';
 import { DEFAULT_PLAYER_COLORS } from '../config';
 import { dealOpeningPlayers, pinnedOpeningScenario, usePinnedOpening } from '../content/career/openingAllocation';
 import { CAPTAIN_ID, OPENING_CATALOGUE_VERSION, OPENING_CLUB_NAMES } from '../content/career/playerCatalogue';
@@ -35,6 +36,8 @@ export interface LeagueCareerOptions extends Omit<NewGameOptions, 'home'> {
   pinnedPlaytest?: boolean;
   /** Replay a released catalogue for the balance harness. Zero is the unversioned control. */
   deckVersionForQA?: number;
+  /** Reconstruct a released save for migration and historical fixture tests only. */
+  legacyCalendarForQA?: boolean;
   prologue?: Prologue;
   clubName: string;
   seed: number;
@@ -46,7 +49,7 @@ export async function prepareLeagueCareer(options: LeagueCareerOptions): Promise
   // Mick offers one AU Local licence. Leave test starts and unlock shortcuts
   // to the regular career form, even if a stale setup object still has them.
   if (options.prologue) options = { ...options, pack: 'au', difficulty: 'normal', openAll: false,
-    cardWeek: false, roguelite: false, pinnedPlaytest: false };
+    cardWeek: false, roguelite: false, pinnedPlaytest: false, legacyCalendarForQA: false };
   const preset = options.roguelite ? options.mickPreset : undefined;
   const scenario = preset ? 'silverCity' : options.pinnedPlaytest ? 'playtest' : undefined;
   const pinned = scenario ? pinnedOpeningScenario(scenario) : undefined;
@@ -54,8 +57,10 @@ export async function prepareLeagueCareer(options: LeagueCareerOptions): Promise
   if (preset) options = { ...options, clubName: 'Silver City Miners', groundName: 'Silver City Oval' };
   const id = options.pack ?? 'au';
   await preparePack(id);
-  const profile = id === 'uk' ? (await import('../content/career/uk')).UK_CAREER_PROFILE
+  const original = id === 'uk' ? (await import('../content/career/uk')).UK_CAREER_PROFILE
     : (await import('../content/career/au')).AU_CAREER_PROFILE;
+  // The authored finals story and pinned developer scenarios have fixed match seeds.
+  const profile = options.legacyCalendarForQA || scenario || options.cardWeek || options.roguelite ? original : roundOneProfile(original);
   const previous = activePack().id;
   try {
     selectPack(id);

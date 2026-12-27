@@ -242,13 +242,24 @@ accepted next-season entry. Saved rules and schedules cannot be rerolled by prev
 The [implementation plan](../plans/2026-11-17-league-selection.md) records the
 exact allocation, cap and persistence invariants.
 
-| Slots | Role | Fixtures per participating club |
+### Round 1 in Week 1
+
+**Approved 27 December 2026.** Leon confirmed removal of trials and both preseason rest weeks in [#1997](https://github.com/ch-leon/nrl-sim/issues/1997). Start every new Management season with a ladder match. The free Local week saves that result. The offer appears when advancing from Week 2. The Reapers finals story remains separate.
+
+| Weeks | Standard year | Year with Champions Series |
 | --- | --- | --- |
-| 1, 4 | Trials, or Champions Series Game 1 and conditional Game 3 for its entrants | Normal trial field or Series draw |
-| 2, 3 | Preparation/rest, with Champions Series Game 2 in Week 3 | Series entrants only in Week 3 |
-| 5, 6, 8, 9, 11, 12, 14, 15, 17, 18, 20, 21, 22, 23 | League rounds 1–14 | 14 |
-| 7, 10, 13, 16, 19 | Open Cup opening round through final | 0–5 |
-| 24, 25 | Division semi-finals, grand final | 0–2 |
+| 1 | Round 1 | Round 1 |
+| 2–4 | Rounds 2–4 | Series at home, away and conditional home decider |
+| 5, 6, 8, 9, 11, 12, 14, 15, 17, 18 | Rounds 5–14 | Rounds 2–11 |
+| 7, 10, 13, 16, 19 | Open Cup | Open Cup |
+| 20–21 | Semi-finals and grand final | Rounds 12–13 |
+| 22–24 | Season closed | Round 14, semi-finals and grand final |
+
+**Balance for testing.** The 21-week year adds half the ordinary base to the played opener for both clubs. Gate, win and sponsor rates still use the ordinary base. No grant for a forfeit, cancellation or Series year. A Series year pays two quarter-base amounts instead. Weekly training stays at 10 base XP. Regular starts and bench selections earn 49 and 26 in a standard year, 41 and 21 in a Series year. Other appearances keep their usual values. A healthy starter playing all 14 rounds earns 896 base XP including training, compared with 890 including both old trials. A bench player earns 574 compared with 570. A reserve with no appearances earns 210 compared with 250. These are base figures before modifiers and performance.
+
+Facilities pay double in Weeks 4, 9, 14 and 19, or only Week 14 in a Series year. This preserves 25 weekly production amounts for a building present from the start. Supporter income, sponsor perks, injury recovery, drills and events still tick once per actual week. No synthetic games or extra draws. Monitor reserve development and the timing of early unlocks in playtests.
+
+Skills Camp books in Week 4 for Week 5. Break the Line books in Week 5 for Week 6, Open Cup in Week 6 and the Invitational in Week 13 for Week 14. Missions open in Week 5 and must return before the first finals date. Match events use the actual draw. Calendar version 1 saves, pinned historical scenarios and developer Card Week and Roguelite retain their authored rules and dates. Calendar version 2 stores each year's own length, including when accepting or leaving the Series.
 
 The normal Open Cup implementation uses these saved cup windows for both player
 and AI participation. Declining or missing registration leaves the player free
@@ -256,11 +267,9 @@ on those dates while the AI bracket continues. Release verification is tracked
 in the [Open Cup evidence record](../status/2026-11-open-cup.md). No capacity prize
 is introduced.
 
-Every slot 1–25 appears once in the initial template. A finalist without an
-opening cup bye can play 14 + 2 + 5 + 2 = **23 matches across 25 intervals**.
-Three eight-club divisions have 3 × (8 × 7) = **168 league fixtures**, nine
-division finals, 23 ties in a 24-entrant cup and 24 trial fixtures: **224 world
-fixtures** if all enter. This is structural arithmetic, not measured playtime or
+A club making both finals without a bye can play 21 matches in 21 weeks.
+Three eight-club divisions have 168 league fixtures, nine division finals and
+23 ties in a 24-entrant Cup, or **200 world fixtures** if all enter. This is structural arithmetic, not measured playtime or
 evidence of good balance. Reduced cup fields right-align their stages to cup
 dates, leaving unused early dates as rest.
 
@@ -329,11 +338,11 @@ Future rebalancing must preserve supported saved prize-table versions.
 
 ### Champions Series
 
-Approved 11 December 2026 in [#581](https://github.com/ch-leon/nrl-sim/issues/581). A Premier finals title in a League career with Card Week off earns an invitation for the next preseason. Name the strongest other club in the title-season Premier field using its saved squad rating at entry preview. Use the finished regular ladder to break a rating tie. Confirming Premier in the annual chooser accepts the invitation and freezes that matchup before ageing or transfers. Stepping down declines it and keeps permanent Premier access. A later Premier title earns another try.
+Approved 11 December 2026 in [#581](https://github.com/ch-leon/nrl-sim/issues/581). A Premier finals title in a League career with Card Week off earns an invitation for the next season. Name the strongest other club in the title-season Premier field using its saved squad rating at entry preview. Use the finished regular ladder to break a rating tie. Confirming Premier in the annual chooser accepts the invitation and freezes that matchup before ageing or transfers. Stepping down declines it and keeps permanent Premier access. A later Premier title earns another try.
 
-After the normal rollover, play Game 1 at home in Week 1, Game 2 away in Week 3 and Game 3 at home in Week 4 if the series is level. Week 2 is free and Week 4 is free after a sweep. All other Premier clubs retain two trials and the other divisions retain their draws. The regular season opens in Week 5 and the year closes at Week 25. Use bounded golden point and the saved seeded draw order if still level.
+In calendar version 2, play Round 1 and then Game 1 at home in Week 2, Game 2 away in Week 3 and Game 3 at home in Week 4 if level. Round 2 resumes in Week 5. Version 1 saves keep Game 1 in Week 1, the Week 2 rest and Round 1 in Week 5. Use bounded golden point and the saved seeded draw order if still level.
 
-Played Games 1 and 2 earn the normal trial payment for both clubs, in Weeks 1 and 4 respectively. Game 2's kickoff promise and result persist while payment is deferred to Week 4 settlement. The decider pays zero, adds no match XP and leaves the usual injury rules in play. Forfeits and cancellations pay zero. The title adds the Champions Series banner in History. The result is available immediately from the Series instance and remains in Season Review after old fixtures are pruned. There is no additional cash, reputation, capacity or recruitment award.
+Played Games 1 and 2 earn a quarter of base for both clubs, on the Game 1 date and in Week 4 respectively. Game 2's kickoff promise and result persist while payment is deferred to Week 4 settlement. The decider pays zero, adds no match XP and leaves the usual injury rules in play. Forfeits and cancellations pay zero. The title adds the Champions Series banner in History. The result is available immediately from the Series instance and remains in Season Review after old fixtures are pruned. There is no additional cash, reputation, capacity or recruitment award.
 
 ### The Big Three's chase
 

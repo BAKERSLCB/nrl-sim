@@ -30,7 +30,7 @@ const refused = (reason: OpenCupEntryRefusal['reason'], message: string): OpenCu
 export function createOpenCupOffer(state: GameState): GameState {
   const c = state.competitions;
   if (!c?.leagueCareer || c.leagueCareer.phase !== 'active' || c.openCupEntry?.current.season === state.season) return state;
-  const definition = structuredClone(c.openCupEntry?.current.definition ?? cupDefinition(c));
+  const definition = structuredClone(c.openCupEntry?.current.definition.slotCount === c.calendar?.slots.length && c.openCupEntry ? c.openCupEntry.current.definition : cupDefinition(c));
   const dates = [...definition.stages[0]!.slotIds!];
   const prior = c.openCupEntry?.current;
   const retained = prior?.lifecycle === 'drawn' && c.instances.some(i => i.id === prior.instanceId) ? [prior] : [];

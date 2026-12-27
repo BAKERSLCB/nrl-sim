@@ -606,7 +606,7 @@ describe('climbing the leagues (#1769)', () => {
     expect(first!.leagueId).toBe('au-local');
     expect(second!.leagueId).toBe(first!.premiership ? 'au-championship' : 'au-local');
     for (const s of r.seasons) {
-      expect(s.spending).toHaveLength(25);
+      expect(s.spending).toHaveLength(TABLE_WEEKS);
       // Every week either buys a building and a player, or says why not.
       for (const w of s.spending) for (const kind of ['building', 'signing'] as const) {
         expect(w.bought.some(b => b.kind === kind) !== w.skipped.some(x => x.kind === kind), `week ${w.week} ${kind}`).toBe(true);
@@ -642,7 +642,7 @@ describe('sponsors in the League soak (#1025)', () => {
         const loop = s.clubLoop!;
         expect(loop.sponsors, club.name).toBeLessThanOrEqual(spaces);
         expect(loop.sponsors, club.name).toBe(before + loop.signed.length);
-        expect(loop.sitDowns).toBeLessThanOrEqual(25);
+        expect(loop.sitDowns).toBeLessThanOrEqual(TABLE_WEEKS);
         expect(loop.sitDowns).toBeGreaterThanOrEqual(loop.signed.length);
         before = loop.sponsors;
       }

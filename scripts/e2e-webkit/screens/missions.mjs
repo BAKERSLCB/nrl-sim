@@ -1,5 +1,5 @@
 // #999: the Missions screen on an iPhone held sideways (667×375 and 844×390), at Normal and
-// Large text. A fresh Local career plays to Week 5 (Round 1) and builds a Scout Office; the
+// Large text. A fresh Local career plays to Week 5 (Round 5) and builds a Scout Office; the
 // offers are put straight on the live career (how they turn up is tested in vitest). Opened
 // from SEASON ▸ Events (#1377) it shows the Roundabout and the Bush Bus on offer, then the bus blocked
 // without a Scout Office and short of Electrolytes, each with its reason. It walks the send flow

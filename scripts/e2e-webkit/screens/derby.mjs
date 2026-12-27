@@ -1,7 +1,7 @@
 // Real new-game setup and watched/skip result, with screenshots in the CI artifact only.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { advanceOnce, confirmStartingLeague, playTrials, BASE, OUT_ROOT, openNav, closeWeekSummary, log, openAllForQA, waitForClubForm, holdDate } from '../common.mjs';
+import { advanceOnce, confirmStartingLeague, checkRoundOne, BASE, OUT_ROOT, openNav, closeWeekSummary, log, openAllForQA, waitForClubForm, holdDate } from '../common.mjs';
 
 export async function runFormerDerby(browser) {
   const out = join(OUT_ROOT, 'webkit', 'former-derby');
@@ -29,7 +29,7 @@ export async function runFormerDerby(browser) {
       await page.locator('[data-expansion-work]').tap();
       await page.waitForFunction(() => window.__nrlState);
       await page.locator('.nrl-tutorial-skip').tap();
-      await playTrials(page);
+      await checkRoundOne(page);
       const state = await page.evaluate(() => window.__nrlState());
       if (state.home || state.objectives.some(o => /derby rival/i.test(o.text))) throw new Error('Geographic setup or objective is still active');
       await openNav(page, 'staff');

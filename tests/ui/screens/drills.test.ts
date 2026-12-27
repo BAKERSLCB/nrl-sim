@@ -442,7 +442,7 @@ describe('the Guide in the club loop', () => {
     // What the buildings still do stays.
     const grounds = JSON.stringify(guidePageForCareer(CLUB_PAGES.find(p => p.id === 'grounds')!, loop).sections);
     expect(grounds).toMatch(/Physio Centre \(\$22,000\): injuries heal a week faster\. Medical Bay/);
-    expect(grounds).toMatch(/Academy \(\$60,000\): more and better juniors each pre-season\. Scout Office/);
+    expect(grounds).toMatch(/Academy \(\$60,000\): more and better juniors each season\. Scout Office/);
     expect(grounds).toMatch(/Coach’s Office \(\$30,000\) boosts morale and unlocks coach calls/);
     expect(grounds).toMatch(/Canteen \(\$12,000\): morale\. Sponsor Board/);
     expect(grounds).toMatch(/Grandstand \(one only\)/);

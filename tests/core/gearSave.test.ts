@@ -1,3 +1,4 @@
+import { legacyLeagueCareer } from '../helpers/clubLoopCareer';
 // Stage 4's saved kit bag (#1006, docs/specs/club-loop-stage-4.md, Save section):
 // new careers, the v57 migration, and every shape the save boundary refuses on load
 // and on import. Nothing in play reads it yet.
@@ -44,7 +45,7 @@ describe('v57 migration', () => {
   });
 
   it('gives a v56 League career an empty kit bag at its season, and changes nothing else', async () => {
-    await leagueCareer();
+    await legacyLeagueCareer();
     for (let i = 0; i < 3; i++) playSlot();
     const s = getState();
     const old = asV56(s);
@@ -65,7 +66,7 @@ describe('v57 migration', () => {
   });
 
   it('plays on from a migrated save exactly as from the career it came from', async () => {
-    await leagueCareer(44);
+    await legacyLeagueCareer(44);
     for (let i = 0; i < 2; i++) playSlot();
     // A save from before mini missions starts its draw count fresh (#1360 can count a draw by now).
     const s = clone({ ...getState(), miniMissions: openMiniMissions(getState().season) });

@@ -575,16 +575,15 @@ export async function playPhoneWeek(page, onResult = async () => {}) {
   await page.waitForFunction(b => { const s = window.__nrlState(); return `${s.season}:${s.week}:${s.preseason}` !== b; }, before);
 }
 
-/**
- * Play the separate trial phase so existing probes still start at round 1.
- * A tall viewport is turned sideways first: a touch phone held upright is the
- * rotate card, and the match is played at 844×390, then the viewport is put back.
- */
-export async function playTrials(page, onResult) {
-  const size = page.viewportSize();
-  if (size.width < size.height) await page.setViewportSize({ width: 844, height: 390 });
-  while (await page.evaluate(() => [1, 2].includes(window.__nrlState().preseason))) await playPhoneWeek(page, onResult);
-  if (size.width < size.height) await page.setViewportSize(size);
+// New Management careers must need no warm-up advances on any screen.
+export async function checkRoundOne(page) {
+  const ready = await page.evaluate(() => {
+    const s = window.__nrlState();
+    return s.week === 1 && !s.preseason && s.competitions.instances.some(i => i.season === s.season
+      && i.definition.format.kind === 'league' && i.fixtures.some(f => f.slot === 1 && f.round === 1
+        && f.status === 'scheduled' && [f.homeId, f.awayId].includes(s.clubId)));
+  });
+  if (!ready) throw new Error('New club did not start in Round 1');
 }
 
 /** Every card on a screen has its picture painted, with none of the card's own text, tags or prices over it (#1722). */

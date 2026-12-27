@@ -5,7 +5,7 @@
 import { bus } from '../../core/events';
 import { getState, type GameState } from '../../core/state';
 import { divisionForClub } from '../../data/competitionDivisions';
-import { MISSION_FIRST_WEEK, MISSION_LAST_AWAY_WEEK, MISSIONS, missionCost } from '../../data/missions';
+import { MISSION_FIRST_WEEK, lastAwayWeek, MISSIONS, missionCost } from '../../data/missions';
 import { FACILITY_CATALOG } from '../../data/facility';
 import { gearDef } from '../../data/gear';
 import { missionGearOnOffer } from '../../systems/missions';
@@ -107,11 +107,11 @@ function alreadyDoes(state: GameState): string[] {
 }
 
 /** The school visit is a separate decision, not part of the price of outreach. */
-export function outreachMissionForecast(state: Pick<GameState, 'week' | 'facilities' | 'clubLoop'>, snagsAfter: number): string {
+export function outreachMissionForecast(state: Pick<GameState, 'week' | 'facilities' | 'clubLoop' | 'competitions'>, snagsAfter: number): string {
   const mission = MISSIONS.showAndTell;
   const cost = missionCost(mission.id).snags;
   const nextWeek = state.week + 1;
-  const lastWeek = MISSION_LAST_AWAY_WEEK - mission.weeks + 1;
+  const lastWeek = lastAwayWeek(state.competitions?.calendar?.slots?.length) - mission.weeks + 1;
   const placed = state.facilities.some(f => f.defId === mission.building);
   const timing = nextWeek < MISSION_FIRST_WEEK
     ? `This outreach is too early for Show and Tell. The first possible offer is Week ${MISSION_FIRST_WEEK}, after an outreach day.`

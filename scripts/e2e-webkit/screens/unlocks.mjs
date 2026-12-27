@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { confirmStartingLeague, leagueUnlockProgress, playSkippedWeek, playTrials, BASE, OUT_ROOT, openNav, toGrounds, buildListView, closeWeekSummary, log, openAllForQA, waitForClubForm } from '../common.mjs';
+import { confirmStartingLeague, leagueUnlockProgress, playSkippedWeek, checkRoundOne, BASE, OUT_ROOT, openNav, toGrounds, buildListView, closeWeekSummary, log, openAllForQA, waitForClubForm } from '../common.mjs';
 
 /** Facility ladder + both veteran exits, played through round 8 on the required phones. */
 export async function runUnlocks(browser) {
@@ -34,7 +34,7 @@ export async function runUnlocks(browser) {
       await page.locator('[data-expansion-work]').tap();
       await page.waitForFunction(() => window.__nrlState);
       await page.locator('.nrl-tutorial-skip').tap();
-      await playTrials(page);
+      await checkRoundOne(page);
       await toGrounds(page);
       await shot('club-home');
       const build = async (name, expected) => {
@@ -57,7 +57,7 @@ export async function runUnlocks(browser) {
       };
       await build('build-start', 4);
       // The ladder counts league rounds played (#844), not calendar weeks: rest weeks and
-      // trials move the calendar but not the ladder. Expected opens, from the UNLOCK_LADDER rows.
+      // Cup dates move the calendar without advancing a league round. Expected opens, from the UNLOCK_LADDER rows.
       const expectedOpen = (p) => 4 + (p.round >= 2 || p.win ? 2 : 0) + (p.home ? 1 : 0)
         + (p.round >= 5 ? 2 : 0) + (p.round >= 8 ? 2 : 0) + (p.round >= 14 || p.reputation >= 40 ? 1 : 0);
       let newsChecked = false;

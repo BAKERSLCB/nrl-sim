@@ -200,7 +200,7 @@ export async function runPlaytest(browser, W = 667, H = 375) {
     await page.locator('.nrl-lineup-tac [data-tactic="balanced"]').tap();
     await step(`half-time-match-${m}`, async (rec) => {
       await toGrounds(page);
-      // Local's first weeks are a trial, two rests, then another trial. Skip the rests.
+      // Reach the next available fixture, including across Cup byes.
       await advanceToMatch(page);
       await setMatchSpeed(page, 8);
       // The card, or the second half under way without it. A half at ×8 is about a minute; room for a slow runner.

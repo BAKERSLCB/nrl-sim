@@ -1,3 +1,4 @@
+import { ROUND_ONE_YEAR, SERIES_YEAR } from '../content/career/calendar';
 // src/data/missions.ts — the club loop's missions (Stage 3a,
 // docs/specs/club-loop-stage-3a.md). Static data only: the ids a save accepts
 // (#992), the catalogue (#995) and how offers turn up (#996). The rules that say
@@ -35,15 +36,19 @@ export function lunchOfferSponsor(why: unknown): LunchSponsorId | null {
 /** What a mission can bring back. `sponsorProgress` is The Long Lunch's (#1002); `supporters` is Show and Tell's (#1001); `gear` is Kev's session's (#1583). */
 export const MISSION_REWARD_KINDS = ['cash', 'recruit', 'sponsorProgress', 'supporters', 'gear'] as const;
 
-/** The first week a mission can leave: Round 1. */
+/** Keep the opening rounds clear of mission offers. */
 export const MISSION_FIRST_WEEK = 5;
 
 /** A level-three Scout Office sends the Bush Bus looking for a player this age or younger. */
 export const BUSH_BUS_MAX_AGE = 21;
 
-/** The last week a mission can be away: a one-week mission leaves by Week 23 and a
- *  two-week one by Week 22, so everyone is back before the finals. */
+/** Legacy 25-week saves end their regular season in Week 23. */
 export const MISSION_LAST_AWAY_WEEK = 23;
+
+/** Keep both finals clear, including in a longer Champions Series year. */
+export function lastAwayWeek(slots?: number): number {
+  return slots === ROUND_ONE_YEAR.weeks || slots === SERIES_YEAR.weeks ? slots - 2 : MISSION_LAST_AWAY_WEEK;
+}
 
 /** Only one of the club's best this-many players can go (decision 2): the absence has to cost something. */
 export const MISSION_FIRST_GRADE = 9;

@@ -77,7 +77,7 @@ export function showEnding(page:ProloguePage,run:Prologue,showBoard = false) {
         + ' I’ve got a paddock, nine blokes and one working floodlight. You busy?', { mood:won ? 'pleased' : 'straight' }),
       el('p',{class:'gf-pitch',text:'A town’s just got a Local League licence. No grandstand, no caravans. Name it and build it your way.'}),
       el('p',{class:'gf-small',text:run.replay ? 'Replay complete. Your club is right where you left it.'
-        : 'Your first trial is free. Unlock the full game to play Week 2.'}));
+        : 'Round 1 is free. Unlock the full game to play Week 2.'}));
     action = run.replay ? titleButton('Back to careers ▸','data-nrl-gf-licence',() => { if (page.current()) page.leave(); },true)
       : next('Take the licence ▸','data-nrl-gf-licence',() => acceptLicence(run));
   } else if (sold) {

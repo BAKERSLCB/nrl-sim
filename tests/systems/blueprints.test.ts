@@ -83,9 +83,9 @@ it('keeps the no-Card Week production unlock ladder and the seeded career rival 
     rounds.push({ week: getState().week, facilities: open(getState()), screens: getState().unlocks?.screens });
   }
   expect(open(getState())).toHaveLength(ids.length);
-  // The weekly unlocks retain their original fingerprint even when the new match results change the opposition.
+  // Pin the 21-week Management draw independently of opposition ratings.
   const unlockWeeks = rounds.filter(row => typeof row === 'object' && row !== null && 'week' in row);
-  expect(createHash('sha256').update(JSON.stringify(unlockWeeks)).digest('hex')).toBe('5038e80e33b208fef3c31f2f3b46bbdef48e4cb390f2cebe2666dc04ab3ceda4');
+  expect(createHash('sha256').update(JSON.stringify(unlockWeeks)).digest('hex')).toBe('3026f46ca2a6334e37a7520344802e484291eabbf59dea368d493ded63c1129c');
   // Engine revision 33 changes late short-kick chases and later rival sheets; unlock weeks stay pinned above.
   // Revision 41's bigger tank and second wind move the rival sheets again (revision 37 had f712f33d…).
   // Revision 43 changes rival results with the goal-line fix (previously 33d4ece4…).
@@ -97,7 +97,7 @@ it('keeps the no-Card Week production unlock ladder and the seeded career rival 
   // Revision 57 (meet the pass near the line, #1629) moves rival results again; was cb64213d….
   // The first nine club stories (#942) deal different decisions; without those nine it is still 5566beae….
   // Revision 59 (rivals bring set plays, #1821) puts them on the sheets; with plays.aiPlays.normal at 0 it still gives 33d4ece4….
-  expect(gameplayDigest(rounds)).toMatchInlineSnapshot(`"01b3ceaab6661711c76f222b9bc3d8adeb2565e6828566187e771486d4c15f74"`);
+  expect(gameplayDigest(rounds)).toMatchInlineSnapshot(`"ac6f4f1c6d482928cbfa1f0c52ab639fd63b3ba939b4aa92f8af0a441fd610e6"`);
 }, 30_000);
 
 it('refuses real placement until the free card is played, then charges the unchanged build price', async () => {

@@ -1,3 +1,4 @@
+import { productionRate } from '../content/career/calendar';
 // src/core/time.ts — week/season tick system (BAK-176, WU-4).
 //
 // Owns ORDERING and COUNTERS only. The real per-system work (training, injuries,
@@ -675,7 +676,7 @@ function finishLeagueInterval(interval: LeagueInterval, settled: GameState, paus
           other[currency] = total[currency] - buildings[currency];
         }
         bus.emitSettled('clubLoop:paid', {
-          facilities: weeklyProducers(white.state.facilities).map(({ facility, currency, amount }) => ({ id: facility.id, currency, amount })),
+          facilities: weeklyProducers(white.state.facilities).map(({ facility, currency, amount }) => ({ id: facility.id, currency, amount: amount * productionRate(calendar.slots.length, week) })),
           other,
           sources: { supporterSnags, sponsors, scarfSnags },
           total,

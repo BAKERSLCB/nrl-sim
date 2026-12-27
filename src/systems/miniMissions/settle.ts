@@ -158,7 +158,12 @@ export function settleMiniMissions(s: GameState, facts: IntervalFacts): GameStat
     const conditioning = s.miniMissions.conditioning.map(c => c.runKey === report.runKey && !c.training ? report : c);
     s = {...s,miniMissions:{...s.miniMissions,conditioning}};
   }
-  const sheets = projectedMiniMissionSheets(s, facts.match);
+  const projected = projectedMiniMissionSheets(s, facts.match);
+  // If the sheet was lost for a played game the previous sheets are no longer
+  // consecutive. Rebuild from the next accepted game, as after migration.
+  const sheets = !facts.match && projected.length && regularMiniMissionGames(s).some(f =>
+    f.slot === s.week && f.status === 'completed' && f.result && f.result.decider !== 'forfeit')
+    ? [] : projected;
   const expired = expireCurfewChoice(s,true);
   if (expired !== s.miniMissions) s = {...s,miniMissions:expired};
   const m = facts.match && sheets !== s.miniMissions.sheets ? markFormerClubStart(s,facts.match.sheet) : s.miniMissions;

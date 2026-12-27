@@ -148,7 +148,7 @@ export function showFirstDay(): Promise<void> {
     const built = s.facilities.find(f => f.id === s.prologue?.firstFacility);
     const signed = s.squad.find(p => p.id === s.prologue?.firstSigning);
     const ready = clubReady(s);
-    const line = ready ? `${signed?.name ?? 'The new signing'} is on the books. Pick your nine in Matchday, then hit Play Week for your first trial.`
+    const line = ready ? `${signed?.name ?? 'The new signing'} is on the books. Pick your nine in Matchday, then hit Play Week for your first match.`
       : built ? `${FACILITY_CATALOG[built.defId].name}’s up. Now, who gets the first jersey?`
       : signed ? `${signed.name}’s signed. Best give the new bloke somewhere to train or grab a feed.`
       : 'Bit quieter than Reapers Park. Reckon the Academy and the Coach’s Office will fit here one day.';
@@ -167,7 +167,7 @@ export function showFirstDay(): Promise<void> {
         el('b', { class: 'nrl-num', text: fmtMoney(s.money) }), back()),
       el('div', { class: 'gf-local-bottom' }, controls,
         el('div', { class: 'gf-local-caption', text: ready
-          ? 'Your club is saved. Week 1 is free. Unlock to play Week 2.' : 'Build a facility, sign a player and play your first trial for free.' }))));
+          ? 'Your club is saved. Week 1 is free. Unlock to play Week 2.' : 'Build a facility, sign a player and play your first match for free.' }))));
   }
 
   showGround();
