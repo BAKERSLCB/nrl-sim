@@ -1,6 +1,6 @@
 # Features
 
-Last updated: 2026-12-26
+Last updated: 2026-12-27
 
 What's in the game, with the PR that added each.
 
@@ -80,7 +80,7 @@ What's in the game, with the PR that added each.
 
 - **More live commentary on dev.** At 1× and 2×, Caller C can call the second tackle of the opening set, come back to the last tackle later in the half and vary his calls on clean breaks. A strip, penalty or try still cuts through ([#1987](https://github.com/ch-leon/nrl-sim/issues/1987)).
 
-- **Caller C on [dev](https://nrl-sim-dev.pages.dev/).** Watch the opening semi at 1× for live calls, referee decisions and the odd joke. In Australian League Career, pick a recorded nickname under Player → Rename. Turn off **Caller C** in Settings to keep just the match sounds from the next game ([#1984](https://github.com/ch-leon/nrl-sim/issues/1984)).
+- **Caller C on [dev](https://nrl-sim-dev.pages.dev/).** Watch the opening semi at 1× for live calls, referee decisions and the odd joke. In Australian League Career, pick a recorded nickname under Player → Rename. **Match commentary** starts on. Switch it off in Settings to hear just the match sounds from the next game. The game remembers your choice ([#1984](https://github.com/ch-leon/nrl-sim/issues/1984), [#1995](https://github.com/ch-leon/nrl-sim/issues/1995)).
 
 - **iPhone updates.** The Australian App Store check uses the installed iOS bundle ID and marketing version. Development builds skip it ([#1678](https://github.com/ch-leon/nrl-sim/issues/1678)).
 

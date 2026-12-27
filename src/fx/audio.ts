@@ -1136,7 +1136,7 @@ const toggle = (name: string, hint: string, get: () => boolean, set: (on: boolea
 
 function callerSwitch() {
   if (!devCommentaryOn()) return;
-  return toggle('Caller C (AI)', 'Commentary from the next match',
+  return toggle('Match commentary', 'AI voice. Changes apply next match.',
     () => commentaryMode() === 'caller-c', on => {
       setCommentaryMode(on ? 'caller-c' : 'off');
       syncDevMarker();
