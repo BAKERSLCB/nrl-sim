@@ -109,7 +109,8 @@ export async function runWeekStart(browser) {
       const notices = page.locator('.nrl-toast-lane');
       // #1378: the grounds carry no chip column to clear during the payout any more.
       assert.equal(await page.locator('.nrl-hub-chips').count(), 0, 'The grounds mount no chip column');
-      await page.evaluate(() => window.__nrlNotify({ text: 'Already waiting at Week Start', kind: 'info' }));
+      // The week can queue more than the lane keeps, and it trims its oldest plain notices first. A danger one is never trimmed.
+      await page.evaluate(() => window.__nrlNotify({ text: 'Already waiting at Week Start', kind: 'danger' }));
       await settle(page);
       if (reducedMotion === 'no-preference') {
         await page.locator(effects).waitFor();
