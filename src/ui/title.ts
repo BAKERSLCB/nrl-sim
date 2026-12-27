@@ -918,6 +918,14 @@ export function showTitleFlow(root: HTMLElement, error?: string | { retrySlot: n
         const demo = mkButton('Grand Final Week ▸', 'data-nrl-prologue-entry', 'nrl-title-btn-row');
         demo.addEventListener('click', () => showPrologue(getSlotSummaries()));
         brand.appendChild(demo);
+        const buy = mk('div', 'nrl-title-buy');
+        const full = mkButton('Get the full game', 'data-nrl-full-game');
+        full.addEventListener('click', () => void openPaywall({ reason: 'title' }));
+        buy.appendChild(full);
+        const login = mkButton(WEB_BOUNDARY ? 'Web account / sign in' : 'Already bought? Log in', 'data-nrl-login', 'nrl-title-btn-text');
+        login.addEventListener('click', () => void openLoginDialog());
+        if (APP_PLATFORM === 'web') buy.appendChild(login);
+        foot.appendChild(buy);
         if (import.meta.env.DEV && WEB_ACCOUNTS && import.meta.env.VITE_WEB_SAVES === '1'
           && location.origin === 'http://127.0.0.1:5179' && careerNamespace() === null) {
           const cloud = mkButton('Cloud saves', 'data-nrl-web-saves', 'nrl-title-btn-row');
@@ -928,14 +936,6 @@ export function showTitleFlow(root: HTMLElement, error?: string | { retrySlot: n
           });
           brand.appendChild(cloud);
         }
-        const buy = mk('div', 'nrl-title-buy');
-        const full = mkButton('Get the full game', 'data-nrl-full-game');
-        full.addEventListener('click', () => void openPaywall({ reason: 'title' }));
-        buy.appendChild(full);
-        const login = mkButton(WEB_BOUNDARY ? 'Web account / sign in' : 'Already bought? Log in', 'data-nrl-login', 'nrl-title-btn-text');
-        login.addEventListener('click', () => void openLoginDialog());
-        if (APP_PLATFORM === 'web') buy.appendChild(login);
-        foot.appendChild(buy);
       }
       side.appendChild(foot);
       main.appendChild(side);
