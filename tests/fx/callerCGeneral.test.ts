@@ -72,21 +72,22 @@ it('stays straight with four minutes left and six in it, in golden point and at 
   }
 });
 
-it('calls the last tackle at a new ruck and a short team pass only at launch, once each per half', () => {
+it('calls the last tackle at a new ruck and a short team pass only at launch, including later sets in the half', () => {
   const general = new CallerCGeneral(10, 2.5);
   const snap = { ...early, phase: { kind: 'ruck', since: 200 }, ball: {} } as Snapshot;
   expect(general.action(snap, SET_TACKLES)).toBeUndefined();
   expect(general.action(snap, SET_TACKLES - 1)).toBe('caller:last');
-  expect(general.action(snap, SET_TACKLES - 1)).toBeUndefined();
+  expect(general.action({ ...snap, tick: 201 }, SET_TACKLES - 1)).toBeUndefined();
+  expect(general.action({ ...snap, tick: 800, phase: { ...snap.phase!, since: 800 } }, SET_TACKLES - 1)).toBe('caller:last');
   const pass = { via: 'pass', startedTick: 200, from: { x: 0, y: 0 }, to: { x: 3, y: 2 },
     source: { player: { side: 'away' } }, receiver: { side: 'away' } };
   const offer = (changes = {}) => general.action({ ...snap, ball: { flight: { ...pass, ...changes } } } as Snapshot, 1);
   for (const change of [{ startedTick: 199 }, { receiver: { side: 'home' } }, { via: 'kick' },
     { source: undefined }, { to: { x: 3, y: 4 } }]) expect(offer(change)).toBeUndefined();
   expect(offer()).toBe('caller:short');
+  snap.tick = 300;
   expect(offer()).toBeUndefined();
-  snap.clock!.half = 2;
-  expect(offer()).toBe('caller:short');
+  expect(offer({ startedTick: 300 })).toBe('caller:short');
 });
 
 it('only calls a lead change from a known non-opening score', () => {
@@ -98,15 +99,15 @@ it('only calls a lead change from a known non-opening score', () => {
   expect(takesLead('away', undefined, before)).toBe(false);
 });
 
-it('counts two completed tackles once per half after the opening 30 seconds', () => {
+it('offers the second tackle on a new ruck, even in the opening set', () => {
   const trial = new CallerCGeneral(4, 2.5);
   const snap = { ...frame(), phase: { kind: 'ruck', since: 200 }, ball: {} } as Snapshot;
-  snap.clock!.seconds = 29;
-  expect(trial.action(snap, 2)).toBeUndefined();
+  snap.clock!.seconds = 12;
+  expect(trial.action(snap, 1)).toBeUndefined();
+  expect(trial.action(snap, 2)).toBe('caller:two');
   snap.clock!.seconds = 31;
   expect(trial.action({ ...snap, tick: 201 }, 2)).toBeUndefined();
   expect(trial.action(snap, 2)).toBe('caller:two');
-  expect(trial.action(snap, 2)).toBeUndefined();
   snap.clock!.half = 2;
   expect(trial.action(snap, 2)).toBe('caller:two');
 });
@@ -118,8 +119,8 @@ it.each(['home', 'away'] as const)('calls twenty out at the right end for %s and
   const wrong = { ...snap, ball: { ...snap.ball, x: FIELD_LENGTH - snap.ball.x } };
   expect(trial.action(wrong, 1)).toBeUndefined();
   expect(trial.action(snap, SET_TACKLES - 1)).toBe('caller:last');
-  expect(trial.action(snap, 1)).toBe('caller:twenty');
-  expect(trial.action(snap, 1)).toBeUndefined();
+  expect(trial.action(snap, 2)).toBe('caller:twenty');
+  expect(trial.action({ ...snap, tick: 201 }, 1)).toBeUndefined();
   snap.clock!.half = 2;
   wrong.clock!.half = 2;
   expect(trial.action(snap, 1)).toBeUndefined();

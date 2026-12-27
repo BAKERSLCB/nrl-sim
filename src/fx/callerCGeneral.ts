@@ -125,42 +125,22 @@ export class CallerCGeneral {
     return key;
   }
 
-  private twoHalf = 0;
-  private twentyHalf = 0;
-  private lastTackleHalf = 0;
-  private shortPassHalf = 0;
-
-  /** One opportunity per call per half, including play rebuilt silently on resume. */
+  /** Only offer the live moment. Playback spaces calls that actually started. */
   action({ phase, clock, tick, ball, events, attacking }: Snapshot, tackles: number) {
     if (!clock || clock.siren || clock.finished || clock.half > 2 || events.some(e => callerInterruption(e.kind))) return;
     if (phase?.kind === 'ruck' && phase.since === tick && tackles < SET_TACKLES) {
-      if (tackles === SET_TACKLES - 1) {
-        if (this.lastTackleHalf === clock.half) return;
-        this.lastTackleHalf = clock.half;
-        return 'caller:last';
-      }
-      if (attacking && this.twentyHalf !== clock.half) {
+      if (tackles === SET_TACKLES - 1) return 'caller:last';
+      if (attacking) {
         const out = direction(attacking, clock.half) === 1 ? FIELD_LENGTH - ball.x : ball.x;
-        if (Math.abs(out - 20) <= 1) {
-          this.twentyHalf = clock.half;
-          return 'caller:twenty';
-        }
+        if (Math.abs(out - 20) <= 1) return 'caller:twenty';
       }
-      // Leave the opening exchanges clear for a pass or break.
-      if (tackles === 2 && clock.seconds >= 30 && this.twoHalf !== clock.half) {
-        this.twoHalf = clock.half;
-        return 'caller:two';
-      }
+      if (tackles === 2) return 'caller:two';
     }
     const pass = ball.flight;
-    if (this.shortPassHalf === clock.half || pass?.via !== 'pass' || pass.startedTick !== tick
+    if (pass?.via !== 'pass' || pass.startedTick !== tick
       || !pass.source || !pass.receiver || pass.source.player.side !== pass.receiver.side) return;
     const distance = Math.hypot(pass.to.x - pass.from.x, pass.to.y - pass.from.y);
-    if (distance >= 1 && distance <= 4) {
-      this.shortPassHalf = clock.half;
-      return 'caller:short';
-    }
-    return;
+    return distance >= 1 && distance <= 4 ? 'caller:short' : undefined;
   }
 
   choose(key: string, picture: Picture, cue?: CallerCue, trial?: 'straight' | 'cheeky'): CallerLine | undefined {

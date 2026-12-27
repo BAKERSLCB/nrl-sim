@@ -84,7 +84,7 @@ One voice, one winning call per frame. At a try choose hat-trick, first career t
 | --- | --- |
 | ×1 and ×2 | Up to 4 s per call. Priority 1 for a clean break, 2 for scores, 3 for stoppages, 4 for results. Only a higher priority can interrupt. |
 | ×4 and ×8 | Keep match speed. Drop priority 1. Limit scores to 3 s and 2.5 s respectively. Allow up to 4 s at breaks and results. Cancel a now-ineligible call on a speed change. |
-| Repeats | Once per player per milestone per fixture. Leave at least 8 real seconds between routine break calls. The pilot has one take per key. Scores and rulings bypass the routine cooldown. Rulings still yield to scores. |
+| Repeats | Once per player per milestone per fixture. Leave at least 4 real seconds between ordinary calls, 8 between clean breaks and 40 before repeating the same tackle, field position or short pass recording. See the [dev pacing trial](caller-c-career-stories.md#an-ordinary-saturday). Scores and rulings bypass the routine cooldown. Rulings still yield to scores. |
 | Pause, replay, Skip, save and exit, hidden app, mute or audio stall | Cancel immediately, restore crowd and music gains, clear pending speech. No backlog. During resume rebuild counts silently up to the saved tick. Only fresh events speak. |
 
 Preserve stock and phone voice behaviour. The pilot has its own Developer settings choice, **Caller C**, off on a fresh install and after Reset all. Select before watching. Use the existing master volume and mute. Never fall back to a different speaker mid-game. Dialogue must never delay the simulation, coach prompt, replay, results, save or exit.

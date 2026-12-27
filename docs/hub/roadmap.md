@@ -269,7 +269,7 @@ also covers a try in game 100 and a hat-trick. The iPhone sound check worked. Co
 a full match, navigation and lag on the phone before expanding.
 
 **[Caller C career stories](../specs/caller-c-career-stories.md) · 27 December 2026 · Dev playtest [#1912](https://github.com/ch-leon/nrl-sim/issues/1912).**
-The [normal dev site](../specs/caller-c-commentary.md#ordinary-dev-visits) starts with Caller C in the opening finals. Check first-call timing, phone audio and whether testers can explain a change of possession.
+The [normal dev site](../specs/caller-c-commentary.md#ordinary-dev-visits) starts with Caller C in the opening finals. The [pacing trial](https://github.com/ch-leon/nrl-sim/issues/1987) uses the existing cuts more often during sets. Check whether long gaps and repeated calls still stand out on a phone, and whether testers can explain a change of possession.
 The 56 game clips are public on dev. Live iPhone testing and production clearance remain open.
 The 26 December trial adds short passes, last tackles, lead changes, named breaks and captioned knock-on banter. Caller C explains scrum feeds, one-on-one strips, last-tackle handovers and penalties. Rocket, Chook and Big Red have break and replay captions and still await recordings. Leon heard the recorded play on iPhone. Confirm live [commentary and banter](../specs/caller-c-career-stories.md#an-ordinary-saturday) after the playback change and repeat Skip and Back to Club. Old-club replay text is ready for testing. The spoken comparison still needs a recording.
 The private build includes an optional [spoken nickname](../specs/caller-c-career-stories.md#spoken-nicknames-in-the-player-editor)

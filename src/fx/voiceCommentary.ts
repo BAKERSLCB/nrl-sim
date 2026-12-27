@@ -53,6 +53,11 @@ function durationLimit(priority: number, speed: number): number {
   return speed >= 8 ? 2.5 : 3;
 }
 
+// Real time between audible starts, independent of simulation speed or frame rate.
+const ROUTINE_GAP_MS = 4_000;
+const BREAK_GAP_MS = 8_000;
+const PHRASE_REPEAT_MS = 40_000;
+
 /** One match's voice. Keep one candidate per frame and never queue speech behind the picture. */
 export class VoiceCommentary {
   private readonly buffers = new Map<CommentaryClipId, AudioBuffer>();
@@ -65,6 +70,9 @@ export class VoiceCommentary {
 
   private readonly caller?: CallerCCache;
   private nextRoutine = 0;
+  private nextBreak = 0;
+  private lastBreakWasOne = false;
+  private readonly repeatAfter = new Map<string, number>();
   private breakName: CallerName | undefined;
   private clearAside: (() => void) | undefined;
 
@@ -145,13 +153,18 @@ export class VoiceCommentary {
     const priority = score ? 2 : 1;
     if (!score && (this.speed >= 4 || this.pending?.priority === 2)) return;
     // Explain a referee's decision before more chatter, even just after a routine call.
-    if (!score && !award && (this.pending?.award || performance.now() < this.nextRoutine)) return;
+    const now = performance.now();
+    if (!score && !award && (this.pending?.award || now < this.nextRoutine
+      || (isBreak && now < this.nextBreak) || now < (this.repeatAfter.get(key) ?? 0))) return;
     const limit = durationLimit(priority, this.speed);
     // Keep the score at fast speeds, even if a short joke would also fit.
     const payoff = cue.payoff && !cue.milestone && !cue.story;
-    const repeated = score && cue.name && cue.name === this.breakName && performance.now() < this.nextRoutine;
+    const repeated = score && cue.name && cue.name === this.breakName && now < this.nextBreak;
     const brief = (this.speed >= 4 || repeated) && !cue.milestone && !cue.story;
-    const line = brief ? (cue.front ? { front: true } : {}) : cue;
+    // Both descriptions fit a clean break with one defender left. Vary the call
+    // without inventing a defender when there's no cover.
+    const line = brief ? (cue.front ? { front: true } : {})
+      : isBreak && cue.one && this.lastBreakWasOne ? { ...cue, one: false } : cue;
     const selection: ReturnType<CallerCCache['select']> = routine
       ? cache.selectRoutine(routine, limit)
       : cache.select(isBreak, line, limit);
@@ -159,7 +172,7 @@ export class VoiceCommentary {
     let aside = cue.award;
     if (routine === 'scrum-joke' && cue.scrumJoke) aside = aside ? aside + '\n' + cue.scrumJoke : cue.scrumJoke;
     if (isBreak && cue.name && !hasCallerClip(cue.name)) {
-      aside = commentaryNicknames[cue.name] + (cue.one ? ' · One to beat!' : ' · Straight through!');
+      aside = commentaryNicknames[cue.name] + (line.one ? ' · One to beat!' : ' · Straight through!');
     }
     this.pending = {
       priority, seconds: selection.seconds,
@@ -170,8 +183,15 @@ export class VoiceCommentary {
       play: end => {
         const cancel = this.audio.playCommentaryClip(selection.phrase, end, selection.name, selection.gap);
         if (cancel && !score) {
-          this.nextRoutine = performance.now() + 8000;
-          this.breakName = isBreak && selection.name ? cue.name : undefined;
+          const started = performance.now();
+          this.nextRoutine = started + ROUTINE_GAP_MS;
+          if (isBreak) {
+            this.nextBreak = started + BREAK_GAP_MS;
+            this.lastBreakWasOne = !!line.one && !line.payoff;
+            this.breakName = selection.name ? cue.name : undefined;
+          } else if (routine && !award) {
+            this.repeatAfter.set(key, started + PHRASE_REPEAT_MS);
+          }
         }
         return cancel;
       },

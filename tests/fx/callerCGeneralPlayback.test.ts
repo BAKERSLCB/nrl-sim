@@ -5,7 +5,7 @@ import { VoiceCommentary } from '../../src/fx/voiceCommentary';
 vi.mock('../../src/fx/callerCAssets', () => ({ callerClipLimit: () => 4, hasCallerClip: () => true }));
 
 const cancel = vi.fn();
-const play = vi.fn((_phrase: AudioBuffer, _end: () => void) => cancel);
+const play = vi.fn((_phrase: AudioBuffer, _end: () => void): typeof cancel | null => cancel);
 let voice: VoiceCommentary;
 let now = 0;
 beforeEach(async () => {
@@ -36,26 +36,48 @@ function spoken() {
   return play.mock.calls.map(([buffer]) => (buffer as AudioBuffer & { id: string }).id);
 }
 
-it.each([1, 2])('shares eight real seconds across breaks and routine calls at ×%i', speed => {
+it.each([1, 2])('spaces live calls without losing a blocked phrase for the half at ×%i', speed => {
   voice.setSpeed(speed);
-  voice.offer('unknown', 'Something');
-  voice.offer('held-up', 'Missing');
-  voice.flush();
-  expect(spoken()).toEqual([]);
-  voice.offer('kick:bomb', 'Up it goes'); voice.flush();
-  voice.stop();
-  now = 7999;
-  voice.offer('line-break', 'Through'); voice.flush();
-  expect(spoken()).toEqual(['bomb']);
-  now++;
-  voice.offer('line-break', 'Through'); voice.flush();
-  voice.stop();
-  now = 15999;
-  voice.offer('intercept', 'Picked off'); voice.flush();
-  expect(spoken()).toEqual(['bomb', 'break']);
-  now++;
-  voice.offer('scrum:knock-on', 'Knock-on', { scrumJoke: 'That’s going straight in the group chat.' }); voice.flush();
-  expect(spoken()).toEqual(['bomb', 'break', 'scrum-joke']);
+  function offer(at: number, key: string) {
+    now = at;
+    voice.offer(key, ''); voice.flush(); voice.stop();
+  }
+  offer(0, 'caller:two');
+  offer(3999, 'caller:last');
+  offer(4000, 'caller:last');
+  offer(8000, 'caller:two');
+  offer(39999, 'caller:two');
+  expect(spoken()).toEqual(['two', 'last']);
+  offer(40000, 'caller:two');
+  expect(spoken()).toEqual(['two', 'last', 'two']);
+});
+
+it('does not reserve a phrase for a stale phase, missing recording or failed start', () => {
+  voice.offer('held-up', ''); voice.flush();
+  voice.offer('caller:short', '', {}, 10); voice.flush(11);
+  play.mockReturnValueOnce(null);
+  voice.offer('caller:short', ''); voice.flush();
+  now = 2000;
+  voice.offer('caller:short', ''); voice.flush();
+  expect(spoken()).toEqual(['short', 'short']);
+});
+
+it('keeps eight seconds between breaks and varies only truthful descriptions', () => {
+  for (const time of [0, 7999, 8000, 16000, 24000, 32000]) {
+    now = time;
+    voice.offer('line-break', '', { one: time < 24000 }); voice.flush(); voice.stop();
+  }
+  expect(spoken()).toEqual(['one', 'break', 'one', 'break', 'break']);
+});
+
+it('leaves four seconds after a ruling and lets the next ruling break in', () => {
+  voice.offer('penalty', ''); voice.flush(); voice.stop();
+  now = 3999;
+  voice.offer('caller:short', ''); voice.flush();
+  now = 4000;
+  voice.offer('kick:bomb', ''); voice.flush();
+  voice.offer('scrum:knock-on', '', { scrumJoke: 'Straight through the breadbasket!' }); voice.flush();
+  expect(spoken()).toEqual(['penalty', 'bomb', 'scrum-joke']);
 });
 
 it('lets a milestone interrupt an intercept with no queued or trailing joke', () => {
