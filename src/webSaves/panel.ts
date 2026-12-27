@@ -187,11 +187,18 @@ export function openWebSaves(guest: SlotInspection, titleCurrent: () => boolean,
             `Copy ${label(source)} to ${hint} in slot ${slot}? Your original stays on this browser. Only this career will be uploaded.`,
             'Copy to my account', () => sync.attach(slot, { owner, checksum: source.checksum, confirmed: true }))));
         } else if (state.kind === 'conflict') {
-          section.append(note(`This device · ${label(state.device)}`), note(`Cloud · ${label(state.cloud)}`));
-          if (free) section.append(action('Keep both…', 'both', () => confirm(
+          if (state.recovery) {
+            section.append(note(`This browser only · ${label(state.device)}`),
+              note(`Other devices can Continue · ${label(state.cloud)}`),
+              note(state.recovery === 'oversize'
+                ? 'This save is too large to upload. Keep this browser’s data. Playing here leaves the cloud copy unchanged.'
+                : 'Playing here still saves to this browser only. Keep its data.'),
+              action('Play local copy only ▸', 'continue', () => { void resume(slot, state.device, state); }));
+          } else section.append(note(`This device · ${label(state.device)}`), note(`Cloud · ${label(state.cloud)}`));
+          if (free && state.recovery !== 'oversize') section.append(action('Keep both…', 'both', () => confirm(
             `Move the device copy to slot ${free} and keep the cloud copy in slot ${slot}?`,
             'Keep both', () => sync.keepBoth(slot, free, state))));
-          else section.append(note('No empty account slot is available. This browser holds one version and the cloud holds the other.'),
+          else if (!state.recovery) section.append(note('No empty account slot is available. This browser holds one version and the cloud holds the other.'),
             note('Keep this browser’s data. This pilot can’t free account slots. Deleting a guest club won’t help. If space opens, tap Check again here, then Keep both.'));
         } else if (free && (state.kind === 'synced' || state.kind === 'invalid')) {
           section.append(action('Check backup', 'backup', () => { void backup(slot, free); }));

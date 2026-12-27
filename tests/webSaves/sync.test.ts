@@ -2,7 +2,7 @@ import { expect, it, vi } from 'vitest';
 import { SAVE_VERSION } from '../../src/core/state';
 import { LocalSaveStore, prefixedStorage, type StorageLike } from '../../src/core/storage/local';
 import { checksumOf, factsOf, nextMeta } from '../../src/core/storage/meta';
-import { FINALS_PREFIX, liveMatchKey, saveMetaKey, slotKey, webOwnerPrefix } from '../../src/core/storageKeys';
+import { FINALS_PREFIX, liveMatchKey, saveMetaKey, slotKey, webLocalOnlyKey, webOwnerPrefix } from '../../src/core/storageKeys';
 import { WebRemote, type Snapshot, type WebSession } from '../../src/webSaves/remote';
 import { WebCareerSync } from '../../src/webSaves/sync';
 import source from '../fixtures/saves/league-career/v32-au-week-19.json';
@@ -327,6 +327,7 @@ it('retains an oversized edit without uploading, acknowledging or displacing its
   d.server.rows.set(1, snapshot(changed('Remote')));
   const conflict = await d.check();
   if (conflict.kind !== 'conflict') throw Error('Divergent remote must still require consent');
+  expect(conflict.recovery).toBe('oversize');
   expect((await d.sync.keepBoth(1, 2, conflict)).kind).toBe('too-large');
   expect(d.local.read(2)).toBeNull();
   expect(d.server.writes).toBe(1);
@@ -339,5 +340,48 @@ it('rejects oversized guest migration before claiming a slot', async () => {
   expect((await d.sync.attach(1, { ...consent, checksum: checksumOf(big) })).kind).toBe('too-large');
   expect(d.storage.getItem(slotKey(1)) === big).toBe(true);
   expect(d.local.read(1)).toBeNull();
+  expect(d.server.writes).toBe(0);
+});
+
+it('keeps a recovered branch local after shrinking, even if the cloud returns to its old base', async () => {
+  const d = device();
+  const base = snapshot(original);
+  d.server.rows.set(1, base);
+  await d.check();
+  d.local.storage.setItem(webLocalOnlyKey(1), '1');
+  const smaller = changed('Local after recovery');
+  d.play(smaller);
+  const reload = device(d.server, d.storage);
+  const choice = await reload.check();
+  if (choice.kind !== 'conflict') throw Error(choice.kind);
+  expect(choice.recovery).toBe('protected');
+  expect((await reload.sync.publish(1, () => true)).kind).toBe('conflict');
+  expect(d.server.writes).toBe(0);
+  expect(d.server.rows.get(1)).toBe(base);
+  expect(d.local.read(1)).toBe(smaller);
+  expect(device(d.server, d.storage, bob).local.storage.getItem(webLocalOnlyKey(1))).toBeNull();
+
+  // Only explicit Keep both may move the smaller branch to an empty slot.
+  expect((await reload.sync.keepBoth(1, 2, choice)).kind).toBe('synced');
+  expect((await reload.check()).kind).toBe('synced');
+  expect(d.local.storage.getItem(webLocalOnlyKey(1))).toBeNull();
+  expect(d.local.read(1)).toBe(original);
+  expect(d.server.rows.get(2)?.payload).toBe(smaller);
+  reload.play(changed('Ordinary'));
+  expect((await reload.check()).kind).toBe('synced');
+  expect(d.server.rows.get(1)?.payload).toBe(changed('Ordinary'));
+});
+
+it('offers local recovery when JSON escaping alone would exceed the wire limit', async () => {
+  const d = device();
+  const escaped = JSON.stringify({ ...source, padding: '\\'.repeat(730000) });
+  expect(new TextEncoder().encode(escaped).length).toBeLessThan(2097152);
+  d.play(escaped);
+  d.server.rows.set(1, snapshot(changed('Cloud')));
+  const choice = await d.check();
+  if (choice.kind !== 'conflict') throw Error(choice.kind);
+  expect(choice.recovery).toBe('oversize');
+  expect((await d.sync.keepBoth(1, 2, choice)).kind).toBe('too-large');
+  expect(d.local.read(2)).toBeNull();
   expect(d.server.writes).toBe(0);
 });
