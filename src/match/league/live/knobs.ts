@@ -102,6 +102,16 @@ export const LIVE = {
    * defender is within this many metres in front of him, and that man is more across than ahead. 0 = off.
    */
   holeM: 8,
+  /**
+   * The free man: with wallMen or more defenders within wallM in front of him, the nearest in his path, and a team-mate he
+   * can reach with nobody within freeManM, a carrier is this much likelier to pass, and it goes to that man. 0 = off.
+   */
+  freeManPass: 0.4,
+  freeManM: 8,
+  wallM: 8,
+  wallMen: 3,
+  /** A marked man: he keeps an ordinary pass when a defender is within this many metres of the man he picked. 0 = off. */
+  markedM: 5,
   /** A defender this close to the carrier makes the tackle. */
   tackleReach: 1.2,
   /** The defensive line stands this far off the ruck. */

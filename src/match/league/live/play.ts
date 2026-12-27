@@ -7,7 +7,7 @@ import { add, clamp, dist, dot, norm, sub, type Vec } from '../../core/vec';
 import type { DummyPassSnap } from '../../core/snapshot';
 import { angleFrom, stepChance, type Situation } from '../contest';
 import { FIVE_EIGHTH, KICKER, PLAYERS, ROLES } from '../roles';
-import { CLOSE_ATTACK_KICK_M, LONG_KICK, MAX_LAT_M, RUN_CLOSE_M, RUN_IT_CHANCE, RUN_IT_ZONE_M, WING_BOMB, bombTarget, chipTarget, chooseKick, crossFieldTarget, grubberTarget, kickTarget, longKickTarget, pickReceiver, pickReceiverWeighted, type KickChoice } from '../tactics';
+import { CLOSE_ATTACK_KICK_M, LONG_KICK, MAX_LAT_M, RUN_CLOSE_M, RUN_IT_CHANCE, RUN_IT_ZONE_M, WING_BOMB, bombTarget, chipTarget, chooseKick, crossFieldTarget, grubberTarget, kickTarget, longKickTarget, pickReceiver, pickReceiverWeighted, type KickChoice, type Candidate } from '../tactics';
 import { zoneOf, type AttackPlan } from '../presets';
 import { LAST_TACKLE, chooseLastPlay, earlyKickChance, lastTackleWeights, protectOnLast, type LastTackleRead } from '../lastTackle';
 import { CHASE, chaseLastWeights } from '../chase';
@@ -192,6 +192,14 @@ export abstract class LivePlay extends LiveKicks {
       }
       // Ball-watching (#1203): his marker caught out, he takes the hole himself rather than shift it.
       if (this.kickCall === 'pass' && this.lapseRun(h)) this.kickCall = 'run';
+      // He meant to run or shift it, and there is nothing on: he kicks instead. One look, as he would strike a kick or can pass.
+      if ((this.kickCall === 'run' || this.kickCall === 'pass') && this.lastPlay && LAST_TACKLE.readOn > 0 && called !== 'run-it' && !h.decided
+        && toLine > LAST_TACKLE.readFromM && this.lastRead !== h.catchTick && !this.lapseRun(h)
+        && (nearD < LIVE.engageM || this.tick - h.catchTick >= (this.kickCall === 'pass' ? LIVE.passCooldown : LIVE.kickRunTicks))) {
+        this.lastRead = h.catchTick;
+        const read = this.lastTackleRead(h, toLine);
+        if (!(read.late && read.margin < 0) && !this.lastIsOn(h, this.kickCall, plan, defenders)) this.kickCall = this.callLastKick(toLine, plan, h);
+      }
       // Shift it wide (#650): to the widest man in reach once he can pass; from there it is played on.
       if (this.kickCall === 'pass') {
         const to = this.tick - h.catchTick >= LIVE.passCooldown ? this.shiftReceiver(h, plan) : null;
@@ -253,9 +261,12 @@ export abstract class LivePlay extends LiveKicks {
           .sort((a, b) => Math.abs(b.pos.y - h.body.pos.y) - Math.abs(a.pos.y - h.body.pos.y))[0];
         if (widest && Math.abs(widest.pos.y - h.body.pos.y) > MAX_LAT_M) receiver = widest.idx;
       }
-      const passAt = LIVE.passBase + h.stats.handling / 300 + TRAIT_PTS.playmakerPass * maker + plan.pass;
+      // Defenders stacked in front and a man free outside them: he looks for him.
+      const free = this.freeMan(h, nearest, defenders, cands, reach);
+      if (free !== null) receiver = free;
+      const passAt = (free !== null ? LIVE.freeManPass : 0) + LIVE.passBase + h.stats.handling / 300 + TRAIT_PTS.playmakerPass * maker + plan.pass;
       const roll = receiver === null ? 1 : this.rng.next();
-      if (receiver !== null && roll < passAt && !this.backsHimself(h, defenders) && !this.runsOn(h, nearest, defenders)) {
+      if (receiver !== null && roll < passAt && !this.backsHimself(h, defenders) && !this.runsOn(h, nearest, defenders) && !this.isMarked(this.players[receiver]!, defenders)) {
         const to = this.players[receiver]!;
         if (Math.abs(to.body.pos.y - h.body.pos.y) > MAX_LAT_M) {
           this.emit('cut-out', `${h.name} throws the cut-out ball to ${to.name}`, h, announce(h.traits.find((t) => t.id === 'playmaker')));
@@ -332,6 +343,44 @@ export abstract class LivePlay extends LiveKicks {
     if (LIVE.holeM <= 0 || this.toLine(h) <= LIVE.finishFromM) return false;
     const near = front.filter((d) => dist(d.body.pos, h.body.pos) < LIVE.holeM);
     return near.length === 1 && Math.abs(near[0]!.body.pos.y - h.body.pos.y) > ahead(near[0]!);
+  }
+
+  /**
+   * A wall in front and a man free outside it: `live.wallMen` defenders within `live.wallM` in front, the
+   * nearest of them in his path, and a team-mate he can reach with nobody within `live.freeManM`. The one with most room.
+   */
+  private freeMan(h: Player, nearest: Player | undefined, defenders: readonly Player[], cands: readonly Candidate[], reach: number): number | null {
+    if (LIVE.freeManPass <= 0 || !nearest) return null;
+    const ahead = (d: Player) => (d.body.pos.x - h.body.pos.x) * this.dir;
+    if (ahead(nearest) <= LIVE.runOnAheadM || Math.abs(nearest.body.pos.y - h.body.pos.y) > ahead(nearest)) return null;
+    const wall = defenders.filter((d) => !this.locked(d) && this.retreatLine(d) === null && ahead(d) > LIVE.runOnAheadM && dist(d.body.pos, h.body.pos) < LIVE.wallM);
+    if (wall.length < LIVE.wallMen) return null;
+    let best: number | null = null;
+    let room = LIVE.freeManM;
+    for (const c of cands) {
+      if (pickReceiver(h.body.pos, this.dir, [c], reach) === null) continue;
+      const space = this.receiverSpace(this.players[c.idx]!, defenders);
+      if (space >= room) { best = c.idx; room = space; }
+    }
+    return best;
+  }
+
+  /** A defender is right on the man he was about to throw to (`live.markedM`). */
+  private isMarked(to: Player, defenders: readonly Player[]): boolean {
+    return LIVE.markedM > 0 && this.receiverSpace(to, defenders) < LIVE.markedM;
+  }
+
+  /**
+   * Running or shifting it on the last, further out than `lastTackle.readFromM`: is there anything on?
+   * A run needs clear ground in front; a shift needs a receiver with room.
+   */
+  protected lastIsOn(h: Player, call: 'run' | 'pass', plan: AttackPlan, defenders: readonly Player[]): boolean {
+    if (call === 'pass') {
+      const to = this.shiftReceiver(h, plan);
+      return to !== null && this.receiverSpace(to, defenders) >= LAST_TACKLE.passRoomM;
+    }
+    return !defenders.some((d) => !this.locked(d) && this.retreatLine(d) === null
+      && (d.body.pos.x - h.body.pos.x) * this.dir > 0 && dist(d.body.pos, h.body.pos) < LAST_TACKLE.runRoomM);
   }
 
   /** He ran it over the line this tick (a step back he was short of it), not caught or picked up already over it. */
@@ -497,7 +546,6 @@ export abstract class LivePlay extends LiveKicks {
    * in the side's style.
    */
   private callLastPlay(toLine: number, plan: AttackPlan, h: Player): 'run' | 'pass' | KickChoice {
-    let longBonus = 0;
     // Chasing late (#651): keep the ball more, and a kick is never the long one.
     const chase = this.chaseOf(h.side, toLine);
     if (LAST_TACKLE.on > 0) {
@@ -506,12 +554,21 @@ export abstract class LivePlay extends LiveKicks {
       const play = chooseLastPlay(chase > 0 ? chaseLastWeights(w, chase) : w, this.rng.next());
       // On The big one (specials.md) the kick is his to take: the same roll, and a kick whatever it says.
       if (play !== 'kick' && !this.bigOneKicks(h)) return play;
-      // The marked 40 moves on a shortened field, even when the physical kick bands do not.
-      if (toLine >= FIELD_LENGTH - lineM(FORTY_TWENTY_FROM_M)) longBonus = LAST_TACKLE.ownFortyLong;
-      if (protectOnLast(read)) longBonus = LAST_TACKLE.scoreClock.longWeight;
     } else {
       if (toLine <= RUN_CLOSE_M) return 'run';
       if (toLine <= RUN_IT_ZONE_M && this.rng.next() < RUN_IT_CHANCE) return 'run';
+    }
+    return this.callLastKick(toLine, plan, h);
+  }
+
+  /** Which kick on the last: `chooseKick`'s one roll, in the side's style. */
+  private callLastKick(toLine: number, plan: AttackPlan, h: Player): KickChoice {
+    let longBonus = 0;
+    const chase = this.chaseOf(h.side, toLine);
+    if (LAST_TACKLE.on > 0) {
+      // The marked 40 moves on a shortened field, even when the physical kick bands do not.
+      if (toLine >= FIELD_LENGTH - lineM(FORTY_TWENTY_FROM_M)) longBonus = LAST_TACKLE.ownFortyLong;
+      if (protectOnLast(this.lastTackleRead(h, toLine))) longBonus = LAST_TACKLE.scoreClock.longWeight;
     }
     // In close, add the bomb to his existing kick-type roll only if there is a corner chase.
     const pressure = this.goalLinePressure(h.side, h.body.pos);

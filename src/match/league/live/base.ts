@@ -117,6 +117,8 @@ export abstract class LiveBase {
   protected kickoffUp = false;
   /** The kicker's call for this last tackle (rolled once): run it, shift it wide (#650), or which kick. */
   protected kickCall: 'run' | 'pass' | KickChoice | null = null;
+  /** The catch on which a man who meant to run or shift the last has looked up and settled it (`lastTackle.readOn`). */
+  protected lastRead = -1;
   /** A chasing half's chip-and-chase roll (#651): for this man on this catch, and what it said. */
   protected chaseRoll: { idx: number; catchTick: number; chip: boolean } | null = null;
   /** Whether each side was chasing when last looked at (#651), so going into the chase is said once. */

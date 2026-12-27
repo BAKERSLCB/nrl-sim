@@ -1,6 +1,6 @@
 # Through the hole · one man off to the side is no reason to pass
 
-27 December 2026 · Engine revision 63 · Awaiting an OK before it merges
+27 December 2026 · Engine revision 63 · Approved and merged (#1994)
 
 Reported from watched matches: runners get into a hole but always pass it. The
 [running on](2026-12-running-on.md) rule covers a defender level with him; this covers a
