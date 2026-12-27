@@ -265,7 +265,8 @@ export abstract class LivePlay extends LiveKicks {
         this.pass(h, to);
         return;
       }
-      if (LIVE.dummyChance > 0 && LIVE.dummyTicks > 0 && receiver !== null && nearest && nearD >= LIVE.stepRange
+      // A runner backing himself had rolled a pass, so he has no carry roll to shape a dummy from.
+      if (LIVE.dummyChance > 0 && LIVE.dummyTicks > 0 && receiver !== null && roll >= passAt && nearest && nearD >= LIVE.stepRange
         && !intent && !called && !this.scripted && !early && !kickEarly && !this.lastPlay && this.tick >= h.immuneUntil) {
         // Partition the existing carry roll, keeping pass probability and RNG consumption intact.
         const carryFrom = clamp(passAt, 0, 1);

@@ -49,6 +49,11 @@ describe.each([1, -1] as const)('a carrier close to the line, direction %i', (wa
   it('keeps the ball with a clear run, though a man beside him is near', () => {
     expect(new CloseSim(way, 4, CLEAR).decide()).toBe('keep');
   });
+  it('just runs: keeping it never throws in a free dummy', () => {
+    const sim = new CloseSim(way, 4, { ahead: 1.5, across: 4 });
+    expect(sim.decide()).toBe('keep');
+    expect(sim.tickEvents.some((e) => e.kind === 'dummy-pass')).toBe(false);
+  });
   it('still passes when a defender is in front of him', () => {
     expect(new CloseSim(way, 4, COVERED).decide()).toBe('pass');
   });
