@@ -497,7 +497,7 @@ describe('measuring and reporting', () => {
     // and 7-0:182:599a959ba6767ac1. The historical replays put the old rules back.
     // Revision 55 (#1817: direct plays hold a defender, long throws are timed) re-pins both; were 0-14:130:7985e4e688ceb3d5
     // and 4-0:164:4bfe6f3a15b8f2b1. The historical replays put the old rules and the old bust chances back.
-    // Revision 62 (a beaten man no longer makes a runner pass) re-pins both; were 1-1:148:69a05b597a9b63b0 and
+    // Revision 62 (a man level with him no longer makes a runner pass) re-pins both; were 1-1:148:69a05b597a9b63b0 and
     // 4-12:173:cc594792d61abe32. With live.runOnOn at 0 both still hold.
     { name: 'plays-on', aiCoach: false, expected: '0-1:151:e8a172511024b08a', silent: '0-1:146:faa9c194a49b44ca', beforeLines: '6-0:158:83093ab3193ab134', beforeScrums: '0-0:148:6cb3adb47355ad51', shiftOff: '6-0:149:d9681f7bf5670fb2', beforeAdvantage: '0-0:141:fda5337fbb712425', clockOff: '0-6:138:45572dfeb7a225d1', impactOff: '0-6:133:bb5c0142e24364b4', standsOff: '0-6:133:bb5c0142e24364b4', beforeReturns: '4-10:155:79024e6ce6d03277' },
     // Revision 33 changes the late short kick-off's chase. The Hard match was 8-0:164:ef22df585d1de571.

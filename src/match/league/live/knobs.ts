@@ -91,8 +91,8 @@ export const LIVE = {
   /** Carrier starts deciding (pass / into contact) with a defender this close. */
   engageM: 4.5,
   /**
-   * Run on (1): a carrier about to pass keeps the ball when the man on him is level or behind,
-   * and nobody in front is within engageM. 0 = he passes as he would with a man in front.
+   * Run on (1): a carrier about to pass keeps the ball when the nearest defender is level with him
+   * (or behind, with nobody in front) and nobody in front is within engageM. 0 = he passes as he would with a man in front.
    */
   runOnOn: 1,
   /** …a man counts as in front once he is more than this far ahead, metres. */

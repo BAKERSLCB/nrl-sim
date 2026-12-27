@@ -1,22 +1,32 @@
-# Running on · a beaten man is no reason to pass
+# Running on · a defender level with him is no reason to pass
 
 27 December 2026 · Engine revision 62 · Awaiting an OK before it merges
 
 Reported from watched matches: a player makes a half break, and with the defender
 already behind him he still throws the pass early. The [close-range rule](2026-12-close-range-tries.md)
-only covers the last 10 m.
+only covers the last 10 m. This rule fixes a small part of what was reported; see
+[what it leaves](#what-it-leaves).
 
 ## What was happening
 
-A carrier decides whether to pass once a defender is within 4.5 m
-(`live.engageM`) in any direction, so a man he had just beaten set it off.
+A carrier decides whether to pass once the nearest defender is within 4.5 m
+(`live.engageM`). `committed()` ranks men behind him last, so the nearest is a man
+in front or exactly level whenever there is one. A man level with him, who can't stop
+him from the front, was enough to set off the pass. In the independent review's 300 matches the rule
+stops 394 passes, 1.3 a match. The nearest man was level to 0.5 m in front in 377 of
+them, up to 0.5 m behind in 1, and further behind in 16.
 
 80 matches on revision 61, even 60 v 60, no set plays. Each ordinary pass thrown more than
 10 m out, with nobody eligible in front within 4.5 m, was replayed with the ball kept.
+The review measured the same choice on other matches, in and out of the last 10 m.
 
-| Nearest defender | Times a match | Metres gained, pass | Metres gained, keep | Ball lost, pass | Ball lost, keep |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Level or behind (96 cases) | 1.20 | 6.3 | 12.9 (+6.6 ± 1.3) | 25% | 9% |
+| Nearest defender level or behind | Cases | Metres, pass | Metres, keep | Ball lost, pass | Ball lost, keep | Tries, pass | Tries, keep |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| More than 10 m out | 96 | 6.3 | 12.9 | 25% | 9% | 3% | 8% |
+| More than 10 m out (review) | 491 | 6.5 | 11.6 | 19% | 2% | 6% | 10% |
+| Inside 10 m (review) | 334 | 3.2 | 4.8 | 15% | 2% | 36% | 32% |
+
+Inside 10 m he keeps the ball more often but scores no more; the small drop in tries could be luck.
 
 With the nearest man in front of him (241 cases), keeping it gained nothing
 (-0.2 ± 0.8 m). Neither did it on a wide shift (275 cases, -0.6 ± 0.8 m).
@@ -27,7 +37,7 @@ A carrier about to throw an ordinary pass keeps the ball when the nearest defend
 is level with him or behind (`live.runOnAheadM`, 0.5 m), and nobody in front is
 within 4.5 m. There is no new dice roll, and `live.runOnOn` at 0 replays the old matches.
 
-**Tried and dropped:** ignoring the beaten man altogether, so he decides again when
+**Tried and dropped:** ignoring a man level or behind altogether, so he decides again when
 the next man closes. Tries fell from 4.4 to 4.2 a match over 300 matches, with more
 passes thrown, because he often passed anyway, only later.
 
@@ -57,3 +67,18 @@ Scoring barely moves: every row stays between 4.5 and 5.2 tries, against a targe
 Win shares (800 matches, both ways round) move by 3.5 points at most: all-out with razzle
 plays 50.9% to 47.4%, all-out 46.0% to 48.5%, compressed 48.3% to 45.9%. Those go both
 ways and are about what luck gives across 13 matchups.
+
+## What it leaves
+
+The reported picture, a beaten man close behind the runner, usually has another defender
+within 4.5 m in front, and he still passes then. 120 matches with this rule on, passes
+more than 10 m out with a man within 4.5 m behind and another within 4.5 m in front:
+
+| Man in front | Times a match | Metres, pass | Metres, keep | Ball lost, pass | Ball lost, keep |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| All (381 cases) | 3.2 | 6.1 | 6.2 (+0.1 ± 0.6) | 23% | 10% |
+| More ahead than across (227) | 1.9 | 6.4 | 5.3 (-1.0 ± 0.9) | 21% | 10% |
+| More across than ahead (154) | 1.3 | 5.6 | 7.4 (+1.7 ± 0.9) | 26% | 10% |
+
+With a man in his path the pass is fair. With him off to the side, keeping it looks better,
+but that split was picked after seeing the data, so it needs fresh matches. Not built.

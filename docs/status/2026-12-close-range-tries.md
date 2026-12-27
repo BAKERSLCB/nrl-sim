@@ -9,7 +9,7 @@ often passes or offloads when he would most likely have scored.
 
 A carrier decided whether to pass once a defender came within 4.5 m
 (`live.engageM`), in any direction, and nothing in that decision looked at the
-try line. A defender level with him or behind was enough. In 300 matches, the
+try line. A defender level with him was enough, and one behind him when nobody was in front. In 300 matches, the
 nearest defender to a runner with a clear run was in front of him by more than a
 metre only 28% of the time. He was the fullback about 2% of the time; mostly he
 was a man from the line sliding across.

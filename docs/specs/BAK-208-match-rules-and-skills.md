@@ -178,9 +178,10 @@ unchanged: by then he has been caught. Evidence:
 [close-range tries](../status/2026-12-close-range-tries.md).
 
 **Run on** (`live.runOnOn` 1, engine revision 62 — *awaiting Leon's look*).
-Anywhere on the field, a carrier about to throw an ordinary pass because of a man
-who is level with him or behind keeps the ball and runs, unless somebody in front
-is within `live.engageM` too. See [running on](../status/2026-12-running-on.md).
+Anywhere on the field, a carrier about to throw an ordinary pass keeps the ball and runs
+when the nearest defender is level with him (or behind, which is rare: men behind rank
+last) and nobody in front is within `live.engageM`. With a man close in front he still
+passes, even with a beaten man behind him. See [running on](../status/2026-12-running-on.md).
 
 **On the move** (lab feedback round 2). A pass is thrown to where the receiver will be,
 allowing for his run-up (current forward speed, then acceleration to top speed, over

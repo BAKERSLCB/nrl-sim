@@ -70,7 +70,7 @@ describe.each([1, -1] as const)('a carrier close to the line, direction %i', (wa
     expect(new CloseSim(way, 14, COVERED).decide()).toBe('pass');
     expect(new CloseSim(way, 14, CLEAR).second(COVERED).decide()).toBe('pass');
   });
-  it('with live.runOnOn at 0 a beaten man makes him pass, as he used to', () => {
+  it('with live.runOnOn at 0 a man level with him makes him pass, as he used to', () => {
     undo = applyTuning({ 'live.runOnOn': 0 });
     expect(new CloseSim(way, 14, CLEAR).decide()).toBe('pass');
   });

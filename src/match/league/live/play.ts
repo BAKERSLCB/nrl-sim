@@ -320,8 +320,9 @@ export abstract class LivePlay extends LiveKicks {
   }
 
   /**
-   * About to pass because of a man he has already got past: he keeps it and runs
-   * on, unless somebody in front of him is close too. No dice.
+   * About to pass, but the nearest man is only level with him (or behind, when
+   * committed() finds nobody in front): he keeps it and runs on, unless somebody
+   * in front of him is close too. No dice.
    */
   private runsOn(h: Player, nearest: Player | undefined, defenders: readonly Player[]): boolean {
     if (LIVE.runOnOn <= 0 || !nearest) return false;

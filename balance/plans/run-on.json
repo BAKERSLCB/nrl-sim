@@ -1,6 +1,6 @@
 {
   "name": "run-on",
-  "description": "A carrier about to pass because of a man level with him or behind keeps the ball and runs on. The baseline is the game as it plays; 'before' turns it off.",
+  "description": "A carrier about to pass with the nearest defender only level with him or behind, and nobody close in front, keeps the ball and runs on. The baseline is the game as it plays; 'before' turns it off.",
   "seeds": 400,
   "scenarios": [
     {
