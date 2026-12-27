@@ -30,8 +30,9 @@ async function codeFor(address) {
 }
 
 const journey = process.argv.includes('--continue');
+const quit = process.argv.includes('--quit');
 const stress = process.argv.includes('--stress');
-const source = readFileSync((journey || stress ? undefined : process.argv[2]) ?? 'tests/fixtures/saves/league-career/v32-au-week-19.json', 'utf8');
+const source = readFileSync((journey || stress || quit ? undefined : process.argv[2]) ?? 'tests/fixtures/saves/league-career/v32-au-week-19.json', 'utf8');
 const fixture = JSON.parse(source);
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
 const pages = [];
@@ -53,7 +54,7 @@ async function device(width) {
   page.setDefaultTimeout(25000);
   page.on('pageerror', e => errors.push(e.name));
   await context.route('**/*', route => new URL(route.request().url()).origin === site ? route.continue() : route.abort());
-  await page.goto(site + (journey || stress ? '/?e2e' : ''));
+  await page.goto(site + (journey || stress || quit ? '/?e2e' : ''));
   return page;
 }
 async function signIn(page, address, first) {
@@ -257,7 +258,8 @@ async function safeguards() {
 
 let journeys = 0;
 try {
-  if (stress) await safeguards();
+  if (quit) await quitRecovery();
+  else if (stress) await safeguards();
   else if (journey) {
     assert.equal(await playFinalsTrial(browser, site + '/?e2e', paidClub), 0);
     assert.ok(journeys > 0);
@@ -362,4 +364,154 @@ async function recovery() {
   assert.equal(await guest(a), source);
   assert.deepEqual(errors, []);
   console.log('PASS logout, original guest unchanged');
+}
+
+// Exercise real Save & quit under a delayed and failed upload, then force a
+// divergent branch with all slots occupied. No local or remote slot deletion.
+async function quitRecovery() {
+  const a = await device(844);
+  await signIn(a, email, true);
+  sql(`insert into coach_private.web_grants(owner_id,verified_order) select id,id::text from auth.users where email='${email}'`);
+  await a.evaluate(raw => {
+    for (const i of [1, 2, 3]) localStorage.setItem('nrl-sim-save-slot-' + i,
+      JSON.stringify({ ...JSON.parse(raw), clubName: 'Guest ' + i }));
+  }, source);
+  await careers(a);
+  for (const i of [1, 2, 3]) {
+    await state(a, i, 'empty');
+    await a.locator(`[data-save-slot="${i}"] [data-save-action="attach"]`).tap();
+    await action(a, 'confirm');
+    await state(a, i, 'synced');
+  }
+  const b = await device(844);
+  await signIn(b, email, false);
+  await careers(b);
+  await state(b, 3, 'synced');
+  const copies = page => page.evaluate(() => [1, 2, 3].map(slot => {
+    const key = Object.keys(localStorage).find(k => k.startsWith('nrl-sim-web:') && k.endsWith('nrl-sim-save-slot-' + slot));
+    return localStorage[key];
+  }));
+  const original = await copies(b);
+  assert.ok(original.every(Boolean));
+  const changeSetting = async (page, size) => {
+    await page.locator('[data-nav-gear]').tap();
+    await page.locator('.nrl-gear-menu [data-screen="settings"]').tap();
+    await page.locator(`.nrl-settings-textsize [data-seg="${size}"]`).tap();
+    await page.locator('.nrl-settings-modal .nrl-screen-x').tap();
+    await page.locator('[data-nav-gear]').tap();
+    await page.locator('.nrl-gear-menu [data-screen="quit"]').tap();
+  };
+  const logout = async page => {
+    await by(page, 'login').tap();
+    await by(page, 'logout').tap();
+    await by(page, 'email').waitFor();
+    await page.reload();
+  };
+  await continueGame(b);
+  await b.locator('[data-expansion-work]').tap();
+  await b.locator('.nrl-tutorial-skip').first().tap({ timeout: 4000 }).catch(() => {});
+  let fail = true;
+  const release = Promise.withResolvers();
+  await b.route('**/api/web-saves', async route => {
+    if (fail && route.request().postDataJSON().p_op === 'write') {
+      await release.promise;
+      return route.fulfill({ status: 503, body: 'null' });
+    }
+    return route.fallback();
+  });
+  const dialog = b.locator('[data-cloud-quit][open]');
+  await changeSetting(b, 'large');
+  await dialog.getByText(/Waiting for cloud/).waitFor();
+  release.resolve();
+  await dialog.getByText(/Couldn’t confirm/).waitFor();
+  await action(a, 'retry');
+  await state(a, 1, 'synced');
+  assert.ok((await copies(a))[0] === original[0]);
+  assert.equal(JSON.parse((await copies(b))[0]).settings.textSize, 'large');
+  console.log('PASS second browser still has the previous version while this device has the new setting');
+  fail = false;
+  await dialog.getByText('Retry sync', { exact: true }).tap();
+  await by(b, 'web-saves').waitFor();
+  await action(a, 'retry');
+  await state(a, 1, 'synced');
+  assert.equal(JSON.parse((await copies(a))[0]).settings.textSize, 'large');
+  console.log('PASS retry confirmed by second browser');
+  await panel(b);
+  await state(b, 1, 'synced');
+  await continueGame(b);
+  fail = true;
+  await changeSetting(b, 'larger');
+  await dialog.getByText(/Couldn’t confirm/).waitFor();
+  await dialog.getByText('Keep playing', { exact: true }).tap();
+  await b.locator('[data-playing-save]').filter({ hasText: 'Cloud sync failed' }).waitFor();
+  await b.locator('[data-nav-gear]').tap();
+  await b.locator('.nrl-gear-menu [data-screen="quit"]').tap();
+  await dialog.getByText(/Couldn’t confirm/).waitFor();
+  await dialog.getByText('Quit with local save', { exact: true }).tap();
+  await by(b, 'web-saves').waitFor();
+  assert.equal(JSON.parse((await copies(b))[0]).settings.textSize, 'larger');
+  const local = await copies(b);
+  await logout(b);
+  assert.equal(await status(b, { p_op: 'scope' }), 401);
+  await action(a, 'back');
+  await change(a, 'Cloud club');
+  await panel(a);
+  await state(a, 1, 'synced');
+  const cloud = await copies(a);
+  assert.ok(local[0] !== cloud[0]);
+  fail = false;
+  await signIn(b, email, false);
+  for (let pass = 0; pass < 2; pass++) {
+    await careers(b);
+    await state(b, 1, 'conflict');
+    await state(b, 2, 'synced');
+    await state(b, 3, 'synced');
+    assert.equal(await b.locator('[data-save-slot="1"] button').count(), 0);
+    await b.getByText(/Keep this browser’s data/).waitFor();
+    await action(a, 'retry');
+    await state(a, 1, 'synced');
+    const deviceRows = await copies(b);
+    const cloudRows = await copies(a);
+    for (const i of [0, 1, 2]) {
+      assert.ok(deviceRows[i] === local[i] && cloudRows[i] === cloud[i]);
+      if (i) assert.ok(deviceRows[i] === original[i] && cloudRows[i] === original[i]);
+    }
+    assert.equal(sqlRows(), '3');
+    if (!pass) {
+      await action(b, 'back');
+      await logout(b);
+      await signIn(b, email, false);
+    }
+  }
+  assert.equal(await guest(b), null);
+  assert.deepEqual(errors, []);
+  console.log('PASS full conflict retained both branches and both other careers across reload, sign-out and return');
+
+  // The remaining slots still work. Lose connectivity during quit, leave
+  // the document's writer and retry the queued checkpoint after reconnect.
+  await continueGame(a, 2);
+  await a.locator('[data-expansion-work]').tap();
+  await a.locator('.nrl-tutorial-skip').first().tap({ timeout: 4000 }).catch(() => {});
+  await a.route('**/api/web-saves', route => route.request().postDataJSON().p_op === 'write'
+    ? route.fulfill({ status: 503, body: 'null' }) : route.fallback());
+  await changeSetting(a, 'large');
+  await a.locator('[data-cloud-quit][open]').getByText(/Couldn’t confirm/).waitFor();
+  await a.context().setOffline(true);
+  await a.getByText('Close with local save', { exact: true }).tap();
+  await a.getByText(/Career closed on this browser/).waitFor();
+  assert.equal(await a.evaluate(async () =>
+    (await navigator.locks.query()).held.some(lock => lock.name.includes('save-writer'))), false);
+  await a.unroute('**/api/web-saves');
+  await a.context().setOffline(false);
+  await a.getByText('Return to Careers', { exact: true }).tap();
+  await panel(a);
+  await state(a, 2, 'synced');
+  await action(b, 'retry');
+  await state(b, 2, 'synced');
+  await state(b, 1, 'conflict');
+  const after = await copies(b);
+  assert.equal(JSON.parse(after[1]).settings.textSize, 'large');
+  assert.ok(after[0] === local[0] && after[2] === original[2]);
+  assert.deepEqual(errors, []);
+  console.log('PASS offline exit released the writer and the queued save reached another browser after reconnect');
 }

@@ -3,9 +3,10 @@ import { webAccount } from '../commercial/webAccount';
 import { flushSaveMeta, saveForQuit, SLOT_COUNT } from '../core/save';
 import { prefixedStorage, type StorageLike } from '../core/storage/local';
 import { bindPlayingStorage } from '../core/storage/playing';
-import { checksumOf } from '../core/storage/meta';
+import { checksumOf, parseMeta } from '../core/storage/meta';
 import { acquireSlotWriterSession, canWriteSlot, releaseSlotWriterSession, slotWriterLocksSupported } from '../core/storage/writerSession';
 import { liveMatchKey, recoveryKey, saveMetaKey, slotKey, webOwnerPrefix } from '../core/storageKeys';
+import { reloadApp } from '../ui/back';
 import { button, el } from '../ui/dom';
 import { WebRemote } from './remote';
 import { WebCareerSync } from './sync';
@@ -14,6 +15,7 @@ import { syncMessage } from './title';
 export interface PrivateCareer {
   ready(): boolean;
   abort(): void;
+  quit(): void;
 }
 
 type Request = (args: Record<string, unknown>, current: () => boolean) => Promise<unknown>;
@@ -71,30 +73,99 @@ function play(storage: StorageLike, view: StorageLike, owner: string, slot: numb
   const cover = document.createElement('dialog');
   cover.setAttribute('data-private-locked', '');
   cover.style.cssText = 'color:white;background:#15242b;border:none;border-radius:12px;padding:20px;max-width:min(90vw,420px)';
-  cover.append(message, retry, button('Return to Careers', () => {
+  const returnButton = button('Return to Careers', () => {
     // Pagehide is best effort. Keep the cover and the open writer if the
     // checkpoint cannot land. A failed boot has no installed career to save.
     if (!ended && saveForQuit().kind !== 'saved') {
       message.textContent = 'Couldn’t save your changes. Check storage or verify the same account, then retry.';
       return;
     }
-    location.reload();
-  }));
+    if (!navigator.onLine) {
+      // The loopback app cannot reload offline. Leave a safe, closed screen.
+      ended = true;
+      flushSaveMeta();
+      releaseSlotWriterSession();
+      retry.hidden = true;
+      returnButton.disabled = true;
+      window.addEventListener('online', () => {
+        returnButton.disabled = false;
+        returnButton.textContent = 'Return to Careers';
+      }, { once: true });
+      message.textContent = 'Career closed on this browser. You can close this tab. Reconnect here and open Cloud saves before switching devices.';
+      return;
+    }
+    reloadApp();
+  });
+  cover.append(message, retry, returnButton);
   cover.oncancel = event => event.preventDefault();
   const style = el('style', { text: '[data-private-locked]::backdrop { background:#101b21 }' });
-  document.body.append(indicator, style, cover);
+  const exit = document.createElement('dialog');
+  exit.setAttribute('data-cloud-quit', '');
+  exit.setAttribute('aria-label', 'Save and quit');
+  exit.style.cssText = cover.style.cssText;
+  const progress = el('p', { attrs: { role: 'status' } });
+  const pending = 'Saved on this browser. Waiting for cloud confirmation…';
+  const localOnly = 'Other devices may have an older save. To retry later, open Cloud saves here with the same account.';
+  const retryQuit = button('Retry sync', quit);
+  const quitLocal = button('Quit with local save', () => {
+    if (!exit.open || !live()) return;
+    if (checkpoint()) reloadApp();
+  });
+  exit.append(progress, el('p', { text: localOnly }), retryQuit, quitLocal, button('Keep playing', () => exit.close()));
+  document.body.append(indicator, style, cover, exit);
+
+  function checkpoint() {
+    if (saveForQuit().kind === 'saved') {
+      flushSaveMeta();
+      return true;
+    }
+    progress.textContent = 'Couldn’t save the latest changes here. Check your storage, then retry.';
+    retryQuit.hidden = false;
+    return false;
+  }
+
+  // Invoked only after the normal local checkpoint succeeds. Join the existing
+  // publisher, including an in-flight autosave, without issuing a second CAS.
+  function quit() {
+    if (!live()) { void recheck(); return; }
+    if (!exit.open) exit.showModal();
+    else if (!checkpoint()) return;
+    progress.textContent = pending;
+    retryQuit.hidden = true;
+    void publish();
+  }
+
+  function finishQuit() {
+    // The player may have cancelled, or a new save may have landed since
+    // the request started. Only leave on the acknowledged, current bytes.
+    if (!exit.open || !live() || !checkpoint()) return;
+    try {
+      const raw = view.getItem(slotKey(slot));
+      const meta = parseMeta(view.getItem(saveMetaKey(slot)));
+      if (raw && meta && meta.checksum === checksumOf(raw) && meta.lastSyncedChecksum === meta.checksum &&
+        view.getItem(liveMatchKey(slot)) === null) {
+        reloadApp();
+        return;
+      }
+    } catch { /* keep the local exit available */ }
+    report('Cloud sync failed. Tap to retry.');
+    progress.textContent = 'Couldn’t confirm the latest save in the cloud.';
+    retryQuit.hidden = false;
+  }
 
   function lock(text: string) {
+    exit.close();
     verified = null;
     generation++;
     clearTimeout(timer);
     message.textContent = text;
+    returnButton.textContent = navigator.onLine ? 'Return to Careers' : 'Close with local save';
     if (!cover.open) cover.showModal();
   }
 
   async function recheck() {
     if (ended) return;
-    lock('Private career locked. Reconnect and verify the same account, or return to Careers.');
+    lock('Private career locked. Verify the same account to resume. Returning saves here only. Open Cloud saves here before switching devices.');
     const member = webAccount.current();
     if (!member?.owned || webAccount.pendingLogout() || document.hidden || !owns()) return;
     const turn = generation;
@@ -128,8 +199,16 @@ function play(storage: StorageLike, view: StorageLike, owner: string, slot: numb
     if (!current()) return;
     if (result.kind === 'queued') { schedule(); return; }
     if (result.kind === 'synced') attempts = 0;
-    report(result.kind === 'conflict' ? 'Two copies. Save & quit, then open Cloud saves to keep both.'
+    report(result.kind === 'conflict' ? 'Two copies. Save & quit, then review both in Cloud saves.'
       : result.kind === 'failed' ? 'Cloud sync failed. Tap to retry.' : syncMessage[result.kind]);
+    if (exit.open) {
+      if (result.kind === 'synced') return finishQuit();
+      progress.textContent = result.kind === 'conflict'
+        ? 'Two saves differ. Quit with the local save and review both in Cloud saves.'
+        : result.kind === 'parked-match' ? syncMessage[result.kind] : 'Couldn’t confirm the latest save in the cloud.';
+      retryQuit.hidden = false;
+      return;
+    }
     if ((result.kind === 'failed' || result.kind === 'changed') && attempts < 3)
       timer = setTimeout(publish, [2000, 8000, 30000][attempts++]);
   }
@@ -170,6 +249,7 @@ function play(storage: StorageLike, view: StorageLike, owner: string, slot: numb
   webAccount.watch(() => { void recheck(); });
   report(parked ? syncMessage['parked-match'] : syncMessage.synced);
   return {
+    quit,
     ready: () => {
       try { return live() && checksumOf(view.getItem(slotKey(slot)) ?? '') === expected; }
       catch { return false; }

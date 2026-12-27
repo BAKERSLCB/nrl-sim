@@ -622,7 +622,8 @@ async function boot(): Promise<void> {
     // The ⚙ menu, top right (#1377).
     nav.registerScreen('help', 'Guide', () => void openGuide(), { gear: true });
     nav.registerScreen('settings', 'Settings', openSettings, { gear: true });
-    registerSaveAndQuit(nav);
+    const privateQuit = import.meta.env.DEV && choice.mode === 'continue' ? choice.privateCareer?.quit : undefined;
+    registerSaveAndQuit(nav, reloadApp, privateQuit);
   });
   // The ✉ pill: the decisions waiting (#1378). Unread news alone shows no badge.
   const refreshNewsBadge = (): void => nav.setBadge('news', pendingDecisionCount(getState()));

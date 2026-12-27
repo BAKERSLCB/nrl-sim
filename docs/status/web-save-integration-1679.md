@@ -16,11 +16,13 @@ save handler, production entitlement, changes to native saves or cross-buy.
 3. [Careers panel #1975](https://github.com/ch-leon/nrl-sim/pull/1975)
    at `124e0c22da894876de8c6fe97775bd23e4b01fd7` adds the endpoint, consent
    and recovery. Replay only `2ffae325` and `124e0c22` after the dependencies.
-4. This private Continue draft is stacked directly on that head. Review only
-   its changes after `124e0c22`. Hold both drafts. After the earlier slices land,
-   replay this last change on refreshed main, check the session contract and
-   repeat independent review, CI, QA and the browser journeys. Never merge a
-   stacked PR into its dependency branch.
+4. [Private Continue #1976](https://github.com/ch-leon/nrl-sim/pull/1976)
+   at `c9e5b83afd39c82e4323abb6e9b381e4b7524dcb` adds the account writer.
+   Replay only `ca170007` and `c9e5b83a` after #1975.
+5. Review this quit and recovery change from `c9e5b83a` onward. Hold the
+   stacked drafts. Once the dependencies land, replay only this change on
+   refreshed main and repeat review, CI, QA and browser checks. Never merge
+   a stacked PR into its dependency branch.
 
 ## Try it
 
@@ -71,19 +73,45 @@ repeatable Keep both and backup checks.
   a running career. Conditional writes use the last acknowledged checksum.
   A newer save during upload keeps its payload and advances only the known
   common base. Failure retries after 2, 8 and 30 seconds. Tap the error to
-  retry. Save & quit or reload, then open Cloud saves to reconcile any queued
-  checkpoint or use Keep both. Save & quit can reload before upload. Reopen
-  Cloud saves on that browser and wait for Synced before switching devices.
+  retry. Save & quit checks the local checkpoint, then requests an immediate
+  sync. Automatic return to Careers requires cloud acknowledgement of the
+  current bytes. While waiting, the player can keep playing or quit with a
+  local save. After a failure they can also retry. For a local exit, reopen
+  Cloud saves here and wait for Synced before switching devices.
   After several remote updates a shared base may no longer be provable.
   This still requires Keep both, even for a device that looks unchanged.
-  With no free slot, both versions remain on their respective devices and
-  the slot stays blocked pending a reviewed recovery flow.
+  With all three slots full, the local version stays in this browser and
+  the cloud version stays on the server. The conflicting slot stays blocked.
+  Keep the browser data. Removing a guest club cannot free account space.
+  The pilot has no account-slot deletion or replacement action. If a free
+  slot becomes available, Check again enables Keep both.
 - On hidden, logout or network loss the game is covered. The browser retains
-  its writer until it leaves the document. Reopening requires verification of
+  its writer until leaving or closing with a local save offline. The latter
+  releases the writer without reloading an unavailable site. Resume requires
   the same partition. Return to Careers checks the local save before reloading.
   If storage is full, the locked page stays open for retry. A new login cannot
   redirect the prior account's writes. This pilot requires online access to
   resume. Clearing site data can still erase unsynced changes.
+
+## Quit and recovery drill
+
+For [#1957](https://github.com/ch-leon/nrl-sim/issues/1957), run
+`node scripts/web-saves/e2e.mjs --quit` against the disposable stack. Keep
+the [release recovery check](https://github.com/ch-leon/nrl-sim/pull/1964)
+separate. That check covers shipped guest storage and offline startup.
+
+- Before this change, blocking the upload let Save & quit return immediately.
+  A second browser still saw the old text size. The drill now holds the write,
+  returns HTTP 503 and checks that only the first browser has the change.
+  Retry must make it visible on the second browser.
+- Fail another upload. Keep playing, then quit locally and sign out. Change
+  the other browser's copy with the fixture adapter. Sign back in twice.
+  Compare all three local payloads on both browsers after each refresh and
+  check the server row count. Both versions and both unrelated slots survive
+  byte for byte. The storage logic already passed this check on #1976.
+- Use an unaffected slot, disconnect during quit and close locally. Verify
+  the writer was released. After reconnect, check the queued save arrives
+  on the second browser without replacing either branch of the conflict.
 
 ## Evidence and limits
 
