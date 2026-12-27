@@ -311,6 +311,7 @@ The series shows the club’s [record with players away](https://github.com/ch-l
 From Season 2, keep one player per round at a rising cost or let everyone go. Career honours
 and the Hotplate engraving list stay with the save. The [balance trial](../status/rep-footy-tuning.md)
 allows a fifth traveller where there is cover, softens repeat refusals and pays every sending club.
+The [long-career trial](../status/rep-footy-depth.md) gives short rivals a chance to sign cover in preseason.
 Aim for the first post-launch update after [playtesting and the name check](../specs/rep-footy.md#open-choices).
 
 **Specials (Leon, 16 Dec 2026; direction agreed, numbers are starting points).** The coach calls a

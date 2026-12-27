@@ -194,10 +194,13 @@ describe('Bush v Beach on the phone', () => {
     expect(guide()).toContain('10, then 15, then 20');
     expect(guide()).toContain('up to 5 players');
     expect(guide()).toContain('Each club gets $1,000 per player');
+    expect(guide()).toContain('sign extra cover in preseason');
+    expect(guide()).toContain('Both sides need nine to play');
     state.competitions!.repFooty![0]!.terms = 1;
     expect(guide()).toContain('10, then 20, then 30');
     expect(guide()).toContain('up to 4 players');
     expect(guide()).toContain('Your club gets $2,000 per player');
+    expect(guide()).not.toContain('sign extra cover in preseason');
     expect(guide()).toContain('at least 13 fit');
     delete state.competitions!.repFooty;
     expect(guide()).not.toContain('Hotplate');

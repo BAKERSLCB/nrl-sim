@@ -1,6 +1,6 @@
 # Rep footy: Bush v Beach for the Hotplate
 
-**26 December 2026. All three parts are playable behind the off-by-default switch.** Leon agreed on the
+**27 December 2026. All three parts are playable behind the off-by-default switch.** Leon agreed on the
 call-up rules and honours in the review of [#1923](https://github.com/ch-leon/nrl-sim/pull/1923).
 Aim for the first update after launch, subject to [balance and branding checks](#open-choices).
 
@@ -44,6 +44,8 @@ The small-phone trial of part 1 was completed on 26 December in [#1936](https://
 Leon then asked for all three parts and a balance pass. The [first career comparison](https://github.com/ch-leon/nrl-sim/issues/1935)
 covered all three divisions. The [follow-up](../status/rep-footy-tuning.md) checks the revised rules
 in the full game and in a separate group of careers that played their opening year normally.
+The [long-career checks](../status/rep-footy-depth.md) cover preseason recruiting, late
+starts, the finals and save growth.
 
 ## Part 1 rules
 
@@ -63,9 +65,10 @@ rounds are played short-handed. They don't clash with Skills Camp (Week 5), Brea
 (Weeks 6 and 14), the Open Cup (Weeks 7, 10, 13, 16 and 19) or the finals (Weeks 24 and 25).
 
 The rep match isn't a club fixture. It adds nothing to the ladder, gate income, board goals, club
-stats, sponsor quests or the coach's record.
+stats, sponsor quests or the coach's club record.
 
-All three matches are always played, so the last one can be a dead rubber. The side with more wins
+Play all three dates, even if the series is already won. A match can still be
+called off if either side cannot field nine. The side with more wins
 takes the Hotplate. A match level at full time goes to the engine's existing bounded golden point. If
 it is still level, record a draw. A level series stays with the side that holds the Hotplate, or
 is shared if nobody does.
@@ -89,6 +92,38 @@ brought the towels. Reckon Bush are throwing one in.” Keep it friendly.
 
 On the first call-up the coach says whether he's Bush or Beach. In part 1 this only sets who he
 cheers for. Part 2 uses it for the job.
+
+### Cover before a new series
+
+**Private trial · 26 December 2026 · [#1949](https://github.com/ch-leon/nrl-sim/issues/1949).**
+Seven rivals with 15 fit players each can spare 14 between them. When the coach's
+club has 13 or fewer, that leaves the league four short of two starting nines.
+In the [long careers](../status/rep-footy-depth.md) both Local and Championship
+lost every date from Season 7 to 11 under the previous recruiting rules.
+
+At annual League entry, finish the ordinary contracts, intake and Big Three's
+recruiting first. Only a newly opened series on the revised terms gets this check.
+Count how many players the **seven rivals together** could release with 13 fit
+left, up to five each. The coach's own recruiting decisions cannot set off the
+extra offers.
+
+If the total is below 26, short rivals get up to two rounds of offers to reach
+that number. Start with the smallest squads. Break ties by a stable draw for that
+career, season and club. Each can sign one player per round up to the usual
+18-player target. The Big Three count towards available cover and keep their own
+recruiting rules. Nobody signs for the coach or comes from a different division's
+squad.
+
+Each offer is for a depth player at the club's weakest position. A signing uses
+the regular catalogue, salary, cap room, cash fee and one-season deal. Count the
+new player in the annual market intake and recalculate the squad rating. If the
+club can't pay or there's no player ID left, the offer lapses. The coach's
+shortlist and unsigned market stay intact. Keep the normal career dice for the
+normal season.
+
+These extra offers never run on load or in a rep week. The selectors still check actual
+fitness, allegiance and club limits on every date. A club can have no call at all.
+Watch in Season → Events. If either side can't start nine, everyone stays home.
 
 ### Who gets picked
 
@@ -233,6 +268,7 @@ Use the same rules for the playable match, Play Week, save admission and the sel
 | Job | Look at |
 | --- | --- |
 | Rules, dates and values | `src/data/repFooty.ts`, `repTerms` and `src/systems/repHonours.ts` |
+| Preseason cover | `recruitRepCover` in `src/systems/repRecruitment.ts`, called only by annual League entry |
 | Selection and settlement | `src/systems/repFooty.ts`, `repCoach.ts`, `repSeries.ts` and `repCommit.ts` |
 | Confirmed travellers | `repDuty` in `src/systems/repDuty.ts` reads the confirmed series, including on reload. The selectors use `nonRepReservations` so travellers can play the rep match |
 | Coach's absences | `clubReservations` in `src/systems/playerAvailability.ts`; `campDisposalProblem` for sales |
@@ -266,6 +302,12 @@ Use the same rules for the playable match, Play Week, save admission and the sel
   It keeps unanswered calls, edited selections, parked games, unpaid scores and settled receipts.
   The next series uses terms 2 from the table above. The lifetime side rule stays at version 1.
 - Earlier saves without a series load with no backdated results or payments.
+- **Long saves · measured 27 December 2026.** In the [30-season storage test](../status/rep-footy-depth.md#save-growth-and-old-records)
+  a local save with 29 series used 2,296,471 UTF-8 bytes. The series array took
+  385,536 bytes. The whole save first crossed the [proposed web limit](https://github.com/ch-leon/nrl-sim/pull/1978)
+  of 2,097,152 bytes in Season 26. Local import, export and Continue still worked
+  into Season 31. This test fixed club results to keep the career going. Keep the
+  full records and check long saves again before offering sync for this trial.
 - Reject the new field in a save that claims an older version. Validate IDs, dates, the club limit,
   duplicate players, status order and one receipt per match.
 - A failed save must not pay the club while leaving the player away, or the reverse. Follow the
@@ -306,6 +348,9 @@ One PR each, in order. The experiment stays off in all of them.
 - The week: watched, skipped, background and multi-week advance, with "Play out rival matches" on and off; walkover; failed save; reload mid-match.
 - A player on rep duty with an active promise or mini mission.
 - Existing seeds: identical club results when no series is saved.
+- A late start in a thin league. Compare every club's roster, fees and contracts
+  with the same career without the new series. Verify the annual intake, the coach's
+  shortlist, the random seed and a save round trip. Repeat with too little cash or cap room.
 - At least 40 paired careers over three seasons, using the same seeds with and without the series.
   Include established Season 2+ squads across divisions and both rival simulation settings. Report
   win rate in rep weeks and other weeks, players lost per club, injuries, cash, title rate and side wins.
@@ -331,6 +376,15 @@ the original limit of four made a full game impossible on at least 119 of 432 re
 At five the same squads would be short on at least 64 dates. A sixth place would reduce
 that to 58 and could cost a deep club another starter. The [revised trial](../status/rep-footy-tuning.md)
 also reduces the cost of a repeat refusal and pays every sending club at a lower rate.
+
+**27 December 2026.** Keep the [preseason cover rule](#cover-before-a-new-series).
+In a dozen longer careers tried with each rival setting, 279 of 579 dates were
+called off under ordinary recruiting. All 579 dates with extra cover went ahead.
+Across the [two groups of newer careers](../status/rep-footy-depth.md#what-a-new-coach-should-expect)
+95 of 1,713 dates had a short bench and none were called off. Neither side won
+more than 60% in a full group. Keep the allegiance rule and the engine as they are.
+A first drop in club titles didn't repeat in [40 fresh careers](../status/rep-footy-depth.md#a-separate-check-on-titles).
+Keep watching the results for strong clubs with small squads.
 
 ## Later parts
 
@@ -410,8 +464,10 @@ remembered result, the coaching record and the filters on the record book.
 
 Keep Bush v Beach and the Hotplate, a barbecue plate the winners scratch their name on, subject to
 the name check below. The [balance pass](../status/rep-footy-tuning.md) covers automatic selection.
-Ask coaches how often they pick a club rival over their own star, whether the refusal feels
-worth it and whether they changed recruitment for cover. Leave the experiment off by
+In [older leagues](../status/rep-footy-depth.md#do-short-squads-gain-an-advantage),
+a club with 13 fit can keep its best nine and face a depleted opponent. Ask coaches
+how often they pick a club rival over their own star, whether the refusal feels
+worth it and whether they deliberately recruit fewer players. Leave the experiment off by
 default pending the name check, hands-on feedback and a release decision.
 
 Don't call it State of Origin or use Origin branding: the Australian Rugby League Commission

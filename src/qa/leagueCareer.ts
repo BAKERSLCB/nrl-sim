@@ -1,5 +1,6 @@
 // Production League careers through the existing registered-system QA harness.
 // This module is never imported by the game. No developer constructor or namespace.
+import { repCoverLimit } from '../systems/repRecruitment';
 import { SQUAD_MIN } from '../config';
 import { RIVAL_SQUAD_MIN } from '../systems/rivals';
 import { bus, type Events } from '../core/events';
@@ -294,7 +295,9 @@ async function exerciseLeagueCareer(options: LeagueQAOptions, control?: { target
         `${birth.player.id} has no genuine minimum-roster vacancy`);
       assert(retired.length === annual.retirements, 'retirement receipt differs from archived people');
       assert(surviving.length + retired.length === oldPeople.size, 'people disappeared during annual work');
-      assert(annual.marketBirths <= 12 + Object.keys(next.competitions!.world?.bigThree ?? {}).length * RIVAL_SQUAD_MIN && annual.academyBirths <= 18 && rivalEmergency.length <= (next.league.clubs.length - 1) * SQUAD_MIN, 'annual population growth exceeds bounded market/academy/vacancy intake');
+      const marketLimit = 12 + Object.keys(next.competitions!.world?.bigThree ?? {}).length * RIVAL_SQUAD_MIN + repCoverLimit(next);
+      assert(annual.marketBirths <= marketLimit && annual.academyBirths <= 18 && rivalEmergency.length <= (next.league.clubs.length - 1) * SQUAD_MIN,
+        'annual population growth exceeds bounded market/academy/vacancy intake');
       const history = closed.history.find(h => h.season === year)!;
       assert(Number.isInteger(history.wins) && Number.isInteger(history.draws) && Number.isInteger(history.losses), 'completed history lacks its actual record');
       assert(history.wins! + history.draws! + history.losses! === history.league!.regularRounds, 'completed record disagrees with saved regular rounds');

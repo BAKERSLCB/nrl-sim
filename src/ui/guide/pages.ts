@@ -573,6 +573,8 @@ function leagueCareerPage(page: GuidePage, state: GameState | null): GuidePage {
     text: `From Season 2, the selectors ring in Weeks ${REP_RULES.weeks.join(', ')}. They pick nine starters by position and rating, then up to four reserves. Each bloke has his side for life. Find the series in Season ▸ Events and the winners in History ▸ Trophies.`,
     bullets: [
       `Every club in your league can lose up to ${terms.maxAway} players across both sides. Selectors leave at least ${REP_RULES.minimumLeft} fit for Saturday. Your preferences stay put.`,
+      ...(series?.terms === 1 ? [] : ['If the league is short on players, rivals can sign extra cover in preseason. They pay the usual fees and stay under their cap.']),
+      'Both sides need nine to play. No call for your club? You can still watch in Season ▸ Events.',
       `Let them go or keep one home. Turning down the same bloke in a series costs him ${terms.refusalCosts.join(', then ')} morale. Your answer is final.`,
       `Travellers get ${REP_RULES.baseXp} base XP instead of training and +${REP_RULES.morale} morale. ${terms.payRivals ? 'Each club' : 'Your club'} gets ${fmtMoney(repPayment(series ?? { terms: 2, tier: matchIncomeTier(state) }))} per player. Injuries come home too.`,
       'Finish top of the ladder or win the grand final to coach your side next season. Swap players from across the league. Keep home still costs morale. Win the series to stay in the job. If you draw or lose, qualify again in a later club season.',

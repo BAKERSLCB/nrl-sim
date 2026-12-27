@@ -1,7 +1,4 @@
-import { demoBlocked } from '../commercial/demo';
-import { experimentOn } from '../labs/flags';
 import { currentRepSeries } from './repDuty';
-import { openRepSeries } from './repSeries';
 import type { GameState } from '../core/state';
 import type { Events } from '../core/events';
 import type { CompetitionDefinition } from '../data/competition';
@@ -143,14 +140,12 @@ export function acceptLeagueEntry(state: GameState, selection: LeagueEntrySelect
       allocationPolicy: 'adjacent-vacancy-v1', startInterval: c.calendar!.elapsedIntervals, annualChanges: null
     };
     const entry = p.phase === 'initial-choice'
-      ? { state: { ...source, competitions: { ...c, leagueCareer: { ...progress, phase: 'active' as const, accepted } } }, notices: [] }
+      ? { state: createOpenCupOffer({ ...source, competitions: { ...c, leagueCareer: { ...progress, phase: 'active', accepted } } }), notices: [] }
       : annualLeagueEntry(source, fields, accepted);
-    const opened = createOpenCupOffer({ ...entry.state, objectives: generateLeagueObjectives(entry.state, p.fieldIds) });
+    const opened = { ...entry.state, objectives: generateLeagueObjectives(entry.state, p.fieldIds) };
     const scheduled = p.championsSeries ? scheduleChampionsSeries(opened, p.championsSeries) : opened;
     // The season starts here: the Supporters screen counts "up 180 this season" from now (#984).
-    const active = p.phase === 'next-season-choice' && experimentOn('rep-footy') && !demoBlocked(scheduled)
-      ? openRepSeries(scheduled) : scheduled;
-    const candidate = { ...active, clubLoop: { ...scheduled.clubLoop,
+    const candidate = { ...scheduled, clubLoop: { ...scheduled.clubLoop,
       supporters: { ...scheduled.clubLoop.supporters, seasonStart: savedSupporterCount(scheduled.reputation) } } };
     const problem = leagueCareerStateProblem(candidate);
     if (problem) return refusal(problem.reason, problem.message);
