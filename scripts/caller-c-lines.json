@@ -986,5 +986,91 @@
       "bytes": 13345,
       "sha256": "4e1f2ef796191764103685a2036aa1b6ceb473b8437d2548f180e79ffe056900"
     }
+  ],
+  "reactions": [
+    {
+      "key": "cover-snag",
+      "text": "What a stop! First snag off the barbie.",
+      "seconds": 2.579,
+      "bytes": 11795,
+      "sha256": "0f79dbbfbe812fe7fe5564d41fcacdd40454d6026489a8be95da203e3c11a9f3"
+    },
+    {
+      "key": "cover-shower",
+      "text": "Great tackle! First go at the hot water.",
+      "seconds": 2.661,
+      "bytes": 13300,
+      "sha256": "79f2262e12434ba8ff626eb37a01b341f60591e8e710b2e861171bd470ee1e1b"
+    },
+    {
+      "key": "cover-pie",
+      "text": "What a stop! Save that bloke a pie.",
+      "seconds": 2.531,
+      "bytes": 12254,
+      "sha256": "aed36fdba12ae95c75f7b90c35cf0c4d3bb24f9b0006a46f36dd6dd9577f549f"
+    },
+    {
+      "key": "cover-rest",
+      "text": "What a tackle! Give him tomorrow off.",
+      "seconds": 2.418,
+      "bytes": 11362,
+      "sha256": "01229413b685b5e7d34cfe33ed8d00ea154b2772b0cbd6a287c49fa8d651a391"
+    },
+    {
+      "key": "step-box",
+      "text": "What a step! He got me up here!",
+      "seconds": 2.213,
+      "bytes": 10244,
+      "sha256": "5aa7fa6b1bfe613797bd03aa1d6d67517f5bc2479bce2b736e86d65f5cb5af01"
+    },
+    {
+      "key": "step-dance",
+      "text": "Lovely feet! Save some for the dance floor.",
+      "seconds": 2.591,
+      "bytes": 11791,
+      "sha256": "1c2d6cd83277aee218a12def5a677e346b74652587df6b2c20b8549af169ca3b"
+    },
+    {
+      "key": "step-map",
+      "text": "Steps him! Anyone got a map?",
+      "seconds": 2.186,
+      "bytes": 10152,
+      "sha256": "dffa4567364f93967c91e8bc739c7516a87eec5b07315d1a37f4ecfba3d6b3b7"
+    },
+    {
+      "key": "step-ticket",
+      "text": "What a step! Charge admission for that.",
+      "seconds": 2.465,
+      "bytes": 11409,
+      "sha256": "49a24b0aa17f2a545425cff2c7edca54dc88d8cf3ae9cae5a0af4c882d3e17e8"
+    },
+    {
+      "key": "coach-laminate",
+      "text": "It worked! Quick, laminate the whiteboard!",
+      "seconds": 2.624,
+      "bytes": 11997,
+      "sha256": "85d7d8fe6fdd728e5990b30492fb41d78f7dfe20cbefdb833716270265d81264"
+    },
+    {
+      "key": "coach-pen",
+      "text": "Great call, coach! Use permanent marker next time.",
+      "seconds": 3.077,
+      "bytes": 14555,
+      "sha256": "571a64fe942a44a9794ec45416944cf5b45a4d6ee834a4b3891460f0fbf73156"
+    },
+    {
+      "key": "coach-calendar",
+      "text": "Coach got it right! Someone write the date down.",
+      "seconds": 2.774,
+      "bytes": 12492,
+      "sha256": "d95fc1acc8056f698d621ea9dc9ec75db7320d6000318554c0b00c750da6a209"
+    },
+    {
+      "key": "coach-bus",
+      "text": "Coach called it! There goes the quiet trip home.",
+      "seconds": 2.889,
+      "bytes": 13110,
+      "sha256": "516ec6f1c38b8629d1a818484a68cf7b9f42ee32d40c357e72386bb0b8bfc28e"
+    }
   ]
 }

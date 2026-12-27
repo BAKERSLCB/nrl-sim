@@ -301,7 +301,7 @@ it('leaves kick-off returns and the last defenders clear for a line break', () =
 
 it('shares the half allowance with the scrum, coaching payoff and shelf joke', () => {
   const good = 'conversion:good';
-  const trial = new CallerCGeneral(7, 9, good);
+  const trial = new CallerCGeneral(7, 9, { event: good });
   expect(trial.choose('conversion:missed', early)).toBeUndefined();
   expect(trial.choose(good, early)).toEqual({ conversionJoke: true });
   expect(trial.choose(scrum, early, undefined, 'cheeky')).toBeUndefined();
@@ -309,7 +309,7 @@ it('shares the half allowance with the scrum, coaching payoff and shelf joke', (
   expect(trial.choose(good, second)).toBeUndefined();
   expect(trial.choose('try', second, paid)).toBe(paid);
   const finals = { side: 'home', opening: 'semi' } as const;
-  const other = new CallerCGeneral(8, 9, good);
+  const other = new CallerCGeneral(8, 9, { event: good });
   expect(other.choose(scrum, early, undefined, 'cheeky')).toHaveProperty('scrumJoke');
   expect(other.choose(good, early)).toBeUndefined();
   expect(other.choose('kickoff', second, { finals })).toEqual({ opener: 'shelf' });
@@ -318,7 +318,7 @@ it('shares the half allowance with the scrum, coaching payoff and shelf joke', (
 
 it('uses the confirmed conversion once, including silent reconstruction, and reads the room', () => {
   const missed = 'conversion:missed';
-  const trial = new CallerCGeneral(5, 9, missed);
+  const trial = new CallerCGeneral(5, 9, { event: missed });
   expect(new CallerCGeneral(5, 9).choose(missed, early)).toBeUndefined();
   expect(trial.choose(missed, early, undefined, 'straight')).toBeUndefined();
   for (const kind of ['injury', 'penalty', 'sin-bin', 'scuffle', 'coach-call']) {
@@ -332,3 +332,36 @@ it('uses the confirmed conversion once, including silent reconstruction, and rea
   expect(trial.choose(missed, early)).toEqual({ conversionJoke: true });
   expect(trial.choose(missed, frame(2, 14, -7))).toBeUndefined();
 });
+
+it('only rewards a run-down when that contact ends in a stop', () => {
+  const trial = new CallerCGeneral(7, 9, { event: 'conversion:good' });
+  const chase = { kind: 'run-down', tick: 75, text: '' };
+  const contact = { startedTick: 75, carrier: { side: 'away' as const, slot: 1, who: 'runner' }, defenders: [] };
+  const result = (kind: 'tackle' | 'big-hit' | 'break-tackle', startedTick = 75) => trial.eventKey({
+    kind, tick: 83, text: '', contact: { ...contact, startedTick, outcome: kind },
+  }, kind);
+  expect(result('tackle')).toBe('tackle');
+  expect(trial.choose(trial.eventKey(chase, 'run-down'), early)).toBeUndefined();
+  expect(result('break-tackle')).toBe('break-tackle');
+  expect(result('tackle', 81)).toBe('tackle');
+  expect(result('tackle')).toBe('tackle:cover');
+  expect(result('big-hit')).toBe('tackle:cover');
+});
+
+it.each(['step', 'tackle:try-saver', 'tackle:ankle-tap', 'tackle:cover'])(
+  'shares the half with other jokes, protects key moments and never repeats %s', key => {
+    const event = 'conversion:good';
+    const trial = new CallerCGeneral(7, 9, { event });
+    expect(new CallerCGeneral(7, 9).choose(key, early)).toBeUndefined();
+    expect(trial.choose(key, early, undefined, 'straight')).toBeUndefined();
+    expect(trial.choose(key, frame(2, 14, 6))).toBeUndefined();
+    for (const kind of ['injury', 'penalty', 'sin-bin', 'scuffle', 'coach-call', 'handover', 'try', 'line-break']) {
+      expect(trial.choose(key, frame(1, 1, 0, [{ kind, tick: 200, text: '' }]))).toBeUndefined();
+    }
+    expect(trial.choose(key, early)).toEqual({ reaction: key === 'step' ? 'step' : 'cover' });
+    expect(trial.choose(scrum, early, undefined, 'cheeky')).toBeUndefined();
+    expect(trial.choose(event, early)).toBeUndefined();
+    expect(trial.choose('line-break', early, paid)).toBeUndefined();
+    expect(trial.choose(key, second)).toBeUndefined();
+    expect(trial.choose('line-break', second, paid)).toBe(paid);
+  });

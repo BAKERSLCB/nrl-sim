@@ -10,9 +10,11 @@
 
 ## An ordinary Saturday
 
+**28 December 2026 · [Match banter](caller-c-commentary.md#match-banter).** Four readings each for a genuine defensive stop, a sidestep and a coached play that earns a break or try. Share one joke per half with the existing lines. Leave room for the named break.
+
 **28 December 2026 · [Conversion banter](caller-c-commentary.md#conversion-banter).** The caller can put a dry observation after a confirmed kick result. One of nine recordings is eligible in a fixture. It shares the half’s joke allowance, leaves try calls alone and stays quiet in a tight finish.
 
-**28 December 2026 · [General play](caller-c-commentary.md#general-play).** Forty new recordings follow the ruck, kick, restart and shot at goal. A fixture selects up to 14, even for teams with no recorded names. Check the balance with named breaks and whistle explanations on iPhone. Additional banter beyond conversions remains open.
+**28 December 2026 · [General play](caller-c-commentary.md#general-play).** Forty new recordings follow the ruck, kick, restart and shot at goal. A fixture selects up to 14, even for teams with no recorded names. Check the balance with named breaks and whistle explanations on iPhone.
 
 **27 December 2026 · [Redcliffe finals](caller-c-commentary.md#redcliffe-finals).** The blocked take is retired. The new finals recording adds 26 reusable surnames and six club lines, including a trophy-shelf joke for the Reapers. Keep the rest of the general commentary backlog separate.
 

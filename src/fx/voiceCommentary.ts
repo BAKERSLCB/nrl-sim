@@ -133,8 +133,8 @@ export class VoiceCommentary {
     if (this.active && this.active.call.seconds > durationLimit(this.active.call.priority, speed)) this.stop();
   }
 
-  get conversionEvent(): string | undefined {
-    return this.caller?.banter?.event;
+  get banter() {
+    return this.caller?.banter;
   }
 
   private offerCaller(cache: CallerCCache, key: string, cue: CallerLine, phaseStart?: number): void {
@@ -157,8 +157,9 @@ export class VoiceCommentary {
     const isBreak = key === 'line-break';
     // A later piece of colour in the same frame must never replace a break,
     // a decision or a score. Unloaded clips leave no work for a later frame.
-    if (general && !award && this.pending) return;
-    const routine = callerRoutine(key, cue) ?? general;
+    const reaction = cue.reaction && cache.banter?.[cue.reaction];
+    if ((general || reaction) && !award && this.pending) return;
+    const routine = callerRoutine(key, cue) ?? general ?? reaction;
     const repeatKey = cue.opener ?? key;
     if (!score && !isBreak && !routine) return;
     const priority = score ? 2 : 1;
@@ -176,9 +177,9 @@ export class VoiceCommentary {
     // without inventing a defender when there's no cover.
     const line = brief ? (cue.front ? { front: true } : {})
       : isBreak && cue.one && this.lastBreakWasOne ? { ...cue, one: false } : cue;
-    // A cold, missing or over-budget joke falls back to the actual kick result.
-    const banter = cue.conversionJoke && cache.banter?.event === key
-      ? cache.selectRoutine(cache.banter.clip, limit) : undefined;
+    // A cold joke falls back to the straight event when one is available.
+    const joke = cue.conversionJoke && cache.banter?.event === key ? cache.banter.clip : reaction;
+    const banter = joke && cache.selectRoutine(joke, limit);
     const selection: ReturnType<CallerCCache['select']> = banter ?? (routine
       ? cache.selectRoutine(routine, limit)
       : cache.select(isBreak, line, limit));

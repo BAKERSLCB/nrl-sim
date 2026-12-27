@@ -3,12 +3,12 @@ import { bus } from '../../src/core/events';
 import { createNewGame } from '../../src/core/state';
 import { VoiceCommentary } from '../../src/fx/voiceCommentary';
 
-import { conversionBanter, conversionClips, matchCalls, playClips, regularEvents } from '../../src/fx/callerCPlay';
+import { conversionBanter, conversionClips, matchBanter, matchCalls, playClips, reactionClips, regularEvents } from '../../src/fx/callerCPlay';
 import { openers, surnames } from '../../src/fx/callerFinals';
 import manifest from '../../scripts/caller-c-lines.json';
 import recorded from '../../src/data/recordedCommentaryNames.json';
 
-const cuts = [...manifest.lines, ...manifest.devLines, ...manifest.openers, ...manifest.surnames, ...manifest.general, ...manifest.banter];
+const cuts = [...manifest.lines, ...manifest.devLines, ...manifest.openers, ...manifest.surnames, ...manifest.general, ...manifest.banter, ...manifest.reactions];
 const lengths: Record<string, number> = Object.fromEntries(cuts.map(({ key, seconds }) => [key, seconds]));
 function buffer(id: string) {
   const duration = lengths[id] ?? 1.1;
@@ -308,10 +308,11 @@ it.each([1, 2])('plays general calls without names at ×%i and protects breaks, 
     return { ...clip, length: Math.ceil(32000 * clip.duration) } as AudioBuffer;
   }) };
   voice = new VoiceCommentary('caller-c', loader, [], false, undefined, undefined, 7);
-  await vi.waitFor(() => expect(loader.loadCommentaryClip).toHaveBeenCalledTimes(26 + calls.size));
+  await vi.waitFor(() => expect(loader.loadCommentaryClip).toHaveBeenCalledTimes(28 + calls.size));
   const ids = loader.loadCommentaryClip.mock.calls.map(([url]) => url.split('/').pop()!.slice(0, -4));
   const expected: string[] = [...calls.values()];
-  expected.splice(regularEvents.size, 0, conversionBanter(7).clip);
+  const { clip, cover, step } = matchBanter(7);
+  expected.splice(regularEvents.size, 0, clip, cover, step);
   expect(ids.slice(25)).toEqual(expected);
   expect(cuts.filter(c => ids.includes(c.key)).reduce((n, c) => n + c.bytes, 0)).toBeLessThanOrEqual(500_000);
   expect(ids.reduce((n, id) => n + Math.ceil(32000 * lengths[id]!) * 4, 0)).toBeLessThanOrEqual(12_000_000);
@@ -347,7 +348,7 @@ it.each([7, 106619827])('uses one matched conversion alternative and protects sc
   const { event, clip } = conversionBanter(seed);
   voice = new VoiceCommentary('caller-c', audio, [], false, undefined, undefined, seed);
   await vi.waitFor(() => expect(load.mock.calls.some(([url]) => url.endsWith('/' + clip + '.m4a'))).toBe(true));
-  expect(voice.conversionEvent).toBe(event);
+  expect(voice.banter?.event).toBe(event);
   const cue = { conversionJoke: true } as const;
   for (const speed of [4, 8]) {
     voice.setSpeed(speed);
@@ -374,4 +375,49 @@ it('falls back to the straight conversion when the selected joke cannot load', a
   await vi.waitFor(() => expect(loader.mock.calls.some(([url]) => url.endsWith('/' + clip + '.m4a'))).toBe(true));
   voice.offer(event, '', { conversionJoke: true }); voice.flush();
   expect(audio.playCommentaryClip.mock.calls[0]?.[0]).toEqual(buffer(matchCalls(7).get(event)!));
+});
+
+it('rotates through all twelve new recordings and retains the original coach line', () => {
+  expect(manifest.reactions.map(c => c.key)).toEqual([...reactionClips]);
+  const picks = new Set<string>();
+  for (let seed = 1; seed <= 512; seed++) {
+    const { cover, step, coach } = matchBanter(seed);
+    picks.add(cover).add(step).add(coach);
+  }
+  expect(picks).toEqual(new Set([...reactionClips, 'payoff']));
+});
+
+it.each(['step', 'cover', 'coach'] as const)('plays the %s recording once and gives way to a milestone', async kind => {
+  vi.stubEnv('VITE_APP_ENV', 'dev');
+  vi.stubEnv('VITE_DEV_COMMENTARY', '1');
+  const clip = matchBanter(7)[kind];
+  expect(clip).toMatch(new RegExp('^' + kind + '-'));
+  voice = new VoiceCommentary('caller-c', audio, [], false, undefined, undefined, 7);
+  await vi.waitFor(() => expect(load.mock.calls.some(([url]) => url.endsWith('/' + clip + '.m4a'))).toBe(true));
+  const key = kind === 'coach' ? 'line-break' : kind === 'cover' ? 'tackle:cover' : 'step';
+  const offer = () => voice.offer(key, '', kind === 'coach' ? { payoff: true } : { reaction: kind }, 1);
+  voice.setSpeed(4);
+  offer(); voice.flush(1);
+  voice.setSpeed(2);
+  offer(); voice.flush(2);
+  audio.commentaryVolume = 0;
+  offer(); voice.flush(1);
+  audio.commentaryVolume = 1;
+  expect(audio.playCommentaryClip).not.toHaveBeenCalled();
+  offer(); voice.flush(1);
+  voice.offer('try', '', { payoff: true, milestone: 'first' }); voice.flush();
+  expect(cancel).toHaveBeenCalledOnce();
+  expect(audio.playCommentaryClip.mock.calls.map(([b]) => b)).toEqual([buffer(clip), buffer('first')]);
+});
+
+it('stays quiet on a missing cover call and keeps the straight step', async () => {
+  vi.stubEnv('VITE_APP_ENV', 'dev');
+  vi.stubEnv('VITE_DEV_COMMENTARY', '1');
+  const loader = vi.fn(async (url: string) => /\/(cover|step)-/.test(url) ? null : load(url));
+  voice = new VoiceCommentary('caller-c', { ...audio, loadCommentaryClip: loader }, [], false, undefined, undefined, 7);
+  await vi.waitFor(() => expect(loader.mock.calls.some(([url]) => url.includes('/step-'))).toBe(true));
+  voice.offer('tackle:cover', '', { reaction: 'cover' }); voice.flush();
+  expect(audio.playCommentaryClip).not.toHaveBeenCalled();
+  voice.offer('step', '', { reaction: 'step' }); voice.flush();
+  expect(audio.playCommentaryClip.mock.calls[0]?.[0]).toEqual(buffer(matchCalls(7).get('step')!));
 });

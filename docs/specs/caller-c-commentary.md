@@ -14,13 +14,24 @@ Open [dev](https://nrl-sim-dev.pages.dev/) and play the semi at 1×. No prompt o
 
 See [deployment](../deployment.md#dev-commentary) for staging and rollback. Keep the authenticated player for private comparisons.
 
+## Match banter
+
+**28 December 2026 · Approved for dev [#2025](https://github.com/ch-leon/nrl-sim/issues/2025).** Leon chose cover defence, footwork and coaching decisions for the next session. Twelve new voice-only reactions join ordinary dev and invited live matches. The fixture seed picks one option per group.
+
+- **Cover defence.** Reward a try-saver or ankle tap. A run-down starts a contest. Wait for a tackle or big hit from that same contact before praising it. The runner might still get away.
+- **Footwork.** Use a confirmed step with more than three defenders over three metres ahead. Leave the last defenders to the break call. Keep the straight step if the joke is unavailable. Drop a cold cover line.
+- **Coach.** Rotate four new lines with the existing one in its single slot. Use the commentator’s credit for our set play producing a clean break or try. A half-break, an opponent’s move or just tapping a tactic earns nothing. Keep the existing lead, milestone and player priorities.
+- At 1× and 2×, use at most one joke per half across these moments, conversions, scrums and the half-time shelf line. Each category gets one opportunity per match. A silent seek consumes the same opportunities. Never queue a missed reading. Keep the four-second routine gap, interruption rules and quiet finish in a close game.
+- The new cuts add 144,461 bytes on the server, bringing dev to 151 clips and 1,344,713 bytes. Load the cover and step options after the conversion choice, ahead of six rotating general calls. Fewer optional calls may fit. Keep the 500,000-byte transfer cap per match, two concurrent loads and 12 MB decoded or reserved. Leave the 56-cut invitation, production assets and offline precache unchanged.
+- Listen across several fixtures on a physical iPhone. Check whether the payoff makes sense, whether name calls still land and whether the jokes are too scarce or repetitive. Production clearance remains open.
+
 ## Conversion banter
 
 **28 December 2026 · Dev playtest [#2022](https://github.com/ch-leon/nrl-sim/issues/2022).** Leon asked for cheeky banter after the general calls. This new session covers the result of a conversion. Try it on normal dev or in the invited live game. The private listening reel stays unchanged.
 
 - Pick one of nine readings with the match seed. Five start with a successful kick and four with a miss. Only offer it for the matching confirmed conversion at 1× or 2×. Use one result call with a punchline in place of the straight reading. No extra captions or player names.
 - Use the first eligible opportunity, at most once per fixture. Share the one-joke-per-half allowance with the scrum, coach and shelf lines. Follow the ordinary timing limits. Skip jokes at the siren, in golden point, during interruptions and with six or fewer points in it in the last four minutes. Rebuild decisions silently on catch-up. A skipped or interrupted opportunity never queues a joke.
-- The cache tries one extra clip after names, rulings and all eight regular events, before the six rotating options. If space is tight, fewer optional calls fit. Keep a straight result if the selected joke is unavailable and that result is ready. The [same match budget](#general-play) applies. The nine files add 122,731 bytes on dev for a total of 139 files and 1,200,252 bytes.
+- The cache tries one extra clip after names, rulings and all eight regular events, before the six rotating options. If space is tight, fewer optional calls fit. Keep a straight result if the selected joke is unavailable and that result is ready. The [same match budget](#general-play) applies. The nine files added 122,731 bytes on dev, bringing the library to 139 files and 1,200,252 bytes before match banter.
 - Test the spacing and the balance of straight and cheeky calls across multiple fixtures on a phone. Production clearance is still open.
 
 ## General play
@@ -31,7 +42,7 @@ See [deployment](../deployment.md#dev-commentary) for staging and rollback. Keep
 - Leave routine kick-off catches quiet. For steps and fends, leave space for a break unless at least four active defenders are more than three metres ahead. Keep four seconds between ordinary starts, eight between breaks and forty before repeating an ordinary line. Six again and a scrum won against the feed explain possession immediately. Tries take priority. No backlog after a pause, interruption or silent seek.
 - Choose one reading each for a catch, dummy-half run, step, fend, conversion made or missed, six again and a scrum steal. Draw six other events without replacement using the fixture seed. No gameplay random numbers are consumed. Load up to 14 cuts after existing calls and names, subject to the same 500,000 byte request budget, two concurrent loads and 12 MB decoded or reserved per engine.
 - This session brought the hosted library to 130 cuts and 1,077,521 bytes before conversion banter. Decode game speech at its native 32 kHz on higher-rate devices that support a separate decoder. Fall back to budgeting at the live rate when unavailable. Effects and music stay on the live context. The older invitation still carries its original 56 files separately.
-- Verify in mobile WebKit and listen on iPhone for timing, especially a named break just after a step. Additional banter and clearance for production remain open.
+- Verify in mobile WebKit and listen on iPhone for timing, especially a named break just after a step. Clearance for production remains open.
 
 ## Redcliffe finals
 

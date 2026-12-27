@@ -72,3 +72,21 @@ export function conversionBanter(seed: number) {
   const index = variantIndex(conversionClips.length, seed, 'conversion-banter', 0, 0);
   return { event: index < made.length ? 'conversion:good' : 'conversion:missed', clip: conversionClips[index]! };
 }
+
+const cover = ['cover-snag', 'cover-shower', 'cover-pie', 'cover-rest'] as const;
+const step = ['step-box', 'step-dance', 'step-map', 'step-ticket'] as const;
+const coach = ['coach-laminate', 'coach-pen', 'coach-calendar', 'coach-bus'] as const;
+export const reactionClips = [...cover, ...step, ...coach] as const;
+export type ReactionClip = typeof reactionClips[number];
+
+/** The coach line replaces the old payoff in the same slot, including the original in rotation. */
+export function matchBanter(seed: number) {
+  const pick = <T extends string>(keys: readonly T[], kind: string) =>
+    keys[variantIndex(keys.length, seed, kind, 0, 0)]!;
+  return {
+    ...conversionBanter(seed),
+    cover: pick(cover, 'cover-banter'),
+    step: pick(step, 'step-banter'),
+    coach: pick([...coach, 'payoff'], 'coach-banter'),
+  };
+}

@@ -78,6 +78,7 @@ What's in the game, with the PR that added each.
 - **One screen to start a club.** Name your club, coach and ground, choose your colours and tap **Start career**. New clubs use Normal Management. Buildings and Club tiles open through play. [Developer Settings](../specs/1313-roguelite-start.md) holds the optional Roguelite switch, unlock shortcuts and legacy difficulties.
 - **One test purchase per storefront.** Both offers show a single full-game unlock for the current platform. Testing remains free. [Launch conditions](marketing.md#pricing).
 
+- **“What a stop! Save that bloke a pie.”** On [dev](https://nrl-sim-dev.pages.dev/) at 1× or 2×, Caller C sometimes tips his hat to a cover tackle, a sidestep or a coach whose set play came off. [Hear when he chips in](../specs/caller-c-commentary.md#match-banter).
 - **“No extras. I might move the ute.”** On [dev](https://nrl-sim-dev.pages.dev/) at 1× or 2×, Caller C occasionally has a word about the goal kicking. [Nine new recordings](../specs/caller-c-commentary.md#conversion-banter) call the result first. He keeps it straight when the finish is tight.
 
 - **Listen between tries.** In [dev matches](https://nrl-sim-dev.pages.dev/) at 1× or 2×, Caller C can spot a dummy-half run, call a chip and chase, or tell you when the other side wins the scrum against the feed. Each fixture draws from 40 new [general calls](../specs/caller-c-commentary.md#general-play). No known player name needed.
