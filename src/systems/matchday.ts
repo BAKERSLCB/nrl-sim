@@ -17,7 +17,7 @@ import { freezeMatchEffects, matchIncomePatch, commitMatchState, reconcileMatchE
 import { firstReunion, type Reunion } from '../prologue/reunion';
 import { finalsStage, inFinalsTrial } from '../prologue/finalsTrial';
 import { isChampionsSeries } from '../data/championsSeries';
-import { spendsPointsMyself, applyMatchXp, xpBonusFacilities } from './training';
+import { spendsPointsMyself, applyMatchXp, regularWeeks, xpBonusFacilities } from './training';
 import { DEFAULT_TACTICS } from '../match/league/presets';
 import type { RivalPlanContext } from '../match/league/ai';
 import { bus, type LiveMatchData } from '../core/events';
@@ -296,7 +296,7 @@ function applyPlayerResult(fixture: Fixture, home: TeamSheet, away: TeamSheet, s
     ...(withAcademy.roguelite !== before.roguelite ? { roguelite: withAcademy.roguelite! } : {}),
     ...((structural ? context?.instance.definition.stages.find(s => s.id === fixture.stageId)?.kind === 'league' : fixture.round > 0) ? { recentPlans: [{ ...(ownSheet.tactics ?? DEFAULT_TACTICS) }, ...getState().recentPlans].slice(0, 3) } : {}),
     squad: seriesDecider ? squad : applyMatchXp(squad,
-      ownSheet, sim, fixture.homeId, fixture.awayId, xpBonusFacilities(before), before.training.focus, spendsPointsMyself(before), ownSheet === home ? away : home),
+      ownSheet, sim, fixture.homeId, fixture.awayId, xpBonusFacilities(before), before.training.focus, spendsPointsMyself(before), ownSheet === home ? away : home, regularWeeks(before)),
   });
   if (withGrant.money !== withAcademy.money) bus.emit('money:changed', {
     delta: withGrant.money - withAcademy.money, reason: 'Old Boys’ Day wage grant', booked: true, balance: withGrant.money,

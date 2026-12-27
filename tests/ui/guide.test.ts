@@ -73,7 +73,8 @@ describe('GUIDE_PAGES', () => {
     expect(ladder).not.toMatch(/deleted/);
     expect(ladder).not.toMatch(/exported/);
     const week = page('week');
-    expect(week).toContain('14 league rounds, then finals for the top 4');
+    expect(week).toContain('Round 1 in Week 1');
+    expect(week).toContain('14 league rounds, five Cup dates and finals for the top 4');
     expect(week).not.toMatch(/make the eight|Older careers keep/);
   });
 
@@ -156,7 +157,7 @@ describe('the Money page says the real numbers (N12)', () => {
   const board = (level: 1 | 2 | 3) => [{ id: 'sb', defId: 'sponsorBoard' as const, level, x: 0, y: 0 }];
 
   it('the Sponsor Board line states the rule, then what one pays at the club\'s reputation', () => {
-    expect(sponsorBullet(null)).toBe('A Sponsor Board pays 3% / 9% / 18% of match base at levels 1 / 2 / 3 on played non-trial matches. A new one would pay $540 per eligible match. No income while idle.');
+    expect(sponsorBullet(null)).toBe('A Sponsor Board pays 3% / 9% / 18% of match base at levels 1 / 2 / 3 on eligible matches. A new one would pay $540 per eligible match. No income while idle.');
     expect(sponsorBullet({ reputation: 60, facilities: [] })).toContain('A new one would pay $540 per eligible match.');
     expect(sponsorBullet({ reputation: 80, facilities: board(3) })).toContain('Yours (level 3) pays $3,240 per eligible match.');
   });
@@ -252,6 +253,15 @@ describe('League career guide pages (#836)', () => {
     expect(text).not.toMatch(/\bnews\b/i);
   });
 
+  it.each([false, true])('uses the saved Champions Series dates and the Week 5 job window (legacy %s)', async legacyCalendarForQA => {
+    const { prepareLeagueCareer } = await import('../../src/systems/leagueCareerSetup');
+    const state = await prepareLeagueCareer({ clubName: 'Guide FC', seed: 575, legacyCalendarForQA });
+    const page = (id: string) => guidePageForCareer(CLUB_PAGES.find(p => p.id === id)!, state);
+    const series = page('week').sections.find(section => section.heading === 'Champions Series')!.text!;
+    expect(series).toContain(legacyCalendarForQA ? 'paid in Weeks 1 and 4' : 'paid in Weeks 2 and 4');
+    expect(page('squad').sections.find(section => section.heading === 'Missions')!.bullets![0]).toContain('from Week 5');
+  });
+
   it('explains Common, Rare and Gold only in Card week careers', async () => {
     const { prepareLeagueCareer } = await import('../../src/systems/leagueCareerSetup');
     const state = await prepareLeagueCareer({ clubName: 'Guide FC', seed: 575 });
@@ -316,7 +326,7 @@ describe('League career guide pages (#836)', () => {
       expect(money).toContain(`Home venue income adds ${rate(home)} of that base, plus ${grandstand}`);
       expect(money).toContain(`Wins add ${rate(matchCashQuote({ ...quote, result: 'win' }).performance)}`);
       expect(money).toContain(`draws add ${rate(matchCashQuote({ ...quote, result: 'draw' }).performance)}`);
-      expect(money).toContain(`Trials pay ${rate(matchCashQuote({ ...quote, kind: 'trial' }).base)} of the base only`);
+      expect(money).toContain(`playing Round 1 adds a one-off 50% of the base`);
       expect(money).toContain(`A Sponsor Board pays ${sponsor}`);
       expect(money).toContain(`A new one would pay ${fmtMoney(matchCashQuote({ ...quote, sponsorLevel: 1 }).sponsor)} per eligible match`);
       expect(weeklyIncome(state)).toBe(0);

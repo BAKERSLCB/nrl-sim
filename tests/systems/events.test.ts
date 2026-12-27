@@ -657,7 +657,7 @@ describe('League career (#820)', () => {
     return { ...s, competitions: { ...s.competitions!, instances } };
   };
 
-  it('maps Classic week windows onto the 25-week year and skips match cards on a rest week', async () => {
+  it('maps Classic week windows onto the 21-week year and targets the next match across an empty Cup date', async () => {
     const s = await leagueYear();
     const rich = { ...s, money: 50_000 };
     expect(isEligible(card('preseasonCamp'), atWeek(rich, 2), 2)).toBe(true);
@@ -666,13 +666,13 @@ describe('League career (#820)', () => {
     // The pizza shorts keep the only 1–20 window, but a club loop career no longer draws them
     // (#1024), so read the window off the card without its mark.
     const { signedAsSponsor: _signed, ...shorts } = card('shortsSponsor');
-    expect(isEligible(shorts, atWeek(s, 19), 19)).toBe(true);
-    expect(isEligible(shorts, atWeek(s, 20), 20)).toBe(false);
+    expect(isEligible(shorts, atWeek(s, 16), 16)).toBe(true);
+    expect(isEligible(shorts, atWeek(s, 17), 17)).toBe(false);
     expect(isEligible(card('shortsSponsor'), atWeek(s, 19), 19)).toBe(false);
-    expect(isEligible(card('tvFeature'), atWeek(s, 2), 2)).toBe(false);
-    expect(isEligible(card('tvFeature'), atWeek(s, 3), 3)).toBe(false);
+    expect(isEligible(card('tvFeature'), atWeek(s, 2), 2)).toBe(true);
+    expect(isEligible(card('tvFeature'), atWeek(s, 7), 7)).toBe(true);
     expect(isEligible(card('tvFeature'), atWeek(s, 5), 5)).toBe(true);
-    expect(isEligible(card('tvFeature'), atWeek(s, 24), 24)).toBe(false);
+    expect(isEligible(card('tvFeature'), atWeek(s, 20), 20)).toBe(false);
     const flagged = { ...atWeek(s, 8), eventDeck: { ...s.eventDeck, flags: ['baliIncident'] } };
     expect(isEligible(card('baliHangover'), flagged, 8)).toBe(false);
     expect(isEligible(card('baliHangover'), { ...flagged, week: 9 }, 9)).toBe(false);
@@ -723,13 +723,13 @@ describe('League career (#820)', () => {
     const s = await leagueYear();
     const id = s.squad[0]!.id;
     let banned = quiet({ ...s, squad: s.squad.map((p) => (p.id === id ? { ...p, suspendedWeeks: 2 } : p)) });
-    banned = eventsTick(atWeek(banned, 2)).state;
+    banned = eventsTick(atWeek(banned, 7)).state;
     expect(banned.squad.find((p) => p.id === id)?.suspendedWeeks).toBe(2);
-    banned = eventsTick(atWeek(banned, 3)).state;
+    banned = eventsTick(atWeek(banned, 10)).state;
     expect(banned.squad.find((p) => p.id === id)?.suspendedWeeks).toBe(2);
-    banned = eventsTick(atWeek(banned, 4)).state;
+    banned = eventsTick(atWeek(banned, 11)).state;
     expect(banned.squad.find((p) => p.id === id)?.suspendedWeeks).toBe(1);
-    banned = eventsTick(atWeek(banned, 5)).state;
+    banned = eventsTick(atWeek(banned, 12)).state;
     expect(banned.squad.find((p) => p.id === id)?.suspendedWeeks).toBe(0);
 
     const modifier = quiet(s);
@@ -737,17 +737,17 @@ describe('League career (#820)', () => {
       id: 'tv', cardId: 'tvFeature', label: 'TV feature: win next week', trigger: 'win', weeksLeft: 1,
       effects: [{ kind: 'reputation', amount: 4 }],
     }];
-    const rested = eventsTick(atWeek(modifier, 2));
+    const rested = eventsTick(atWeek(modifier, 7));
     expect(rested.state.eventDeck.modifiers).toHaveLength(1);
     expect(rested.state.reputation).toBe(s.reputation);
-    const won = eventsTick(played(atWeek(modifier, 5), 5, true));
+    const won = eventsTick(played(atWeek(modifier, 8), 8, true));
     expect(won.state.reputation).toBe(s.reputation + 4);
     expect(won.state.eventDeck.modifiers).toHaveLength(0);
   });
 
   it('offers the Bali trip once per League rollover, and the hangover can follow', async () => {
     const opened = await leagueYear();
-    const closed = atWeek(opened, 25);
+    const closed = atWeek(opened, 21);
     closed.competitions!.calendar!.elapsedIntervals = 25;
     closed.competitions!.calendar!.status = 'awaiting-next-season';
     closed.competitions!.leagueCareer = { ...closed.competitions!.leagueCareer!, phase: 'next-season-choice' };

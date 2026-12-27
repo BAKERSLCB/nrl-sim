@@ -42,7 +42,7 @@ it('compares both paid paths, the actual cover and the gap to starting before ch
   const preview = q('[data-mini-preview]')!;
   expect(preview.words()).toMatch(/Book the coach.*Workhorse I.*15 → 18.*Workhorse II.*19.8.*\+6 Stamina/);
   expect(q('[data-mini-sacrifice]')?.words()).toContain(s.squad.find(p => p.id === s.lineup.bench[0])!.name);
-  expect(q('[data-mini-conditioning-xp]')?.words()).toMatch(/36 XP.*72.*36 less/);
+  expect(q('[data-mini-conditioning-xp]')?.words()).toMatch(/46.8 XP.*88.2.*41.4 less/);
   expect(q('[data-mini-deadline]')?.words()).toMatch(/By Week 12/);
   expect(preview.querySelectorAll('[data-mini-date]')).toHaveLength(3);
   expect(q('[data-mini-confirm]')!.words()).toContain('$8,000');
@@ -58,7 +58,7 @@ it('guides both swaps, shows the final bench warning and separates Stamina from 
   const home = () => (miniMissionHome(active()) as unknown as StubNode).words();
   expect(home()).toMatch(/0\/2.*Toby.*starting/i);
   openMiniMissionDetail(key);
-  expect(q('[data-mini-conditioning-xp]')?.words()).toContain('36 less');
+  expect(q('[data-mini-conditioning-xp]')?.words()).toContain('41.4 less');
   tap('[data-mini-swap]');
   tap(`[data-mini-bench="${toby().id}"]`);
   closeScreen();

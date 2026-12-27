@@ -98,10 +98,10 @@ function until(week: number) {
 
 it('validates and loads a v62 Championship win booked at the original $80,000', async () => {
   await start('au', firstTieSeed(), 'decline');
-  until(25);
+  until(getState().competitions!.calendar!.slots.length);
   play();
   enterLeague(1);
-  until(25);
+  until(getState().competitions!.calendar!.slots.length);
   play();
   // Reconstruct the pre-retune save with the original receipt, books and cash.
   const { clubLoop, ...current } = withoutMiniMissions(structuredClone(getState()));
@@ -180,7 +180,7 @@ it('wins two normal Australian cups across a league change and preserves both ho
     const loaded = loadSlot();
     if (loaded.status !== 'ok') throw Error('invalid winning save');
     loadState(loaded.state);
-    until(25);
+    until(getState().competitions!.calendar!.slots.length);
     const cupCash = getState().competitionRewards.filter(r => r.season === season && r.status === 'settled')
       .flatMap(r => r.status === 'settled' ? r.receipts : [])
       .reduce((total, r) => total + (r.kind === 'cash' && r.clubId === state.clubId ? r.delta : 0), 0);
@@ -202,18 +202,18 @@ it('wins two normal Australian cups across a league change and preserves both ho
     forged.competitions!.openCupEntry!.retained = [];
     expect(migrateState(forged).ok).toBe(false);
     expect(getState().playerPopulation.lastAcademyIntakeSeason).toBe(season + 1);
-    expect(getState().competitions!.calendar!.elapsedIntervals).toBe(25 * season);
+    expect(getState().competitions!.calendar!.elapsedIntervals).toBe(21 * season);
   }
   expect(new Set(ids).size).toBe(2);
   expect(gearNotices).toEqual([
     'Mick put The Noggin Bucket in the kit bag. A match injury to the wearer is one week shorter, never less than one.',
+    'Mick put Gold Laces in the kit bag. +1 Snag a week while the wearer is fit and at the club.',
     // The first title brings The Go-Fasters (#1584); the second brings no second pair.
     'Mick put The Go-Fasters in the kit bag. Lends the wearer Jets III, or one level above his own if that is higher (never above III). That opens Flat chat.',
-    'Mick put Gold Laces in the kit bag. +1 Snag a week while the wearer is fit and at the club.',
     "Mick put Old Bluey's Scrum Cap in the kit bag. The wearer does not retire this off-season, until he is 38.",
   ]);
   expect(getState().clubLoop.gear.owned.map(o => [o.gearId, o.source, o.season])).toEqual([
-    ['nogginBucket', 'openCupTie', 1], ['goFasters', 'openCupTitle', 1], ['goldLaces', 'minorPremiership', 1], ['scrumCap', 'leagueTitle', 1],
+    ['nogginBucket', 'openCupTie', 1], ['goldLaces', 'minorPremiership', 1], ['goFasters', 'openCupTitle', 1], ['scrumCap', 'leagueTitle', 1],
   ]);
   expect(competitionHonours(getState(), getState().clubId)).toHaveLength(2);
   expect(getState().competitions!.openCupEntry!.retained.map(o => o.instanceId)).toEqual(ids.slice(-1));
@@ -437,7 +437,7 @@ it('keeps the current, retained and next annual terms through regional catalogue
     until(7);
     expect(cup().definition).toEqual(definition);
     const firstOffer = structuredClone(getState().competitions!.openCupEntry!.current);
-    until(25);
+    until(getState().competitions!.calendar!.slots.length);
     play();
     enterLeague(1);
     const loaded = loadSlot();

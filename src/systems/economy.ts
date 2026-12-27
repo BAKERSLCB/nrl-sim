@@ -22,7 +22,7 @@ import { expireEndedDeals, reconcileClubProtection } from './cap';
 import { reconcileMiniMissionRoster } from './miniMissions/participants';
 import { returnDepartingGear } from './gear';
 import { supporterCount } from './supporters';
-import { reconcileMatchEffects, commitMatchState, fixtureIncomeKind, fixtureMatchBase, matchIncomeTier } from './matchIncome';
+import { reconcileMatchEffects, commitMatchState, openingGrant, fixtureIncomeKind, fixtureMatchBase, matchIncomeTier } from './matchIncome';
 
 /**
  * Level of the built facility with `defId`, or 0 if none is built. Placement
@@ -178,7 +178,7 @@ export function fixtureCashQuote(state: GameState, fixture: Fixture): MatchCashQ
   const actual = context?.fixtures.find(f => f.id === fixture.id);
   const matchBase = fixtureMatchBase(state, fixture, actual?.neutral ?? false);
   const home = fixture.homeId === state.clubId;
-  return matchCashQuote({ matchBase,
+  return matchCashQuote({ matchBase, openingGrant: openingGrant(fixture, context?.definition.slotCount),
     kind: fixture.unplayed || actual?.status === 'cancelled' || actual?.result?.decider === 'forfeit' ? 'unplayed' : fixtureIncomeKind(context, fixture),
     venue: actual?.neutral ? 'neutral' : home ? 'home' : 'away', result: 'loss',
     sponsorLevel: facilityLevel(state, 'sponsorBoard') as FinanceLevel,

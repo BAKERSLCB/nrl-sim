@@ -27,13 +27,13 @@ it('counts only settled League games, survives reload and stops after two camps'
   buy();
   expect(getState().clubLoop).toMatchObject({ electrolytes: 240, smarts: 12 });
   expect(loadSlot(1)).toMatchObject({ status: 'ok', state: { clubLoop: { camp: { used: 1 } } } });
-  for (let week = 1; week <= 4; week++) playSlot();
   expect(campMatchesLeft(getState())).toBe(2);
   playSlot();
   expect(campMatchesLeft(getState())).toBe(1);
   expect(previewCamp(getState()).ok).toBe(false);
   playSlot();
   expect(campMatchesLeft(getState())).toBe(0);
+  while (getState().week < 7) playSlot();
   buy();
   playSlot(); // Cup slot, no League game.
   expect(campMatchesLeft(getState())).toBe(2);

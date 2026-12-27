@@ -45,7 +45,7 @@ The tiers proposed:
 
 | Tier | Gets |
 |---|---|
-| demo | Grand Final Week, the Local build, signing and first trial. Earlier demo saves keep `DEMO.lastWeek`. |
+| demo | Grand Final Week, the Local build, signing and opening league match. Earlier demo saves keep `DEMO.lastWeek`. |
 | standard | The full game on the platform it was bought on. |
 | allPlatforms | The full game everywhere, plus cloud saves moving between platforms. |
 
@@ -99,7 +99,7 @@ for the week tick, which is synchronous and can't wait on a promise.
 ## The demo gate (`src/commercial/demo.ts`)
 
 **26 December 2026 · Accepted.** A [Grand Final Week](demo-prologue.md) career
-can play its first trial for free once the coach has built and signed. The
+can play its first league match for free once the coach has built and signed. The
 commercial switch stays off by default. A club with the Local receipt never
 inherits access from an older club with the same name.
 
@@ -124,7 +124,7 @@ It covers every way a week moves on:
 Blocked, the gate emits `commercial:demoEnded { season, week }` on the bus (the ▾
 run emits it in place of its "Stopped after…" toast). Legacy demos open the
 paywall on that event. A Local club shows its own offer on a Week 2 advance,
-after the first trial has been saved. Closing the offer leaves the club open.
+after Round 1 has been saved. Closing the offer leaves the club open.
 The same save resumes after ownership changes.
 
 ### Grandfathering

@@ -618,7 +618,9 @@ export function openLineupScreen(missionEdit?: { runKey: string; from?: MiniMiss
       if (banked) {
         const badge = squadPointBadge(banked);
         badges.append(badge);
-        c.setAttribute('aria-label', `${c.getAttribute('aria-label')}. ${badge.title}`);
+        const points = badge.getAttribute('title');
+        const prior = c.getAttribute('aria-label');
+        if (points && prior) c.setAttribute('aria-label', prior + '. ' + points);
       }
       if (state.cardWeek) badges.append(c.querySelector('.nrl-pcard-fit')!);
       body.append(badges);

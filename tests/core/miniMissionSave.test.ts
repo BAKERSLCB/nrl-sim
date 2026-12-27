@@ -14,7 +14,7 @@ import { releasedState, signPlayer } from '../../src/systems/freeagency';
 import { asOldSave, registerAllSystems } from '../../src/qa/soak';
 import { acceptLeagueEntry, previewLeagueEntry } from '../../src/systems/leagueEntry';
 import { commitLineup, placeAt } from '../../src/systems/lineup';
-import { leagueCareer, playSlot } from '../helpers/clubLoopCareer';
+import { legacyLeagueCareer, playSlot } from '../helpers/clubLoopCareer';
 import { withoutMiniMissions } from '../helpers/clubLoop';
 import { draw as drawProp, accept as signProp } from '../helpers/miniMissionConversion';
 import { finisherSquad } from '../helpers/miniMissionMentoring';
@@ -38,7 +38,7 @@ const games = (s: GameState) => division(s).fixtures.filter(f => f.status === 'c
 let sample: GameState;
 async function career(): Promise<GameState> {
   if (!sample) {
-    await leagueCareer(51); // Rhys Bootle rolls a breakthrough in this career.
+    await legacyLeagueCareer(51); // Rhys Bootle rolls a breakthrough in this career.
     const rhys = getState().squad.find(p => p.catalogueId === 'v1-local-157')!;
     commitLineup(placeAt(getState().lineup, {kind:'bench', index:0}, rhys.id));
     // Play two qualifying games and two later games without drawing a story.
@@ -346,7 +346,7 @@ describe('mini mission save boundary (#1353)', () => {
   });
 
   it('allows the second answer date on a week-one decision before any League games', async () => {
-    await leagueCareer(51);
+    await legacyLeagueCareer(51);
     playSlot();
     playSlot();
     const s = clone(getState());

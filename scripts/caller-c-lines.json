@@ -411,5 +411,233 @@
       "bytes": 10225,
       "sha256": "f95b42c836ff1d5cc7375b93a37821f2f2cf06a84b0c799713f8db3c23e9db83"
     }
+  ],
+  "openers": [
+    {
+      "key": "park",
+      "text": "Welcome to Reaper Park!",
+      "seconds": 1.717,
+      "bytes": 9981,
+      "sha256": "d68da55940728074f0e1a6f806b6578efc5c0e5a6c04f864c0d274a504aadf74"
+    },
+    {
+      "key": "semi",
+      "text": "Redcliffe and Toowoomba, for a spot in the grand final!",
+      "seconds": 3.196,
+      "bytes": 17605,
+      "sha256": "047f4561585f6cc83e966e91192cfeb26da1aba244883c6dbe7bed88e68e2488"
+    },
+    {
+      "key": "shelf",
+      "text": "Two titles in the bag. Has anyone measured the shelf for a third?",
+      "seconds": 3.805,
+      "bytes": 20717,
+      "sha256": "34ae95ac54c0028631fb4ee9abf7079e9e5048e7271edf42cc7c21e9783a201d"
+    },
+    {
+      "key": "decider",
+      "text": "Grand final day! Can the Reapers make it three in a row?",
+      "seconds": 3.794,
+      "bytes": 20707,
+      "sha256": "8048f7fbc09a34e50e54a3272404ce0770b95ea39780b5285e1c0bf3a4ae8e15"
+    },
+    {
+      "key": "southport",
+      "text": "Redcliffe against Southport. One trophy between them!",
+      "seconds": 3.624,
+      "bytes": 19770,
+      "sha256": "3c1ccf8af014813eff068bf848e16f18e9d5e35d0aa552ea8f4e383308c170c7"
+    },
+    {
+      "key": "wolves",
+      "text": "The Reapers and the Wolves. What a grand final!",
+      "seconds": 3.39,
+      "bytes": 18710,
+      "sha256": "668460be1a9f00d64549ab3846d1b0eef71618e198f0069da344981a9f662377"
+    }
+  ],
+  "surnames": [
+    {
+      "key": "kettledrum",
+      "text": "Kettledrum!",
+      "seconds": 1.078,
+      "bytes": 5566,
+      "sha256": "ba54468dadefea66312fc4c23f27ac053d2deb38f26962d94ba0a0466321a634"
+    },
+    {
+      "key": "ironbark",
+      "text": "Ironbark!",
+      "seconds": 1.249,
+      "bytes": 6270,
+      "sha256": "76ae0880bcf466bb0eb6a75a97352c5f0c4245e0215fa75bb81c62eca2b704ad"
+    },
+    {
+      "key": "steplock",
+      "text": "Steplock!",
+      "seconds": 1.253,
+      "bytes": 6272,
+      "sha256": "479296d9274fa9465b0473d9dea022cf1915c8b64fbdaf0f06a9007dec6730e7"
+    },
+    {
+      "key": "wardrop",
+      "text": "Wardrop!",
+      "seconds": 0.927,
+      "bytes": 4861,
+      "sha256": "9388ef586b447be6390c710390c1ae564b35e6a1f1262b239a7941fb66a29bec"
+    },
+    {
+      "key": "quartermaine",
+      "text": "Quartermaine!",
+      "seconds": 1.365,
+      "bytes": 6832,
+      "sha256": "35570961024dc0aaee439dbdc184249a926a37354036c9f6300647a838960554"
+    },
+    {
+      "key": "wingfield",
+      "text": "Wingfield!",
+      "seconds": 1.238,
+      "bytes": 6145,
+      "sha256": "a3d451d5193bee0181ca09c8fed7d012e7e37212fabaa0727e9cec4ea2a9fec8"
+    },
+    {
+      "key": "penhallow",
+      "text": "Penhallow!",
+      "seconds": 1.23,
+      "bytes": 6193,
+      "sha256": "211169b25b42a6dce861a7ced26a2b217adccf824d9d95571a265516e3d6ccd6"
+    },
+    {
+      "key": "edmunds",
+      "text": "Edmunds!",
+      "seconds": 1.256,
+      "bytes": 6241,
+      "sha256": "99458042e565210c3c6dd85817a08f9db56165f85d1e06dd940dcbfab5d11420"
+    },
+    {
+      "key": "gallagan",
+      "text": "Gallagan!",
+      "seconds": 1.25,
+      "bytes": 6247,
+      "sha256": "dcfac867ca5c3b3d796d646817718ccadac93ef967402dd427480be580ccac2e"
+    },
+    {
+      "key": "wolstenby",
+      "text": "Wolstenby!",
+      "seconds": 1.378,
+      "bytes": 6778,
+      "sha256": "68b67b92ad0304f4c55a7f5594d4ccc55e830a1de921dd8872f379d121c13f14"
+    },
+    {
+      "key": "radbourne",
+      "text": "Radbourne!",
+      "seconds": 1.407,
+      "bytes": 6847,
+      "sha256": "91171a282ce0acff978072be6e2bf59b49ac9f9f2e3cb21841e9e1b7ffd192e4"
+    },
+    {
+      "key": "scrumworth",
+      "text": "Scrumworth!",
+      "seconds": 1.52,
+      "bytes": 7367,
+      "sha256": "9c1affb417c8deee18937bf1a48a2cafd71320ce879160a8fa1cb414700b06d9"
+    },
+    {
+      "key": "esky",
+      "text": "Esky!",
+      "seconds": 1.12,
+      "bytes": 5608,
+      "sha256": "22924c850072960917779ea155df7bffbd4c974775184c247fd7a6cb79a97068"
+    },
+    {
+      "key": "tryhorn",
+      "text": "Tryhorn!",
+      "seconds": 1.49,
+      "bytes": 7314,
+      "sha256": "09761fc6f388b8b315083827a3d510904aa93c99c661b4fcd1cfcc55c49c1f53"
+    },
+    {
+      "key": "chargeworth",
+      "text": "Chargeworth!",
+      "seconds": 1.41,
+      "bytes": 6839,
+      "sha256": "4d027d83e2b83d6dc9ab3ee83be07f2c1531068a495bc3d7a652351c37792cef"
+    },
+    {
+      "key": "bumpus",
+      "text": "Bumpus!",
+      "seconds": 1.034,
+      "bytes": 5390,
+      "sha256": "f49eeaacbe7ab89d2707cc9d65d89867416aee9956856a460f119915749f7750"
+    },
+    {
+      "key": "cobbleton",
+      "text": "Cobbleton!",
+      "seconds": 1.097,
+      "bytes": 5674,
+      "sha256": "437c4b4eccfe69a6d82af5b600c0e98bf20ecb19fd4252ba51794f814befdf64"
+    },
+    {
+      "key": "kickworth",
+      "text": "Kickworth!",
+      "seconds": 1.12,
+      "bytes": 5764,
+      "sha256": "4cfbb252c7d15b844dc7cdab7204b2518e055d58b5e268252ddf3f1d83d27998"
+    },
+    {
+      "key": "yeomans",
+      "text": "Yeomans!",
+      "seconds": 1.578,
+      "bytes": 7622,
+      "sha256": "a4c6bf8d1542dc8e5356942c2c9f5d8c1e834a6f4b602c1aa587ec4a3cba1b23"
+    },
+    {
+      "key": "airball",
+      "text": "Airball!",
+      "seconds": 1.368,
+      "bytes": 6747,
+      "sha256": "429e65b0c0d06bbd3113cd3953a809fdddbc1d4a2d5d91e92e71869b99d0dbf8"
+    },
+    {
+      "key": "mudflap",
+      "text": "Mudflap!",
+      "seconds": 1.159,
+      "bytes": 5775,
+      "sha256": "6e8474334aabb47f1051e27e3492b0480f954b3cde67c6f30040cc4bbc5da484"
+    },
+    {
+      "key": "bombscombe",
+      "text": "Bombscombe!",
+      "seconds": 1.497,
+      "bytes": 7336,
+      "sha256": "015a84327db860e0f694fd00d3752e315c073865d80431d8f6aedce07d2b4642"
+    },
+    {
+      "key": "grubberton",
+      "text": "Grubberton!",
+      "seconds": 1.39,
+      "bytes": 6900,
+      "sha256": "9f3864e0712b77f3139d378c648a7bd4486c0940556691c2c83354bbbf8f2fd6"
+    },
+    {
+      "key": "fullbrook",
+      "text": "Fullbrook!",
+      "seconds": 1.06,
+      "bytes": 5500,
+      "sha256": "f3f0cd8e201384a581cae169450130a516e4d0948921a5a88ac67a6faa1114c0"
+    },
+    {
+      "key": "bootle",
+      "text": "Bootle!",
+      "seconds": 1.336,
+      "bytes": 6603,
+      "sha256": "4005623207d870a2e325a5c04989c07462f64640f18be8d314054059ea5d6748"
+    },
+    {
+      "key": "binnington",
+      "text": "Binnington!",
+      "seconds": 1.296,
+      "bytes": 6465,
+      "sha256": "fe733cd4f2bda105169f4b550311365dd32bd3147a1d2720cf427b264788e05e"
+    }
   ]
 }

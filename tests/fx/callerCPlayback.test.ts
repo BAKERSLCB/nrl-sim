@@ -3,10 +3,12 @@ import { bus } from '../../src/core/events';
 import { createNewGame } from '../../src/core/state';
 import { VoiceCommentary } from '../../src/fx/voiceCommentary';
 
+import { openers, surnames } from '../../src/fx/callerFinals';
 import manifest from '../../scripts/caller-c-lines.json';
 import recorded from '../../src/data/recordedCommentaryNames.json';
 
-const lengths: Record<string, number> = Object.fromEntries([...manifest.lines, ...manifest.devLines].map(({ key, seconds }) => [key, seconds]));
+const cuts = [...manifest.lines, ...manifest.devLines, ...manifest.openers, ...manifest.surnames];
+const lengths: Record<string, number> = Object.fromEntries(cuts.map(({ key, seconds }) => [key, seconds]));
 function buffer(id: string) {
   const duration = lengths[id] ?? 1.1;
   return { id, duration, length: Math.ceil(48000 * duration), numberOfChannels: 1 } as unknown as AudioBuffer;
@@ -244,4 +246,38 @@ it('shows a text-only nickname at the break while keeping the real phrase audibl
   expect(show).toHaveBeenCalledWith('Rocket · One to beat!');
   voice.stop();
   expect(remove).toHaveBeenCalledOnce();
+});
+
+it('warms the chosen introduction and sheet surnames only and plays the named try', async () => {
+  vi.stubEnv('VITE_APP_ENV', 'dev');
+  vi.stubEnv('VITE_DEV_COMMENTARY', '1');
+  expect(manifest.openers.map(c => c.key)).toEqual(openers);
+  expect(manifest.surnames.map(c => c.key)).toEqual(surnames);
+  voice = new VoiceCommentary('caller-c', audio, ['wingfield'], false, undefined, { opening: 'semi', side: 'home' });
+  await vi.waitFor(() => expect(load.mock.calls.some(([url]) => url.endsWith('/wingfield.m4a'))).toBe(true));
+  const keys = load.mock.calls.map(([url]) => url.split('/').pop()!.slice(0, -4));
+  expect(keys[0]).toBe('semi');
+  expect(keys).toContain('shelf');
+  expect(keys).not.toContain('wolves');
+  expect(keys).not.toContain('ironbark');
+  expect(keys).not.toContain('first');
+  voice.offer('kickoff', '', { opener: 'semi' });
+  voice.flush();
+  expect(audio.playCommentaryClip.mock.calls[0]?.[0]).toEqual(buffer('semi'));
+  voice.offer('try', '', { name: 'wingfield' });
+  voice.flush();
+  expect(audio.playCommentaryClip).toHaveBeenLastCalledWith(buffer('try'), expect.any(Function), buffer('wingfield'), .12);
+});
+
+it('caps encoded requests on a full sheet even at a low decode sample rate', async () => {
+  vi.stubEnv('VITE_APP_ENV', 'dev');
+  vi.stubEnv('VITE_DEV_COMMENTARY', '1');
+  const names = [...surnames].sort((a, b) => lengths[b]! - lengths[a]!);
+  voice = new VoiceCommentary('caller-c', { ...audio, commentarySampleRate: 32000 }, names, false, undefined, { opening: 'decider', side: 'home' });
+  await vi.waitFor(() => expect(load.mock.calls.length).toBeGreaterThan(36));
+  const keys = load.mock.calls.map(([url]) => url.split('/').pop()!.slice(0, -4));
+  const total = cuts.filter(c => keys.includes(c.key)).reduce((sum, c) => sum + c.bytes, 0);
+  expect(total).toBeLessThanOrEqual(500_000);
+  expect(keys).toContain('strip');
+  expect(keys).toContain('decider');
 });

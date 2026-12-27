@@ -142,7 +142,7 @@ describe('a new card-week career', () => {
 
   it('leaves the main seed, the events deck and the rest of the career exactly as a career without it', async () => {
     const a = await career(11, true);
-    const b = await career(11, false);
+    const b = await prepareLeagueCareer({ clubName: 'Card FC', seed: 11, legacyCalendarForQA: true });
     expect(b.cardWeek).toBeUndefined();
     const { cardWeek: _cw, ...rest } = a;
     expect(rest).toEqual(b);

@@ -59,7 +59,7 @@ describe('Two weeks on the stairs (#1362)', () => {
     const s = await drawConditioning();
     const q = conditioningQuote();
     expect(q.terms).toMatchObject({cost:8000,stamina:42,ceiling:68});
-    expect(q.conditioning).toMatchObject({weekly:15,paid:18,finished:19.8,starter:72,bench:36});
+    expect(q.conditioning).toMatchObject({weekly:15,paid:18,finished:19.8,starter:expect.closeTo(88.2),bench:expect.closeTo(46.8)});
     expect(workhorse()).toBe(0);
     const paid = acceptConditioning();
     expect(paid.money).toBe(s.money-8000);
@@ -80,7 +80,7 @@ describe('Two weeks on the stairs (#1362)', () => {
     playSlot();
     const saved = reload();
     expect(saved.miniMissions.conditioning?.[0].training).toMatchObject({week:end.week,level:2,xp:expect.closeTo(19.8)});
-    const appearance = saved.miniMissions.sheets[1].slot === end.week ? 39.6 : 0;
+    const appearance = saved.miniMissions.sheets[1].slot === end.week ? 26 * 1.98 : 0;
     expect(toby().level! * 100 + toby().xp! - before).toBeCloseTo(19.8+appearance);
   });
 
@@ -213,7 +213,7 @@ describe('Two weeks on the stairs (#1362)', () => {
   it('calculates the appearance gap with Young Gun and keeps a higher independently earned trait', async () => {
     await drawConditioning();
     editPlayer({traits:withTrait(toby().traits,'youngGun')});
-    expect(conditioningQuote().conditioning?.gap).toBeCloseTo(46.8);
+    expect(conditioningQuote().conditioning?.gap).toBeCloseTo(53.82);
     acceptConditioning();
     bench();
     game();
@@ -292,12 +292,12 @@ describe('Two weeks on the stairs (#1362)', () => {
     const history = clone(next.state);
     history.miniMissions.conditioning![0].training!.xp = 19.8;
     expect(validMiniMissions(history)).toBe(false);
-    // An archived appointment could never have been offered during trials.
+    // An archived appointment could never have been offered before two regular games.
     const result = history.miniMissions.results.find(r => r.terms.runKey === receipt.runKey)!;
     delete history.miniMissions.conditioning;
     history.miniMissions.results = [result];
-    Object.assign(result,{phase:'ended',acceptedAt:2,closedAt:2,won:0,used:0,log:[]});
-    result.terms.eventId = 'specialistCoach-s1w2';
+    Object.assign(result,{phase:'ended',acceptedAt:1,closedAt:1,won:0,used:0,log:[]});
+    result.terms.eventId = 'specialistCoach-s1w1';
     result.terms.runKey = miniMissionRunKey(1,history.clubId,result.terms.eventId);
     expect(validMiniMissions(history)).toBe(false);
     loadState(next.state);
@@ -316,9 +316,9 @@ describe('Two weeks on the stairs (#1362)', () => {
     const s = acceptConditioning();
     bench();
     setState({settings:{...s.settings,spendPointsMyself:false},training:{focus:'stamina'}});
-    editPlayer({stats:{...toby().stats,stamina:62},unspentPoints:0,xp:45});
+    editPlayer({stats:{...toby().stats,stamina:62},unspentPoints:0,xp:35});
     expect(miniMissionRisk(getState(),false)).toBeUndefined();
-    editPlayer({xp:46});
+    editPlayer({xp:36});
     expect(miniMissionRisk(getState(),false)).toMatchObject({lineup:false,text:expect.stringMatching(/Stamina.*\+6 → \+5/)});
     start();
     expect(miniMissionRisk(getState(),true)).toMatchObject({lineup:true,text:expect.stringMatching(/bench.*Stamina.*\+6 → \+5/i)});

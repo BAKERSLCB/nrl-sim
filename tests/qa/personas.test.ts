@@ -74,8 +74,8 @@ describe('AI personas (#534)', () => {
       expect(r.saves).toEqual(['initial-choice', 'season-1-entry', 'season-1-partial']);
       const fixtures = r.seasons[0]!.fixtures;
       expect(new Set(fixtures.map(m => m.fixtureId)).size).toBe(fixtures.length);
-      expect(fixtures.some(m => m.kind === 'trial' && m.round === 1)).toBe(true);
-      expect(fixtures.some(m => m.kind === 'regular' && m.round === 1 && m.week !== 1)).toBe(true);
+      expect(fixtures.some(m => m.kind === 'trial' && m.round === 1)).toBe(r === withCards);
+      expect(fixtures.some(m => m.kind === 'regular' && m.round === 1 && m.week === (r === withCards ? 5 : 1))).toBe(true);
     }
     expect(Object.values(withCards.seasons[0]!.cardsKept).reduce((n,k) => n+k,0)).toBeGreaterThanOrEqual(5);
     expect(Object.values(withCards.seasons[0]!.cardsPlayed).reduce((n,k) => n+k,0)).toBeGreaterThan(0);
@@ -99,10 +99,7 @@ describe('AI personas (#534)', () => {
     expect(loop.problems).toEqual([]);
     const season = loop.seasons[0]!;
     expect(season.clubLoop).toBeDefined();
-    // Seed 7919, 13 weeks: 3 Snags a week from 1,200 supporters, so Under-9s Chaos Hour
-    // (36) is the one day it can afford, booked once, for +30. With conditioning
-    // (#1362), the coach books the fitness guru in week 10. Decisions add 30
-    // supporters since the twins (#1890) joined the deck; with that card out they add none.
+    // Seed 7919, 13 weeks. One outreach day plus early-season decisions.
     // No Sponsor Board, so no sit-down (#1025) touches these.
     expect(season.clubLoop).toEqual({ supporters: 1260, snags: 3, outreachDays: 1, sitDowns: 0, sponsors: 0, signed: [] });
     const md = leaguePersonaMarkdown([loop]);
@@ -132,15 +129,15 @@ describe('AI personas (#534)', () => {
     // Dazza signs in week 6 after two 15-Snag sit-downs. The match results unlock
     // Dummy-Half Pizza next. Two 20-Snag sit-downs take priority over outreach.
     // Decisions add none in this replay since the twins (#1890) joined the deck; with that card out they add 60.
-    expect(season).toEqual({ supporters: 1200, snags: 8,
+    expect(season).toEqual({ supporters: 1200, snags: 14,
       outreachDays: 0, sitDowns: 4, sponsors: 1,
       signed: [{ sponsor: 'dazzasUtes', week: 6 }] });
     expect(getState().clubLoop.sponsors).toMatchObject({ signed: ['dazzasUtes'] });
     expect(getState().clubLoop.sponsors.steps).toEqual({ dummyHalfPizza: 2 });
-    expect(13 * 6 - 2 * 15 - 2 * 20).toBe(season.snags);
+    expect(13 * 6 + 2 * 3 - 2 * 15 - 2 * 20).toBe(season.snags);
     const md = leaguePersonaMarkdown([loop]);
     expect(md).toContain('| Outreach days | Sit-downs | Sponsors signed | Signed this season |');
-    expect(md).toContain(`| ${season.supporters} | 8 | 0 | 4 | 1 | dazzasUtes W6 |`);
+    expect(md).toContain(`| ${season.supporters} | 14 | 0 | 4 | 1 | dazzasUtes W6 |`);
     // Without a board there is nobody to sit down with, and Card Week has no sponsors.
     const { buildings: _buildings, ...bare } = spec;
     const none = await runLeaguePersona(bare);

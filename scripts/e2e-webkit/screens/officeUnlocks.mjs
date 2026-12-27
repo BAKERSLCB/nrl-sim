@@ -3,16 +3,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { confirmStartingLeague, leagueUnlockProgress, playSkippedWeek, BASE, OUT_ROOT, IPHONE_UA, buildListView, closeWeekSummary, toGrounds, waitForClubForm, openNav, openLeaguePanel } from '../common.mjs';
 
-const HOME_LOCK = 'Opens after your first home game once the trials are done';
-
-async function completedHomeTrial(page) {
-  return page.evaluate(() => {
-    const s = window.__nrlState();
-    return (s.competitions?.instances ?? []).some(i => i.season === s.season
-      && i.definition.id.endsWith(':trials')
-      && i.fixtures.some(f => f.homeId === s.clubId && f.status === 'completed' && f.result));
-  });
-}
+const HOME_LOCK = 'Opens after your first home game';
 
 export async function runOfficeUnlocks(browser) {
   const out = join(OUT_ROOT, 'webkit', 'office-unlocks');
@@ -121,19 +112,12 @@ export async function runOfficeUnlocks(browser) {
 
       // Staff opens on league rounds played (#844).
       let homeSeen = false;
-      let homeTrialSeen = false;
       for (let i = 0; i < 30 && (await leagueUnlockProgress(page)).round < 12; i++) {
         const before = await leagueUnlockProgress(page);
         console.log(`Office ${width}x${height} playing week ${before.week} (league round ${before.round})`);
         await playSkippedWeek(page);
         const progress = await leagueUnlockProgress(page);
         const state = await page.evaluate(() => window.__nrlState());
-        if (!homeTrialSeen && await completedHomeTrial(page)) {
-          if (progress.home) record.problems.push('competitive home game preceded the home trial check');
-          await shot('home-trial');
-          await checkCoachsOffice('home-trial', false);
-          homeTrialSeen = true;
-        }
         if (!homeSeen && progress.home) {
           await shot('first-home');
           await checkCoachsOffice('first-home', true);
@@ -159,7 +143,6 @@ export async function runOfficeUnlocks(browser) {
       if (staffGoals.join() !== ladderGoals.join()) record.problems.push(`Staff & Board's goals (${staffGoals}) differ from the Ladder's (${ladderGoals})`);
       await page.screenshot({ path: join(out, `${width}x${height}-staff-goals.png`) });
       await toGrounds(page);
-      if (!homeTrialSeen) record.problems.push('never completed a home trial');
       if (!homeSeen) record.problems.push('never completed a competitive home game');
       // The guide lines remain readable in News (the ✉ inbox, #1378) after a run.
       await openNav(page, 'news');

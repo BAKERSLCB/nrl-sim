@@ -1,6 +1,6 @@
 // src/commercial/demo.ts — the demo gate (commercial foundations 03, #362).
 //
-// Local starts include the Week 1 trial. Legacy demos keep DEMO.lastWeek. Advance
+// Local starts include the Week 1 league game. Legacy demos keep DEMO.lastWeek. Advance
 // Week, the ▾ runs and fast forward all end there. The gate is one check at the
 // top of advanceWeek (core/time.ts), after a held week has had its chance to
 // finish, so it never stops mid-match; the ▾ run (core/advance.ts) stops before

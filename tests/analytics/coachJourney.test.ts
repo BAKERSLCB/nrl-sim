@@ -143,7 +143,7 @@ async function activeLeague(): Promise<GameState> {
   return a.state;
 }
 
-it.each([false, true])('counts one settled preseason trial through Play Week (skip %s)', async skipped => {
+it.each([false, true])('counts one settled Round 1 through Play Week (skip %s)', async skipped => {
   const opening = await leagueSlotState();
   loadState(opening);
   initGameAnalytics(opening, true);
@@ -163,7 +163,7 @@ it.each([false, true])('counts one settled preseason trial through Play Week (sk
   bus.emit('match:finished', finished);
   expect(getState().week).toBe(2);
   expect(names()).toEqual(['career_started', 'first_kickoff', 'match_finished']);
-  expect(captured[2]!.props).toMatchObject({ fixture_type: 'trial', finish_method: skipped ? 'skip_to_full_time' : 'watched' });
+  expect(captured[2]!.props).toMatchObject({ fixture_type: 'league', finish_method: skipped ? 'skip_to_full_time' : 'watched' });
 });
 
 it('counts a headless result and a walkover in their own competition, including tied knockout decisions', async () => {

@@ -8,7 +8,7 @@ import { setCareerNamespace } from '../../src/core/storage/local';
 import { MISSION_OFFER_RULES, MISSION_OFFER_WEEKS, type MissionId } from '../../src/data/missions';
 import { closingEventOpportunities } from '../../src/systems/eventOpportunities';
 import {
-  closingMissionOffers, longInjuryIn, missionLapseText, missionOfferNotices, missionOfferRoll, missionOfferText,
+  closingMissionOffers, offerChance, longInjuryIn, missionLapseText, missionOfferNotices, missionOfferRoll, missionOfferText,
   offerLastWeek, offerWeek, postMissionOffer, settleMissionOffers,
 } from '../../src/systems/missionOffers';
 import { leagueCareer, playSlot } from '../helpers/clubLoopCareer';
@@ -126,14 +126,14 @@ describe('postMissionOffer', () => {
 
   it('offers nothing that could not be finished before the finals, and shortens the window near them', async () => {
     const w = await week5();
-    expect(postMissionOffer(at(w, 21), 'roundabout', 'random').clubLoop.missions.offers).toEqual([offer('roundabout', 20, 22)]);
-    expect(postMissionOffer(at(w, 22), 'roundabout', 'random').clubLoop.missions.offers).toEqual([offer('roundabout', 21, 22)]);
-    expect(postMissionOffer(at(w, 23), 'roundabout', 'random').clubLoop.missions.offers).toEqual([offer('roundabout', 22, 22)]);
-    const late = at(w, 24);
+    expect(postMissionOffer(at(w, 17), 'roundabout', 'random').clubLoop.missions.offers).toEqual([offer('roundabout', 16, 18)]);
+    expect(postMissionOffer(at(w, 18), 'roundabout', 'random').clubLoop.missions.offers).toEqual([offer('roundabout', 17, 18)]);
+    expect(postMissionOffer(at(w, 19), 'roundabout', 'random').clubLoop.missions.offers).toEqual([offer('roundabout', 18, 18)]);
+    const late = at(w, 20);
     expect(postMissionOffer(late, 'roundabout', 'random')).toBe(late);
-    expect(postMissionOffer(at(w, 21, { scout: true }), 'bushBus', 'random').clubLoop.missions.offers).toEqual([offer('bushBus', 20, 21)]);
-    expect(postMissionOffer(at(w, 22, { scout: true }), 'bushBus', 'random').clubLoop.missions.offers).toEqual([offer('bushBus', 21, 21)]);
-    const bus = at(w, 23, { scout: true });
+    expect(postMissionOffer(at(w, 17, { scout: true }), 'bushBus', 'random').clubLoop.missions.offers).toEqual([offer('bushBus', 16, 17)]);
+    expect(postMissionOffer(at(w, 18, { scout: true }), 'bushBus', 'random').clubLoop.missions.offers).toEqual([offer('bushBus', 17, 17)]);
+    const bus = at(w, 19, { scout: true });
     expect(postMissionOffer(bus, 'bushBus', 'random')).toBe(bus);
   });
 
@@ -159,8 +159,8 @@ describe('the weekly step', () => {
 
   it('lapses an open offer once it could not be finished before the finals, and every offer as the season closes', async () => {
     const w = await week5();
-    const bus = offer('bushBus', 20, 25);
-    expect(settleMissionOffers(at(w, 23, { scout: true, offers: [bus] }), { final: false, longInjury: false }).lapsed).toEqual([bus]);
+    const bus = offer('bushBus', 16, 21);
+    expect(settleMissionOffers(at(w, 19, { scout: true, offers: [bus] }), { final: false, longInjury: false }).lapsed).toEqual([bus]);
     const both = [offer('roundabout', 3, 5), offer('bushBus', 3, 5)];
     const closed = settleMissionOffers(at(w, 4, { scout: true, offers: both }), { final: true, longInjury: true });
     expect(closed.lapsed).toEqual(both);
@@ -171,10 +171,10 @@ describe('the weekly step', () => {
   it('posts what the dice say for the week, and only those', async () => {
     const w = await week5();
     const seed = w.competitions!.leagueCareer!.scheduleSeed;
-    for (let week = 5; week <= 21; week++) {
+    for (let week = 5; week <= 18; week++) {
       const s = at(w, week, { scout: true });
       const { posted } = settleMissionOffers(s, { final: false, longInjury: false });
-      const expected = (['roundabout', 'bushBus', 'kevSession'] as const).filter(id => missionOfferRoll(seed, s.season, week, id) < MISSION_OFFER_RULES[id].chance);
+      const expected = (['roundabout', 'bushBus', 'kevSession'] as const).filter(id => missionOfferRoll(seed, s.season, week, id) < offerChance(id, 21));
       expect(posted.map(o => o.missionId)).toEqual(expected);
       expect(posted.every(o => o.why === 'random')).toBe(true);
     }
@@ -182,15 +182,15 @@ describe('the weekly step', () => {
 
   it('puts the Bush Bus on offer for a long injury, whatever the dice say', async () => {
     const w = await week5();
-    for (let week = 5; week <= 21; week++) {
+    for (let week = 5; week <= 18; week++) {
       const { posted } = settleMissionOffers(at(w, week, { scout: true }), { final: false, longInjury: true });
-      expect(posted.find(o => o.missionId === 'bushBus')).toEqual(offer('bushBus', week - 1, Math.min(week + 1, 21), 'longInjury'));
+      expect(posted.find(o => o.missionId === 'bushBus')).toEqual(offer('bushBus', week - 1, Math.min(week + 1, 17), 'longInjury'));
     }
   });
 
   it('changes nothing more when run twice on the same slot', async () => {
     const w = await week5();
-    for (let week = 5; week <= 24; week++) {
+    for (let week = 5; week <= 20; week++) {
       const once = settleMissionOffers(at(w, week, { scout: true, offers: [offer('roundabout', week - 4, week - 2)] }), { final: false, longInjury: true });
       const twice = settleMissionOffers(once.state, { final: false, longInjury: true });
       expect(twice).toEqual({ state: once.state, posted: [], lapsed: [] });

@@ -1,11 +1,13 @@
 # Roadmap
 
-Last updated: 2026-12-26
+Last updated: 2026-12-27
 
 Status checked against GitHub on 7 Nov 2026. Merged tooling is not the same as a
 live gameplay change; work still open below has not shipped.
 
 ## Now
+
+- **[Round 1 in Week 1](https://github.com/ch-leon/nrl-sim/issues/1997).** New Management careers go straight into the league. Verify early cash, progression and club decisions across the [shorter season](../specs/career-competitions.md#round-1-in-week-1). Existing saves retain their calendar.
 
 - **Launch scope agreed 26 December.** Develop, tune and test [Normal Management](../specs/1313-roguelite-start.md) for public careers. Maintain existing saves. Keep Roguelite behind Developer Settings. Verify [one purchase and restore per storefront](marketing.md#pricing) before charging. Defer cross-platform sales until ownership and cloud saves work across devices.
 
@@ -80,7 +82,7 @@ live gameplay change; work still open below has not shipped.
   seasonal registration and cash/reputation/trophies in [PR #736](https://github.com/ch-leon/nrl-sim/pull/736)
   ([evidence and release gates](../status/2026-11-open-cup.md)).
   The first assignment, [Skills Camp](../specs/player-assignments.md), is implemented in
-  [PR #742](https://github.com/ch-leon/nrl-sim/pull/742): book in Week 4, miss the Week 5 opener, return
+  [PR #742](https://github.com/ch-leon/nrl-sim/pull/742): book in Week 4, miss the Week 5 league game, return
   before Week 6 with development. [Delivery evidence](../status/2026-11-player-assignments.md).
   [Big Mick's Break the Line](../specs/individual-challenges.md) now has both Showground
   and Invitational editions implemented in [PR #745](https://github.com/ch-leon/nrl-sim/pull/745), with six coached carry/defend clashes, watched
@@ -272,7 +274,7 @@ a full match, navigation and lag on the phone before expanding.
 
 **[Caller C career stories](../specs/caller-c-career-stories.md) · 27 December 2026 · Dev playtest [#1912](https://github.com/ch-leon/nrl-sim/issues/1912).**
 The [normal dev site](../specs/caller-c-commentary.md#ordinary-dev-visits) starts with **Match commentary** on. Listen for Caller C in the opening finals. The [pacing trial](https://github.com/ch-leon/nrl-sim/issues/1987) uses the existing cuts more often during sets. Check whether long gaps and repeated calls still stand out on a phone, and whether testers can explain a change of possession.
-The original 56 game clips and [two kick and run calls](https://github.com/ch-leon/nrl-sim/issues/1991) are public on dev. More recorded banter, hits, offloads, attacking pressure and desperate defence are still open. Live iPhone testing and production clearance remain open.
+The [finals session](../specs/caller-c-commentary.md#redcliffe-finals) adds six club lines and 26 surnames. Check the pronunciation, frequency and the half-time joke on a phone. The earlier general session is retired. More recorded banter, hits, offloads, attacking pressure and desperate defence are still open. Live iPhone testing and production clearance remain open.
 The 26 December trial adds short passes, last tackles, lead changes, named breaks and captioned knock-on banter. Caller C explains scrum feeds, one-on-one strips, last-tackle handovers and penalties. Rocket, Chook and Big Red have break and replay captions and still await recordings. Leon heard the recorded play on iPhone. Confirm live [commentary and banter](../specs/caller-c-career-stories.md#an-ordinary-saturday) after the playback change and repeat Skip and Back to Club. Old-club replay text is ready for testing. The spoken comparison still needs a recording.
 The private build includes an optional [spoken nickname](../specs/caller-c-career-stories.md#spoken-nicknames-in-the-player-editor)
 in the player editor with 30 new recordings and the original three surnames. Check pronunciation, pacing and a full match on iPhone before expanding the pack.
@@ -297,7 +299,7 @@ records the original design at **In review**.
 [Tracker #323](https://github.com/ch-leon/nrl-sim/issues/323) links 14 scoped issues;
 [#569](https://github.com/ch-leon/nrl-sim/issues/569) publishes the versioned
 [execution contract](../specs/career-competitions.md) and prototype inputs. First deliver the league climb, persistent
-players and Open Cup. [#581](https://github.com/ch-leon/nrl-sim/issues/581) adds a preseason best-of-three after a Premier title. [Career completion](../specs/career-competitions.md#career-completion-and-score) records the first Series victory, scores the run and lets the coach keep playing. [PR #1286](https://github.com/ch-leon/nrl-sim/pull/1286). Sponsor Shield, Rising Stars and the wider event catalogue remain open. Counts, prizes and cap
+players and Open Cup. [#581](https://github.com/ch-leon/nrl-sim/issues/581) adds a best-of-three after a Premier title. [Career completion](../specs/career-competitions.md#career-completion-and-score) records the first Series victory, scores the run and lets the coach keep playing. [PR #1286](https://github.com/ch-leon/nrl-sim/pull/1286). Sponsor Shield, Rising Stars and the wider event catalogue remain open. Counts, prizes and cap
 percentages are explicit working defaults. Reuse finance
 [#555](https://github.com/ch-leon/nrl-sim/issues/555) (annual salary cap, separate
 cash) and player progression [#535](https://github.com/ch-leon/nrl-sim/issues/535),

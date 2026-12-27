@@ -38,6 +38,8 @@ const elapsed = (): number => getState().competitions!.calendar!.elapsedInterval
 /** Stage 3a's parts (#992), Stage 4's kit bag (#1006) and Stage 3b's sponsors (#1017), untouched by the payout. */
 const stage3a = { missions: openMissions(), recruitRefresh: { season: 1, used: 0 }, gear: openGear(1), sponsors: openSponsors(), camp: { season: 1, used: 0, startedAt: null },
   supporters: openSupporters(), outreach: openOutreach() };
+// The seeded home win now counts immediately, even if a slot save has to be retried.
+const afterWin = { ...stage3a, sponsors: { ...stage3a.sponsors, quests: { ...stage3a.sponsors.quests, winDerby: 1 } } };
 /** What the player has in slot `id` this season: a trial, a rest, a bye, or a League match. */
 function slotKind(id: number): 'trial' | 'rest' | 'bye' | 'match' {
   const s = getState(); const c = s.competitions!;
@@ -60,7 +62,7 @@ async function builtCareer(): Promise<void> {
 const paidFor = (slots: number) => ({ electrolytes: 4 * slots, smarts: 4 * slots, snags: (4 + supporterSnags(getState().reputation)) * slots });
 
 describe('each settled League slot pays once', () => {
-  it('trial, rest and bye slots pay like match slots, and each saves with its marker', async () => {
+  it('empty Cup dates pay like match slots, and each saves with its marker', async () => {
     await builtCareer();
     const kinds = new Set<string>();
     let snags = 0;
@@ -69,17 +71,17 @@ describe('each settled League slot pays once', () => {
       kinds.add(slotKind(getState().week));
       playSlot();
       // A result can move reputation before the slot pays, so each slot's Snags read the count it settled at.
-      snags += 4 + supporterSnags(getState().reputation);
+      snags += (n === 4 ? 8 : 4) + supporterSnags(getState().reputation);
       // A league win counts toward the pizza quest (#1018), with the result and not with the payout.
       // The count only climbs, and stops at the quest's target of 3.
       expect(loop().sponsors.quests.winDerby).toBeGreaterThanOrEqual(derby);
       expect(loop().sponsors.quests.winDerby).toBeLessThanOrEqual(3);
       derby = loop().sponsors.quests.winDerby;
       const sponsors = { ...stage3a.sponsors, quests: { ...stage3a.sponsors.quests, winDerby: loop().sponsors.quests.winDerby } };
-      expect(loop()).toEqual({ ...paidFor(n), snags, lastPaidSlot: { season: 1, elapsedIntervals: n }, ...stage3a, sponsors });
+      expect(loop()).toEqual({ ...paidFor(n >= 4 ? n+1 : n), snags, lastPaidSlot: { season: 1, elapsedIntervals: n }, ...stage3a, sponsors });
       expect(saved().clubLoop).toEqual(loop());
     }
-    expect([...kinds].sort()).toEqual(['bye', 'match', 'rest', 'trial']);
+    expect([...kinds].sort()).toEqual(['bye', 'match']);
   });
 
   it('announces the actual producers and other income after the balances have settled', async () => {
@@ -110,7 +112,7 @@ describe('each settled League slot pays once', () => {
     try { advanceWeeks(4); } finally { bus.off('week:advanced', hook); }
     expect(elapsed()).toBe(4);
     expect(snagsAt).toHaveLength(4);
-    expect(loop()).toEqual({ ...paidFor(4), snags: snagsAt.reduce((n, s) => n + 4 + s, 0), lastPaidSlot: { season: 1, elapsedIntervals: 4 }, ...stage3a });
+    expect(loop()).toEqual({ ...paidFor(5), snags: snagsAt.reduce((n, s) => n + 4 + s, 4), lastPaidSlot: { season: 1, elapsedIntervals: 4 }, ...afterWin });
     expect(saved().clubLoop).toEqual(loop());
   }, 30_000);
 
@@ -130,14 +132,14 @@ describe('each settled League slot pays once', () => {
     playSlot(); playSlot();
     setState({ clubLoop: { electrolytes: 0, smarts: 0, snags: 0, lastPaidSlot: { season: 1, elapsedIntervals: 0 }, ...stage3a } });
     playSlot();
-    expect(loop()).toEqual({ ...paidFor(1), lastPaidSlot: { season: 1, elapsedIntervals: 3 }, ...stage3a });
+    expect(loop()).toEqual({ ...paidFor(1), lastPaidSlot: { season: 1, elapsedIntervals: 3 }, ...afterWin });
   });
 });
 
 describe('nothing pays twice', () => {
   it('a held match pays nothing until it finishes, a blocked advance pays nothing, and a reload replays the slot once', async () => {
     await builtCareer();
-    expect(slotKind(1)).toBe('trial');
+    expect(slotKind(1)).toBe('match');
     let match: Events['match:started'] | undefined;
     const off = bus.on('match:started', m => { match = m; });
     advanceWeek();
@@ -155,8 +157,8 @@ describe('nothing pays twice', () => {
     advanceWeek();
     off();
     finishMatch(match!);
-    expect(loop()).toEqual({ ...paidFor(1), lastPaidSlot: { season: 1, elapsedIntervals: 1 }, ...stage3a });
-    advanceWeek();
+    expect(loop()).toEqual({ ...paidFor(1), lastPaidSlot: { season: 1, elapsedIntervals: 1 }, ...afterWin });
+    playSlot();
     expect(loop()).toMatchObject(paidFor(2));
   });
 
@@ -165,7 +167,7 @@ describe('nothing pays twice', () => {
     playSlot();
     vi.spyOn(console, 'error').mockImplementation(() => {});
     registerTickHook('boom', TICK_ORDER.ladder, () => { throw new Error('boom'); }, { trials: true });
-    advanceWeek();
+    advanceWeeks(1);
     expect(failedIntervalProblem()).not.toBeNull();
     expect(loop()).toMatchObject(paidFor(1));
     advanceWeek(); advanceWeeks(2);
@@ -175,7 +177,7 @@ describe('nothing pays twice', () => {
     if (reloaded.status !== 'ok') throw Error('expected the career');
     loadState(reloaded.state);
     playSlot();
-    expect(loop()).toEqual({ ...paidFor(2), lastPaidSlot: { season: 1, elapsedIntervals: 2 }, ...stage3a });
+    expect(loop()).toEqual({ ...paidFor(2), lastPaidSlot: { season: 1, elapsedIntervals: 2 }, ...afterWin });
   });
 
   it('a settlement whose save failed is retried without paying again; a reload of the old slot pays it once', async () => {
@@ -186,7 +188,7 @@ describe('nothing pays twice', () => {
     let fail = true;
     // The test storage is the global one (installCupTestHooks): its slot write fails until `fail` clears.
     vi.spyOn(localStorage, 'setItem').mockImplementation((k: string, v: string) => { if (fail && k === key) throw new Error('quota'); bytes.set(k, v); });
-    advanceWeek();
+    advanceWeeks(1);
     expect(pendingLeagueSaveProblem()).not.toBeNull();
     expect(loop()).toMatchObject(paidFor(2));
     expect(bytes.get(key)).toBe(before);
@@ -204,7 +206,7 @@ describe('nothing pays twice', () => {
     loadState(old.state);
     expect(loop()).toMatchObject(paidFor(1));
     playSlot();
-    expect(loop()).toEqual({ ...paidFor(2), lastPaidSlot: { season: 1, elapsedIntervals: 2 }, ...stage3a });
+    expect(loop()).toEqual({ ...paidFor(2), lastPaidSlot: { season: 1, elapsedIntervals: 2 }, ...afterWin });
   });
 });
 

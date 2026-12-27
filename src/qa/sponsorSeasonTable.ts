@@ -1,3 +1,4 @@
+import { ROUND_ONE_YEAR } from '../content/career/calendar';
 // #1025: the sponsors' season table (docs/specs/club-loop-stage-3b-sponsors.md, Season
 // table). A scripted club on the real rules, with no career, no store and no dice: each
 // week the coach has a sit-down with the cheapest sponsor one can run with, then books
@@ -5,7 +6,7 @@
 // the week's match pays, and the slot settles. `npm run qa:sponsors` prints the tables;
 // tests/systems/sponsorSeasonTable.test.ts checks them against the spec.
 //
-// What is scripted: the League calendar (trials in Weeks 1 and 4, the 14 rounds in the
+// What is scripted: the League calendar (the 14 rounds in the
 // weeks a career plays them, no Open Cup and no finals), odd rounds at home, the home
 // side winning (seven wins). Supporters
 // move by outreach alone: results, cups, titles, News and the off-season are left out,
@@ -25,10 +26,8 @@ import {
 import { supporterCount } from '../systems/supporters';
 import { fmtMoney } from '../utils/money';
 
-export const TABLE_WEEKS = 25;
-/** The weeks a League career plays its 14 rounds in (Weeks 7, 10, 13, 16 and 19 are the cup's; 24 and 25 the finals'). */
-export const TABLE_ROUND_WEEKS = [5, 6, 8, 9, 11, 12, 14, 15, 17, 18, 20, 21, 22, 23] as const;
-export const TABLE_TRIAL_WEEKS = [1, 4] as const;
+export const TABLE_WEEKS = ROUND_ONE_YEAR.weeks;
+export const TABLE_ROUND_WEEKS = ROUND_ONE_YEAR.regular;
 /** A club that has not filled its board by now is reported as it stands. */
 const MAX_SEASONS = 12;
 
@@ -60,7 +59,7 @@ export type TableWait = 'snags' | 'supporters' | 'quest' | 'board';
 const noWaits = (): Record<TableWait, number> => ({ snags: 0, supporters: 0, quest: 0, board: 0 });
 
 export interface TableCash {
-  /** Base, home games, wins and trials. */
+  /** Base, home games, wins and opening grant. */
   matchIncome: number;
   /** The Sponsor Board's own cash. */
   board: number;
@@ -104,11 +103,10 @@ export interface TableClubRun {
   fullSeason: TableSeason | null;
 }
 
-interface TableMatch { kind: 'played' | 'trial'; venue: 'home' | 'away'; result: 'win' | 'loss' }
+interface TableMatch { kind: 'played'; venue: 'home' | 'away'; result: 'win' | 'loss' }
 
 /** The scripted club's match in a week, or null. */
 export function tableMatch(week: number): TableMatch | null {
-  if ((TABLE_TRIAL_WEEKS as readonly number[]).includes(week)) return { kind: 'trial', venue: week === 4 ? 'home' : 'away', result: 'loss' };
   const round = (TABLE_ROUND_WEEKS as readonly number[]).indexOf(week) + 1;
   if (!round) return null;
   const home = round % 2 === 1;
@@ -122,7 +120,7 @@ function tableState(base: GameState, club: TableClub): GameState {
   return { ...career, season: 1, week: 1,
     facilities: club.facilities.map((f, i) => ({ id: `table-${f.defId}`, defId: f.defId, level: f.level, x: i * 4, y: 0 })),
     reputation: (club.supporters - ECON.ATTEND_BASE) / ECON.ATTEND_PER_REP,
-    competitions: { leagueCareer: { phase: 'active' }, calendar: { elapsedIntervals: 0 } } as unknown as NonNullable<GameState['competitions']>,
+    competitions: { leagueCareer: { phase: 'active' }, calendar: { elapsedIntervals: 0, slots: ROUND_ONE_YEAR.slots } } as unknown as NonNullable<GameState['competitions']>,
     clubLoop: { ...loop, supporters: { ...loop.supporters, reached: [...club.reached], seasonStart: club.supporters } } };
 }
 
@@ -201,7 +199,7 @@ export function runTableClub(base: GameState, club: TableClub): TableClubRun {
         const paying = match.kind === 'played' ? payingSponsors(s) : [];
         for (const tier of TABLE_TIERS) {
           const matchBase = FINANCE_TIERS[tier].matchBase;
-          const quote = matchCashQuote({ matchBase, kind: match.kind, venue: match.venue, result: match.result,
+          const quote = matchCashQuote({ matchBase, kind: match.kind, openingGrant: week === 1, venue: match.venue, result: match.result,
             sponsorLevel: level(s, 'sponsorBoard'), grandstandLevel: level(s, 'grandstand') });
           const cash = row.cash[tier];
           cash.matchIncome += quote.base + quote.home + quote.performance;
@@ -257,7 +255,7 @@ export function cashTableMarkdown(season: TableSeason): string {
   const cells = (pick: (cash: TableCash) => string): string[] => TABLE_TIERS.map(tier => pick(season.cash[tier]));
   const signedIn = new Map(season.signed.map(x => [x.id, x.week]));
   const rows = [
-    ['Match income (base, home games, wins, trials)', ...cells(c => fmtMoney(c.matchIncome))],
+    ['Match income (base, home games, wins, opening grant)', ...cells(c => fmtMoney(c.matchIncome))],
     ['Sponsor Board', ...cells(c => fmtMoney(c.board))],
     ...SPONSOR_IDS.filter(id => season.paidMatches[id] > 0 || signedIn.has(id)).map(id => {
       const def = SPONSORS[id];
@@ -312,7 +310,7 @@ export function seasonsTableMarkdown(run: TableClubRun): string {
 /** The whole report, as `npm run qa:sponsors` prints it. The spec's Season table holds each table word for word. */
 export function sponsorSeasonMarkdown(report: SponsorSeasonReport): string {
   const out = ['# Sponsors: the season table (#1025)', '',
-    'A scripted club on the real rules: a sit-down with the cheapest sponsor one can run with, then the cheapest outreach day, every week. 14 league rounds, seven at home, seven wins, two trials. The third league win is in Round 5. No finals, no Open Cup, and supporters from outreach alone.', '',
+    'A scripted club on the real rules: a sit-down with the cheapest sponsor one can run with, then the cheapest outreach day, every week. 14 league rounds, seven at home, seven wins, opening grant. The third league win is in Round 5. No finals, no Open Cup, and supporters from outreach alone.', '',
     '## The first season: Snags and signings', '', snagsTableMarkdown(report), ''];
   for (const run of report.clubs) out.push(`## The first season's cash: ${run.club.name}`, '', cashTableMarkdown(run.seasons[0]!), '');
   out.push('## Three, five and eight sponsors', '', milestoneTableMarkdown(report), '');

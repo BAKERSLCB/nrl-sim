@@ -207,7 +207,7 @@ export function buildPaywall(opts: PaywallOptions, close: () => void): HTMLEleme
         el('div', { class: 'nrl-paywall-club' },
           el('img', { attrs: { src: club.jersey, alt: 'Your jersey' } }),
           el('div', {}, el('h2', { class: 'nrl-paywall-brand', text: 'Your club. Your legacy.' }),
-            el('p', { class: 'nrl-paywall-lead', text: `Your first trial is saved. Keep coaching ${club.name} at ${club.ground} from Week 2.` })),
+            el('p', { class: 'nrl-paywall-lead', text: `Your first result is saved. Keep coaching ${club.name} at ${club.ground} from Week 2.` })),
           later),
         el('div', { class: 'nrl-paywall-tiers' }, ...cards),
         el('div', { class: 'nrl-paywall-note', text: 'One purchase. No subscriptions. No ads. ' + (testStore ? 'Test store · No charge.' : 'Your club is saved.') }),

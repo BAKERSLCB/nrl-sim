@@ -1,10 +1,12 @@
 import type { AudioEngine } from './audio';
 import type { CallerCue, CallerName } from './callerC';
+import { surnames, type FinalsCalls } from './callerFinals';
 import type { CallerTitle } from './callerCTitle';
 import { devCommentaryOn } from '../labs/flags';
 import { awardClips, devCalls, type CallerRoutine } from './callerCGeneral';
 import { callerClipLimit, hasCallerClip } from './callerCAssets';
 
+declare const __NRL_CALLER_BYTES__: Readonly<Record<string, number>>;
 const routines: readonly CallerRoutine[] = ['last', 'short', 'two', 'twenty', 'bomb', 'intercept', 'held', ...awardClips, 'scrum-joke'];
 const shared = ['try', 'first', 'hundred', 'hat', 'break', 'payoff', 'front', 'one'] as const;
 type Clip = typeof shared[number] | CallerName | CallerRoutine | CallerTitle | 'former';
@@ -37,7 +39,7 @@ export class CallerCCache {
   private readonly controller = new AbortController();
   private started = false;
 
-  constructor(private readonly audio: Loader, private readonly names: readonly CallerName[], private readonly former = false, private readonly finals = false) {
+  constructor(private readonly audio: Loader, private readonly names: readonly CallerName[], private readonly former = false, private readonly finals = false, private readonly intro?: FinalsCalls) {
     this.pool = pools.get(audio) ?? new Pool();
     pools.set(audio, this.pool);
   }
@@ -45,17 +47,31 @@ export class CallerCCache {
   warm(): void {
     if (this.started || this.controller.signal.aborted || !this.audio.commentarySampleRate) return;
     this.started = true;
-    const clips = new Set<Clip>([...shared, ...this.names]);
+    const clips = new Set<Clip>();
+    const dev = devCommentaryOn();
+    if (dev && this.intro) clips.add(this.intro.opening);
+    for (const key of shared) {
+      if (this.intro && (key === 'first' || key === 'hat' || key === 'hundred')) continue;
+      clips.add(key);
+    }
+    // Existing nickname choices take precedence over automatic surname matches.
+    for (const key of this.names) if (!surnames.some(name => key === name)) clips.add(key);
     if (this.former) clips.add('former');
     if (this.finals) {
       clips.add('redemption');
       clips.add('repeat');
     }
     for (const key of routines) clips.add(key);
-    // Preserve the existing names, scoring and possession calls on large sheets.
-    if (devCommentaryOn()) for (const key of devCalls) clips.add(key);
+    if (dev && this.intro) clips.add('shelf');
+    if (dev) for (const key of devCalls) clips.add(key);
+    for (const key of this.names) clips.add(key);
+    // Count encoded requests separately from the decoded Web Audio pool.
+    let remaining = 500_000;
     for (const key of clips) {
       if (!hasCallerClip(key)) continue;
+      const bytes = __NRL_CALLER_BYTES__[key] ?? 0;
+      if (bytes > remaining) continue;
+      remaining -= bytes;
       this.pool.jobs.push({ owner: this, run: () => this.load(key) });
     }
     this.pool.pump();

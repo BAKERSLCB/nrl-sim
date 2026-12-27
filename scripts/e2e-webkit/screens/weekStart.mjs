@@ -66,8 +66,8 @@ export async function runWeekStart(browser) {
       const bar = await strip.boundingBox();
       assert.ok(sheet.y >= bar.y + bar.height, 'Squad sheet starts below the resource strip');
       await openNav(page, 'club');
-      // The second slot is a rest. Plant one level-up there so the match's moment XP
-      // cannot add a second recipient or make the badge assertion seed-dependent.
+      // Round 2 can award extra levels through match moments. Start with no
+      // banked points and check the receipt and spend screen against the whole squad.
       await page.evaluate(() => { window.__nrlState().settings.weekSummary = false; });
       await settle(page);
       await openNav(page, 'build');
@@ -89,7 +89,7 @@ export async function runWeekStart(browser) {
         }
         state.squad.forEach(p => { p.xp = 0; p.unspentPoints = 0; });
         const p = state.squad.find(p => p.id === state.lineup.starters[0]);
-        p.xp = 99.9; // A level is due even if this player was injured in the trial.
+        p.xp = 99.9; // A level is due even if this player was injured in Round 1.
         state.settings.weekSummary = true;
         delete state.settings.spendPointsMyself;
         // Park an unanswered card, so the ✉ inbox is its red pill through the payout (#1378). It is
@@ -167,8 +167,14 @@ export async function runWeekStart(browser) {
       assert.equal(await page.locator('[data-week-summary]').count(), 0);
       assert.equal(await page.locator(effects).count(), 0);
       assert.match(await page.locator(report).textContent(), /The club made 4 Protein, 4 Electrolytes and [1-9]\d* Snags\./);
-      assert.match(await page.locator(report).textContent(), /1 point to spend/);
-      assert.equal(await page.locator(squadPoints).textContent(), '1');
+      const earned = await page.evaluate(() => window.__nrlState().squad
+        .filter(p => p.unspentPoints > 0).map(p => ({ id: p.id, points: p.unspentPoints })));
+      const own = earned.find(p => p.id === player)?.points;
+      assert.ok(own >= 1, 'The planted starter earned a point');
+      const total = earned.reduce((sum, p) => sum + p.points, 0);
+      const recipients = earned.length;
+      assert.ok((await page.locator(report).textContent()).includes(`: ${total} point${total === 1 ? '' : 's'} to spend`));
+      assert.equal(await page.locator(squadPoints).textContent(), String(recipients));
       const badge = await page.locator(squadPoints).boundingBox();
       const tab = await page.locator('.nrl-dock [data-screen="squad"]').boundingBox();
       assert.ok(
@@ -193,27 +199,29 @@ export async function runWeekStart(browser) {
       if (reducedMotion === 'reduce') {
         await page.locator(report).waitFor({ state: 'detached' });
         await openNav(page, 'squad');
-        assert.equal(await page.locator(`[data-row-player="${player}"] .nrl-squad-banked`).textContent(), '+1');
+        assert.equal(await page.locator(`[data-row-player="${player}"] .nrl-squad-banked`).textContent(), `+${own}`);
         await page.locator('.nrl-screen-region [data-squad-view="cards"]').tap();
         const card = page.locator(`[data-squad-card="${player}"]`);
-        assert.equal(await card.locator('.nrl-squad-banked').textContent(), '+1');
-        await page.getByRole('button', { name: 'Spend stat points: 1 player' }).tap();
+        assert.equal(await card.locator('.nrl-squad-banked').textContent(), `+${own}`);
+        await page.getByRole('button', { name: `Spend stat points: ${recipients} player${recipients === 1 ? '' : 's'}` }).tap();
       } else {
         await page.locator('[data-week-spend]').tap();
       }
       // Both ways in list the player with a point, his four stats beside him: one tap spends it.
-      assert.equal(await page.locator('[data-spend-row]').count(), 1);
+      assert.equal(await page.locator('[data-spend-row]').count(), recipients);
       await page.screenshot({ path: join(out, `spend-points-${reducedMotion}-844x390.png`), animations: 'disabled' });
       const stat = page.locator(`[data-spend-row="${player}"] [data-spend-to]:enabled`).first();
       const tapTarget = await stat.boundingBox();
       assert.ok(tapTarget.width >= 43.99 && tapTarget.height >= 43.99, `A stat is smaller than 44×44: ${JSON.stringify(tapTarget)}`);
       await stat.tap();
-      assert.equal(await page.locator(squadPoints).count(), 0);
+      const remaining = recipients - (own === 1 ? 1 : 0);
+      assert.deepEqual(await page.locator(squadPoints).allTextContents(), remaining ? [String(remaining)] : []);
+      assert.equal(await page.evaluate(id => window.__nrlState().squad.find(p => p.id === id).unspentPoints ?? 0, player), own - 1);
       await page.locator('[data-spend-undo]').tap();
-      assert.equal(await page.locator(squadPoints).textContent(), '1', 'Undo hands the point back');
+      assert.equal(await page.locator(squadPoints).textContent(), String(recipients), 'Undo restores the badge');
       await page.locator('[data-spend-rest]').tap();
       assert.equal(await page.locator(squadPoints).count(), 0);
-      assert.equal(await page.locator('[data-spend-row]').count(), 1, 'His row stays put once his point is spent');
+      assert.equal(await page.locator('[data-spend-row]').count(), recipients, 'His row stays put once his point is spent');
       await page.locator('.nrl-spend [data-back]').tap();
       await page.locator('.nrl-screen-region [data-squad-view="cards"]').waitFor();
       if (reducedMotion === 'reduce') {
@@ -273,8 +281,10 @@ export async function runWeekStart(browser) {
       }
       await openNav(page, 'club');
       await page.locator('[data-nav-inbox][data-inbox-pending]').waitFor(); // the parked card: the ✉ pill (#1378)
-      await notices.getByText('Already waiting at Week Start', { exact: true }).waitFor();
-      await notices.getByText('Arrived during the receipt', { exact: true }).waitFor();
+      // Round 2 unlocks and results can be ahead of either notice in the single visible lane.
+      for (const text of ['Already waiting at Week Start', 'Arrived during the receipt']) {
+        await notices.getByText(text, { exact: true }).waitFor({ timeout: 45000 });
+      }
 
       await settle(page);
       if (reducedMotion === 'no-preference') {

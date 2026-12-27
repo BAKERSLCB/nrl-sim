@@ -5,12 +5,12 @@
 A coach gets a week at the Redcliffe Reapers and a shot at a premiership. Decisions
 and incidents are guaranteed. The match result is earned. After the final Mick
 offers a Local licence. The player gets to see their own ground, build a facility
-and sign a player, then play their first pre-season trial for free. Time the revised
+and sign a player, then play Round 1 for free. Time the revised
 route on a phone before relying on the original 8–12 minute target.
 
 **26 December 2026 · Accepted by Leon in the [release review](../status/2026-12-25-release-review.md).**
 After losing the semi there is one action, **Start My Own Club**. The free
-Local week ends with the saved trial result. Show the full-game offer when
+Local week ends with the saved league result. Show the full-game offer when
 the coach asks to advance into Week 2, including through fast-forward.
 
 ## Two club weeks (#1321, 20 December 2026)
@@ -192,7 +192,7 @@ on or removing a building later cannot award another first day.
 
 With both choices saved, Mick names the new signing. **Manage my club** opens
 the ordinary club controls. A reload also goes straight there. The coach can
-choose a side, watch or skip the first trial and review the result. All
+choose a side, watch or skip Round 1 and review the result. All
 advance paths stop before playing Week 2. A failed write must be retried
 before the store appears. Dismissing the report or reopening the save never
 opens the offer.

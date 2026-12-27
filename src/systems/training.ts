@@ -1,3 +1,4 @@
+import { ROUND_ONE_YEAR, SERIES_YEAR } from '../content/career/calendar';
 import { CARD_WEEK } from '../data/cards';
 import { currentDecree } from './cardBonuses';
 // src/systems/training.ts — XP, level points, focus spending and injury recovery.
@@ -263,15 +264,29 @@ export function trainWeek(player: Player, facilities: PlacedFacility[], focus: T
 
 // A place on the sheet guarantees the base XP. A preview leaves out
 // performance bonuses that depend on the result.
-export function awardAppearanceXp(p: Player, starter: boolean, facilities: PlacedFacility[], focus: TrainingFocus,
-  byHand: boolean, performanceXp = 0): Player {
+/** Spread the lost trial appearances and four training ticks over 14 rounds.
+ * A healthy full season gives 896 / 574 before bonuses (previously 890 / 570).
+ * The longer Series year still has two paid appearances and just one fewer tick. */
+export function appearanceBase(starter: boolean, regularWeeks?: number): number {
   const base = starter ? PROGRESSION.STARTER_XP : PROGRESSION.BENCH_XP;
+  return base + (regularWeeks === ROUND_ONE_YEAR.weeks ? (starter ? 9 : 6) : regularWeeks === SERIES_YEAR.weeks ? 1 : 0);
+}
+
+export function regularWeeks(s: GameState, week = s.week): number | undefined {
+  const league = s.competitions?.instances.find(i => i.season === s.season
+    && i.definition.format.kind === 'league' && i.entrantIds.includes(s.clubId));
+  return league?.definition.stages.some(t => t.kind === 'league' && t.slotIds?.includes(week)) ? league.definition.slotCount : undefined;
+}
+
+export function awardAppearanceXp(p: Player, starter: boolean, facilities: PlacedFacility[], focus: TrainingFocus,
+  byHand: boolean, performanceXp = 0, weeks?: number): Player {
+  const base = appearanceBase(starter, weeks);
   return spendIfAuto(awardXp(p,base + performanceXp,facilities),focus,byHand);
 }
 
 /** Match XP uses the sheets and recorded moments, never the simulation RNG. */
 export function applyMatchXp(squad: readonly Player[], own: TeamSheet, result: MatchResult,
-  homeId: string, awayId: string, facilities: PlacedFacility[], focus: TrainingFocus = 'balanced', byHand = false, opponent?: TeamSheet): Player[] {
+  homeId: string, awayId: string, facilities: PlacedFacility[], focus: TrainingFocus = 'balanced', byHand = false, opponent?: TeamSheet, weeks?: number): Player[] {
   const starters = new Set((own.roster ?? []).map(p => p.id));
   const bench = new Set((own.bench ?? []).map(p => p.id));
   const moments = foldEvents(result.events, own);
@@ -282,7 +297,7 @@ export function applyMatchXp(squad: readonly Player[], own: TeamSheet, result: M
     const tally = moments.get(p.id);
     const performanceXp = (tally?.tries ?? 0) * PROGRESSION.TRY_XP + (tally?.lineBreaks ?? 0) * PROGRESSION.LINE_BREAK_XP
       + (potm && potm.teamId === own.clubId && potm.playerId === p.id ? PROGRESSION.POTM_XP : 0);
-    return awardAppearanceXp(p,starters.has(p.id),facilities,focus,byHand,performanceXp);
+    return awardAppearanceXp(p,starters.has(p.id),facilities,focus,byHand,performanceXp,weeks);
   });
 }
 

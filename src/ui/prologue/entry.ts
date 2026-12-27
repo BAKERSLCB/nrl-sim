@@ -127,7 +127,7 @@ export function showPrologueEntry(page: ProloguePage, previous: Prologue | null,
     : stage ? stage.at === 'final' ? 'Grand Final' : 'Semi-final'
     : FINALS_DAYS[resume?.choices.length ?? 0] ?? 'Grand Final';
   copy.append(
-    el('div', {class:'gf-kicker', text: resume ? 'Saved game  /  ' + when : 'Free finals trial  /  Two club weeks'}),
+    el('div', {class:'gf-kicker', text: resume ? 'Saved game  /  ' + when : 'Free finals story  /  Round 1 free'}),
     el('h2',{text:damaged ? 'Dog ate the team sheet' : resume ? 'Back in the sheds' : 'Win it or walk.'}),
     el('p',{class:'gf-pitch',text: damaged
       ? 'Your Reapers save is damaged. It’s back to the semi, from scratch.'
@@ -136,7 +136,7 @@ export function showPrologueEntry(page: ProloguePage, previous: Prologue | null,
       : 'You run the Redcliffe Reapers. Win the semi and the Grand Final’s yours to play for.'}),
     el('p',{class:'gf-small',text:replay || resume?.replay
       ? 'Replay for free. Your saved club stays as you left it.'
-      : 'Play the finals and your own club’s first trial free. Pay once to play on from Week 2.'}),
+      : 'Play the finals and your own club’s first league match free. Pay once to play on from Week 2.'}),
   );
   if (damaged) copy.setAttribute('data-nrl-finals-damaged', '');
   if (newer) error.textContent = newer.message;

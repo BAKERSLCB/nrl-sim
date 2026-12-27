@@ -19,11 +19,11 @@ import { normaliseContractForAction, reconcileClubProtection } from './cap';
 import { resolveLineup } from './lineup';
 
 /** Detached candidate. The caller owns source/candidate validation and installation. */
-export function annualLeagueEntry(source: GameState, fields: LeagueFields, receipt: LeagueEntryReceipt) {
+export function annualLeagueEntry(source: GameState, fields: LeagueFields, receipt: LeagueEntryReceipt, series = false) {
   const season = receipt.season;
   const c = source.competitions!;
   const progress = c.leagueCareer!;
-  const draw = buildSavedLeagueSchedule(c, season, fields, progress.scheduleSeed, source.league.clubs.map(club => club.id));
+  const draw = buildSavedLeagueSchedule(c, season, fields, progress.scheduleSeed, source.league.clubs.map(club => club.id), series);
   const levels = nextBigThree(source);
   const world = levels.length ? { ...draw.world, bigThree: Object.fromEntries(levels.map(l => [l.clubId, l.to])) } : draw.world;
   const ranks = new Map(draw.world.divisions.flatMap(d => fields[d.id]!.map(id => [id, d.rank] as const)));

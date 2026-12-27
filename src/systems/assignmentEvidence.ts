@@ -1,3 +1,5 @@
+import { regularDates } from '../content/career/calendar';
+import { CAMP_RULES } from '../data/playerAssignmentRules';
 import type { GameState } from '../core/state';
 import { competitionFixtureId } from '../data/competition';
 import { canonicalLeagueJson } from '../data/leagueCareer';
@@ -10,12 +12,13 @@ export function assignmentOwnerProblem(state: GameState): string | null {
     if (r.season < state.season) {
       const history = state.history.find((h) => h.season === r.season)?.league;
       if (!history || history.instanceId !== r.instanceId) return 'assignment historical League';
-      // The first round occupies the first fieldSize / 2 ordinals, even once the draw itself is pruned.
+      // Week 5 is Round 5, Round 2 in a Series year, or Round 1 in a saved v1 year.
+      const first = regularDates(history.slotCount).indexOf(CAMP_RULES.departureWeek) * history.fieldSize / 2;
       const ordinal = Number(r.fixtureId.slice(r.instanceId.length + 2));
       if (
         !Number.isSafeInteger(ordinal) ||
-        ordinal < 0 ||
-        ordinal >= history.fieldSize / 2 ||
+        ordinal < first ||
+        ordinal >= first + history.fieldSize / 2 ||
         r.fixtureId !== competitionFixtureId(r.instanceId, ordinal)
       )
         return 'assignment historical fixture';

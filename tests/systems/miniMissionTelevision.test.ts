@@ -45,8 +45,8 @@ describe('The fans pick (#1363)', () => {
     const t = terms();
     expect(beau()).toMatchObject({name:'Beau Edmunds',age:18});
     expect(effectiveRating(beau(),'fullback')).toBe(30);
-    // He signs at 41 and has slipped a point by the time the crew arrives.
-    expect(effectiveRating(reece(),'fullback')).toBe(40);
+    // He still rates 41 when the crew arrives in this draw.
+    expect(effectiveRating(reece(),'fullback')).toBe(41);
     expect(t.votes[0]).toMatchObject({reserveId:beau().id,starterId:reece().id,slot:0});
     expect(t.votes.map(v => v.reserveId)).toEqual([beau().id,rafe().id,zane().id]);
     for (const v of t.votes) {

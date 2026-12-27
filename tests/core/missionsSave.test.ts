@@ -1,3 +1,4 @@
+import { legacyLeagueCareer } from '../helpers/clubLoopCareer';
 // Stage 3a's saved missions and the scouts' count (#992, docs/specs/club-loop-stage-3a.md,
 // Save section): new careers, the v56 migration, and every shape the save boundary
 // refuses on load and on import. No rule reads them yet.
@@ -48,7 +49,7 @@ describe('v56 migration', () => {
   });
 
   it('gives a v55 League career empty missions and the scouts\' count at its season, and changes nothing else', async () => {
-    await leagueCareer();
+    await legacyLeagueCareer();
     for (let i = 0; i < 3; i++) playSlot();
     const s = getState();
     const old = { ...asV55(s), clubLoop: { ...asV55(s).clubLoop as Loose, electrolytes: 12, smarts: 7 } };
@@ -70,7 +71,7 @@ describe('v56 migration', () => {
   });
 
   it('plays on from a migrated save exactly as from the career it came from', async () => {
-    await leagueCareer(44);
+    await legacyLeagueCareer(44);
     for (let i = 0; i < 2; i++) playSlot();
     // A save from before mini missions starts its draw count fresh (#1360 can count a draw by now).
     const s = clone({ ...getState(), miniMissions: openMiniMissions(getState().season) });
@@ -199,14 +200,14 @@ describe('save validation', () => {
 
   it('refuses a mission that could not be back before the finals', async () => {
     await leagueCareer();
-    while (getState().week < 22) playSlot();
-    const at22 = clone(getState());
-    expect(validateInput(withMissions(at22, { out: out(at22, { weeksToGo: 2 }) }), SAVE_VERSION)).toBeNull();
+    while (getState().week < 18) playSlot();
+    const at18 = clone(getState());
+    expect(validateInput(withMissions(at18, { out: out(at18, { weeksToGo: 2 }) }), SAVE_VERSION)).toBeNull();
     playSlot();
-    const at23 = clone(getState());
-    expect(at23.week).toBe(23);
-    expect(validateInput(withMissions(at23, { out: out(at23, { weeksToGo: 1 }) }), SAVE_VERSION)).toBeNull();
-    expect(validateInput(withMissions(at23, { out: out(at23, { weeksToGo: 2 }) }), SAVE_VERSION))
+    const at19 = clone(getState());
+    expect(at19.week).toBe(19);
+    expect(validateInput(withMissions(at19, { out: out(at19, { weeksToGo: 1 }) }), SAVE_VERSION)).toBeNull();
+    expect(validateInput(withMissions(at19, { out: out(at19, { weeksToGo: 2 }) }), SAVE_VERSION))
       .toBe('Invalid save data: mission back before the finals.');
   });
 

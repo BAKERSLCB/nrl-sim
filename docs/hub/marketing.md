@@ -51,7 +51,7 @@ continue the same club without losing progress. Honour existing entitlements.
   the local price. The test screen shows a dash until a price is available.
 - **Cross-buy.** Off for launch.
 - **Launch demo.** Coach the Reapers in [Grand Final Week](../specs/demo-prologue.md),
-  then build, sign and play the first trial with your own Local club for free.
+  then build, sign and play Round 1 with your own Local club for free.
   Show the saved result before offering the one-off unlock on a Week 2 advance.
   **Not now** keeps the club open. Only older demos without a Local receipt keep
   their three-week allowance. Recheck the original 8–12 minute target on a phone.

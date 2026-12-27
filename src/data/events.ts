@@ -95,8 +95,8 @@ export type SubjectRule =
 export interface EventConditions {
   /**
    * Inclusive season-week range on the Classic calendar (AU regular season is
-   * 1–24, finals 25–27). A League career maps that scale onto its 25-week year,
-   * so 1–4 stays the pre-season block and 1–24 stays outside the finals.
+   * 1–24, finals 25–27). A League career maps that scale onto its saved year,
+   * so 1–4 stays the early-season block and 1–24 stays outside the finals.
    */
   weeks?: [number, number];
   /** Inclusive reputation range. */
@@ -248,7 +248,7 @@ const makeDeck = (TRIP = activePack().events.trip): readonly EventCardDef[] => [
   },
   {
     id: 'preseasonCamp',
-    title: 'Pre-season by the beach',
+    title: 'Training by the beach',
     text: 'A beach place wants $7,000 for a proper block of training. Or run a shorter camp on our paddock and save the bus fare.',
     weight: 8, cooldown: 27, when: { weeks: [1, 4] },
     choices: [

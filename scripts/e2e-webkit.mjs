@@ -14,7 +14,7 @@ import { runPlayerAssignments } from './e2e-webkit/screens/playerAssignments.mjs
 import { runOpenCupEntry } from './e2e-webkit/screens/openCupEntry.mjs';
 import { runLeagueSelection } from './e2e-webkit/screens/leagueSelection.mjs';
 import { runCounterText } from './e2e-webkit/match/counterText.mjs';
-import { runTrials } from './e2e-webkit/screens/trials.mjs';
+import { runOpeningRound } from './e2e-webkit/screens/openingRound.mjs';
 import { runPlayerSales } from './e2e-webkit/screens/playerSales.mjs';
 import { runExpansionIntro } from './e2e-webkit/screens/expansionIntro.mjs';
 import { runGrounds } from './e2e-webkit/screens/grounds.mjs';
@@ -175,7 +175,7 @@ const SECTIONS = [
   ['runIndividualChallenges', (b) => runIndividualChallenges(b)],
   ['runEventOpportunities', (b) => runEventOpportunities(b)],
   ['runCounterText', (b) => runCounterText(b)],
-  ['runTrials', (b) => runTrials(b)],
+  ['runOpeningRound', (b) => runOpeningRound(b)],
   ['runExpansionIntro', (b) => runExpansionIntro(b)],
   ['runPlayerSales', (b) => runPlayerSales(b)],
   ['runWhatsNew', (b) => runWhatsNew(b)],
@@ -249,7 +249,7 @@ const GROUPS = {
     'runPlaybook', 'runMatchPlays', 'runGrandFinalWeek',
   ],
   text: [
-    'runLastMatchImpact', 'runRoguelite', 'runEventOpportunities', 'runCounterText', 'runTrials',
+    'runLastMatchImpact', 'runRoguelite', 'runEventOpportunities', 'runCounterText', 'runOpeningRound',
     'runPlayerSales', 'runManagementCards', 'runScouts', 'runClubOfferCards', 'runMissions',
     'runUnlocks', 'runScreens', 'runLargeTextTargets', 'runLadderForm',
   ],
