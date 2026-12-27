@@ -1,5 +1,6 @@
 import type { LiveMatchData } from '../core/events';
-import { careerNamespace } from '../core/storage/local';
+import { playerCareer } from '../core/storage/local';
+import { FINAL_WEEK, inFinalsTrial, SEMI_WEEK, TRIAL_SEASON } from '../prologue/finalsTrial';
 import type { Fixture, GameState, Player } from '../core/state';
 import type { CareerDate } from '../data/playerCareer';
 import { commentaryNicknames, spokenName, type CommentaryNickname } from '../data/commentaryNames';
@@ -72,7 +73,7 @@ export function callerContext(
   const mine = live.planSide;
   const career = state.competitions?.leagueCareer;
   const entry = career?.accepted;
-  if (careerNamespace() !== null || !mine || (live.coachSide && live.coachSide !== mine) || !fixture || fixture.result || fixture.unplayed
+  if (!playerCareer() || !mine || (live.coachSide && live.coachSide !== mine) || !fixture || fixture.result || fixture.unplayed
     || (state.pack ?? 'au') !== 'au' || state.cardWeek || state.roguelite
     || career?.phase !== 'active' || career.clubId !== state.clubId || entry?.season !== state.season
     || sheets[mine].clubId !== state.clubId || fixture.homeId === fixture.awayId
@@ -83,6 +84,21 @@ export function callerContext(
     || (fixture.stageId !== 'regular' && fixture.stageId !== 'finals')) return;
   const current = calendarFixtureContext(state, fixture);
   if (!current || current.fixture.result || current.instance.definition.format.kind !== 'league') return;
+
+  // The Reapers arrive with an authored history. Call what happens on the
+  // field, but never infer a player milestone from the demo's starting totals.
+  if (inFinalsTrial()) {
+    if (state.season !== TRIAL_SEASON || fixture.stageId !== 'finals'
+      || (fixture.slot !== SEMI_WEEK && fixture.slot !== FINAL_WEEK)) return;
+    return {
+      names: [], former: false,
+      cue(event, _commentator, said) {
+        if (event.side !== mine) return;
+        const hit = event.kind === 'try' ? 'try' : event.kind === 'line-break' && event.detail !== 'half' ? 'break' : undefined;
+        return hit && said.some(line => line.playHit === hit) ? { payoff: true } : undefined;
+      },
+    };
+  }
 
   const resolve = { home: scorerOn(sheets.home), away: scorerOn(sheets.away) };
   const starters = new Set(sheets[mine].roster?.map(p => p.id));

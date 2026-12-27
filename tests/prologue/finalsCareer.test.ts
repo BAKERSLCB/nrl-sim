@@ -2,6 +2,9 @@
 // weekly tick, live match and settlement. No seed or score is pinned, so a
 // change to the match engine cannot break these.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { callerContext } from '../../src/fx/callerC';
+import { sideSheet } from '../../src/match/balance/measure';
+import { Commentator } from '../../src/match/view/commentary';
 import { demoBlocked } from '../../src/commercial/demo';
 import { __setCommercial } from '../../src/commercial/flags';
 import { bus } from '../../src/core/events';
@@ -77,6 +80,37 @@ describe('the finals club (#1321)', () => {
     // Only the checkpoint and the finals club's own keys were written.
     expect([...storage.map.keys()].filter(k => k !== PROLOGUE_KEY && !k.startsWith(FINALS_PREFIX) && !k.includes('commercial'))).toEqual([]);
     expect([...storage.map.keys()].filter(k => k.startsWith(FINALS_PREFIX) && !FINALS_KEYS.includes(k))).toEqual([]);
+  });
+
+  it('calls both opening finals from play alone, even after a reload', async () => {
+    const run = start();
+    await open(run);
+    for (const stage of ['semi', 'final']) {
+      expect(await reload(run)).toBe(stage);
+      const state = getState();
+      const fixture = getCurrentFixture(state, state.clubId)!;
+      const side = fixture.homeId === state.clubId ? 'home' : 'away';
+      const sheets = { home: sideSheet(fixture.homeId, {}), away: sideSheet(fixture.awayId, {}) };
+      const scorer = state.squad[0]!;
+      scorer.name = 'Finn Marlow';
+      scorer.commentaryName = 'turbo';
+      scorer.career = { games: 99, tries: 0, tackles: 0, lineBreaks: 0 };
+      Object.assign(sheets[side].roster![0]!, { name: scorer.name, id: scorer.id });
+      const context = callerContext(state, fixture, { planSide: side }, sheets);
+      expect(context).toMatchObject({ names: [], former: false });
+      const commentator = new Commentator(5, { home: 'Home', away: 'Away' }, sheets);
+      const event = { tick: 1, kind: 'try', text: '', side, playerId: scorer.id } as const;
+      for (let tick = 1; tick <= 3; tick++) {
+        const play = { ...event, tick };
+        const said = commentator.said(play, { home: 4, away: 4 });
+        expect(context!.cue(play, commentator, said)).toBeUndefined();
+      }
+      const payoff = [{ text: 'Play called', important: true, playHit: 'try' }] as const;
+      expect(context!.cue(event, commentator, payoff)).toEqual({ payoff: true });
+      expect(context!.cue({ ...event, side: side === 'home' ? 'away' : 'home' }, commentator, payoff)).toBeUndefined();
+      expect(callerContext(state, { ...fixture, id: 'wrong' }, { planSide: side }, sheets)).toBeUndefined();
+      controlledSportingInterval(true);
+    }
   });
 
   it('gives a new attempt the same club and its own match', async () => {

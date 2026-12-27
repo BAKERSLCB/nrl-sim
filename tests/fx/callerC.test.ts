@@ -151,7 +151,7 @@ it('drops only the career claim contradicted by the season record', () => {
   expect(call(scorer)).toEqual({ name: 'marlow', milestone: 'hat' });
 });
 
-it('leaves the Reapers finals prologue silent even though it uses league fixtures', () => {
+it('rejects an unrelated season’s final under the Reapers save prefix', () => {
   const { prepare } = match('home', 'finals');
   const previous = careerNamespace();
   try {

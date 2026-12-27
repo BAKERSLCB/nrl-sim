@@ -140,7 +140,7 @@ function commentaryRow(): HTMLElement {
   }, { label });
   return el('div', { class: 'nrl-dev-section' },
     el('b', { text: label }), control.el,
-    el('small', { text: callerCEnabled() ? 'Caller C calls tries and breaks in watched Australian League Career matches. Applies from the next match.' : 'Applies from the next match. Stock clips use placeholder voices for this test.' }));
+    el('small', { text: callerCEnabled() ? 'Hear Caller C in the opening finals and watched Australian League Career matches. Applies from the next match.' : 'Applies from the next match. Stock clips use placeholder voices for this test.' }));
 }
 
 /** Prologue & free trial (dev site, where it is on by default, and local dev, off by default): the toggle and its reset, or null. */

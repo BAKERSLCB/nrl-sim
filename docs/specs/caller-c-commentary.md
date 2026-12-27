@@ -2,6 +2,15 @@
 
 [Roadmap](../hub/roadmap.md#designs-and-ideas) · [Implementation plan](../superpowers/plans/2026-12-24-caller-c.md) · [Existing voice experiment](voice-commentary-spike.md)
 
+## Opening finals for invited testers
+
+**27 December 2026 · Private test for [#1912](https://github.com/ch-leon/nrl-sim/issues/1912).** Leon wants more testers to hear Caller C. A fresh dev visit starts at Grand Final Week, outside the original League Career pilot. Use a separate invitation for the group. Keep the ordinary dev visit, other voice settings and production unchanged.
+
+- Run `node scripts/build-caller-trial.mjs --testers` with the same private folder as below. The generated `e2e-output/caller-testers.html` contains the verified game pack. Only serve it behind tester authentication, separately from access to the listening library. Never include the invitation, generated file or access key in Git or CI artifacts.
+- Open Big Coach from the invitation. The optional sound check uses “One to beat!” from the verified pack. Play with Caller C stops the sample. Watch at 1×. Reopen the invitation after a refresh.
+- Match eligibility still checks the active league, calendar, coached side and both sheets. Only the finals save's current semi and earned final get the new calls. The Reapers have an authored past. Use the picture and referee decisions, including the usual joke limits. Keep player names, career claims and title history out of both opening matches. Personal commentary continues in eligible League Career rounds and finals.
+- Verify with and without the voice on the same seed. Compare scores, week, club cash and random state after Skip and Back to Club. Live iPhone testing and public distribution clearance remain open.
+
 ## Full matches on dev
 
 **27 December 2026 · Approved private trial.** Leon asked about hearing Caller C on the dev site and approved proceeding after the distinction between the dev voices and private recordings was explained. [#1912](https://github.com/ch-leon/nrl-sim/issues/1912) stays open for live iPhone sound, smooth play, navigation and distribution clearance.
@@ -51,7 +60,7 @@ The hundredth-game line here celebrates **scoring** on the occasion. No invented
 
 ### Facts before flair
 
-- Start with watched Australian League Career fixtures, regular rounds and finals, at home and away. Use the coached club for career assertions. A rival may earn a match-only hat-trick. Leave trials, cups, Card Week, the prologue, standalone scenarios, simulations without a viewer and other packs outside this pilot. Keep existing modes intact. Earlier games still count exactly as the saved tally counts them.
+- Start with watched Australian League Career fixtures, regular rounds and finals, at home and away. Use the coached club for career assertions. A rival may earn a match-only hat-trick. The opening finals get general calls only under the private test above. Leave preseason trials, cups, Card Week, standalone scenarios, simulations without a viewer and other packs outside this pilot. Keep existing modes intact. Earlier games still count exactly as the saved tally counts them.
 - Freeze the pre-result facts for the fixture. [Career stats](../../src/systems/stats.ts) credit a game to a starter only. An interchange player can score, including a first try or hat-trick. A reserve on 99 games does not reach 100 by coming on. A bench try counts in career tries even if games is zero.
 - Resolve the event against the [frozen sheet](../../src/sim/matchActors.ts), including the bench, using side and player ID. Never infer a scorer from the current slot occupant or split the commentary text. Without a valid ID, allow only a unique exact legacy match on that side. Reject an explicit ID absent from that side. An unresolved actor gets a generic try.
 - Track match tries by side and ID. Use the existing [Commentator](../../src/match/view/commentary.ts) count after the event. Never count possession, replay frames, the conversion or the celebration a second time. A fourth try is not another hat-trick. Only a qualified try event can trigger these three lines.
