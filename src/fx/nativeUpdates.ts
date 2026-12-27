@@ -1,6 +1,5 @@
 import { CapacitorHttp } from '@capacitor/core';
-import config from '../../capacitor.config';
-import { APP_VERSION, newerRelease } from '../content/releases';
+import { newerRelease } from '../content/releases';
 import { browserStorage, type StorageLike } from '../core/storage/local';
 import { IOS_LOOKUP_KEY, UPDATE_DISMISSED_KEY } from '../core/storageKeys';
 import { APP_PLATFORM } from '../platform';
@@ -72,17 +71,21 @@ const offer: Offer = ({ version, installed, accept, restart }) => {
 };
 
 export async function checkIphone(storage: StorageLike, show: Offer): Promise<void> {
+  // Capacitor config carries the Play ID. On iPhone the signed bundle is authoritative.
+  const { App } = await import('@capacitor/app');
+  const { id, version: installed } = await App.getInfo();
+  if (!id || !/^[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/.test(id) || id.endsWith('.dev') || !installed) return;
   if (!claimLookup(storage, Date.now())) return;
   const response = await CapacitorHttp.get({
-    url: `https://itunes.apple.com/lookup?bundleId=${config.appId}&country=au`,
+    url: `https://itunes.apple.com/lookup?bundleId=${id}&country=au`,
     responseType: 'json', connectTimeout: 8000, readTimeout: 8000,
   });
   if (response.status !== 200) return;
   const app = response.data?.results?.[0];
-  if (app?.bundleId !== config.appId || typeof app.version !== 'string'
+  if (app?.bundleId !== id || typeof app.version !== 'string' || !newerRelease(app.version, installed)
     || !Number.isSafeInteger(app.trackId) || app.trackId <= 0) return;
   show({
-    installed: APP_VERSION, version: app.version,
+    installed, version: app.version,
     async accept() { window.open(`https://apps.apple.com/au/app/id${app.trackId}`, '_blank'); },
   });
 }
