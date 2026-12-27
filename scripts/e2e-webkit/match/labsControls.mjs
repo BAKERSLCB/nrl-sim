@@ -29,9 +29,9 @@ export async function runLabsControls(browser) {
   mkdirSync(OUT, { recursive: true });
   try {
     // Setup captures the career seed for town preselection. Pin before it opens
-    // so setup and createNewGame both use seed 1. Timers/animation keep running,
+    // so setup and createNewGame both use seed 2. Timers/animation keep running,
     // and wall time resumes before playing; other phases keep their own clocks.
-    await page.clock.setFixedTime(1);
+    await page.clock.setFixedTime(2);
     await page.goto(`${BASE}&labs=1`);
     await waitForClubForm(page);
     await page.locator('[data-nrl-start]').tap();
@@ -39,10 +39,9 @@ export async function runLabsControls(browser) {
     await page.locator('[data-expansion-work]').tap();
     await page.locator('.nrl-tutorial-skip').tap();
     await page.clock.setSystemTime(Date.now());
-    // Replay the seed-1 Round 1 on the pre-rev-44 line (#1629): with the goal-line hold, every
-    // set of ours ends before the last tackle and the tray checks below never get one. The quick
-    // play-the-ball edge (rev 46, #1630) is held off too, so the replay stays that match. So is the
-    // kick-off and drop-out chase (rev 51, #1796).
+    // Seed 2 reaches our fifth tackle in the opening league match. Seed 1 can
+    // finish without another eligible carry after the 150 live samples.
+    // Keep the existing controlled replay settings (#1629, #1630, #1796).
     await page.evaluate(() => window.__nrlTune({ 'live.holdGoalLine': 0, 'live.meetPassM': 0, 'live.finishFromM': 0, 'live.runOnOn': 0, 'live.holeM': 0, 'live.shortLineBust': 0, 'dhCover.on': 0, 'live.restartChaseOn': 0, 'touch.autoGround': 1 }));
     await openNav(page, 'settings');
     await page.locator('.nrl-labs-open').tap();
@@ -140,17 +139,22 @@ export async function runLabsControls(browser) {
     log(`  tackle count up on ${steady.samples}/${steady.samples} samples, ${steady.inFlight} with the ball in the air (${steady.labels.join(' | ')})`);
     await page.setViewportSize({ width: 667, height: 375 });
     // Reach our last tackle without assuming who receives the seeded kickoff. On the
-    // 80m field our sets can end in a try or kick before it, and the skips run on to
+    // 60m field our sets can end in a try or kick before it, and the skips run on to
     // half-time: continue past the card, as reachLabsHintPossession does.
     const lastTackleBy = Date.now() + 30000;
     while (await page.waitForFunction(() => {
       if ([...document.querySelectorAll('.nrl-mo-plan-head')].some(el => el.textContent === 'Half-time')) return 'half-time';
       const match = window.__nrlGame?.scene.getScene('Match'), pb = match?.playback;
       if (!pb?.controlsAvailable) return false;
-      if (pb.controlAttacking !== match.live?.planSide || !document.querySelector('.nrl-mo-tackle-last:not([hidden])')) {
+      // Skip only while the simulation is short of our fifth tackle. The HUD
+      // catches up on the next frame and would skip the very set we need.
+      if (pb.controlAttacking !== match.live?.planSide || pb.controlTackle !== 4) {
         pb.skipSet(); return false;
       }
-      if (!pb.controlPicture.ball.holder) return false;
+      if (!document.querySelector('.nrl-mo-tackle-last:not([hidden])')) return false;
+      // A manual kick can override the AI wind-up. Require the actual last tackle
+      // and a live carrier, not just the HUD chip left up over the preceding ruck.
+      if (pb.controlPhase !== 'play' || pb.controlPicture.ball.holder?.side !== match.live.planSide) return false;
       pb.hold();
       // Freeze the fullest tray, as in the existing portrait/clearance check.
       match.refreshCallChips = () => {};
@@ -208,19 +212,16 @@ export async function runLabsControls(browser) {
       }
     }
     await page.setViewportSize({ width: 667, height: 375 });
+    // Release and swipe on the held last tackle in a single browser task. Round 1
+    // may not give us another such possession before full time.
     await page.evaluate(() => {
       document.documentElement.style.setProperty('--nrl-text-scale', '1');
-      window.__nrlGame.scene.getScene('Match').playback.release();
-    });
-    // The release can land where our set has already ended (a kick, a try, half-time): as in the loop above, move the
-    // opposition's sets on and continue past the half-time card until we are on our own last tackle again.
-    const kickBy = Date.now() + 90000;
-    while (await page.waitForFunction(() => {
-      if ([...document.querySelectorAll('.nrl-mo-plan-head')].some(el => el.textContent === 'Half-time')) return 'half-time';
       const match = window.__nrlGame.scene.getScene('Match'), pb = match.playback;
-      if (pb.controlsAvailable && pb.controlAttacking !== match.live.planSide) { pb.skipSet(); return false; }
-      if (!pb.controlsAvailable || pb.controlAttacking !== match.live.planSide || pb.controlPhase !== 'play' || !pb.controlPicture.ball.holder) return false;
-      if (!document.querySelector('.nrl-mo-tackle-last:not([hidden])') || pb.sim.pendingKick) return false;
+      pb.release();
+      if (!pb.controlsAvailable || pb.controlAttacking !== match.live.planSide || pb.controlPhase !== 'play'
+        || pb.controlPicture.ball.holder?.side !== match.live.planSide || !document.querySelector('.nrl-mo-tackle-last:not([hidden])')) {
+        throw new Error('Lost the held last tackle before the swipe');
+      }
       const o = match.fieldToWorld(0, 0), f = match.fieldToWorld(1, 0);
       const length = Math.hypot(f.x - o.x, f.y - o.y);
       const dx = -(f.x - o.x) / length * pb.controlDirection * 70;
@@ -232,8 +233,7 @@ export async function runLabsControls(browser) {
         canvas.dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, pointerId: 42, pointerType: 'touch', bubbles: true }));
       }
       if (pb.controls.at(-1)?.kind !== 'kick') throw new Error('quick backward drag did not queue kick');
-      return 'kick queued';
-    }, null, { timeout: Math.max(1, Math.min(60000, kickBy - Date.now())) }).then(h => h.jsonValue()) === 'half-time') await continueHalfTime();
+    });
     await page.waitForFunction(() => {
       const pb = window.__nrlGame.scene.getScene('Match').playback;
       return pb.recorder.events.filter((e) => e.kind === 'kick').length > window.__kickEventsBefore;

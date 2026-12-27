@@ -85,7 +85,12 @@ async function checkScreen(page, rec, shot, tag, snags) {
   if (dimSim && await why(page, 'wanderingDimSim') !== dimSim) rec.problems.push(`${tag}: the Dim Sim reads "${await why(page, 'wanderingDimSim')}", want "${dimSim}"`);
   if (await why(page, 'shedsFm') !== 'Get on the radio\'s good side: 0 of 3 outreach days') rec.problems.push(`${tag}: Sheds FM reads "${await why(page, 'shedsFm')}"`);
   if (await why(page, 'crackinBacks') !== 'Show them a treatment table: place a Physio Centre (0 of 1)') rec.problems.push(`${tag}: the physio reads "${await why(page, 'crackinBacks')}"`);
-  if (!/league or (the )?finals/.test(await why(page, 'dummyHalfPizza') ?? '')) rec.problems.push(`${tag}: the pizza quest reads "${await why(page, 'dummyHalfPizza')}"`);
+  // Banking Snags now plays competitive rounds. Three wins can already unlock Pizza.
+  const wins = await page.evaluate(() => window.__nrlState().clubLoop.sponsors.quests.winDerby);
+  const expectedPizza = wins < 3 ? `Win three league or finals matches (${wins} of 3)`
+    : snags < 20 ? `Need ${20 - snags} more Snags` : null;
+  const pizza = await why(page, 'dummyHalfPizza');
+  if (pizza !== expectedPizza) rec.problems.push(`${tag}: pizza reads "${pizza}", want "${expectedPizza}"`);
   await page.locator(DAZZA).tap();
   const after = (await page.locator(`${SCREEN} [data-sponsors-after]`).textContent()).trim();
   if (after !== '0 of 2 → 1 of 2') rec.problems.push(`${tag}: the bar before and after reads "${after}"`);
@@ -307,7 +312,7 @@ async function bankSnags(page, want) {
 
 /**
  * Play weeks until a match pays Dazza's, and read its line on that match's report at
- * full time. Trials and rest weeks pay no sponsor, so this may take a few slots.
+ * full time. Cup dates without a game pay no sponsor, so this may take a few slots.
  */
 async function playToPaidMatch(page, rec, shot) {
   const paid = () => page.evaluate(() => window.__nrlState().matchIncome.flatMap((r) => r.receipt?.sponsors ?? []).filter((p) => p.id === 'dazzasUtes'));
