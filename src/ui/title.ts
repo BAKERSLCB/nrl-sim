@@ -161,7 +161,7 @@ ${MOTION_CSS}
 .nrl-title-logo { display: block; margin: 0 auto; max-width: min(70vw, 360px); max-height: 72px; object-fit: contain; }
 .nrl-title-parent { margin: 0; line-height: 1.2; text-align: center; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 0.625rem;
   letter-spacing: 0.2em; text-transform: uppercase; color: ${C.muted}; }
-/* "A SUPERCOOKED GAME": SUPER in Archivo Black, COOKED in the accent. */
+/* "A STRAIGHT COOKED GAME": STRAIGHT in Archivo Black, COOKED in the accent. */
 .nrl-title-parent :is(.nrl-parent-lead, .nrl-wordmark-accent) { font-family: 'Archivo Black', 'Arial Black', sans-serif; font-weight: 400;
   font-size: 0.875rem; letter-spacing: 0; color: ${C.text}; }
 .nrl-title-parent .nrl-wordmark-accent { color: ${C.accent}; }
@@ -502,7 +502,7 @@ export function titleHeading(brand: Brand = BRAND): HTMLElement[] {
   }
   const out: HTMLElement[] = [h1];
   if (brand.parentBrand.show) {
-    // "A SUPERCOOKED GAME", COOKED in the accent.
+    // "A STRAIGHT COOKED GAME", COOKED in the accent.
     const line = fillParentLine(mk('p', 'nrl-title-parent'), brand);
     line.setAttribute('data-nrl-parent-brand', '');
     out.push(line);
@@ -924,6 +924,14 @@ export function showTitleFlow(root: HTMLElement, error?: string | { retrySlot: n
         const demo = mkButton('Grand Final Week ▸', 'data-nrl-prologue-entry', 'nrl-title-btn-row');
         demo.addEventListener('click', () => showPrologue(getSlotSummaries()));
         brand.appendChild(demo);
+        const buy = mk('div', 'nrl-title-buy');
+        const full = mkButton('Get the full game', 'data-nrl-full-game');
+        full.addEventListener('click', () => void openPaywall({ reason: 'title' }));
+        buy.appendChild(full);
+        const login = mkButton(WEB_BOUNDARY ? 'Web account / sign in' : 'Already bought? Log in', 'data-nrl-login', 'nrl-title-btn-text');
+        login.addEventListener('click', () => void openLoginDialog());
+        if (APP_PLATFORM === 'web') buy.appendChild(login);
+        foot.appendChild(buy);
         if (import.meta.env.DEV && webSaves) {
           const cloud = mkButton('Cloud saves', 'data-nrl-web-saves', 'nrl-title-btn-row');
           cloud.addEventListener('click', () => {
@@ -935,14 +943,6 @@ export function showTitleFlow(root: HTMLElement, error?: string | { retrySlot: n
           });
           brand.appendChild(cloud);
         }
-        const buy = mk('div', 'nrl-title-buy');
-        const full = mkButton('Get the full game', 'data-nrl-full-game');
-        full.addEventListener('click', () => void openPaywall({ reason: 'title' }));
-        buy.appendChild(full);
-        const login = mkButton(WEB_BOUNDARY ? 'Web account / sign in' : 'Already bought? Log in', 'data-nrl-login', 'nrl-title-btn-text');
-        login.addEventListener('click', () => void openLoginDialog());
-        if (APP_PLATFORM === 'web') buy.appendChild(login);
-        foot.appendChild(buy);
       }
       side.appendChild(foot);
       main.appendChild(side);
