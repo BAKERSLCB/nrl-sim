@@ -32,7 +32,8 @@ one set of matches was checked on a fresh set.
    chaser's Speed against the defender's Skill settles it, 40% to the chaser at even stats. The
    kicker used to win nearly all of these. A set play's or a late chasing side's chip keeps its own odds.
 
-The first three add no dice. With `live.freeManPass`, `live.markedM`, `lastTackle.readOn` and
+The free man and the marked man add no dice. A kicker who gives up a run or shift takes the ordinary
+kick roll, and the chip has its own. With `live.freeManPass`, `live.markedM`, `lastTackle.readOn` and
 `kickContest.chip.on` all at 0, 60 matches replayed exactly as on revision 63, and so did the pinned test results.
 
 ## Does each choice help the side that makes it?
@@ -47,6 +48,20 @@ One side made the better choice and the other played as before, 1,250 matches ea
 | Always kicks on the last beyond 6 m | 52.5% ± 1.4 | +1.2 |
 
 These tested the plain ideas with no style or variety in them, so the shipped rules, which are softer, will be worth less.
+
+## A second check on the finished rules
+
+The reviewer played 180 fresh matches (even 60 v 60) and replayed each changed decision with that rule
+off for that one moment. Net points are over the next 900 ticks of play:
+
+| Rule | Decisions changed | Metres, new against old | Net points for his side | Ball lost, new against old |
+| --- | ---: | ---: | ---: | ---: |
+| Free man | 2,024 | 9.3 against 6.1 | +0.56 ± 0.20 | 7% against 4% |
+| Marked man | 753 | 7.3 against 6.2 | +0.25 ± 0.34 | 1% against 10% |
+| Last tackle | 103 | he kicks instead | +2.0 ± 1.0 | not comparable |
+
+So passing past the wall is riskier and still worth it. Keeping it from a marked man saves the ball but
+shows no clear gain in points on its own.
 
 ## The last tackle: some variety is kept on purpose
 

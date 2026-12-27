@@ -51,7 +51,7 @@ export const LAST_TACKLE = {
   /**
    * Is it on? Further out than `readFromM`, a man who meant to run it needs `runRoomM` clear in front of him as he would
    * strike a kick, and one who meant to shift it needs a receiver with nobody within `passRoomM`. Otherwise he kicks.
-   * A side chasing late, or a coach who called run it, still goes. `readOn` 0: he goes whatever is in front of him.
+   * A side behind in the last `lateS` seconds, or a coach who called run it, still goes. `readOn` 0: he goes whatever is in front of him.
    */
   readOn: 1,
   readFromM: 10,

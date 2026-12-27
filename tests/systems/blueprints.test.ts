@@ -97,7 +97,6 @@ it('keeps the no-Card Week production unlock ladder and the seeded career rival 
   // Revision 57 (meet the pass near the line, #1629) moves rival results again; was cb64213d….
   // The first nine club stories (#942) deal different decisions; without those nine it is still 5566beae….
   // Revision 59 (rivals bring set plays, #1821) puts them on the sheets; with plays.aiPlays.normal at 0 it still gives 33d4ece4….
-  // Revision 64 (better choices with the ball) moves rival results; with its four knobs at 0 it is still ac6f4f1c….
   expect(gameplayDigest(rounds)).toMatchInlineSnapshot(`"ac6f4f1c6d482928cbfa1f0c52ab639fd63b3ba939b4aa92f8af0a441fd610e6"`);
 }, 30_000);
 
