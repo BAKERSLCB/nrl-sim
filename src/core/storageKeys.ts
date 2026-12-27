@@ -127,3 +127,5 @@ export const LAST_SEEN_VERSION_KEY = 'nrlsim.lastSeenVersion';
 export const webOwnerPrefix = (owner: string): string => `nrl-sim-web:${owner}:`;
 /** A guest source can only be attached to one account on this browser. */
 export const webAttachmentKey = (slot: number): string => `nrl-sim-web-attachment-${slot}`;
+/** Read and write only inside the verified web owner's prefixed storage. */
+export const webLocalOnlyKey = (slot: number): string => `nrl-sim-web-local-only-${slot}`;

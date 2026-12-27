@@ -153,12 +153,13 @@ save and restored its backup to a free slot, both byte for byte.
   plus one backup each. Do not add those figures together. Both exclude
   overhead. Hosted disk and egress still need measurement.
 
-Run the second command with the [disposable account stack](web-save-integration-1679.md)
+Run the browser commands with the [disposable account stack](web-save-integration-1679.md)
 started with `--saves`. Keep all generated files local.
 
 ```sh
 npx vite-node scripts/qa-league-career.ts -- --pack au --seasons 48 --controlled-only --recruitment-stress scouts --out e2e-output/rich
 node scripts/web-saves/e2e.mjs --save-limit e2e-output/rich/au-season-{27,28,29}-closed.json
+node scripts/web-saves/e2e.mjs --divergent e2e-output/rich/au-season-{28,29}-closed.json
 ```
 
 ### Local Supabase cross-check
@@ -208,20 +209,31 @@ is not part of the in-memory command.
 
 ## Launch checklist in order
 
-**Blocking before hosting · divergent oversized recovery.** Continue here
-was proved only with an unchanged cloud base. If another device advances
-that career, the pilot keeps both copies but blocks local Continue. A free
-slot cannot make an oversized Keep both upload succeed. Preserve the original
-browser’s site data. The following acceptance test remains open.
+### Divergent oversized recovery
 
-- [ ] On browser A, retain a valid over-limit career while browser B advances
-  the last accepted cloud save. Reload A, sign out and sign back in. Confirm
-  only the verified owner can open the divergent local branch for recovery
-  without uploading it or replacing either branch, backup or unrelated slot.
-- [ ] Show the owner which club, season and week are local only and which
-  checkpoint another device can Continue. Confirm B opens exactly that cloud
-  checkpoint. Recheck after reconnect and with all slots occupied. No false
-  Synced state, automatic retry loop or routine export/import.
+The local pilot offers **Play local copy only** for a valid over-limit
+conflict, even with all three slots occupied. The panel identifies the club,
+season and week on this browser and the checkpoint other devices can Continue.
+The owner needs to be online to open a private career. The game takes the
+account writer lock and checks the session, paid partition and both checksums
+again. If either copy changed, review the new pair before playing.
+
+An owner-scoped marker keeps the slot local across smaller saves, reload,
+logout and reconnect. The game skips publication, saves locally and offers
+a local exit. Disconnection covers the game and allows a local checkpoint
+and close. Verify the same account after reconnecting to resume. Keep this
+browser’s site data. No other device can recover these edits. An exact match
+ends protection. Once a recovered branch fits, Keep both can use a free
+slot with the owner's explicit consent.
+
+For the disposable drill above, start with season 28 synced. Stage season 29
+locally while another browser changes the cloud copy. Check a stale choice
+with free space, fill both remaining slots, then retry and reload. Edit the
+local career through Settings, quit, sign out and back in, close offline and
+reopen. Verify the edit, zero upload requests from the recovering browser,
+unchanged server rows including the backup, unchanged unrelated careers and
+guest, and Continue on the other browser at the displayed cloud checkpoint.
+Repeat on physical Safari and a second device before launch.
 
 ### Remaining launch work
 

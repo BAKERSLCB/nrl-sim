@@ -81,7 +81,9 @@ repeatable Keep both and backup checks.
   After several remote updates a shared base may no longer be provable.
   This still requires Keep both, even for a device that looks unchanged.
   With all three slots full, the local version stays in this browser and
-  the cloud version stays on the server. The conflicting slot stays blocked.
+  the cloud version stays on the server. Ordinary conflicts wait for space.
+  [Oversized conflicts](web-saves-1679.md#divergent-oversized-recovery)
+  can continue locally with verified ownership, including with all slots full.
   Keep the browser data. Removing a guest club cannot free account space.
   The pilot has no account-slot deletion or replacement action. If a free
   slot becomes available, Check again enables Keep both.

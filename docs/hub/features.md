@@ -76,7 +76,7 @@ What's in the game, with the PR that added each.
 
 - **iPhone updates.** The Australian App Store check uses the installed iOS bundle ID and marketing version. Development builds skip it ([#1678](https://github.com/ch-leon/nrl-sim/issues/1678)).
 
-- **[Cloud saves on loopback](../status/web-save-integration-1679.md).** A private Careers panel can copy one selected guest club, continue it under an account writer lock, keep both conflicting careers when space is available and recover a previous version. Save & quit waits for cloud confirmation or offers a local exit. Full slots leave both versions intact. A career above the [cloud size limit](../status/web-saves-1679.md#pre-host-size-check) can continue on its original browser. Released builds remain local-only.
+- **[Cloud saves on loopback](../status/web-save-integration-1679.md).** A private Careers panel can copy one selected guest club, continue it under an account writer lock, keep both conflicting careers when space is available and recover a previous version. Save & quit waits for cloud confirmation or offers a local exit. Full slots leave both versions intact. A career above the [cloud size limit](../status/web-saves-1679.md#pre-host-size-check) can continue on its original browser even after another device changes the cloud copy. The panel shows which version other devices can Continue. Released builds remain local-only.
 
 - **Pick a name Caller C can say (private trial).** Player → Rename now offers 33 recorded choices. Try Turbo, Bluey or Wombat, hear a sample and save it alongside any written name. Only eligible players on the two team sheets need their name loaded.
 

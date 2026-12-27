@@ -6,14 +6,14 @@ import { bindPlayingStorage } from '../core/storage/playing';
 import type { SaveMeta } from '../core/storage/types';
 import { checksumOf, parseMeta } from '../core/storage/meta';
 import { acquireSlotWriterSession, canWriteSlot, releaseSlotWriterSession, slotWriterLocksSupported } from '../core/storage/writerSession';
-import { liveMatchKey, recoveryKey, saveMetaKey, slotKey, webOwnerPrefix } from '../core/storageKeys';
+import { liveMatchKey, recoveryKey, saveMetaKey, slotKey, webLocalOnlyKey, webOwnerPrefix } from '../core/storageKeys';
 import { reloadApp } from '../ui/back';
 import { button, el } from '../ui/dom';
 import { WebRemote } from './remote';
-import { WebCareerSync } from './sync';
+import { WebCareerSync, type SyncState } from './sync';
 import { syncMessage } from './title';
 
-export type OpenMode = 'synced' | 'parked-match' | 'too-large';
+export type OpenMode = 'synced' | 'parked-match' | 'too-large' | Extract<SyncState, { kind: 'conflict' }>;
 
 export interface PrivateCareer {
   ready(): boolean;
@@ -41,21 +41,37 @@ export async function openPrivateCareer(storage: StorageLike, remote: WebRemote,
     // rechecks the session, partition and paid grant against the server.
     const cloud = (await remote.list())[slot - 1].meta;
     const raw = view.getItem(slotKey(slot));
-    // For an oversized local edit, the server must still be at the shared
-    // base. An intervening change on either side requires another review.
+    // Recheck both copies the owner saw. A divergent branch can only
+    // enter local-only play, never the ordinary publisher.
     if (!current() || !owns() || !raw || checksumOf(raw) !== meta.checksum ||
       (view.getItem(liveMatchKey(slot)) !== null) !== (mode === 'parked-match') ||
       (mode === 'synced' && cloud?.checksum !== meta.checksum) ||
       (mode === 'too-large' && cloud?.checksum !== meta.lastSyncedChecksum)) return syncMessage.changed;
+    const key = webLocalOnlyKey(slot);
+    if (typeof mode === 'object') {
+      if (!mode.recovery || mode.device.checksum !== meta.checksum || cloud?.checksum !== mode.cloud.checksum ||
+        (mode.recovery === 'protected' ? view.getItem(key) === null : !remote.overLimit(slot, raw, meta)))
+        return syncMessage.changed;
+      // Mark before play, under the writer. Even if gameplay later trims
+      // the save below the cap, a reload must preserve this choice.
+      if (view.getItem(key) === null) {
+        view.setItem(key, '1');
+        if (view.getItem(key) !== '1') return syncMessage.failed;
+      }
+    }
     const career = play(storage, view, remote.owner, slot, meta.checksum, request, owns, mode);
     bound = true;
     return career;
-  } catch { return 'Couldn’t verify this career. Check your connection and storage, then try again.'; }
-  finally { opening = false; if (!bound && owns()) releaseSlotWriterSession(); }
+  } catch (error) {
+    if (error instanceof Error && error.name === 'QuotaExceededError') return syncMessage['storage-full'];
+    return 'Couldn’t verify this career. Check your connection and storage, then try again.';
+  } finally { opening = false; if (!bound && owns()) releaseSlotWriterSession(); }
 }
 
 function play(storage: StorageLike, view: StorageLike, owner: string, slot: number, expected: string,
   request: Request, owns: () => boolean, mode: OpenMode): PrivateCareer {
+  const recovering = typeof mode === 'object' || view.getItem(webLocalOnlyKey(slot)) !== null;
+  const recoveryStatus = 'Saved here only. Other devices use the cloud copy.';
   let generation = 0;
   let verified = webAccount.current();
   let ended = false;
@@ -97,7 +113,9 @@ function play(storage: StorageLike, view: StorageLike, owner: string, slot: numb
         returnButton.disabled = false;
         returnButton.textContent = 'Return to Careers';
       }, { once: true });
-      message.textContent = 'Career closed on this browser. You can close this tab. Reconnect here and open Cloud saves before switching devices.';
+      message.textContent = recovering
+        ? 'Career closed on this browser. Keep its data. Reconnect and verify the same account to play the local copy.'
+        : 'Career closed on this browser. You can close this tab. Reconnect here and open Cloud saves before switching devices.';
       return;
     }
     reloadApp();
@@ -111,7 +129,8 @@ function play(storage: StorageLike, view: StorageLike, owner: string, slot: numb
   exit.style.cssText = cover.style.cssText;
   const progress = el('p', { attrs: { role: 'status' } });
   const pending = 'Saved on this browser. Waiting for cloud confirmation…';
-  const localOnly = 'Other devices may have an older save. To retry later, open Cloud saves here with the same account.';
+  const localOnly = recovering ? 'Keep this browser’s data. Other devices can Continue the separate cloud copy.'
+    : 'Other devices may have an older save. To retry later, open Cloud saves here with the same account.';
   const retryQuit = button('Retry sync', quit);
   const quitLocal = button('Quit with local save', () => {
     if (!exit.open || !live()) return;
@@ -126,7 +145,7 @@ function play(storage: StorageLike, view: StorageLike, owner: string, slot: numb
       return true;
     }
     progress.textContent = 'Couldn’t save the latest changes here. Check your storage, then retry.';
-    retryQuit.hidden = false;
+    retryQuit.hidden = recovering;
     return false;
   }
 
@@ -136,8 +155,9 @@ function play(storage: StorageLike, view: StorageLike, owner: string, slot: numb
     if (!live()) { void recheck(); return; }
     if (!exit.open) exit.showModal();
     else if (!checkpoint()) return;
-    progress.textContent = pending;
     retryQuit.hidden = true;
+    if (recovering) { progress.textContent = 'Saved on this browser only.'; return; }
+    progress.textContent = pending;
     void publish();
   }
 
@@ -171,7 +191,8 @@ function play(storage: StorageLike, view: StorageLike, owner: string, slot: numb
 
   async function recheck() {
     if (ended) return;
-    lock('Private career locked. Verify the same account to resume. Returning saves here only. Open Cloud saves here before switching devices.');
+    lock(recovering ? 'Private career locked. Verify the same account to resume. Closing saves only to this browser.'
+      : 'Private career locked. Verify the same account to resume. Returning saves here only. Open Cloud saves here before switching devices.');
     const member = webAccount.current();
     if (!member?.owned || webAccount.pendingLogout() || document.hidden || !owns()) return;
     const turn = generation;
@@ -190,6 +211,7 @@ function play(storage: StorageLike, view: StorageLike, owner: string, slot: numb
   async function publish() {
     if (!live()) return;
     clearTimeout(timer);
+    if (recovering) { report(recoveryStatus); return; }
     if (running) { again = true; return; }
     running = true;
     const turn = generation;
@@ -223,6 +245,7 @@ function play(storage: StorageLike, view: StorageLike, owner: string, slot: numb
 
   function schedule() {
     clearTimeout(timer);
+    if (recovering) { report(recoveryStatus); return; }
     report('Cloud sync pending');
     timer = setTimeout(publish, 600);
   }
@@ -255,7 +278,7 @@ function play(storage: StorageLike, view: StorageLike, owner: string, slot: numb
     removeItem: key => write(key, null),
   });
   webAccount.watch(() => { void recheck(); });
-  report(mode === 'too-large' ? 'Cloud limit reached. Saved here only.' : syncMessage[mode]);
+  report(recovering ? recoveryStatus : mode === 'too-large' ? 'Cloud limit reached. Saved here only.' : syncMessage[mode]);
   return {
     quit,
     ready: () => {

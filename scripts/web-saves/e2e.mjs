@@ -29,7 +29,8 @@ async function codeFor(address) {
   throw Error('Local mail not delivered');
 }
 
-const sizeCheck = process.argv.includes('--save-limit');
+const divergent = process.argv.includes('--divergent');
+const sizeCheck = divergent || process.argv.includes('--save-limit');
 const journey = process.argv.includes('--continue');
 const quit = process.argv.includes('--quit');
 const stress = process.argv.includes('--stress');
@@ -259,7 +260,8 @@ async function safeguards() {
 
 let journeys = 0;
 try {
-  if (sizeCheck) await sizeBoundary();
+  if (divergent) await divergentRecovery();
+  else if (sizeCheck) await sizeBoundary();
   else if (quit) await quitRecovery();
   else if (stress) await safeguards();
   else if (journey) {
@@ -518,6 +520,25 @@ async function quitRecovery() {
   console.log('PASS offline exit released the writer and the queued save reached another browser after reconnect');
 }
 
+function advance(page, raw) {
+  // Substitute the next season through the real adapter. Validate it for
+  // admission before rehearsing the upload and ordinary browser Continue.
+  return page.evaluate(async raw => {
+    const { LocalSaveStore, prefixedStorage } = await import('/src/core/storage/local.ts');
+    const { nextMeta, factsOf } = await import('/src/core/storage/meta.ts');
+    const { saveJson } = await import('/src/core/storage/saveJson.ts');
+    const { migrateState } = await import('/src/core/save.ts');
+    const state = JSON.parse(raw);
+    if (saveJson(state) !== raw || !migrateState(state).ok) throw Error('Expected an admitted QA save');
+    const key = Object.keys(localStorage).find(k => k.startsWith('nrl-sim-web:') && k.endsWith('nrl-sim-save-slot-1'));
+    const prefix = key.split('nrl-sim-save-slot-1')[0];
+    const store = new LocalSaveStore(prefixedStorage(localStorage, prefix), 3);
+    const meta = nextMeta(store.storedMeta(1), raw, factsOf(raw), store.deviceId(), Date.now());
+    store.write(1, raw, meta, undefined, true, undefined, store.read(1));
+    store.flush();
+  }, raw);
+}
+
 // Pass three adjacent closed-season QA artifacts, generated locally. Only
 // aggregate sizes and pass/fail are logged. All accounts and data are disposable.
 async function sizeBoundary() {
@@ -536,31 +557,15 @@ async function sizeBoundary() {
   const row = () => sql(`select octet_length(payload),octet_length(previous_payload),pg_column_size(payload),
     pg_column_size(previous_payload),s.xmin from career_private.slots s join auth.users u on u.id=s.owner_id
     where u.email='${email}' and slot=1`);
-  // Substitute the next season through the real adapter. Validate it for
-  // admission before rehearsing the upload and ordinary browser Continue.
-  const advance = raw => a.evaluate(async raw => {
-    const { LocalSaveStore, prefixedStorage } = await import('/src/core/storage/local.ts');
-    const { nextMeta, factsOf } = await import('/src/core/storage/meta.ts');
-    const { saveJson } = await import('/src/core/storage/saveJson.ts');
-    const { migrateState } = await import('/src/core/save.ts');
-    const state = JSON.parse(raw);
-    if (saveJson(state) !== raw || !migrateState(state).ok) throw Error('Expected an admitted QA save');
-    const key = Object.keys(localStorage).find(k => k.startsWith('nrl-sim-web:') && k.endsWith('nrl-sim-save-slot-1'));
-    const prefix = key.split('nrl-sim-save-slot-1')[0];
-    const store = new LocalSaveStore(prefixedStorage(localStorage, prefix), 3);
-    const meta = nextMeta(store.storedMeta(1), raw, factsOf(raw), store.deviceId(), Date.now());
-    store.write(1, raw, meta, undefined, true, undefined, store.read(1));
-    store.flush();
-  }, raw);
   await action(a, 'back');
-  await advance(near);
+  await advance(a, near);
   await panel(a);
   await state(a, 1, 'synced');
   const before = row();
   assert.deepEqual(before.split('|').slice(0, 2).map(Number), [lengths[1], lengths[0]]);
   console.log('PASS near limit, raw bytes and stored column bytes including previous', before.split('|').slice(0, 4).map(Number));
   await action(a, 'back');
-  await advance(over);
+  await advance(a, over);
   // Exercise the server limit independently of the client-side preflight.
   const result = await a.evaluate(async () => {
     const key = Object.keys(localStorage).find(k => k.startsWith('nrl-sim-web:') && k.endsWith('nrl-sim-save-slot-1'));
@@ -606,4 +611,158 @@ async function sizeBoundary() {
   await a.locator('[data-playing-save]').filter({ hasText: 'Saved here only' }).waitFor();
   assert.deepEqual(errors, []);
   console.log('PASS oversized Continue after reload, zero client writes, previous and latest recovered byte for byte');
+}
+
+// Two admitted QA seasons on opposite sides of the limit. No payloads logged.
+async function divergentRecovery() {
+  const [near, over] = process.argv.slice(3).map(path => readFileSync(path, 'utf8'));
+  assert.ok(Buffer.byteLength(near) <= 2097152 && Buffer.byteLength(over) > 2097152);
+  const a = await device(844);
+  await signIn(a, email, true);
+  sql(`insert into coach_private.web_grants(owner_id,verified_order) select id,id::text from auth.users where email='${email}'`);
+  await a.evaluate(raw => localStorage.setItem('nrl-sim-save-slot-1', raw), source);
+  await careers(a);
+  await action(a, 'attach');
+  await action(a, 'confirm');
+  await state(a, 1, 'synced');
+  await action(a, 'back');
+  await advance(a, near);
+  await panel(a);
+  await state(a, 1, 'synced');
+  const b = await device(568);
+  await signIn(b, email, false);
+  await careers(b);
+  await state(b, 1, 'synced');
+  let writes = 0;
+  a.on('request', req => {
+    if (req.url().endsWith('/api/web-saves') && req.postDataJSON().p_op === 'write') writes++;
+  });
+  await action(a, 'back');
+  await advance(a, over);
+  await action(b, 'back');
+  await change(b, 'Cloud club');
+  await panel(b);
+  await state(b, 1, 'synced');
+  await panel(a);
+  await state(a, 1, 'conflict');
+  const card = a.locator('[data-save-slot="1"]');
+  await card.getByText('Play local copy only ▸').waitFor();
+  assert.equal(await card.locator('[data-save-action="both"]').count(), 0);
+  await action(b, 'back');
+  await change(b, 'Cloud club II');
+  await b.evaluate(raw => {
+    for (const slot of [2, 3]) localStorage.setItem('nrl-sim-save-slot-' + slot,
+      JSON.stringify({ ...JSON.parse(raw), clubName: 'Other club ' + slot }));
+  }, source);
+  await careers(b);
+  for (const slot of [2, 3]) {
+    await state(b, slot, 'empty');
+    await b.locator(`[data-save-slot="${slot}"] [data-save-action="attach"]`).tap();
+    await action(b, 'confirm');
+    await state(b, slot, 'synced');
+  }
+  await card.locator('button').tap();
+  await a.getByText(/A save changed during sync/).waitFor();
+  console.log('PASS stale choice refused, no oversized Keep both with free slots');
+  const rows = () => sql(`select slot,xmin from career_private.slots where owner_id =
+    (select id from auth.users where email='${email}') order by slot`);
+  const before = rows();
+  assert.equal(sqlRows(), '3');
+  const copies = page => page.evaluate(() => [1, 2, 3].map(slot => {
+    const key = Object.keys(localStorage).find(k => k.startsWith('nrl-sim-web:') && k.endsWith('nrl-sim-save-slot-' + slot));
+    return localStorage[key];
+  }));
+  const cloud = await copies(b);
+  const facts = raw => {
+    const { clubName, season, week } = JSON.parse(raw);
+    return [clubName, season, week];
+  };
+  const label = raw => {
+    const [club, season, week] = facts(raw);
+    return `${club} · Season ${season}, week ${week}`;
+  };
+  const check = async () => {
+    await state(a, 1, 'conflict');
+    await state(a, 3, 'synced');
+    await card.getByText('This browser only · ' + label(over)).waitFor();
+    await card.getByText('Other devices can Continue · ' + label(cloud[0])).waitFor();
+    assert.equal(await card.locator('button').count(), 1);
+    const local = await copies(a);
+    assert.ok(local[1] === cloud[1] && local[2] === cloud[2] && await guest(a) === source);
+    assert.equal(rows(), before);
+    assert.equal(writes, 0);
+  };
+  await action(a, 'retry');
+  await check();
+  // Failure to persist the protection must leave the original bytes and
+  // lock available for a fresh attempt. Reload removes this simulated quota.
+  await a.evaluate(() => {
+    const set = Storage.prototype.setItem;
+    Storage.prototype.setItem = function(key, value) {
+      if (key.endsWith('nrl-sim-web-local-only-1')) throw new DOMException('Full', 'QuotaExceededError');
+      set.call(this, key, value);
+    };
+  });
+  await card.locator('button').tap();
+  await a.getByText(/Browser storage is full/).waitFor();
+  assert.ok((await copies(a))[0] === over);
+  assert.equal(await a.evaluate(async () =>
+    (await navigator.locks.query()).held.some(lock => lock.name.includes('save-writer'))), false);
+  console.log('PASS local protection quota failure retained the career and released its writer');
+  await careers(a);
+  await check();
+  const play = async () => {
+    assert.deepEqual((await continueGame(a)).slice(0, 3), facts(over));
+    await a.locator('[data-playing-save]').filter({ hasText: /Other devices use the cloud copy/ }).waitFor();
+  };
+  await play();
+  await a.locator('.nrl-tutorial-skip').first().tap({ timeout: 1500 }).catch(() => {});
+  const close = a.locator('.nrl-modal-backdrop').getByRole('button', { name: 'Close', exact: true }).last();
+  if (await close.isVisible()) await close.tap();
+  await a.locator('[data-nav-gear]').tap();
+  await a.locator('.nrl-gear-menu [data-screen="settings"]').tap();
+  await a.locator('.nrl-settings-textsize [data-seg="larger"]').tap();
+  await a.locator('.nrl-settings-modal .nrl-screen-x').tap();
+  await a.locator('[data-nav-gear]').tap();
+  await a.locator('.nrl-gear-menu [data-screen="quit"]').tap();
+  const dialog = a.locator('[data-cloud-quit][open]');
+  await dialog.getByText(/Saved on this browser only/).waitFor();
+  assert.equal(await dialog.getByText('Retry sync').isVisible(), false);
+  await dialog.getByText('Quit with local save').tap();
+  await by(a, 'web-saves').waitFor();
+  await by(a, 'login').tap();
+  await by(a, 'logout').tap();
+  await by(a, 'email').waitFor();
+  await a.reload();
+  assert.equal(await status(a, { p_op: 'scope' }), 401);
+  const stranger = randomUUID() + '@example.invalid';
+  await signIn(a, stranger, true);
+  sql(`insert into coach_private.web_grants(owner_id,verified_order) select id,id::text from auth.users where email='${stranger}'`);
+  await careers(a);
+  await state(a, 1, 'empty');
+  assert.equal(await a.locator('[data-save-action="continue"]').count(), 0);
+  await action(a, 'back');
+  await by(a, 'login').tap();
+  await by(a, 'logout').tap();
+  await by(a, 'email').waitFor();
+  await a.reload();
+  await signIn(a, email, false);
+  await careers(a);
+  await check();
+  await play();
+  assert.equal(await a.evaluate(() => window.__nrlState().settings.textSize), 'larger');
+  await a.context().setOffline(true);
+  await a.getByText('Close with local save', { exact: true }).tap();
+  await a.getByText(/Career closed on this browser/).waitFor();
+  await a.context().setOffline(false);
+  await a.getByText('Return to Careers', { exact: true }).tap();
+  await panel(a);
+  await check();
+  await play();
+  assert.equal(await a.evaluate(() => window.__nrlState().settings.textSize), 'larger');
+  assert.equal(rows(), before);
+  assert.equal(writes, 0);
+  assert.deepEqual((await continueGame(b)).slice(0, 3), facts(cloud[0]));
+  assert.deepEqual(errors, []);
+  console.log('PASS full slots, local-only edit, quit, logout, offline close, verified return and separate cloud Continue');
 }

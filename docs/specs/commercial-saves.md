@@ -9,6 +9,12 @@ The [loopback title panel](../status/web-save-integration-1679.md) exercises the
 and v21 size estimate below are historical. The shipped game still uses local
 saves and the existing iOS mirror.
 
+For [oversized divergent recovery](../status/web-saves-1679.md#divergent-oversized-recovery),
+the pilot records `nrl-sim-web-local-only-<slot>` under the verified owner
+prefix before opening the selected local copy. This marker holds no career
+or credentials. It blocks automatic replacement in either direction until
+the two copies match. Regular account slots keep their normal sync rules.
+
 ## Problem
 Saves are the whole `GameState` as JSON (v21, about 140 KB) in three localStorage
 slots. Every platform will share one account with cloud saves, iOS can clear browser

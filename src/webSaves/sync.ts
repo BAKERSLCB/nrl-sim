@@ -3,7 +3,7 @@
 // acknowledged checksum on every pass, including after a crash or lost reply.
 import { migrateState, SLOT_COUNT } from '../core/save';
 import { SAVE_VERSION } from '../core/state';
-import { liveMatchKey, saveMetaKey, webAttachmentKey, webOwnerPrefix } from '../core/storageKeys';
+import { liveMatchKey, saveMetaKey, webAttachmentKey, webLocalOnlyKey, webOwnerPrefix } from '../core/storageKeys';
 import { resolveSaveConflict } from '../core/storage/conflict';
 import { LocalSaveStore, prefixedStorage, type StorageLike } from '../core/storage/local';
 import { checksumOf, factsFromSource, nextMeta } from '../core/storage/meta';
@@ -15,7 +15,7 @@ import { checkSlot, InvalidSave, StaleCopy, WebRemote, type Snapshot } from './r
 export type SyncState =
   | { kind: 'empty' | 'queued' | 'synced' | 'offline' | 'failed' | 'changed' | 'signed-out'
       | 'too-large' | 'storage-full' | 'invalid' | 'update-required' | 'parked-match' | 'busy' | 'occupied' | 'unavailable' }
-  | { kind: 'conflict'; device: SaveMeta; cloud: SaveMeta };
+  | { kind: 'conflict'; device: SaveMeta; cloud: SaveMeta; recovery?: 'oversize' | 'protected' };
 
 type Result = SyncState['kind'];
 type Guard = () => boolean;
@@ -124,11 +124,16 @@ export class WebCareerSync {
     const payload = this.local.read(slot);
     intact(this.local, slot, payload, current);
     const device = this.local.listing(slot, payload).meta;
+    const protectedHere = this.local.storage.getItem(webLocalOnlyKey(slot)) !== null;
+    if (protectedHere && (!device || !cloud)) throw new Blocked('unavailable');
     if (!device && !cloud) return { kind: 'empty' };
     if (cloud && cloud.saveVersion > SAVE_VERSION) throw new Blocked('update-required');
     const decision = resolveSaveConflict(device, cloud);
     const base = device?.lastSyncedChecksum;
     if (device && payload !== null) {
+      // An exact match (including after Keep both) ends local-only mode.
+      // A smaller checkpoint or a cloud rollback alone never authorizes a push.
+      if (protectedHere && decision === 'same') this.local.storage.removeItem(webLocalOnlyKey(slot));
       // The payload hash was just recomputed. Don't migrate an unchanged
       // late-season career on every title visit.
       if (decision === 'same' && base === device.checksum) return { kind: 'synced' };
@@ -138,7 +143,12 @@ export class WebCareerSync {
         // same-device win needs the other side to match the last shared base.
         const push = decision === 'keep-local' && base === cloud.checksum;
         const pull = decision === 'take-remote' && base === device.checksum && cloud.lastSyncedChecksum === base;
-        if (!push && !pull) return { kind: 'conflict', device, cloud };
+        if (protectedHere || (!push && !pull)) {
+          const result: SyncState = { kind: 'conflict', device, cloud };
+          if (this.remote.overLimit(slot, payload, device)) result.recovery = 'oversize';
+          else if (protectedHere) result.recovery = 'protected';
+          return result;
+        }
       }
       if (!cloud && base) throw new Blocked('unavailable'); // deleted or incomplete listing
       if (decision === 'keep-local') {
@@ -172,7 +182,8 @@ export class WebCareerSync {
       if (!cloud || !payload) return { kind: 'unavailable' };
       const device = this.local.listing(slot, payload).meta!;
       if (cloud.checksum !== device.checksum) {
-        if (cloud.checksum !== device.lastSyncedChecksum) return { kind: 'conflict', device, cloud };
+        if (this.local.storage.getItem(webLocalOnlyKey(slot)) !== null || cloud.checksum !== device.lastSyncedChecksum)
+          return { kind: 'conflict', device, cloud };
         validate({ payload, meta: device });
         await this.remote.write(slot, payload, device, cloud.checksum);
       }
@@ -223,7 +234,7 @@ export class WebCareerSync {
       if (!payload || checksumOf(payload) !== choice.device.checksum) throw new StaleCopy();
       const local = { payload, meta: this.local.listing(slot, payload).meta! };
       validate(local);
-      if (bytes(payload) > MAX_SAVE_BYTES) throw new OversizedSave();
+      if (this.remote.overLimit(slot, payload, local.meta)) throw new OversizedSave();
       const cloud = await this.remote.snapshot(slot);
       if (!cloud || cloud.meta.checksum !== choice.cloud.checksum) throw new StaleCopy();
       validate(cloud);
