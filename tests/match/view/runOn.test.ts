@@ -123,7 +123,7 @@ describe('the held kick-offs', () => {
 
   it('nobody steps back to his half-time place as the run ends', () => {
     const s = scene();
-    const pb = make(s, 22);
+    const pb = make(s, 30);
     until(pb, () => pb.breakKind === 'half-time');
     pb.armRunOn(); pb.hurryBreak(); pb.startRunOn();
     const { cur, prev } = (pb as unknown as { runner: { cur: Snapshot; prev: Snapshot } }).runner;

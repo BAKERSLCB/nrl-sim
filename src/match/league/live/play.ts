@@ -255,7 +255,7 @@ export abstract class LivePlay extends LiveKicks {
       }
       const passAt = LIVE.passBase + h.stats.handling / 300 + TRAIT_PTS.playmakerPass * maker + plan.pass;
       const roll = receiver === null ? 1 : this.rng.next();
-      if (receiver !== null && roll < passAt && !this.backsHimself(h, defenders)) {
+      if (receiver !== null && roll < passAt && !this.backsHimself(h, defenders) && !this.runsOn(h, nearest, defenders)) {
         const to = this.players[receiver]!;
         if (Math.abs(to.body.pos.y - h.body.pos.y) > MAX_LAT_M) {
           this.emit('cut-out', `${h.name} throws the cut-out ball to ${to.name}`, h, announce(h.traits.find((t) => t.id === 'playmaker')));
@@ -317,6 +317,17 @@ export abstract class LivePlay extends LiveKicks {
       && !this.lapsed(d) && !this.playHolds(d) && !(held && this.markers.includes(this.indexOf(d))));
     const speed = h.body.maxSpeed * paceMult(h.gas, h.sprinting) * LIVE.carrySpeed * legsSpeed(h.energy) * (h.hurt ? WEATHER.hurtSpeed : 1);
     return finishRoom(h.body, this.dir, toLine, speed, cover.map((d) => d.body)) >= -LIVE.finishSlackM;
+  }
+
+  /**
+   * About to pass because of a man he has already got past: he keeps it and runs
+   * on, unless somebody in front of him is close too. No dice.
+   */
+  private runsOn(h: Player, nearest: Player | undefined, defenders: readonly Player[]): boolean {
+    if (LIVE.runOnOn <= 0 || !nearest) return false;
+    const ahead = (d: Player) => (d.body.pos.x - h.body.pos.x) * this.dir;
+    return ahead(nearest) <= LIVE.runOnAheadM && !defenders.some((d) => !this.locked(d) && this.retreatLine(d) === null
+      && ahead(d) > LIVE.runOnAheadM && dist(d.body.pos, h.body.pos) < LIVE.engageM);
   }
 
   /** He ran it over the line this tick (a step back he was short of it), not caught or picked up already over it. */

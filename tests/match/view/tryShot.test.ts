@@ -20,9 +20,9 @@ import type { MatchOverlayHandle } from '../../../src/ui/screens/matchOverlay';
 const home = labSheet(DEFAULT_HOME), away = labSheet(DEFAULT_AWAY);
 /** The lab's seed 1: its first try, at the right end, and one at the left. */
 const FIRST = 1221, LEFT = 4911;
-// Found with the hooker always at dummy-half (before engine revision 48).
+// Found with the hooker always at dummy-half (before engine revision 48), and runners passing with a beaten man behind them (before 62).
 let restore = (): void => {};
-beforeAll(() => { restore = applyTuning({ 'dhCover.on': 0, 'live.restartChaseOn': 0 }); });
+beforeAll(() => { restore = applyTuning({ 'dhCover.on': 0, 'live.restartChaseOn': 0, 'live.runOnOn': 0 }); });
 afterAll(() => restore());
 
 const snap = (kind: string, scorer?: Partial<PlayerSnap>, tick = 130): Snapshot => ({

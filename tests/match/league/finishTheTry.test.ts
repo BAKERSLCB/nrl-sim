@@ -37,6 +37,11 @@ class CloseSim extends LiveSim {
     this.scripted = { id: 'block-shift', side: 'home', edge: 'left', men: [CARRIER, MATE], step: 1, outcome: 'ok', bonus: {}, bonusFor: -1, bonusUsed: false, fromScrum: false, by: 'side' } as unknown as typeof this.scripted;
     return this;
   }
+  second(cover: { ahead: number; across: number }) {
+    const { x, y } = this.players[CARRIER]!.body.pos;
+    this.players[COVER + 1]!.body.pos = { x: x + this.way * cover.ahead, y: y - cover.across };
+    return this;
+  }
   decide() { this.stepPlay(); return this.ball.kind === 'flight' ? 'pass' : 'keep'; }
 }
 
@@ -57,7 +62,16 @@ describe.each([1, -1] as const)('a carrier close to the line, direction %i', (wa
   it('still passes when a defender is in front of him', () => {
     expect(new CloseSim(way, 4, COVERED).decide()).toBe('pass');
   });
-  it('passes as before further out', () => {
+  it('further out, runs on from a man level with him or behind', () => {
+    expect(new CloseSim(way, 14, CLEAR).decide()).toBe('keep');
+    expect(new CloseSim(way, 14, { ahead: -3, across: 1 }).decide()).toBe('keep');
+  });
+  it('further out, still passes with a man in front, alone or with one behind', () => {
+    expect(new CloseSim(way, 14, COVERED).decide()).toBe('pass');
+    expect(new CloseSim(way, 14, CLEAR).second(COVERED).decide()).toBe('pass');
+  });
+  it('with live.runOnOn at 0 a beaten man makes him pass, as he used to', () => {
+    undo = applyTuning({ 'live.runOnOn': 0 });
     expect(new CloseSim(way, 14, CLEAR).decide()).toBe('pass');
   });
   it('keeps it instead of shifting it wide on the last', () => {
@@ -69,7 +83,7 @@ describe.each([1, -1] as const)('a carrier close to the line, direction %i', (wa
     expect(new CloseSim(way, 4, COVERED).setPlay().decide()).toBe('pass');
   });
   it('with live.finishFromM at 0 he passes as he used to', () => {
-    undo = applyTuning({ 'live.finishFromM': 0 });
+    undo = applyTuning({ 'live.finishFromM': 0, 'live.runOnOn': 0 });
     expect(new CloseSim(way, 4, CLEAR).decide()).toBe('pass');
     expect(new CloseSim(way, 4, CLEAR).lastTackle().decide()).toBe('pass');
     expect(new CloseSim(way, 4, CLEAR).setPlay().decide()).toBe('pass');

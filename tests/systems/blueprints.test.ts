@@ -132,7 +132,7 @@ it('keeps a played blueprint and other locks through a real League rollover and 
   // With BIFF (#329) on, seed 866's board runs out of patience before the rollover; this
   // test is about blueprint locks, so it plays the season on the rules before BIFF.
   // A clear runner keeping the ball near the line (revision 61) gets this seed sacked too, so that is off as well.
-  onTestFinished(applyTuning({ 'scuffle.high': 0, 'scuffle.bigHit': 0, 'scuffle.ruck': 0, 'live.finishFromM': 0 }));
+  onTestFinished(applyTuning({ 'scuffle.high': 0, 'scuffle.bigHit': 0, 'scuffle.ruck': 0, 'live.finishFromM': 0, 'live.runOnOn': 0 }));
   storage();
   loadState(changed(plantCard(enter(await prepare()), blueprint)));
   expect(playChosenCard('pick', 0, undefined, getState().cardWeek!.offers[0]!.grant).ok).toBe(true);
