@@ -704,3 +704,4 @@ Every balance run, newest last. Each folder has the plan, the raw results and `r
 | 20261227-085932-through-the-hole | through-the-hole | 3d9c273 | claude/project-thread-555cnv | [report](runs/20261227-085932-through-the-hole/report.md) |
 | 20261227-095816-standard | standard | fffab1a | main | [report](runs/20261227-095816-standard/report.md) |
 | 20261227-122232-standard | standard | 8e18dcb | main | [report](runs/20261227-122232-standard/report.md) |
+| 20261227-191404-standard | standard | d399e08 | main | [report](runs/20261227-191404-standard/report.md) |
