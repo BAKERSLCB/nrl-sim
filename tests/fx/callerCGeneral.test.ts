@@ -2,7 +2,8 @@ import { LiveSim } from '../../src/match/league/live';
 import { sideSheet } from '../../src/match/balance/measure';
 import { FIELD_LENGTH } from '../../src/match/core/field';
 import { SET_TACKLES } from '../../src/config';
-import { expect, it } from 'vitest';
+import { expect, it, onTestFinished } from 'vitest';
+import { applyTuning } from '../../src/match/league/tuning';
 import { CallerCGeneral, awardCaption, callerRoutine, takesLead, oneToBeat } from '../../src/fx/callerCGeneral';
 import type { Side, SimEvent, Snapshot } from '../../src/match/core/snapshot';
 import { lineKey } from '../../src/match/view/commentary';
@@ -234,6 +235,8 @@ it('does not retry a decision after an interruption or a silent seek', () => {
 });
 
 it('keeps a selected field goal quiet before its kick animation begins', () => {
+  // This field goal was found before runners through a hole kept the ball (engine revision 63).
+  onTestFinished(applyTuning({ 'live.holeM': 0 }));
   const sim = new LiveSim(sideSheet('H', { rating: 60 }), sideSheet('A', { rating: 60 }), 217);
   while (!sim.finished && sim.tick < 6185) sim.step();
   while (!sim.finished && sim.tick < 6202) {
