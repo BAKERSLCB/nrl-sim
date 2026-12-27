@@ -97,7 +97,7 @@ export async function launchCallerTrial(): Promise<void> {
   }
   const button = document.createElement('button');
   button.style.cssText = 'border:none;border-radius:12px;background:#ffd446;color:#061729;padding:15px;font:bold 17px system-ui';
-  button.textContent = ready ? 'Play with Caller C' : devCommentaryOn() ? 'Continue to Big Coach' : 'Continue without Caller C';
+  button.textContent = ready ? 'Play with Caller C' : devCommentaryOn() ? 'Continue' : 'Continue without Caller C';
   await new Promise<void>(resolve => {
     button.onclick = () => {
       if (ready) requestPlayback();
