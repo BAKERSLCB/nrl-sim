@@ -115,8 +115,12 @@ older v32 fixture also continued at season 1 week 19 after migration.
 
 ### Pre-host size check
 
-The original 1,181,285-byte season 11 save leaves 915,867 bytes under the
-2,097,152-byte cloud limit. For a richer sample, a controlled AU scouting
+The pilot accepts up to **2,097,152 raw UTF-8 bytes per save** (2 MiB)
+and **3,145,728 bytes for the entire JSON request body** (3 MiB) on
+the wire. Escaping, metadata and the write envelope count against the
+second limit. Either limit can independently prevent an upload. Browser
+storage quota is separate. The original 1,181,285-byte season 11 save
+leaves 915,867 bytes under the raw limit. For a richer sample, a controlled AU scouting
 stress run completed 48 seasons, 1,200 intervals and 100 save round trips
 with no reported problems. These are generated QA careers. The crossing
 season depends on play and is not a forecast.
@@ -203,6 +207,23 @@ The loopback cross-check used a separate test driver outside the game and
 is not part of the in-memory command.
 
 ## Launch checklist in order
+
+**Blocking before hosting · divergent oversized recovery.** Continue here
+was proved only with an unchanged cloud base. If another device advances
+that career, the pilot keeps both copies but blocks local Continue. A free
+slot cannot make an oversized Keep both upload succeed. Preserve the original
+browser’s site data. The following acceptance test remains open.
+
+- [ ] On browser A, retain a valid over-limit career while browser B advances
+  the last accepted cloud save. Reload A, sign out and sign back in. Confirm
+  only the verified owner can open the divergent local branch for recovery
+  without uploading it or replacing either branch, backup or unrelated slot.
+- [ ] Show the owner which club, season and week are local only and which
+  checkpoint another device can Continue. Confirm B opens exactly that cloud
+  checkpoint. Recheck after reconnect and with all slots occupied. No false
+  Synced state, automatic retry loop or routine export/import.
+
+### Remaining launch work
 
 1. Agree the above session contract with the auth owner. Decide the physical
    storage bridge, guest claim reset, offline paid re-entry and logout handling
