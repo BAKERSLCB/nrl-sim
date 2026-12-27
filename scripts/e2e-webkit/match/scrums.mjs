@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, OUT_ROOT, IPHONE_UA, closeWeekSummary, confirmStartingLeague, log, reachProblems, setMatchSpeed, setupStep } from '../common.mjs';
+import { BASE, OUT_ROOT, IPHONE_UA, closeWeekSummary, confirmStartingLeague, log, reachProblems, setMatchSpeed, waitForClubForm } from '../common.mjs';
 
 const tray = '.nrl-mo-scrum';
 const advance = '.nrl-dock [data-hud="advance"]';
@@ -48,7 +48,7 @@ export async function runScrums(browser) {
   try {
     await page.goto(BASE);
     await page.waitForSelector('[data-nrl-clubname]');
-    await setupStep(page);
+    await waitForClubForm(page);
     await page.locator('[data-nrl-start]').tap();
     await confirmStartingLeague(page);
     await page.locator('[data-expansion-work]').tap();

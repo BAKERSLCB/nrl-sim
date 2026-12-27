@@ -3,7 +3,7 @@
 // Evidence goes to the existing screens CI artifact, never into git.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { advanceOnce, confirmStartingLeague, OUT_ROOT, BASE, IPHONE_UA, skipFromPill, setupStep, toGrounds } from '../common.mjs';
+import { advanceOnce, confirmStartingLeague, OUT_ROOT, BASE, IPHONE_UA, skipFromPill, waitForClubForm, toGrounds } from '../common.mjs';
 
 export async function runCoachSays(browser) {
   const out = join(OUT_ROOT, 'webkit', 'coach-says');
@@ -21,7 +21,7 @@ export async function runCoachSays(browser) {
     };
     try {
       await page.goto(BASE);
-      await setupStep(page);
+      await waitForClubForm(page);
       await page.locator('[data-nrl-start]').tap();
       await confirmStartingLeague(page);
       await page.locator('[data-expansion-work]').tap();

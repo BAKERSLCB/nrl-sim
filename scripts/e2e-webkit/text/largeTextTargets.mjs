@@ -1,6 +1,6 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, toGrounds, openNav, openLeaguePanel, NO_INSETS, recruitListView, setupStep, topRightProblems } from '../common.mjs';
+import { confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, toGrounds, openNav, openLeaguePanel, NO_INSETS, recruitListView, openAllForQA, waitForClubForm, topRightProblems } from '../common.mjs';
 
 /**
  * The play-test's large-text and tap-target fixes (Wave 4 prompt 12, #399), at 568×320
@@ -142,16 +142,15 @@ export async function runLargeTextTargets(browser) {
       };
 
       await step('new-game', async (rec) => {
+        await page.addInitScript(openAllForQA);
         await page.goto(BASE);
         await page.waitForSelector('[data-nrl-clubname]');
         await page.evaluate((s) => {
           const st = document.documentElement.style;
           for (const k of ['l', 't', 'r', 'b']) st.setProperty(`--nrl-safe-${k}`, `${s[k]}px`);
         }, safe);
-        await setupStep(page, 1);
+        await waitForClubForm(page);
         await page.fill('[data-nrl-clubname]', 'Targets FC');
-        await setupStep(page, 2);
-        await page.locator('[data-nrl-open-all]').check();
         await page.locator('[data-nrl-start]').tap();
         await confirmStartingLeague(page);
         await page.locator('[data-expansion-work]').tap();

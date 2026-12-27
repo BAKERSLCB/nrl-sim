@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { __setCommercial } from '../../src/commercial/flags';
 import { __resetDemo, recordFirstRun, setDemoSlot, slotEntitlements } from '../../src/commercial/demo';
 import { __resetEntitlementService, getEntitlementService } from '../../src/commercial/entitlements';
+import { bus } from '../../src/core/events';
 import { getSlotSummaries, loadSlot, setActiveSlot, writeSlot } from '../../src/core/save';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { PROLOGUE_KEY, slotKey } from '../../src/core/storageKeys';
@@ -137,17 +138,44 @@ describe('Grand Final Week checkpoints (#1323)', () => {
     expect(saved()).toMatchObject({ accepted:true, result:final });
   });
 
-  it.each([true, false])('installs a single Local club after the final, won=%s, and protects it during replay', async won => {
+  it('points an unowned second slot back to the saved Local club without restarting the finals', async () => {
+    const run = licence(false);
+    expect((await startLeagueCareer({ clubName: 'Dogs', seed: 5, prologue: run })).ok).toBe(true);
+    const before = storage.getItem(slotKey(1));
+    const checkpoint = saved();
+    const notice = vi.fn();
+    const off = bus.on('ui:notify', notice);
+    try {
+      const root = title();
+      expect(root.querySelector('[data-nrl-prologue-entry]')).toBeNull();
+      root.querySelector('[data-nrl-new-2]')!.click();
+      expect(notice).toHaveBeenCalledWith(expect.objectContaining({ text: expect.stringContaining('Slot 1') }));
+      expect(root.querySelector('[data-nrl-prologue-start]')).toBeNull();
+      expect(root.querySelector('[data-nrl-continue-1]')).not.toBeNull();
+      expect(root.querySelector('[data-nrl-paywall]')).toBeNull();
+      expect(saved()).toEqual(checkpoint);
+      expect(storage.getItem(slotKey(1))).toBe(before);
+      expect(storage.getItem(slotKey(2))).toBeNull();
+    } finally { off(); }
+  });
+
+  it.each([true, false])('installs a single Local club after the final, won=%s, and protects it during an owner replay', async won => {
     const run = licence(won);
     recordFirstRun([{slot:1, status:'ok', clubName:'Old Boys'}]);
-    const result = await startLeagueCareer({ clubName:'Old Boys', seed:101, coachName:run.coachName, prologue:run });
+    // Even a stale developer selection cannot change Mick's licence.
+    const result = await startLeagueCareer({ clubName:'Old Boys', seed:101, coachName:run.coachName, prologue:run,
+      difficulty: 'hard', roguelite: true, cardWeek: true, openAll: true });
     if (!result.ok) throw new Error(result.message);
+    expect(result.state.settings.difficulty).toBe('normal');
+    expect(result.state.roguelite || result.state.cardWeek).toBeFalsy();
+    expect(result.state.unlocks).toBeDefined();
     expect(slotEntitlements(result.state).tier).toBe('demo');
     expect(result.state.prologue).toEqual({ runId: run.id, formerClubId:'rival-reapers', ending: won ? 'champion' : 'sacked' });
     expect(saved().destination).toBe(1);
     expect(claimedClub(saved(), getSlotSummaries())?.slot).toBe(1);
     expect(reserveClub(saved(), 2, getSlotSummaries()).ok).toBe(false);
     const original = storage.getItem(slotKey(1));
+    await getEntitlementService().purchase('standard');
     const entitlements = getEntitlementService().snapshot();
     const root = title();
     root.querySelector('[data-nrl-prologue-entry]')!.click();

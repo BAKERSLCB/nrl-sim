@@ -78,18 +78,16 @@ describe('financeSummary — weekly P&L', () => {
     expect(f.burnWeekly).toBe(0);
   });
 
-  it('the running costs are an estimate that never reaches the net or the burn, on any difficulty', () => {
-    for (const difficulty of ['easy', 'normal', 'hard'] as const) {
-      createNewGame('Running', 1, { difficulty });
-      loadState({ ...getState(), money: 30_000, reputation: 0, facilities: [], squad: [], league: { clubs: [], fixtures: [], ladder: [] } });
-      const f = financeSummary(getState());
-      expect(f.overheadWeekly, difficulty).toBe(ECON.OVERHEAD_WEEKLY);
-      expect(f.overheadWeekly).toBe(weeklyOverhead(getState()));
-      // Running costs are no longer a cash bill. An empty club does not burn.
-      expect(f.netWeekly).toBe(0);
-      expect(f.burnWeekly).toBe(0);
-      expect(f.runwayWeeks).toBeNull();
-    }
+  it('the running costs are an estimate that never reaches the net or the burn on Normal', () => {
+    createNewGame('Running', 1);
+    loadState({ ...getState(), money: 30_000, reputation: 0, facilities: [], squad: [], league: { clubs: [], fixtures: [], ladder: [] } });
+    const f = financeSummary(getState());
+    expect(f.overheadWeekly).toBe(ECON.OVERHEAD_WEEKLY);
+    expect(f.overheadWeekly).toBe(weeklyOverhead(getState()));
+    // Running costs are no longer a cash bill. An empty club does not burn.
+    expect(f.netWeekly).toBe(0);
+    expect(f.burnWeekly).toBe(0);
+    expect(f.runwayWeeks).toBeNull();
   });
 
   it('upkeep counts against the net and the burn (#164)', () => {

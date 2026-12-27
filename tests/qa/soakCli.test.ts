@@ -31,10 +31,17 @@ it('takes --climb only on a League persona run (#1769)', () => {
   expect(run('--personas', 'min-maxer', '--career-mode', 'league').stderr).toContain('--jobs must be a positive integer');
 }, 30_000);
 
-it('routes the named persona command to League without changing the Classic or generic soak commands', () => {
+it('runs both named persona commands on Normal and defaults to League', () => {
   const { scripts } = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
-  const classic = 'vite-node scripts/soak.ts -- --personas all --difficulties easy,normal,hard';
+  const classic = 'vite-node scripts/soak.ts -- --personas all --difficulties normal';
   expect(scripts.soak).toBe('vite-node scripts/soak.ts --');
   expect(scripts['soak:personas:classic']).toBe(classic);
   expect(scripts['soak:personas']).toBe(`${classic} --career-mode league`);
 });
+
+it('rejects obsolete mixed difficulty jobs before starting a career', () => {
+  const run = spawnSync(process.execPath, [realpathSync('node_modules/.bin/vite-node'), 'scripts/soak.ts', '--',
+    '--difficulties', 'easy,normal,hard'], { encoding: 'utf8', timeout: 10_000 });
+  expect(run.status).toBe(1);
+  expect(run.stderr).toContain('Career QA runs on Normal only');
+}, 15_000);

@@ -36,7 +36,7 @@ import { pollCoachCall } from './e2e-coach-call.mjs';
 import { clubFinalsWeek, passAdvancePrompts, reachClubFixture } from './e2e-calendar.mjs';
 import { midseasonAdvanceNote, rivalEntrySigningsNote } from './e2e-rival-entry.mjs';
 import { weeksAdvanced } from './e2e-week-count.mjs';
-import { setupStep } from './e2e-webkit/newClub.mjs';
+import { waitForClubForm } from './e2e-webkit/newClub.mjs';
 import { HOST, requireFreePort, startPreview } from './lib/previewServer.mjs';
 
 // --size WxH (or E2E_SIZE): 844×390 is a landscape phone with touch (the default);
@@ -566,15 +566,14 @@ async function play() {
     if (label === undefined || label === null) return 'no build label on the title screen';
     if (!/^Build \S+/.test(label)) throw new Error(`build label reads "${label}"`);
     rec.notes.push(label);
-    // N14 (#263): the colour swatches are a finger's size on a touch screen (the new club's Club step).
-    await setupStep(page, 1);
+    // N14 (#263): the colour swatches are a finger's size on a touch screen (the new club form).
+    await waitForClubForm(page);
     const sw = await smallestBox('[data-nrl-primary], [data-nrl-secondary]');
     if (sw) rec.notes.push(`swatches ${sw.w}×${sw.h}`);
     if (tooSmall(sw)) throw new Error(`title swatches ${sw.w}×${sw.h}, under ${TOUCH_MIN}px on touch`);
   });
   await step('new-game', async () => {
     await page.fill('[data-nrl-clubname]', 'Phone Test FC');
-    await setupStep(page, 2);
     await tap('[data-nrl-start]');
     await page.locator('[data-nrl-league-selection]').waitFor({ timeout: 60000 });
     await tap('[data-nrl-league-confirm]');

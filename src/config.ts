@@ -189,7 +189,8 @@ export const CONTRACTS = {
   RENEW_SEASON_INFLATION: 0.04, // Unused in a League career, kept because legacy renewal wage tests cover season premiums.
 } as const;
 
-// Difficulty includes match and squad settings and multipliers for legacy finance quotes.
+// Normal is the public game and the only balance target. Keep Easy and Hard
+// for existing saves and the manual Developer Settings presets.
 // League careers get their opening cash from FINANCE_STARTING_CASH.
 export type Difficulty = 'easy' | 'normal' | 'hard';
 export const DIFFICULTIES: readonly Difficulty[] = ['easy', 'normal', 'hard'];
@@ -201,7 +202,7 @@ export interface DifficultyMultipliers {
   /**
    * Rating points the player's rival plays with on every stat of every player,
    * starters and bench, after the rating spread (N12.2; tuning reference §19,
-   * `difficulty.<d>.rivalEdge` in the harness). Positive on Hard, negative on Easy.
+   * `difficulty.normal.rivalEdge` in the harness). Positive on Hard, negative on Easy.
    */
   rivalEdge: number;
   /** Rating points added to the starting squad's targets (new games only). */

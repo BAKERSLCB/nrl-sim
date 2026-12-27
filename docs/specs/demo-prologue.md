@@ -5,7 +5,13 @@
 A coach gets a week at the Redcliffe Reapers and a shot at a premiership. Decisions
 and incidents are guaranteed. The match result is earned. After the final Mick
 offers a Local licence. The player gets to see their own ground, build a facility
-and sign a player before the first paid week. The guided route aims for 8–12 minutes.
+and sign a player, then play their first pre-season trial for free. Time the revised
+route on a phone before relying on the original 8–12 minute target.
+
+**26 December 2026 · Accepted by Leon in the [release review](../status/2026-12-25-release-review.md).**
+After losing the semi there is one action, **Start My Own Club**. The free
+Local week ends with the saved trial result. Show the full-game offer when
+the coach asks to advance into Week 2, including through fast-forward.
 
 ## Two club weeks (#1321, 20 December 2026)
 
@@ -41,21 +47,21 @@ replaced quietly: the title says so, and starting again is the coach's tap.
 checkpoint is now version 2 and holds only the attempt's ID, name and last result.
 A mid-match reload resumes the same match.
 
-**Results.** Nothing forces either one. A win opens the final in Week 25. A lost
-semi stands: Play Week stops, and the title offers a free replay with the same club
-and a fresh match, or to leave it there and take Mick's call. There is no offer
-between the weeks. A first-time coach can still claim a Local club after replaying
-a semi or leaving a loss there; an owner's or repeat player's replay cannot.
-A semi-final loser can go on to the Local licence, with the replay offered first
-(agreed 23 December 2026): about a third of first attempts would otherwise stop
-short of it.
+**Results.** Nothing forces either one. A win opens the final in Week 25.
+After a loss, closing the match report saves the Reapers and goes straight to
+the score and **Start My Own Club**. Mick's licence is signposted there. Reload
+keeps the same score. Taking the button goes to Kev without another verdict or
+a prompt to play again. A failed save leaves a way back to Careers. Once the free
+club is saved, New Club points to the occupied slot. Owners can still play an
+isolated replay from Careers without claiming another licence. This supersedes
+the 23 December decision to lead with replay.
 
 **The endings.** Three beats, the same for a saved five-day week. The verdict comes
 first: premiers, runners-up or knocked out. Then Big Kev's Discount Caravans buys the
 club and Kev appoints himself coach. After a win the board asks for the car-park remote.
 After a loss Kev shows the board his tipping spreadsheet. Then Mick rings about a
-paddock, nine blokes and one working floodlight, and says what is free. A reload before
-the call returns to the verdict; taking the call and the licence are saved. A replay
+paddock, nine blokes and one working floodlight, and says what is free. After a reload, the saved result
+leads back to the story. Taking the call and the licence are saved. A replay
 ends at Careers, with no licence.
 
 **Prompts.** One line at a time above the dock points at Squad, then Matchday, then
@@ -171,7 +177,7 @@ setup, and a replay always returns to Careers.
 ## The Local club and unlock (#1327)
 
 The coach keeps their name and sets the club name, ground and colours. Use
-the ordinary AU Local selection and the chosen difficulty. Start with the
+the [one-screen AU Local setup](1313-roguelite-start.md) on Normal Management. Start with the
 normal squad, budget, board and league access. The Reapers stay in Premier.
 The old club's wealth, players, equipment, sanctions and trophies stay there.
 
@@ -184,14 +190,20 @@ and the normal price. Each action writes and verifies the entire slot before
 the UI announces it. The durable receipts are the two instance IDs. Moving
 on or removing a building later cannot award another first day.
 
-On commercial builds every advance waits for ownership. The offer
-never opens by itself. After both saves the ground shows Play Week 1, on that visit
-or after a reload, and that tap opens it. Not now and Back return to the ground.
-Replay opens the isolated prologue. The existing store
-rules decide which prices, links and tiers to show. A test purchase costs
-nothing. Restore, login and a successful unlock keep the same club in place
-and take the tutorial to Play Week. Only older demos retain the Week 3
-allowance. See [coach analytics](../hub/coach-analytics.md#the-demo-and-one-off-unlock).
+With both choices saved, Mick names the new signing. **Manage my club** opens
+the ordinary club controls. A reload also goes straight there. The coach can
+choose a side, watch or skip the first trial and review the result. All
+advance paths stop before playing Week 2. A failed write must be retried
+before the store appears. Dismissing the report or reopening the save never
+opens the offer.
+
+The [launch offer](../hub/marketing.md#pricing) appears over the current club
+on a Week 2 advance. There is one full-game purchase for this storefront.
+The test store makes no charge. Back and **Not now** return to the same club
+without advancing. Buying or restoring opens Week 2 with the kit, player,
+building, budget and match result intact. There is no replay button on the
+offer. Only older demos without a Local receipt retain the Week 3 allowance.
+See [coach analytics](../hub/coach-analytics.md#the-demo-and-one-off-unlock).
 
 Mick recognises the first competitive fixture against `rival-reapers`, home
 or away, in News and before live kick-off. A saved live match skips the
@@ -209,11 +221,11 @@ Reapers to the new ground on seed 50. Both ties are Week 7. See
 Start fresh in the commercial build. Ask the coach to play Grand Final Week,
 start their own club and tell you what they want to build next. Time the trip
 to the first offer, including reading and decisions. Record any extra time
-spent exploring separately. Try the other selection on a free replay, then
-return to the club you saved. The [playtest record](../status/2026-12-grand-final-week.md)
+spent exploring separately. Decline the offer, reload the saved club and
+confirm the first result before trying Restore. The [playtest record](../status/2026-12-grand-final-week.md)
 includes a blind prompt, automated timings, decisions and actual results.
 
-Run `npm run e2e:webkit -- --prologue-only` for the two club weeks at two phone
+Run `npm run e2e:webkit -- --prologue-only` for the finals at three phone
 sizes, then the two older five-day routes from a planted version 1 checkpoint.
 The match shard builds a separate commercial copy and leaves ordinary tests
 on their usual settings. It saves screenshots and a timed `journey.json` in

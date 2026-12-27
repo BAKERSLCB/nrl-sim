@@ -1,6 +1,6 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, toGrounds, openNav, reachProblems, recruitListView, setupStep, slotMenu, unlockDevSettings, holdDate } from '../common.mjs';
+import { confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, toGrounds, openNav, reachProblems, recruitListView, openAllForQA, waitForClubForm, slotMenu, unlockDevSettings, holdDate } from '../common.mjs';
 
 // ── Landscape screens (#336, #344, #347, #343, #351) ─────────────────────────
 // Every nav screen and the main popups on a phone held sideways. Each must show
@@ -355,14 +355,14 @@ export async function runScreens(browser, { w: W, h: H, safe }) {
     st.setProperty('--nrl-safe-l', `${s.l}px`); st.setProperty('--nrl-safe-t', `${s.t}px`);
     st.setProperty('--nrl-safe-r', `${s.r}px`); st.setProperty('--nrl-safe-b', `${s.b}px`);
   }, insets);
-  // Club names and swatches must be reachable on the Club step, with starting
-  // options clear of the notch on the Start step.
+  // Keep names, swatches and Start reachable and clear of the notch.
   await step('title-setup', async () => {
+    await page.addInitScript(openAllForQA);
     await page.goto(BASE);
     await page.waitForSelector('[data-nrl-clubname]');
     await setInsets();
     await page.waitForTimeout(250);
-    const problems = await controlsProblems(page, ['[data-nrl-clubname]', '[data-nrl-next]', '[data-nrl-back]', '[data-nrl-settings]'], safe);
+    const problems = await controlsProblems(page, ['[data-nrl-clubname]', '[data-nrl-start]', '[data-nrl-back]', '[data-nrl-settings]'], safe);
     await tap('[data-nrl-settings]');
     const developerSettings = page.locator('.nrl-settings-modal .nrl-labs-open');
     await developerSettings.tap({ trial: true });
@@ -372,23 +372,20 @@ export async function runScreens(browser, { w: W, h: H, safe }) {
     await tap('.nrl-dialog-region .nrl-screen-x');
     await page.waitForSelector('.nrl-dialog-region', { state: 'detached' });
     await page.waitForSelector('[data-nrl-clubname]');
-    await setupStep(page, 1);
-    problems.push(...await controlsProblems(page, ['[data-nrl-next]', '[data-nrl-back]'], safe));
+    await waitForClubForm(page);
+    problems.push(...await controlsProblems(page, ['[data-nrl-start]', '[data-nrl-back]'], safe));
     for (const control of await page.locator('.nrl-title-details input, .nrl-title-swatch').all()) {
       await control.evaluate(e => { e.setAttribute('data-nrl-reach-probe', ''); e.scrollIntoView({ block: 'center', inline: 'nearest' }); });
       problems.push(...await controlsProblems(page, ['[data-nrl-reach-probe]'], safe));
       await control.evaluate(e => e.removeAttribute('data-nrl-reach-probe'));
     }
     await page.evaluate(() => { document.querySelector('.nrl-title-details').scrollTop = 0; });
-    await setupStep(page, 2);
-    await page.locator('[data-nrl-open-all]').check();
-    problems.push(...await controlsProblems(page, ['.nrl-title-pick', '[data-nrl-start]'], safe));
+    problems.push(...await controlsProblems(page, ['[data-nrl-start]'], safe));
     return problems;
   });
   await step('hub', async (rec) => {
-    await setupStep(page, 1);
+    await waitForClubForm(page);
     await page.fill('[data-nrl-clubname]', 'Landscape FC');
-    await setupStep(page, 2);
     await tap('[data-nrl-start]');
     await confirmStartingLeague(page);
     await page.locator('[data-expansion-work]').tap();
@@ -1172,15 +1169,14 @@ export async function runScreens(browser, { w: W, h: H, safe }) {
   await step('title-overwrite-confirm', async () => {
     await slotMenu(page, 1);
     await tap('[data-nrl-new-1]');
-    await setupStep(page);
-    await page.locator('[data-nrl-open-all]').check();
+    await waitForClubForm(page);
     await tap('[data-nrl-start]');
     await page.waitForSelector('[data-nrl-confirm]');
     await page.waitForTimeout(200);
     const out = await controlsProblems(page, ['[data-nrl-back]', '[data-nrl-start-confirm]', '[data-nrl-start-cancel]'], safe);
     await tap('[data-nrl-start-cancel]');
     if (await page.locator('[data-nrl-confirm]').count()) out.push('Cancel left the overwrite question up');
-    await setupStep(page, 0);
+    await page.locator('[data-nrl-back]').click();
     await page.waitForSelector('[data-nrl-continue-1]');
     return out;
   });
@@ -1225,11 +1221,11 @@ export async function runLongNames(browser) {
     };
     try {
       await holdDate(page, Date.parse('2026-11-18T00:00:00Z'));
+      await page.addInitScript(openAllForQA);
       await page.goto(BASE);
-      await setupStep(page, 1);
+      await waitForClubForm(page);
       await page.locator('[data-nrl-clubname]').fill('Long Names FC');
-      await setupStep(page, 2);
-      await page.locator('[data-nrl-open-all]').check();
+      await waitForClubForm(page);
       await press('[data-nrl-start]');
       await confirmStartingLeague(page, press);
       await press('[data-expansion-work]');

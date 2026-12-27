@@ -3,7 +3,7 @@
 // through, skipped, the short one, and the still cards under reduced motion. Other walks go without them (matchIntro.ts).
 import { mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, setupStep } from '../common.mjs';
+import { confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, waitForClubForm } from '../common.mjs';
 
 const CAREER = 552321272;
 
@@ -15,7 +15,7 @@ async function toKickOff(page) {
     window.Date = class extends Real { constructor(...a) { if (a.length) super(...a); else super(now); } static now() { return now; } };
   }, CAREER);
   await page.goto(BASE);
-  await setupStep(page);
+  await waitForClubForm(page);
   await page.locator('[data-nrl-start]').tap();
   await confirmStartingLeague(page);
   await page.locator('[data-expansion-work]').tap();

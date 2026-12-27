@@ -1,6 +1,6 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, reachProblems, openNav, NO_INSETS, setupStep, toGrounds } from '../common.mjs';
+import { confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, reachProblems, openNav, NO_INSETS, waitForClubForm, toGrounds } from '../common.mjs';
 
 // ── The tutorial, followed (#344, #337, #370) ────────────────────────────────
 // The three guided taps done the way the bubble says, never skipped: CLUB's Build
@@ -101,9 +101,8 @@ export async function runTutorialWalk(browser, { w: W, h: H, safe }) {
         st.setProperty('--nrl-safe-r', `${s.r}px`); st.setProperty('--nrl-safe-b', `${s.b}px`);
       }, safe);
     }
-    await setupStep(page, 1);
+    await waitForClubForm(page);
     await page.fill('[data-nrl-clubname]', 'Tutorial FC');
-    await setupStep(page, 2);
     await page.locator('[data-nrl-start]').tap();
     await confirmStartingLeague(page);
     await page.locator('[data-expansion-work]').tap();

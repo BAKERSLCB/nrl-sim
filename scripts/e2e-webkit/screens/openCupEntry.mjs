@@ -1,7 +1,7 @@
 // Public career UI, durable settlement, and presentation at phone and desktop sizes.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, OUT_ROOT, IPHONE_UA, closeWeekSummary, fitsOrScrolls, openNav, openLeaguePanel, reachProblems, skipFromPill, log, setupStep, toGrounds, holdDate } from '../common.mjs';
+import { BASE, OUT_ROOT, IPHONE_UA, closeWeekSummary, fitsOrScrolls, openNav, openLeaguePanel, reachProblems, skipFromPill, log, waitForClubForm, toGrounds, holdDate } from '../common.mjs';
 
 const SAVE = 'nrl-sim-save-slot-1';
 const SIDECAR = 'nrl-live-match-1';
@@ -50,7 +50,7 @@ async function resume(page) {
 async function startCareer(page) {
   await holdDate(page, 573 * 4294967296 + 7);
   await page.goto(BASE);
-  await setupStep(page);
+  await waitForClubForm(page);
   await page.locator('[data-nrl-start]').tap();
   await page.locator(CHOOSER).waitFor({ timeout: 60000 });
   const initial = await state(page);

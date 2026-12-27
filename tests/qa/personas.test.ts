@@ -31,7 +31,7 @@ describe('AI personas (#534)', () => {
     for (const p of PERSONAS) {
       expect(p.label.length).toBeGreaterThan(0);
       expect(p.goals.length).toBeGreaterThan(0);
-      expect(p.difficulties).toEqual(['easy', 'normal', 'hard']);
+      expect(p.difficulties).toEqual(['normal']);
       for (const key of ['events', 'training', 'facilities', 'recruits', 'staff', 'tactics', 'attackCoach', 'setPlays', 'points', 'calling', 'releases']) expect(p).toHaveProperty(key);
       const [low, high] = ranges[p.id as keyof typeof ranges];
       expect(p.mistakeRate).toBeGreaterThanOrEqual(low!);
@@ -207,14 +207,14 @@ describe('AI personas (#534)', () => {
   it('UK persona smoke is deterministic with the prepared UK pack', async () => {
     await preparePack('uk');
     try {
-      const spec = { seed: 19, seasons: 1, weeks: 3, mode: 'persona' as const, persona: 'newcomer', difficulty: 'easy' as const, pack: 'uk' as const };
+      const spec = { seed: 19, seasons: 1, weeks: 3, mode: 'persona' as const, persona: 'newcomer', difficulty: 'normal' as const, pack: 'uk' as const };
       const a = runSoak(spec), b = runSoak(spec);
       expect(a.problems).toEqual([]);
       expect(stable(a)).toEqual(stable(b));
       expect(getState().pack).toBe('uk');
       expect(getState().league.clubs).toHaveLength(12);
       const loaded = runSoak({ seed: 19, seasons: 1, weeks: 1, mode: 'persona', persona: 'newcomer', fromSave: getState() });
-      expect(loaded).toMatchObject({ pack: 'uk', difficulty: 'easy', fromSave: true });
+      expect(loaded).toMatchObject({ pack: 'uk', difficulty: 'normal', fromSave: true });
       expect(loaded.career?.saves[0]?.ok).toBe(true);
     } finally { selectPack('au'); }
   }, 20_000);

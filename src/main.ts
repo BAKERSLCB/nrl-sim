@@ -96,10 +96,10 @@ import { closeLoading, lazyOpener, screenDeps } from './ui/lazyScreen';
 import { clearLiveMatch, readLiveMatch } from './systems/liveMatchRecord';
 import { isLabHash } from './match/lab/controller';
 import { COMMERCIAL_AVAILABLE, commercialEnabled } from './commercial/flags';
-import { demoBlocked, initCommercial, recordFirstRun, setDemoSlot } from './commercial/demo';
+import { localSetupPending, initCommercial, recordFirstRun, setDemoSlot } from './commercial/demo';
 import { followReunionNews } from './prologue/reunion';
 import { introduceReunion } from './ui/prologue/reunion';
-import { showFirstDay } from './ui/prologue/firstDay';
+import { showFirstDay, showLocalOffer } from './ui/prologue/firstDay';
 import { inFinalsTrial, openFinalsCareer, trialOver } from './prologue/finalsTrial';
 import { initFinalsGuide, openTrialOver } from './ui/prologue/finalsGuide';
 import { openPaywall } from './ui/screens/paywall';
@@ -366,8 +366,8 @@ async function boot(): Promise<void> {
   setDemoSlot(getActiveSlot());
   // The demo gate (#362), and the paywall at the demo's end (#364).
   if (commercialEnabled()) initCommercial(getActiveSlot(), () => {
-    // The Local overlay owns its offer and keeps it behind both saved choices.
-    if (!getState().prologue) openPaywall({ reason: 'demo' });
+    if (getState().prologue) showLocalOffer();
+    else openPaywall({ reason: 'demo' });
   });
   // The player's kit design (#79) feeds every kit drawn from here on.
   syncKitDesign(getState());
@@ -656,12 +656,11 @@ async function boot(): Promise<void> {
   setTutorialScreens((id) => nav.open(id)); // each step opens its own screen (#337)
   if (!getState().competitions?.leagueCareer) startTutorial();
   initFirstVisitHints(); // a line atop Lineup, News, Finance and Contracts the first time each opens (#370)
-  // Register the offline cache immediately. On the free first day Mick's
-  // tutorial only begins after unlock, so hold the install hint until then.
+  // Hold the install hint until both setup choices and the first trial tutorial are done.
   let firstDayHint: (() => void) | undefined;
   initPwa({ holdIosHint: show => {
     if (inFinalsTrial()) return; // The club to install the game for comes after the finals.
-    if (getState().prologue && demoBlocked()) firstDayHint = show;
+    if (localSetupPending(getState())) firstDayHint = show;
     else whenTutorialDone(show);
   } });
 
@@ -721,11 +720,11 @@ async function boot(): Promise<void> {
   async function startLeagueGuidance(): Promise<void> {
     const state = getState();
     if (state.sacked || weekHeld() || playerMatchPending() || leagueChoiceRequired(state)) return;
-    if (COMMERCIAL_AVAILABLE && state.prologue && demoBlocked(state)) {
+    if (COMMERCIAL_AVAILABLE && state.prologue && localSetupPending(state)) {
       const release = holdFirstClubBackdrop();
       holdClubNotices('prologue', true);
       try { await showFirstDay(); } finally { release(); holdClubNotices('prologue', false); }
-      if (getState().prologue?.runId === state.prologue.runId && !demoBlocked()) {
+      if (getState().prologue?.runId === state.prologue.runId && !localSetupPending(getState())) {
         startTutorial();
         if (firstDayHint) whenTutorialDone(firstDayHint);
         firstDayHint = undefined;

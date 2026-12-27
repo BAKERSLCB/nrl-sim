@@ -1,6 +1,6 @@
 // The two free decisions belong to a real Local career. Both use the normal
 // price, cap, player history and plot rules. Publish only a verified slot.
-import { clubReady, demoBlocked } from '../commercial/demo';
+import { localSetupPending } from '../commercial/demo';
 import { GRID_H, GRID_W } from '../config';
 import { bus } from '../core/events';
 import { captureSlot, getActiveSlot, saveIfChanged } from '../core/save';
@@ -58,7 +58,7 @@ const stale = { ok: false, message: 'The club has changed. Reopen your save to s
 export function commitFirstChoice(quote: FirstChoice): FirstDayResult {
   const source = getState();
   const story = source.prologue;
-  if (!story || !demoBlocked(source)) return stale;
+  if (!story || !localSetupPending(source)) return stale;
   // A different tab might already have finished one or both steps.
   const { result } = captureSlot(getActiveSlot());
   const saved = result.status === 'ok' ? result.state.prologue : undefined;
@@ -99,6 +99,5 @@ export function commitFirstChoice(quote: FirstChoice): FirstDayResult {
     stamp: { season: clock.season, week: clock.week },
   });
   announce();
-  if (clubReady(candidate)) bus.emit('commercial:clubReady', undefined);
   return { ok: true };
 }

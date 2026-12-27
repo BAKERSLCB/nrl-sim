@@ -68,6 +68,21 @@ describe('demoAllowsAdvance (#362)', () => {
     expect(demoAllowsAdvance({ season: 2, week: 1 }, demo)).toBe(false);
   });
 
+  it('only includes Season 1 Week 1 for a Local licence with both saved choices', () => {
+    const receipt = { runId: 'b'.repeat(32), formerClubId: 'rival-reapers', ending: 'sacked' } as const;
+    const first = { season: 1, week: 1 };
+    for (const partial of [receipt, { ...receipt, firstFacility: 'f1' }, { ...receipt, firstSigning: 'p1' }]) {
+      expect(demoAllowsAdvance({ ...first, prologue: partial }, demo)).toBe(false);
+    }
+    const prologue = { ...receipt, firstFacility: 'f1', firstSigning: 'p1' };
+    expect(demoAllowsAdvance({ ...first, prologue }, demo)).toBe(true);
+    expect(demoAllowsAdvance({ season: 1, week: 2, prologue }, demo)).toBe(false);
+    expect(demoAllowsAdvance({ season: 2, week: 1, prologue }, demo)).toBe(false);
+    expect(demoAllowsAdvance({ season: 1, week: 2, prologue }, entitlementsFor('standard', 'stub'))).toBe(true);
+    __setCommercial(false);
+    expect(demoAllowsAdvance({ season: 1, week: 2, prologue }, demo)).toBe(true);
+  });
+
   it('never gates the full game', () => {
     expect(demoAllowsAdvance({ season: 1, week: 20 }, entitlementsFor('standard', 'stub'))).toBe(true);
     expect(demoAllowsAdvance({ season: 3, week: 1 }, entitlementsFor('allPlatforms', 'stub'))).toBe(true);

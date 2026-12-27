@@ -7,6 +7,8 @@ import {
 } from '../../src/commercial/entitlements';
 import { __setCommercial } from '../../src/commercial/flags';
 import { bus } from '../../src/core/events';
+import { advanceWeeks, clearTickHooks, clearHeldWeek } from '../../src/core/time';
+import { registerFixturesSystem } from '../../src/systems/fixtures';
 import { getState } from '../../src/core/state';
 import { slotKey } from '../../src/core/storageKeys';
 import { commitFirstChoice, firstChoices } from '../../src/prologue/firstDay';
@@ -28,6 +30,8 @@ beforeEach(async () => {
   });
 });
 afterEach(() => {
+  clearHeldWeek();
+  clearTickHooks();
   bus.clear();
   __resetAnalytics();
   __setCommercial(null);
@@ -36,7 +40,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it('records completion once on the second durable action, never on an early advance or isolated replay', async () => {
+it('records completion once for the saved first trial, never on setup, an early advance or reload', async () => {
   // No career observer during Saturday.
   bus.emit('facility:built', undefined);
   const start = await localClub();
@@ -49,27 +53,52 @@ it('records completion once on the second durable action, never on an early adva
   const half = reopen();
   const stop = initGameAnalytics(half, false);
   expect(commitFirstChoice(firstChoices(half).builds[0]!).ok).toBe(true);
+  expect(names()).toEqual(['career_started', 'first_signing', 'first_facility_built']);
+  registerFixturesSystem();
+  advanceWeeks(1);
+  expect(names().filter(name => name === 'demo_completed')).toHaveLength(1);
   stop();
   initGameAnalytics(reopen(), false);
-  bus.emit('commercial:clubReady', undefined);
   demoStops();
-  expect(names()).toEqual(['career_started', 'first_signing', 'first_facility_built', 'demo_completed']);
+  expect(names().filter(name => name === 'demo_completed')).toHaveLength(1);
   expect(JSON.stringify(events)).not.toMatch(/Sam|Bandits|Patch|runId|fixtureId|slot|playerId|firstFacility|seed/i);
 });
 
-it('offers a web checkout from a test club only with a destination and eligible storefront', () => {
+it('waits for a failed trial save to recover before reporting completion or opening the offer', async () => {
+  const start = await localClub();
+  initGameAnalytics(start, true);
+  registerFixturesSystem();
+  expect(commitFirstChoice(firstChoices(start).builds[0]!).ok).toBe(true);
+  expect(commitFirstChoice(firstChoices(getState()).signings[0]!).ok).toBe(true);
+  const before = localStorage.getItem(slotKey(1));
+  const write = localStorage.setItem;
+  const offer = vi.fn();
+  bus.on('commercial:demoEnded', offer);
+  try {
+    localStorage.setItem = (k, v) => { if (k !== slotKey(1)) write(k, v); };
+    advanceWeeks(3);
+    expect(getState().week).toBe(2);
+    expect(localStorage.getItem(slotKey(1))).toBe(before);
+    expect(offer).not.toHaveBeenCalled();
+    expect(names()).not.toContain('demo_completed');
+  } finally { localStorage.setItem = write; }
+  advanceWeeks(1);
+  expect(offer).toHaveBeenCalledOnce();
+  expect(reopen().week).toBe(2);
+  expect(names().filter(name => name === 'demo_completed')).toHaveLength(1);
+});
+
+it.each(['AU', 'US'])('only offers the current store in a saved test club in %s', country => {
   stubDocument();
-  const offer = (country: 'AU' | 'US', url?: string) => buildPaywall({
-    reason: 'demo', country, storefront: 'ios', webCheckoutUrl: url,
-    club: { name: 'Bandits', ground: 'The Patch', jersey: 'data:', later: vi.fn(), replay: vi.fn() },
+  const offer = buildPaywall({
+    reason: 'demo', country, storefront: 'ios',
+    club: { name: 'Bandits', ground: 'The Patch', jersey: 'data:', later: vi.fn() },
   }, vi.fn()) as unknown as StubNode;
-  const stub = offer('US');
-  expect(stub.textContent).toContain('Test store · No charge.');
-  expect(stub.querySelector('[data-nrl-paywall-web]')).toBeNull();
-  expect(stub.querySelector('[data-nrl-paywall-webprice]')).toBeNull();
-  const url = 'https://example.invalid/checkout';
-  expect(offer('US', url).querySelector('[data-nrl-paywall-web]')).not.toBeNull();
-  expect(offer('AU', url).querySelector('[data-nrl-paywall-web]')).toBeNull();
+  expect(offer.textContent).toContain('Test store · No charge.');
+  expect(offer.querySelectorAll('[data-nrl-paywall-buy]')).toHaveLength(1);
+  expect(offer.querySelector('[data-nrl-paywall-buy="standard"]')).not.toBeNull();
+  expect(offer.querySelector('[data-nrl-paywall-web]')).toBeNull();
+  expect(offer.querySelector('[data-nrl-paywall-webprice]')).toBeNull();
 });
 
 it('retains the same slot through cancellation, offline failure, repeated taps, restore and a test purchase', async () => {
@@ -77,6 +106,9 @@ it('retains the same slot through cancellation, offline failure, repeated taps, 
   initGameAnalytics(start, true);
   expect(commitFirstChoice(firstChoices(start).builds[0]!).ok).toBe(true);
   expect(commitFirstChoice(firstChoices(getState()).signings[0]!).ok).toBe(true);
+  registerFixturesSystem();
+  advanceWeeks(1);
+  expect(reopen().week).toBe(2);
   const before = localStorage.getItem(slotKey(1));
   const service = getEntitlementService();
   const demo = service.snapshot();
@@ -86,11 +118,10 @@ it('retains the same slot through cancellation, offline failure, repeated taps, 
   stubDocument();
   const close = vi.fn();
   const later = vi.fn();
-  const replay = vi.fn();
   const root = buildPaywall({
     reason: 'demo', country: 'AU', storefront: 'ios', service,
     prices: { storePrice: t => t === 'standard' ? 'AUD store price' : 'Upgrade price', webPrice: () => 'web only' },
-    club: { name: 'Bandits', ground: 'The Patch', jersey: 'data:', later, replay },
+    club: { name: 'Bandits', ground: 'The Patch', jersey: 'data:', later },
   }, close) as unknown as StubNode;
   expect(root.textContent).toContain('Your club. Your legacy.');
   expect(root.textContent).toContain('The Patch');
@@ -105,9 +136,8 @@ it('retains the same slot through cancellation, offline failure, repeated taps, 
   root.querySelector('[data-nrl-paywall-restore]')!.click();
   await tick();
   root.querySelector('[data-nrl-paywall-later]')!.click();
-  root.querySelector('[data-nrl-paywall-replay]')!.click();
+  expect(root.querySelector('[data-nrl-paywall-replay]')).toBeNull();
   expect(later).toHaveBeenCalledOnce();
-  expect(replay).toHaveBeenCalledOnce();
   expect(close).not.toHaveBeenCalled();
   expect(demoBlocked(reopen())).toBe(true);
   buy.click();

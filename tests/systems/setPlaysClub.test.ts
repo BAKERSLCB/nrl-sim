@@ -99,7 +99,8 @@ afterEach(() => {
 });
 
 describe('career rival scrum plays (#327)', () => {
-  it.each(['easy', 'normal', 'hard'] as const)('the %s rival can launch a named move from its own feed', (difficulty) => {
+  it('the Normal rival can launch a named move from its own feed', () => {
+    const difficulty = 'normal';
     createNewGame('Scrum FC', 42, { difficulty });
     initLeague(getState());
     registerPlayerMatchSystem();
@@ -111,7 +112,7 @@ describe('career rival scrum plays (#327)', () => {
       const theirs = match[side];
       expect(theirs.scrumPlays).toEqual(['tap-rambo', 'long-ball']);
       // His plays off a play-the-ball come with the difficulty (#1821); the scrum ones he always has.
-      expect(theirs.plays?.length ?? 0).toBeLessThanOrEqual({ easy: 0, normal: 1, hard: 3 }[difficulty]);
+      expect(theirs.plays?.length ?? 0).toBeLessThanOrEqual(1);
       expect(getState().playbook.owned).toEqual([]);
       expect(mine(match).plays).toBeUndefined();
       expect(mine(match).scrumPlays).toBeUndefined();

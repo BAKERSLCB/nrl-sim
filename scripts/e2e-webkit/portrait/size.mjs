@@ -1,6 +1,6 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { confirmStartingLeague, closeWeekSummary, BOOST, OUT_ROOT, BASE, IPHONE_UA, log, reachProblems, boostFonts, scrolls, fitsOrScrolls, openNav, setupStep, toGrounds } from '../common.mjs';
+import { confirmStartingLeague, closeWeekSummary, BOOST, OUT_ROOT, BASE, IPHONE_UA, log, reachProblems, boostFonts, scrolls, fitsOrScrolls, openNav, waitForClubForm, toGrounds } from '../common.mjs';
 
 // ── One size ─────────────────────────────────────────────────────────────────
 export async function runSize(browser, W, H) {
@@ -38,9 +38,8 @@ export async function runSize(browser, W, H) {
 
   await step('new-game', async () => {
     await page.goto(BASE);
-    await setupStep(page, 1);
+    await waitForClubForm(page);
     await page.fill('[data-nrl-clubname]', 'Safari FC');
-    await setupStep(page, 2);
     await tap('[data-nrl-start]');
     await confirmStartingLeague(page);
     await page.locator('[data-expansion-work]').tap();

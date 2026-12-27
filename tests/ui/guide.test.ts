@@ -13,7 +13,7 @@ import { BENCH } from '../../src/match/league/bench';
 import { ATTACK_PRESETS, DEFENCE_PRESETS, PRESET_LABEL } from '../../src/match/league/presets';
 import { TACTIC_BLURB } from '../../src/ui/tacticsBlurbs';
 import { STAFF, STAFF_ROLES } from '../../src/systems/staff';
-import { BOARD, DIFFICULTY, ECON, ON_FIELD, PRIZE, PROGRESSION, SET_TACKLES } from '../../src/config';
+import { BOARD, ECON, ON_FIELD, PRIZE, PROGRESSION, SET_TACKLES } from '../../src/config';
 import { createNewGame, newCardWeek, setState } from '../../src/core/state';
 import { FACILITY_CATALOG, upgradeCost } from '../../src/data/facility';
 import { FINANCE_TIERS, GRANDSTAND_PURCHASE_PRICES, matchCashQuote, releasePayoutQuote, signingFeeQuote, STAFF_APPOINTMENT_PRICES } from '../../src/data/financeRules';
@@ -108,8 +108,7 @@ describe('the Money page stays true to the economy', () => {
     expect(text).toContain(`Finals prize money at the rollover: ${dollars(PRIZE.PER_FINALS_WEEK)} for every finals week played, `
       + `${dollars(PRIZE.GRAND_FINAL)} more for a grand final and ${dollars(PRIZE.PREMIERSHIP)} for the premiership.`);
     expect(text).toContain(`The board pays ${dollars(BOARD.GRANT_PER_MET)} for every objective met`);
-    expect(text).toContain(`Easy pays ${Math.round(DIFFICULTY.easy.prize * 100)}% of that and Hard ${Math.round(DIFFICULTY.hard.prize * 100)}%`);
-    expect(text).toContain(`Easy ${Math.round(DIFFICULTY.easy.prize * 100)}%, Hard ${Math.round(DIFFICULTY.hard.prize * 100)}%`);
+    expect(text).not.toMatch(/\b(Easy|Hard)\b/);
     expect(text).toContain('a negative balance does not sell a player');
     expect(text).toContain('Salaries sit on the cap');
     const all = CLUB_PAGES.flatMap((p) => p.sections.map((s) => `${s.text ?? ''} ${s.bullets?.join(' ') ?? ''}`)).join(' ');
@@ -171,7 +170,7 @@ describe('the Money page says the real numbers (N12)', () => {
   });
 
   it('quotes the signing fee and the pool\'s level', () => {
-    expect(bullets('money')).toContain('difficulty does not scale');
+    expect(bullets('money')).toContain('counts towards your cap');
     expect(bullets('squad')).toContain('about 52 overall');
   });
 });

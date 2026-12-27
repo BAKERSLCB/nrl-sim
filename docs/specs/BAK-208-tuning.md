@@ -1,5 +1,7 @@
 # BAK-208 — Match tuning reference
 
+**26 December 2026.** [Normal only](1313-roguelite-start.md) for current tuning and experiments. The Easy and Hard comparisons below are historical. Their sweep plans have been retired.
+
 **Companion to** `BAK-208-match-rules-and-skills.md` (the *why* and the design numbers) and
 `BAK-207-live-match-sim.md` (the architecture). This page is the *where*: every knob the
 live match sim exposes, its current value, what moving it does, and how to check the

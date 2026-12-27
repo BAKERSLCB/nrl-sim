@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, IPHONE_UA, OUT_ROOT, toGrounds, closeWeekSummary, confirmStartingLeague, pictureProblems, reachProblems, recruitListView, setupStep } from '../common.mjs';
+import { BASE, IPHONE_UA, OUT_ROOT, toGrounds, closeWeekSummary, confirmStartingLeague, pictureProblems, reachProblems, recruitListView, waitForClubForm } from '../common.mjs';
 
 const screen = '[data-screen-key="build"]';
 const card = (id) => `${screen} [data-build-card="${id}"]`;
@@ -34,7 +34,7 @@ export async function runBuildCards(browser) {
       if (width === 844) await page.evaluate(() => {
         for (const [side, px] of [['l', 47], ['r', 47], ['b', 21]]) document.documentElement.style.setProperty(`--nrl-safe-${side}`, `${px}px`);
       });
-      await setupStep(page);
+      await waitForClubForm(page);
       await press('[data-nrl-start]');
       await confirmStartingLeague(page, press);
       await press('[data-expansion-work]');

@@ -10,9 +10,9 @@ import * as saves from '../../src/core/save';
 import { createNewGame, getState, loadState, setState } from '../../src/core/state';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import * as portraits from '../../src/art/portrait';
-import { advanceWeek, clearHeldWeek, clearSeasonHooks, clearTickHooks } from '../../src/core/time';
+import { advanceWeek, advanceWeeks, clearHeldWeek, clearSeasonHooks, clearTickHooks } from '../../src/core/time';
 import { commitFirstChoice, firstChoices } from '../../src/prologue/firstDay';
-import { initLeague } from '../../src/systems/fixtures';
+import { initLeague, registerFixturesSystem } from '../../src/systems/fixtures';
 import { renameClub } from '../../src/systems/rename';
 import { closeModal, closeScreen } from '../../src/ui/dom';
 import { openKitDesigner } from '../../src/ui/screens/kit';
@@ -207,18 +207,23 @@ describe.each([['Kit & colours', viaKit], ['a names file', viaNamesFile]] as con
 });
 
 describe('a new player’s club, from Grand Final Week', () => {
-  it.each(['Old Mates', 'Older Mates', 'Bandits'])('called %s in an existing career’s slot, gets the offer at Play Week 1, renamed or not', async (name) => {
+  it.each(['Old Mates', 'Older Mates', 'Bandits'])('called %s in an existing career’s slot, gets the offer at Play Week 2, renamed or not', async (name) => {
     recordFirstRun([{ slot: 1, status: 'ok', clubName: 'Old Mates' }]);
     viaKit('Older Mates'); // the existing career had both names
     const before = storage.map.get(FIRST_RUN_KEY);
-    loadState({ ...await localClub(), clubName: name });
+    const club = await localClub();
+    expect(commitFirstChoice(firstChoices(club).builds[0]!).ok).toBe(true);
+    expect(commitFirstChoice(firstChoices(getState()).signings[0]!).ok).toBe(true);
+    registerFixturesSystem();
+    advanceWeeks(1);
+    loadState({ ...getState(), clubName: name });
     for (const rename of [() => '', viaKit, viaNamesFile]) {
       rename('Older Mates');
       expect(playsOn()).toBe(false);
       rename('Old Mates');
       expect(playsOn()).toBe(false);
     }
-    expect(getState().week).toBe(1);
+    expect(getState().week).toBe(2);
     expect(offers).toBe(6);
     expect(storage.map.get(FIRST_RUN_KEY)).toBe(before);
   });
@@ -232,6 +237,9 @@ describe('a new player’s club, from Grand Final Week', () => {
     reopen();
     expect(commitFirstChoice(firstChoices(getState()).builds[0]!)).toEqual({ ok: true });
     expect(commitFirstChoice(firstChoices(getState()).signings[0]!)).toEqual({ ok: true });
+    registerFixturesSystem();
+    advanceWeeks(1);
+    expect(getState().week).toBe(2);
     expect(offers).toBe(0);
     expect(playsOn()).toBe(false);
     expect(offers).toBe(1);

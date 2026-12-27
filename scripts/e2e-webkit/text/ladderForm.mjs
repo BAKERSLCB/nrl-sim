@@ -1,7 +1,7 @@
 import { advanceOnce, confirmStartingLeague, playTrials } from '../common.mjs';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, toGrounds, openNav, setupStep } from '../common.mjs';
+import { closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, toGrounds, openNav, waitForClubForm } from '../common.mjs';
 
 // ── The ladder's form column at every text size (#426) ──────────────────────
 /**
@@ -51,7 +51,7 @@ export async function runLadderForm(browser) {
 
   await step('new-game', async () => {
     await page.goto(BASE);
-    await setupStep(page);
+    await waitForClubForm(page);
     await page.locator('[data-nrl-start]').tap();
     await confirmStartingLeague(page);
     await page.locator('[data-expansion-work]').tap();

@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, IPHONE_UA, OUT_ROOT, NO_INSETS, confirmStartingLeague, openNav, reachProblems, setupStep, toGrounds } from '../common.mjs';
+import { BASE, IPHONE_UA, OUT_ROOT, NO_INSETS, confirmStartingLeague, openNav, reachProblems, waitForClubForm, toGrounds } from '../common.mjs';
 import { textSize } from '../text/textSize.mjs';
 
 const RUNS = [{ w: 667, h: 375, safe: NO_INSETS }, { w: 844, h: 390, safe: { l: 47, t: 0, r: 47, b: 21 } }, { w: 956, h: 330, safe: NO_INSETS }];
@@ -78,7 +78,7 @@ export async function runRecruitSignBar(browser) {
     try {
       await page.goto(BASE);
       await page.evaluate((s) => { for (const [k, v] of Object.entries(s)) document.documentElement.style.setProperty(`--nrl-safe-${k}`, `${v}px`); }, safe);
-      await setupStep(page);
+      await waitForClubForm(page);
       await page.locator('[data-nrl-start]').tap();
       await page.evaluate(() => window.__restoreRecruitClock());
       await confirmStartingLeague(page);

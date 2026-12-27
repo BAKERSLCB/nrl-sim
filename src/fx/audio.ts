@@ -19,7 +19,6 @@ import { clubLoopOn } from '../systems/clubLoop';
 //  - The context starts suspended; initAudio() registers a one-time, self-removing
 //    pointer/key listener that resume()s it on the first user gesture.
 
-import { openAllUnlocks } from '../systems/unlocks';
 import { spendsPointsMyself, setSpendPointsMyself } from '../systems/training';
 import { currentTrial } from '../labs/callerTrial';
 import { syncDevMarker } from '../labs/marker';
@@ -1304,23 +1303,6 @@ export function initAudioUi(): () => void {
     }, { class: 'nrl-btn-outline' }), button('Names file…', () => namesAsk(), { class: 'nrl-settings-names nrl-btn-outline' }));
   };
 
-  const openAllRow = el('div', { class: 'nrl-audio-row nrl-unlocks-row' });
-  const syncUnlocks = (): void => {
-    openAllRow.replaceChildren();
-    const { cardWeek, unlocks } = getState();
-    const available = !!unlocks && (!cardWeek || unlocks.screens !== undefined);
-    openAllRow.hidden = !available;
-    openAllRow.style.display = available ? '' : 'none';
-    if (!available) return;
-    openAllRow.append(button(cardWeek ? 'Open Club tiles now' : 'Open everything now', () => {
-      openAllRow.replaceChildren(
-        el('span', { text: cardWeek ? 'Open every Club tile now? Locked facilities still need blueprints.' : 'Open every facility and Club tile now?' }),
-        button('Confirm', () => { openAllUnlocks(); syncUnlocks(); }),
-        button('Cancel', syncUnlocks),
-      );
-    }, { class: 'nrl-unlocks-open' }));
-  };
-
   // SuperCOOKED 62: sound and the match switches on the left; text size, the weekly summary and the
   // save tools on the right. Every switch the game has stays, in the column it belongs to.
   const label = (text: string, cls = ''): HTMLElement => el('span', { class: `nrl-settings-label nrl-num${cls ? ` ${cls}` : ''}`, text });
@@ -1340,19 +1322,18 @@ export function initAudioUi(): () => void {
         // The launch demo's club is not a career to take away or swap out (#1321).
         ...(inFinalsTrial() ? [] : [label('Your save', 'nrl-settings-save-label'),
           el('div', { class: 'nrl-audio-row nrl-audio-btnrow nrl-settings-pair' }, exportBtn, replayBtn), importRow]),
-        installRow, openAllRow, changesRow(), ...(shareStats ? [shareStats.row] : []), privacyLink()),
+        installRow, changesRow(), ...(shareStats ? [shareStats.row] : []), privacyLink()),
     ),
     // #398: text only, so it costs the popup no row; under the right column, as in the mockup.
     el('p', { class: 'nrl-settings-disclaimer', text: BRAND.disclaimer }),
   );
 
   // Developer settings (was Labs: match controls, Leon, 30 Oct; #519). Load the sheet only when opened.
-  const labs = developerSettingsButton();
+  const labs = developerSettingsButton(undefined, true);
   const retiredSaves = el('section', { class: 'nrl-retired-saves' });
   content.append(retiredSaves);
   ensureAudioStyles();
   return () => {
-    syncUnlocks();
     caller?.sync();
     labs.remove();
     if (devSettingsEntryVisible()) content.querySelector('.nrl-settings-col:last-child')?.append(labs);
@@ -1416,10 +1397,10 @@ function renderRetiredSaves(section: HTMLElement, onDelete?: () => void): void {
   }
 }
 
-function developerSettingsButton(onRemove?: () => void): HTMLButtonElement {
+function developerSettingsButton(onRemove?: () => void, inCareer = false): HTMLButtonElement {
   const labs = button('Developer settings', () => {
     void import('../labs/panel').then((m) => {
-      if (labs.isConnected) m.openLabsPanel(onRemove);
+      if (labs.isConnected) m.openLabsPanel(onRemove, inCareer && !inFinalsTrial());
     });
   }, { class: 'nrl-audio-row nrl-labs-open' });
   labs.style.minHeight = '44px';

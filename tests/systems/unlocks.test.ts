@@ -4,7 +4,7 @@ import { getState, loadState, setState, type Fixture } from '../../src/core/stat
 import { advanceWeek, clearTickHooks, registerTickHook } from '../../src/core/time';
 import { bus, type Events } from '../../src/core/events';
 import { FACILITY_CATALOG, type FacilityDefId } from '../../src/data/facility';
-import { DIFFICULTIES, SEASON_ROUNDS, BOARD } from '../../src/config';
+import { SEASON_ROUNDS, BOARD } from '../../src/config';
 import { isFacilityOpen, registerUnlockSystem, unlockReason, unlocksDue } from '../../src/systems/unlocks';
 import { generateObjectives } from '../../src/systems/board';
 import { NewsInbox, initNewsInbox } from '../../src/ui/inbox';
@@ -17,7 +17,8 @@ const played = (homeId: string, awayId: string, homeScore = 0, awayScore = 2): F
 beforeEach(() => { bus.clear(); clearTickHooks(); createNewGame('Test', 481); setState({ unlocks: { facilities: [...start] } }); });
 
 describe('facility unlock ladder (#481)', () => {
-  it.each(DIFFICULTIES)('walks every round of a scripted season on %s', (difficulty) => {
+  it('walks every round of a scripted season on Normal', () => {
+    const difficulty = 'normal';
     createNewGame('Test', 481, { difficulty });
     const expected = [...start];
     for (let week = 1; week <= 27; week++) {

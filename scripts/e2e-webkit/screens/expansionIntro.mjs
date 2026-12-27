@@ -1,7 +1,7 @@
 // #484: real fresh-game and reload paths, with screenshots kept in CI artifacts.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, confirmStartingLeague, IPHONE_UA, OUT_ROOT, reachProblems, setupStep } from '../common.mjs';
+import { BASE, confirmStartingLeague, IPHONE_UA, OUT_ROOT, reachProblems, waitForClubForm } from '../common.mjs';
 
 export async function runExpansionIntro(browser) {
   const out = join(OUT_ROOT, 'webkit', 'expansion-intro');
@@ -15,9 +15,8 @@ export async function runExpansionIntro(browser) {
     page.on('pageerror', (e) => rec.problems.push(e.message));
     try {
       await page.goto(BASE);
-      await setupStep(page, 1);
+      await waitForClubForm(page);
       await page.locator('[data-nrl-clubname]').fill('Test Club');
-      await setupStep(page, 2);
       await page.locator('[data-nrl-start]').tap();
       await confirmStartingLeague(page);
       await page.locator('[data-expansion-intro]').waitFor();

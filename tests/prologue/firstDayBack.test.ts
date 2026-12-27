@@ -3,13 +3,15 @@ import { __resetDemo, demoBlocked } from '../../src/commercial/demo';
 import { __resetEntitlementService, getEntitlementService } from '../../src/commercial/entitlements';
 import { __setCommercial } from '../../src/commercial/flags';
 import { bus } from '../../src/core/events';
+import { advanceWeeks, clearTickHooks, clearHeldWeek } from '../../src/core/time';
+import { registerFixturesSystem } from '../../src/systems/fixtures';
 import { getState } from '../../src/core/state';
 import { commitFirstChoice, firstChoices } from '../../src/prologue/firstDay';
 import { closeTopMost } from '../../src/ui/back';
 import { closeModal, dialogOpen } from '../../src/ui/dom';
-import { showFirstDay } from '../../src/ui/prologue/firstDay';
+import { showFirstDay, showLocalOffer } from '../../src/ui/prologue/firstDay';
 import { stubDocument, type StubNode } from '../ui/stubDom';
-import { localClub, localStore } from './local';
+import { localClub, localStore, reopen } from './local';
 
 let reload: ReturnType<typeof vi.fn>;
 beforeEach(() => { localStore(); });
@@ -22,6 +24,8 @@ function page() {
 }
 afterEach(() => {
   closeModal();
+  clearHeldWeek();
+  clearTickHooks();
   bus.clear();
   __setCommercial(null);
   __resetDemo();
@@ -51,30 +55,56 @@ it('Back on the first day steps back or leaves to the title, never into the lock
   expect(sheet().textContent).not.toContain('First facility');
   expect(reload).toHaveBeenCalledOnce();
 
-  // Both done: the ground again, and no offer until the coach asks to play on.
-  expect(commitFirstChoice(firstChoices(club).builds[0]!).ok).toBe(true);
-  sheet().querySelector('[data-nrl-local-sign]')!.click();
-  sheet().querySelector('[data-nrl-local-sign-' + firstChoices(getState()).signings[0]!.id + ']')!.click();
+  // No purchase before the free trial, even if a stray request arrives.
+  showLocalOffer();
   expect(sheet().querySelector('[data-nrl-paywall]')).toBeNull();
-  // Back and "Not now" both return to the ground, with the club still locked.
-  for (const leave of [() => closeTopMost(), () => sheet().querySelector('[data-nrl-paywall-later]')!.click()]) {
-    sheet().querySelector('[data-nrl-local-play-on]')!.click();
-    expect(sheet().querySelector('[data-nrl-paywall-buy]')!.textContent).toBe('Unlock full career');
-    expect(sheet().querySelector('[data-nrl-paywall-later]')!.textContent).toBe('Not now');
-    leave();
-    expect(sheet().querySelector('[data-nrl-paywall]')).toBeNull();
-    expect(demoBlocked()).toBe(true);
-  }
-  expect(reload).toHaveBeenCalledOnce();
-  expect(closeTopMost()).toBe(true);
-  expect(dialogOpen()).toBe(true);
-  expect(reload).toHaveBeenCalledTimes(2);
-
-  // Anything else that closes it while the career is locked also leaves.
   closeModal();
-  expect(reload).toHaveBeenCalledTimes(3);
+  expect(reload).toHaveBeenCalledTimes(2);
   await shown;
   expect(demoBlocked()).toBe(true);
+  expect(getState()).toEqual(club);
+});
+
+it('enters Week 1 for free, then Back and Not now leave Week 2 open for review', async () => {
+  const club = await localClub();
+  page();
+  const shown = showFirstDay();
+  expect(commitFirstChoice(firstChoices(club).builds[0]!).ok).toBe(true);
+  sheet().querySelector('[data-nrl-local-sign]')!.click();
+  const signing = firstChoices(getState()).signings[0]!;
+  sheet().querySelector('[data-nrl-local-sign-' + signing.id + ']')!.click();
+  expect(sheet().textContent).toContain(signing.player.name);
+  expect(sheet().textContent).toContain('Week 1 is free');
+  expect(sheet().querySelector('[data-nrl-paywall]')).toBeNull();
+  sheet().querySelector('[data-nrl-local-play-on]')!.click();
+  await shown;
+  expect(dialogOpen()).toBe(false);
+  expect(demoBlocked(reopen())).toBe(false);
+  await showFirstDay();
+  showLocalOffer();
+  expect(dialogOpen()).toBe(false);
+  registerFixturesSystem();
+  advanceWeeks(1);
+  const saved = reopen();
+  expect(saved.week).toBe(2);
+  await showFirstDay();
+  expect(dialogOpen()).toBe(false);
+  for (const leave of [() => closeTopMost(), () => sheet().querySelector('[data-nrl-paywall-later]')!.click()]) {
+    showLocalOffer();
+    expect(sheet().querySelector('[data-nrl-paywall-buy]')!.textContent).toBe('Unlock full career');
+    expect(sheet().querySelector('[data-nrl-paywall-later]')!.textContent).toBe('Not now');
+    expect(sheet().querySelector('[data-nrl-paywall-replay]')).toBeNull();
+    leave();
+    expect(dialogOpen()).toBe(false);
+    expect(demoBlocked()).toBe(true);
+    expect(getState()).toEqual(saved);
+  }
+  showLocalOffer();
+  await getEntitlementService().purchase('standard');
+  expect(dialogOpen()).toBe(false);
+  expect(demoBlocked()).toBe(false);
+  expect(reopen()).toEqual(saved);
+  expect(reload).not.toHaveBeenCalled();
 });
 
 it('a purchase still opens the club without a reload', async () => {

@@ -49,14 +49,18 @@ export function openTrialOver(): void {
   const result = trialOver(getState());
   if (!result || weekHeld() || playerMatchPending()) return;
   shown = true;
+  // The title shows the single loss action. Save and leave only after the report has closed.
+  if (result.semi) {
+    bus.emit('ui:openScreen', { id: 'quit' });
+    return;
+  }
   const score = `Redcliffe ${result.scored}–${result.conceded} ${result.opponent}`;
   confirmDialog({
-    title: result.semi ? 'Knocked out' : result.won ? 'Premiers!' : 'Runners-up',
-    line: result.semi ? `${score}. The result stands. You can play the semi again for free, or call it there.`
-      : result.won ? `${score}. The board wants a word before the open-top bus.` : `${score}. The board wants a word. Bring a box for your desk.`,
+    title: result.won ? 'Premiers!' : 'Runners-up',
+    line: result.won ? `${score}. The board wants a word before the open-top bus.` : `${score}. The board wants a word. Bring a box for your desk.`,
     cancel: 'Look around', confirm: 'What’s next ▸',
     onConfirm: () => bus.emit('ui:openScreen', { id: 'quit' }),
-  }).setAttribute('data-nrl-trial-over', result.semi ? 'semi' : 'final');
+  }).setAttribute('data-nrl-trial-over', 'final');
 }
 
 /** Mount the line and watch for the end of the attempt. Returns the teardown. */

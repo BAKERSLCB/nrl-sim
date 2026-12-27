@@ -45,7 +45,7 @@ export interface LeagueCareerDestination { slot: number; expectedOriginal: strin
 export async function prepareLeagueCareer(options: LeagueCareerOptions): Promise<GameState> {
   // Mick offers one AU Local licence. Leave test starts and unlock shortcuts
   // to the regular career form, even if a stale setup object still has them.
-  if (options.prologue) options = { ...options, pack: 'au', openAll: false,
+  if (options.prologue) options = { ...options, pack: 'au', difficulty: 'normal', openAll: false,
     cardWeek: false, roguelite: false, pinnedPlaytest: false };
   const preset = options.roguelite ? options.mickPreset : undefined;
   const scenario = preset ? 'silverCity' : options.pinnedPlaytest ? 'playtest' : undefined;

@@ -57,7 +57,7 @@ describe('knobs by name', () => {
   });
   it('lists every group and applies overrides with an exact way back', () => {
     const paths = listKnobs().map((k) => k.path);
-    for (const p of ['live.carrySpeed', 'contest.broken', 'fatigue.runCost', 'fatigue.contactCost.carrier', 'wrestle.gripBase', 'wrestle.gang.1', 'traits.hitman', 'edge.hothead', 'presets.defence.rush.lineSpeed', 'presets.attackDefault.earlyKick', 'race.on', 'race.perPoint', 'race.cap', 'race.fendShare', 'race.wide', 'race.backsOnly', 'race.single', 'contest.stepSlope', 'counters.slide.expansiveSigned', 'counters.slide.expansiveByDefence', 'counters.compressed.expansiveRelative', 'plays.on', 'plays.failBase', 'plays.counterFail.against', 'plays.auto.cooldownSets', 'plays.aiPlays.hard']) {
+    for (const p of ['live.carrySpeed', 'contest.broken', 'fatigue.runCost', 'fatigue.contactCost.carrier', 'wrestle.gripBase', 'wrestle.gang.1', 'traits.hitman', 'edge.hothead', 'presets.defence.rush.lineSpeed', 'presets.attackDefault.earlyKick', 'race.on', 'race.perPoint', 'race.cap', 'race.fendShare', 'race.wide', 'race.backsOnly', 'race.single', 'contest.stepSlope', 'counters.slide.expansiveSigned', 'counters.slide.expansiveByDefence', 'counters.compressed.expansiveRelative', 'plays.on', 'plays.failBase', 'plays.counterFail.against', 'plays.auto.cooldownSets', 'plays.aiPlays.normal']) {
       expect(paths).toContain(p);
     }
     const before = JSON.stringify(PRESET_TABLES);
@@ -212,19 +212,25 @@ describe('plans', () => {
     expect(scenarioSides({ squad: 'rival', style: plain.tactics!.attack }, { rating: 60 }, 4).home.roster).toEqual(plain.roster);
     expect(checkPlan(plan({ scenarios: [{ name: 's', home: { rating: 60, style: 'expansive' }, away: { squad: 'rival', style: 'yolo' as never } }] })).join('\n')).toMatch(/style needs squad rival[\s\S]*unknown style "yolo"/);
   });
+  it('keeps legacy starts and their overrides out of balance runs', () => {
+    expect(checkPlan(plan({ scenarios: [{ name: 'legacy', home: { difficulty: 'easy' }, away: { rivalOf: 'hard' } }] })))
+      .toEqual(expect.arrayContaining([expect.stringContaining('difficulty must be normal'), expect.stringContaining('rivalOf must be normal')]));
+    expect(listKnobs().filter(k => k.path.startsWith('plays.aiPlays.')).map(k => k.path)).toEqual(['plays.aiPlays.normal']);
+    expect(() => applyTuning({ 'plays.aiPlays.hard': 0 })).toThrow(/only Normal/);
+  });
+
   it('plays a rival with the difficulty’s edge (N12.2), swept by name as difficulty.<d>.rivalEdge', () => {
-    expect(listKnobs().map((k) => k.path)).toEqual(expect.arrayContaining(['difficulty.easy.rivalEdge', 'difficulty.normal.rivalEdge', 'difficulty.hard.rivalEdge']));
-    expect(listKnobs().some((k) => k.path.startsWith('difficulty.') && !k.path.endsWith('.rivalEdge'))).toBe(false); // money and wages are not match knobs
-    const was = DIFFICULTY.hard.rivalEdge;
-    const restore = applyTuning({ 'difficulty.hard.rivalEdge': 7 });
-    expect(DIFFICULTY.hard.rivalEdge).toBe(7);
-    expect(scenarioEdge({ rating: 60 }, { rating: 60, rivalOf: 'hard' })).toEqual({ side: 'away', points: 7 });
+    expect(listKnobs().map(k => k.path).filter(path => path.startsWith('difficulty.'))).toEqual(['difficulty.normal.rivalEdge']);
+    const was = DIFFICULTY.normal.rivalEdge;
+    const restore = applyTuning({ 'difficulty.normal.rivalEdge': 7 });
+    expect(DIFFICULTY.normal.rivalEdge).toBe(7);
+    expect(scenarioEdge({ rating: 60 }, { rating: 60, rivalOf: 'normal' })).toEqual({ side: 'away', points: 7 });
     restore();
-    expect(DIFFICULTY.hard.rivalEdge).toBe(was);
-    const p = plan({ scenarios: [{ name: 'hard', home: { rating: 60 }, away: { rating: 60, rivalOf: 'hard' } }], variants: [{ name: 'big', tuning: { 'difficulty.hard.rivalEdge': 10 } }, { name: 'none', tuning: { 'difficulty.hard.rivalEdge': 0 } }] });
+    expect(DIFFICULTY.normal.rivalEdge).toBe(was);
+    const p = plan({ scenarios: [{ name: 'normal', home: { rating: 60 }, away: { rating: 60, rivalOf: 'normal' } }], variants: [{ name: 'big', tuning: { 'difficulty.normal.rivalEdge': 10 } }, { name: 'none', tuning: { 'difficulty.normal.rivalEdge': 0 } }] });
     const [, big, none] = cellsOf(p).map((c) => measureCell(c, 2, 2));
     expect(big!.counts).not.toEqual(none!.counts);
-    expect(DIFFICULTY.hard.rivalEdge).toBe(was);
+    expect(DIFFICULTY.normal.rivalEdge).toBe(was);
   }, 30_000);
 });
 

@@ -11,7 +11,8 @@ import { initNewsInbox, NewsInbox } from '../../src/ui/inbox';
 describe('season-one Office schedule (#482)', () => {
   beforeEach(() => { bus.clear(); clearTickHooks(); clearSeasonHooks(); });
 
-  it.each(['easy', 'normal', 'hard'] as const)('walks %s: Finance after a played home game, Staff entering 4, Contracts entering 12; one guide line each', (difficulty) => {
+  it('walks Normal: Finance after a played home game, Staff entering 4, Contracts entering 12; one guide line each', () => {
+    const difficulty = 'normal';
     createNewGame('Office Test', 42, { difficulty });
     setState({ league: { clubs: [], ladder: [], fixtures: [
       { round: 1, homeId: 'away', awayId: 'player', result: { homeScore: 0, awayScore: 0 } },
@@ -81,7 +82,8 @@ it('keeps completed facilities through round 12, then clears the shared state on
   expect(getState().unlocks).toBeUndefined();
 });
 
-it.each(['easy', 'normal', 'hard'] as const)('walks both ladders together on %s and opens everything for veterans', async (difficulty) => {
+it('walks both ladders together on Normal and opens everything for veterans', async () => {
+  const difficulty = 'normal';
   const { registerUnlockSystem: registerBoth, isFacilityOpen } = await import('../../src/systems/unlocks');
   bus.clear(); clearTickHooks(); clearSeasonHooks();
   createNewGame('Combined season', 42, { difficulty });

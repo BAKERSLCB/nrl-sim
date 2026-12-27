@@ -708,8 +708,8 @@ function manage(setPlays = false): Signed {
  * live sim (in place in Node, which has no Worker). The week holds at the
  * player's kick-off for the Match scene; the soak plays that match here,
  * headless, with the options the watched match was given, and full time
- * ('match:finished') releases the week. That is the rival's break rule and,
- * on Hard, his coach. It is not a fast-forward, so an Assistant Coach does
+ * ('match:finished') releases the week. This includes the rival's break rule.
+ * It is not a fast-forward, so an Assistant Coach does
  * not change the player's plan. Call outside withFastForward.
  */
 /** Clock and field frozen for this process. Field length is not a runMatch argument. */
@@ -743,7 +743,7 @@ export function advanceWeekAsTapped(opts: { playerAiCoach?: boolean } = {}): voi
     seed, weather, length,
     ...(m.live.scuffles ? {scuffles:m.live.scuffles} : {}),
     ...(injuryRate !== undefined ? { injuryRate } : {}),
-    // The rival's difficulty edge (N12.2): Hard and Easy play him up or down, as matchday does.
+    // Apply the same match options as matchday.
     ...(difficultyEdge ? { difficultyEdge } : {}),
     ...(coaches.length ? { aiCoach: coaches } : {}),
     // The rival's plan changes at the breaks (N14.1), as fast-forward plays it.
