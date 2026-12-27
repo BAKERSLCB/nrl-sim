@@ -2,7 +2,7 @@ import { challengeFixture } from '../../src/data/individualChallenges';
 import { openingCampFixture } from '../../src/data/playerAssignments';
 import { lastAwayWeek } from '../../src/data/missions';
 import { productionRate } from '../../src/content/career/calendar';
-import { appearanceBase } from '../../src/systems/training';
+import { appearanceBase, regularWeeks } from '../../src/systems/training';
 import { bus } from '../../src/core/events';
 import { advanceUntil } from '../../src/core/advance';
 import { advanceWeek, advanceWeeks } from '../../src/core/time';
@@ -86,7 +86,15 @@ it('settles and reloads both a sweep and a 2–1 Champions Series on the standar
     expect(c.openCupEntry?.current.dates).toEqual([7,10,13,16,19]);
     expect(lastAwayWeek(weeks)).toBe(weeks - 2);
     expect(c.calendar!.slots.reduce((total, slot) => total + productionRate(weeks, slot.id), 0)).toBe(25);
-    expect([appearanceBase(true,weeks), appearanceBase(false,weeks)]).toEqual(season === 1 ? [49,26] : [41,21]);
+    // A retained league from the previous year can have a different draw.
+    const opener = regularWeeks(s, 1);
+    expect(opener).toBe(weeks);
+    expect(regularWeeks(s, 2)).toBe(season === 1 ? 21 : undefined);
+    expect(regularWeeks(s, 3)).toBe(season === 1 ? 21 : undefined);
+    expect(regularWeeks(s, 5)).toBe(weeks);
+    expect(regularWeeks(s, 7)).toBeUndefined();
+    expect(regularWeeks(s, 20)).toBe(season === 1 ? undefined : 24);
+    expect([appearanceBase(true,opener), appearanceBase(false,opener)]).toEqual(season === 1 ? [49,26] : [41,21]);
   }
   expect(careerPath(snapshots.get('season-3-closed')!)?.next).toMatch(/^Confirm Premier League to play .+ next season\.$/);
   const sweep = careerPath(snapshots.get('season-4-series-week-3')!);
@@ -179,6 +187,9 @@ it('carries a lost Champions Series into the next season without completing', as
   const continued = snapshots.get('season-5-accepted')!;
   expect(continued.history[3].league?.championsSeries).toMatchObject({ wins: 0, losses: 2 });
   expect(continued.careerCompletion).toBeUndefined();
+  expect(regularWeeks(continued, 1)).toBe(21);
+  expect(regularWeeks(continued, 2)).toBe(21);
+  expect(regularWeeks(continued, 20)).toBeUndefined();
 }, 180_000);
 
 it('stops a multi-week advance on the first 2–1 Series win and resumes at Week 5', async () => {

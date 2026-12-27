@@ -18,7 +18,7 @@ import { fmtMoney } from '../../utils/money';
 import { BOARD, ECON, GROUNDS, LEAGUE, PRIZE, PROGRESSION } from '../../config';
 import { activePack } from '../../content';
 import { AU_CAREER_PROFILE } from '../../content/career/au';
-import { ROUND_ONE_YEAR } from '../../content/career/calendar';
+import { INITIAL_CALENDAR, ROUND_ONE_YEAR } from '../../content/career/calendar';
 import { inlineIqStat } from '../../content/pack';
 import { ATTACK_COACHES, ATTACK_SPECIALITIES, STAFF } from '../../systems/staff';
 import { playsOfFamily } from '../../data/plays';
@@ -41,7 +41,7 @@ import { fmtSupporters, signedSupporters, supporterChangeText, supporterDelta, s
 import { REP_BASELINE, REP_DECAY, REP_FINALS_WIN, REP_GRAND_FINAL_LOSS } from '../../systems/league';
 import { LOWER_LEAGUE_TITLE_REP_BONUS, PREMIERSHIP_REP_BONUS } from '../../systems/fixtures';
 import { REFRESH_NEW_FACES, REFRESH_PRICE_STEP } from '../../systems/recruitRefresh';
-import { MISSION_OFFER_RULES, MISSIONS } from '../../data/missions';
+import { MISSION_FIRST_WEEK, MISSION_OFFER_RULES, MISSIONS } from '../../data/missions';
 import { FINANCE_TIERS, GRANDSTAND_PURCHASE_PRICES, matchCashQuote, STAFF_APPOINTMENT_PRICES } from '../../data/financeRules';
 
 const percent = (x: number): string => `${Math.round(x * 100)}%`;
@@ -445,7 +445,7 @@ export const CLUB_LOOP_GUIDE = {
     return {
       heading: 'Missions',
       bullets: [
-        'Now and then a job turns up for one of your players. Season ▸ Events lists who’s away, the jobs on offer and how long each stays open (three weeks), the Skills Camp and Big Mick’s contests, and what came back. Jobs turn up from Round 1; you can’t go looking for them.',
+        `Now and then a job turns up for one of your players. Season ▸ Events lists who’s away, the jobs on offer and how long each stays open (three weeks), the Skills Camp and Big Mick’s contests, and what came back. Jobs can turn up from Week ${MISSION_FIRST_WEEK}. You can’t go looking for them.`,
         `Only one of your best nine can go, and the cost is going without him: he misses every match in the weeks he’s away and earns no XP for them. ${r.name}: ${r.weeks} week, free, back with ${fmtMoney(r.reward.kind === 'cash' ? r.reward.amount : 0)}. ${b.name}: ${b.weeks} weeks for ${b.cost.smarts ?? 0} Electrolytes, needs a Scout Office and can also turn up when someone’s out for three weeks or more, back with a recruit in the position you ask for, who lands on the Recruit list.`,
         `${l.name}: once a sponsor with a longer bar (${lunchNames}) is half won over with ${lunchSteps} or more steps to go, it asks to meet the star. Your best fit player goes for ${l.weeks} week, for the Snags of one sit-down with that sponsor, and its bar moves ${lunchSteps} steps when he’s back. It needs a Sponsor Board with a free sign space, comes once for each sponsor and no sooner than ${MISSION_OFFER_RULES.longLunch.gapWeeks} weeks after the last lunch offer. While he’s at lunch that sponsor takes no sit-downs. If the board is full when he’s back, the bar stops one step short and waits.`,
         `${t.name}: the week after an outreach day, the local primary asks for a first-grader. One of your best nine goes for ${t.weeks} week for ${t.cost.snags ?? 0} Snags and brings back ${tellSupporters} supporters, with any milestone they reach. It needs a Canteen. With no minimum squad he can go even if it leaves you short, and you play a man down.`,
@@ -560,7 +560,9 @@ function leagueCareerPage(page: GuidePage, state: GameState | null): GuidePage {
       heading: 'Card week',
       text: 'Card faces show the family, type, tier (Common, Rare or Gold) and play price. Family colours match across your picks, hand and active cards. On Club and Squad, use the tray to open a pick, play from your hand or see what’s In play.',
     }] : []),
-    ...page.sections.slice(1),
+    ...page.sections.slice(1).map(section => section.heading === 'Champions Series' && view.calendar.slots.length === INITIAL_CALENDAR.length
+      ? { ...section, text: 'Win the Premier finals and confirm Premier again to face its strongest rival. Play at home in Week 1, away in Week 3 and at home in Week 4 if a decider is needed. Games 1 and 2 each earn a quarter of match base, paid in Weeks 1 and 4. Round 1 starts in Week 5. Win twice to complete your career and earn a banner in History. Lose and you can qualify again.' }
+      : section),
   ] };
   if (page.id === 'events') return { ...page, sections: [...page.sections, { heading: 'In a League career', text: 'Cards follow the saved calendar. A card about the next match waits for a real fixture, never a rest week, and a player away at Skills Camp or booked for an event is never its subject. A ban counts down on fixtures played. The trip away is offered when the season closes. The Open Cup, Skills Camp and Big Mick’s events are offered on their own screens.' }] };
   if (page.id === 'money') return { ...page, sections: page.sections.map(section => section.heading === 'Coming in'

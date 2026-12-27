@@ -265,7 +265,7 @@ export function missionBlockText(block: MissionOptionBlock | MissionPlayerBlock)
   switch (block.reason) {
     case 'closed': return 'No jobs on until the season is running.';
     case 'out': return `${MISSIONS[block.missionId].name} is still out. One at a time, coach.`;
-    case 'too-early': return 'Jobs start coming in from Round 1.';
+    case 'too-early': return `Jobs start coming in from Week ${MISSION_FIRST_WEEK}.`;
     case 'too-late': return 'He wouldn\'t be back before the finals.';
     case 'locked': return `Needs a ${FACILITY_CATALOG[block.building].name}.`;
     case 'signed': return `${SPONSORS[block.sponsor].name} signed without the lunch. Nothing left to talk about.`;

@@ -253,6 +253,15 @@ describe('League career guide pages (#836)', () => {
     expect(text).not.toMatch(/\bnews\b/i);
   });
 
+  it.each([false, true])('uses the saved Champions Series dates and the Week 5 job window (legacy %s)', async legacyCalendarForQA => {
+    const { prepareLeagueCareer } = await import('../../src/systems/leagueCareerSetup');
+    const state = await prepareLeagueCareer({ clubName: 'Guide FC', seed: 575, legacyCalendarForQA });
+    const page = (id: string) => guidePageForCareer(CLUB_PAGES.find(p => p.id === id)!, state);
+    const series = page('week').sections.find(section => section.heading === 'Champions Series')!.text!;
+    expect(series).toContain(legacyCalendarForQA ? 'paid in Weeks 1 and 4' : 'paid in Weeks 2 and 4');
+    expect(page('squad').sections.find(section => section.heading === 'Missions')!.bullets![0]).toContain('from Week 5');
+  });
+
   it('explains Common, Rare and Gold only in Card week careers', async () => {
     const { prepareLeagueCareer } = await import('../../src/systems/leagueCareerSetup');
     const state = await prepareLeagueCareer({ clubName: 'Guide FC', seed: 575 });

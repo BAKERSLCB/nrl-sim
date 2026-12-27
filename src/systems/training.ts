@@ -273,7 +273,8 @@ export function appearanceBase(starter: boolean, regularWeeks?: number): number 
 }
 
 export function regularWeeks(s: GameState, week = s.week): number | undefined {
-  const league = s.competitions?.instances.find(i => i.definition.format.kind === 'league' && i.entrantIds.includes(s.clubId));
+  const league = s.competitions?.instances.find(i => i.season === s.season
+    && i.definition.format.kind === 'league' && i.entrantIds.includes(s.clubId));
   return league?.definition.stages.some(t => t.kind === 'league' && t.slotIds?.includes(week)) ? league.definition.slotCount : undefined;
 }
 
