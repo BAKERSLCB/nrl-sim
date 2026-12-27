@@ -1,8 +1,8 @@
 # Close-range tries · backing himself
 
-27 December 2026 · Engine revision 61 · Awaiting Leon's OK before it merges
+27 December 2026 · Engine revision 61 · Awaiting an OK before it merges
 
-Leon's report: a player 5 m or less from the line, with a gap in front of him,
+Reported from watched matches: a player 5 m or less from the line, with a gap in front of him,
 often passes or offloads when he would most likely have scored.
 
 ## What was happening
