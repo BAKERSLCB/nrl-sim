@@ -10,6 +10,8 @@
 
 ## An ordinary Saturday
 
+**28 December 2026 · [General play](caller-c-commentary.md#general-play).** Forty new recordings follow the ruck, kick, restart and shot at goal. A fixture selects up to 14, even for teams with no recorded names. Check the balance with named breaks and whistle explanations on iPhone. More spoken banter remains open.
+
 **27 December 2026 · [Redcliffe finals](caller-c-commentary.md#redcliffe-finals).** The blocked take is retired. The new finals recording adds 26 reusable surnames and six club lines, including a trophy-shelf joke for the Reapers. Keep the rest of the general commentary backlog separate.
 
 **27 December 2026 · [Kick or run](caller-c-commentary.md#kick-or-run).** Two original takes join the dev playtest. Keep the remaining requests for spoken banter and general calls open. Leon chose voice only for the additions.

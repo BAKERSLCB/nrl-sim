@@ -98,12 +98,16 @@ function direction(side: Side, half: number) {
 }
 
 /** Only called for clean breaks. A chaser behind the runner is not a defender left to beat. */
-export function oneToBeat(event: Pick<SimEvent, 'side' | 'slot'>, { clock, players }: Pick<Snapshot, 'clock' | 'players'>): boolean {
-  if (!clock || clock.half > 2 || !event.side) return false;
+export function oneToBeat(event: Pick<SimEvent, 'side' | 'slot'>, picture: Pick<Snapshot, 'clock' | 'players'>): boolean {
+  return defendersAhead(event, picture) === 1;
+}
+
+function defendersAhead(event: Pick<SimEvent, 'side' | 'slot'>, { clock, players }: Pick<Snapshot, 'clock' | 'players'>, clearance = 0) {
+  if (!clock || clock.half > 2 || !event.side) return;
   const carrier = players.find(p => p.side === event.side && p.slot === event.slot);
-  if (!carrier || carrier.binned || carrier.absent) return false;
+  if (!carrier || carrier.binned || carrier.absent) return;
   const dir = direction(event.side, clock.half);
-  return players.filter(p => p.side !== event.side && !p.binned && !p.absent && (p.x - carrier.x) * dir > 0).length === 1;
+  return players.filter(p => p.side !== event.side && !p.binned && !p.absent && (p.x - carrier.x) * dir > clearance).length;
 }
 
 /** The joke budget follows match events, even on a silent seek. Only the audio layer reads real time. */
@@ -114,10 +118,17 @@ export class CallerCGeneral {
 
   constructor(private readonly seed: number, private readonly halfMinutes: number) {}
 
+  private fromKickoff = false;
   private handling: { side: Side; cause: 'knock-on' | 'forward-pass' } | undefined;
 
   /** Tackle zero replaces the cause in the settlement event. Rebuild it on silent seeks too. */
-  eventKey({ kind, side, detail }: SimEvent, key: string): string {
+  eventKey(event: SimEvent, key: string, picture?: Pick<Snapshot, 'clock' | 'players'>): string {
+    const { kind, side, detail } = event;
+    // Leave room for the return and a named line break. A routine kick-off
+    // catch or a sidestep through the last defenders would spend that gap.
+    if (kind === 'kickoff' || kind === 'kick' || kind === 'drop-out') this.fromKickoff = kind === 'kickoff';
+    if (key === 'set-start:caught' && this.fromKickoff) return 'kickoff-catch';
+    if ((kind === 'step' || kind === 'fend') && picture && (defendersAhead(event, picture, 3) ?? 0) <= 3) return 'near-break';
     if (kind === 'advantage' && side && (detail === 'knock-on' || detail === 'forward-pass')) {
       this.handling = { side, cause: detail };
     } else if (kind === 'advantage-over') {

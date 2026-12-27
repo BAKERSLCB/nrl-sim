@@ -639,5 +639,287 @@
       "bytes": 6465,
       "sha256": "fe733cd4f2bda105169f4b550311365dd32bd3147a1d2720cf427b264788e05e"
     }
+  ],
+  "general": [
+    {
+      "key": "scoot",
+      "text": "A scoot out of dummy half.",
+      "seconds": 1.714,
+      "bytes": 8106,
+      "sha256": "dbce478dc5d6964839175ea6bcccdb63cf3bfe2a26e39266b2caf79ff022a4b6"
+    },
+    {
+      "key": "himself",
+      "text": "Goes himself from dummy half!",
+      "seconds": 1.753,
+      "bytes": 8385,
+      "sha256": "e0b895f4e8c442312711ff41ee7553d2796f4e5219fd9179881792c013ed6076"
+    },
+    {
+      "key": "quick-ruck",
+      "text": "Quick play-the-ball.",
+      "seconds": 1.233,
+      "bytes": 6118,
+      "sha256": "6b6087eb5d75b3af09a8a0449accb2979b1bc2e533913f911bbdce1a40372738"
+    },
+    {
+      "key": "slow-ruck",
+      "text": "Slow getting up to play it.",
+      "seconds": 1.744,
+      "bytes": 8281,
+      "sha256": "bb77da08263a008952ed45f7285e539fdd965735c1dcedc0fa197e892557b01b"
+    },
+    {
+      "key": "footwork",
+      "text": "Lovely footwork!",
+      "seconds": 1.182,
+      "bytes": 6066,
+      "sha256": "8cc2a5e9b84a09d54e06e084705d7812491f6603cd69642402f0c0c83997cd17"
+    },
+    {
+      "key": "sidestep",
+      "text": "Steps around him!",
+      "seconds": 1.235,
+      "bytes": 6328,
+      "sha256": "999ab29da70e8f84b9444d9e6427e2fa61aff357517ae453c118c18b35b6e443"
+    },
+    {
+      "key": "palm",
+      "text": "Palms him away!",
+      "seconds": 1.166,
+      "bytes": 6059,
+      "sha256": "73a32197bbd10dbdb6c4205c7b272c31349bd416b3842d4acb7d5d5fa469c54e"
+    },
+    {
+      "key": "buys",
+      "text": "They bought the dummy!",
+      "seconds": 1.321,
+      "bytes": 6623,
+      "sha256": "f1cb9c104d17d2a148c7c335fdf1eed51bf0cb4f8a134da25f16e3b54b19b8f6"
+    },
+    {
+      "key": "square",
+      "text": "Shows it. The line holds.",
+      "seconds": 1.865,
+      "bytes": 8880,
+      "sha256": "dda5c4591e3936097868d5fffbb7411cc3affb76f1cc99f46afa725b2f568184"
+    },
+    {
+      "key": "skip-pass",
+      "text": "Cuts out a man.",
+      "seconds": 1.27,
+      "bytes": 6379,
+      "sha256": "6842ce9f717ae7fc43bc5ccd3faf4f3240e946b7bc0bc57f2a86b220766d6964"
+    },
+    {
+      "key": "safe",
+      "text": "Safe hands.",
+      "seconds": 1.166,
+      "bytes": 5845,
+      "sha256": "a1dabce2d805e9022ccd23563aaf2c132975a955d96db98c4dfdedea6531c2ad"
+    },
+    {
+      "key": "fields",
+      "text": "Fields the kick cleanly.",
+      "seconds": 1.521,
+      "bytes": 7348,
+      "sha256": "abf91f2dc8f16d8bff281a5237a72435b2ee1dce34a5e8bd4260d36f391f742a"
+    },
+    {
+      "key": "taken",
+      "text": "Nicely taken.",
+      "seconds": 1.201,
+      "bytes": 6086,
+      "sha256": "8663ca8971ae411fd6ba78dd0f5dae07176a264f100f69bafea0f3fa1ba20062"
+    },
+    {
+      "key": "kick-back",
+      "text": "They've got their kick back!",
+      "seconds": 1.478,
+      "bytes": 8086,
+      "sha256": "90d2e55c5fa5e3b6f8bd11deb9bbc63156ff4314e7b96546516e08c1d8ab2671"
+    },
+    {
+      "key": "little-chip",
+      "text": "A little chip over the top!",
+      "seconds": 1.627,
+      "bytes": 8002,
+      "sha256": "c72d48a584a7c5834208f69f12db671981ac7832b3fb8edff94ad5ab6ceaa69d"
+    },
+    {
+      "key": "deck",
+      "text": "Rolls it along the deck.",
+      "seconds": 1.509,
+      "bytes": 7500,
+      "sha256": "4df08136fe2d56493d94c1d6222e543cdd6d839fa1ddfe37735e8f8af40aec09"
+    },
+    {
+      "key": "across",
+      "text": "Kicks across the park!",
+      "seconds": 1.49,
+      "bytes": 7193,
+      "sha256": "f5313d59709c6c358765643dc50753afd11cf682e705ccb1f7eba83792f1350b"
+    },
+    {
+      "key": "deep",
+      "text": "Sends it long.",
+      "seconds": 1.266,
+      "bytes": 5895,
+      "sha256": "62e7fe9b3c2c5014d58ad78a819a6cf1e8e1fcd57769b463025dab306948eede"
+    },
+    {
+      "key": "free",
+      "text": "Ball's loose!",
+      "seconds": 1.083,
+      "bytes": 6690,
+      "sha256": "6eb1c490c9e3c74fa38acb73e9f0f9e9107064f37f638e302310bf551332e0cb"
+    },
+    {
+      "key": "scramble",
+      "text": "Wins the scramble.",
+      "seconds": 1.282,
+      "bytes": 6496,
+      "sha256": "c6ee04ef929f573fad340a486127ae7baebb3f0897e6f859d458196411d13e27"
+    },
+    {
+      "key": "race",
+      "text": "A race in the in-goal!",
+      "seconds": 1.475,
+      "bytes": 7143,
+      "sha256": "19b9f47d24241acb9f9a046f06b1da62d70d77e85255de382bb106c3304dc05e"
+    },
+    {
+      "key": "scoop",
+      "text": "Scoops it up.",
+      "seconds": 1.014,
+      "bytes": 5390,
+      "sha256": "4acddbbd7b263a71ae21f77b06dc0b24413a830399c3b9eaefc009214da6885a"
+    },
+    {
+      "key": "trapped",
+      "text": "Can't get out of the in-goal!",
+      "seconds": 1.7,
+      "bytes": 8136,
+      "sha256": "4b48e9567477adc7aaa115d2e480e57d2685ce24d0771da3e5d0331f7a28b6f8"
+    },
+    {
+      "key": "twenty-restart",
+      "text": "Back to the twenty for the restart.",
+      "seconds": 1.966,
+      "bytes": 9193,
+      "sha256": "95d05ff176f205d8501f3a6d9216a4fb380d643918a6c95ee88186c949e00df6"
+    },
+    {
+      "key": "dropout",
+      "text": "Goal-line drop-out.",
+      "seconds": 1.264,
+      "bytes": 6303,
+      "sha256": "40634cfd7906522c365307ec5b1e3a481463dc605eee7852c54beea70c3cc749"
+    },
+    {
+      "key": "pen-touch",
+      "text": "Finds touch from the penalty.",
+      "seconds": 1.698,
+      "bytes": 8038,
+      "sha256": "2162913d7288ff326b6ee5e6828e8a3519dc0f73dce329513179fd5e248451d8"
+    },
+    {
+      "key": "take-tap",
+      "text": "Takes the tap.",
+      "seconds": 1.027,
+      "bytes": 5276,
+      "sha256": "ea8edbb014b630631ef3ce9489a217618be58e771a260c57cb5191e50515f487"
+    },
+    {
+      "key": "reset",
+      "text": "Six again! Fresh set.",
+      "seconds": 1.757,
+      "bytes": 8365,
+      "sha256": "66c14a256c0e295a386ee091c68d32835cc7235a020a45eb0ee9a4c35cc8062f"
+    },
+    {
+      "key": "tighthead",
+      "text": "They win it against the feed!",
+      "seconds": 1.663,
+      "bytes": 8017,
+      "sha256": "99061012d1e4f801ebcab291adf43c347e19188945507ca7ad7ca78d402bc66a"
+    },
+    {
+      "key": "own-feed",
+      "text": "They win their own feed.",
+      "seconds": 1.383,
+      "bytes": 6801,
+      "sha256": "536ca90e9ebdff285032323602da77c5e932aafcfafbda0a27b6558b8d6ecd27"
+    },
+    {
+      "key": "extras",
+      "text": "Adds the extras.",
+      "seconds": 1.266,
+      "bytes": 7574,
+      "sha256": "0d3a140957b5494fe11c883a9a2821fac93c27f9fab5e5ffc6844f495daa9add"
+    },
+    {
+      "key": "through",
+      "text": "Through it goes. Two more!",
+      "seconds": 1.708,
+      "bytes": 8265,
+      "sha256": "f4032043444595f1100ff1a2ab69a9c4a73d8604877b157f497f888bab337832"
+    },
+    {
+      "key": "no-extras",
+      "text": "No extras this time.",
+      "seconds": 1.497,
+      "bytes": 7427,
+      "sha256": "b181b5422ea248b05c50e91ebb5ab4b4b1f30ff123a494d15be3ae922fcc86ab"
+    },
+    {
+      "key": "unsuccessful",
+      "text": "Can't convert.",
+      "seconds": 1.115,
+      "bytes": 5672,
+      "sha256": "429c427d38c7caa9aa28aeab117389e05e9e8ad54f8a867396a8946fb7d6b4ec"
+    },
+    {
+      "key": "pen-two",
+      "text": "Penalty goal. Two points.",
+      "seconds": 1.855,
+      "bytes": 8745,
+      "sha256": "1925521fd7a895a8710c1957352bce6ef626f7b2cbd7e69f59b2b97ccd8e336d"
+    },
+    {
+      "key": "pen-miss",
+      "text": "The penalty attempt misses.",
+      "seconds": 1.728,
+      "bytes": 8177,
+      "sha256": "85e5d3656ef7bebd3ccc502ad1660c905cff1b7179f1d087a5d556bb09bccfdf"
+    },
+    {
+      "key": "single",
+      "text": "Field goal! One point!",
+      "seconds": 1.625,
+      "bytes": 7772,
+      "sha256": "dbb562b1487ccf51c7bd8c8ce2aed2293ac56efdba9a08012a0e8dc28c61a6b3"
+    },
+    {
+      "key": "field-miss",
+      "text": "The field goal misses.",
+      "seconds": 1.456,
+      "bytes": 6946,
+      "sha256": "bacb3dcd7f45fd87e77ea2a9ce4460cd2d0fdeebfb794252b2165f8949791cf8"
+    },
+    {
+      "key": "forty",
+      "text": "That's a forty twenty!",
+      "seconds": 1.476,
+      "bytes": 7206,
+      "sha256": "b6b6e4e5b53ff1af6f982e5bf1e73d03a7e00a641bcc2d1d2bee101ec55d2096"
+    },
+    {
+      "key": "kick-touch",
+      "text": "The kick finds touch.",
+      "seconds": 1.456,
+      "bytes": 7082,
+      "sha256": "3187483d6c10d83b3ef7979c431c86474a58c0b085331464aac6addc897ce9a8"
+    }
   ]
 }

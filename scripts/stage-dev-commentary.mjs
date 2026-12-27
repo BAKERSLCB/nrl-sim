@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
 const hash = data => createHash('sha256').update(data).digest('hex');
-const version = 'ec417c16190932fad9d0245cff60b3d991b865f0843372a1e6bdccfa5bd645f6';
+const version = '6808880e135a1866fd4f0622f250005b70e0f77107196912542d42b8f7e33a22';
 const key = process.env.CALLER_C_BUILD_KEY;
 if (!key || process.env.VITE_APP_ENV !== 'dev' || process.env.VITE_RELEASE) {
   throw new Error('Caller C staging requires the dev deployment and its build key');
@@ -16,15 +16,16 @@ if (!response.ok) throw new Error('Caller C source returned ' + response.status)
 const data = Buffer.from(await response.arrayBuffer());
 if (hash(data) !== version) throw new Error('Unexpected Caller C pack');
 
-const { lines, devLines, openers, surnames } = JSON.parse(readFileSync(new URL('./caller-c-lines.json', import.meta.url), 'utf8'));
+const { lines, devLines, openers, surnames, general } = JSON.parse(readFileSync(new URL('./caller-c-lines.json', import.meta.url), 'utf8'));
 // The original invitation still transfers only its signed-off 56 cuts. The
 // dev-only additions are individual files. The match cache caps its own requests.
 if (lines.reduce((sum, line) => sum + line.bytes, 0) > 500000
     || devLines.reduce((sum, line) => sum + line.bytes, 0) > 20000
-    || [...openers, ...surnames].reduce((sum, line) => sum + line.bytes, 0) > 280000) throw new Error('Caller C exceeds the audio budget');
+    || [...openers, ...surnames].reduce((sum, line) => sum + line.bytes, 0) > 280000
+    || general.reduce((sum, line) => sum + line.bytes, 0) > 300000) throw new Error('Caller C exceeds the audio budget');
 const clips = new Map();
 let offset = 0;
-for (const { key, bytes, sha256 } of [...lines, ...devLines, ...openers, ...surnames]) {
+for (const { key, bytes, sha256 } of [...lines, ...devLines, ...openers, ...surnames, ...general]) {
   const clip = data.subarray(offset, offset + bytes);
   if (!/^[a-z0-9-]+$/.test(key) || clips.has(key) || clip.length !== bytes || hash(clip) !== sha256) {
     throw new Error('Invalid Caller C clip ' + key);

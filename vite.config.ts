@@ -116,7 +116,7 @@ function callerCAssets(): Plugin {
   };
 }
 
-const callerCuts = [...callerManifest.lines, ...callerManifest.devLines, ...callerManifest.openers, ...callerManifest.surnames];
+const callerCuts = [...callerManifest.lines, ...callerManifest.devLines, ...callerManifest.openers, ...callerManifest.surnames, ...callerManifest.general];
 
 export default defineConfig(({ command }) => ({
   base,

@@ -3,11 +3,12 @@ import { bus } from '../../src/core/events';
 import { createNewGame } from '../../src/core/state';
 import { VoiceCommentary } from '../../src/fx/voiceCommentary';
 
+import { matchCalls, playClips } from '../../src/fx/callerCPlay';
 import { openers, surnames } from '../../src/fx/callerFinals';
 import manifest from '../../scripts/caller-c-lines.json';
 import recorded from '../../src/data/recordedCommentaryNames.json';
 
-const cuts = [...manifest.lines, ...manifest.devLines, ...manifest.openers, ...manifest.surnames];
+const cuts = [...manifest.lines, ...manifest.devLines, ...manifest.openers, ...manifest.surnames, ...manifest.general];
 const lengths: Record<string, number> = Object.fromEntries(cuts.map(({ key, seconds }) => [key, seconds]));
 function buffer(id: string) {
   const duration = lengths[id] ?? 1.1;
@@ -273,11 +274,55 @@ it('caps encoded requests on a full sheet even at a low decode sample rate', asy
   vi.stubEnv('VITE_APP_ENV', 'dev');
   vi.stubEnv('VITE_DEV_COMMENTARY', '1');
   const names = [...surnames].sort((a, b) => lengths[b]! - lengths[a]!);
-  voice = new VoiceCommentary('caller-c', { ...audio, commentarySampleRate: 32000 }, names, false, undefined, { opening: 'decider', side: 'home' });
+  voice = new VoiceCommentary('caller-c', { ...audio, commentarySampleRate: 32000 }, names, false, undefined, { opening: 'decider', side: 'home' }, 42);
   await vi.waitFor(() => expect(load.mock.calls.length).toBeGreaterThan(36));
   const keys = load.mock.calls.map(([url]) => url.split('/').pop()!.slice(0, -4));
   const total = cuts.filter(c => keys.includes(c.key)).reduce((sum, c) => sum + c.bytes, 0);
   expect(total).toBeLessThanOrEqual(500_000);
   expect(keys).toContain('strip');
   expect(keys).toContain('decider');
+});
+
+it('rotates verified general calls by fixture, with one reading per live outcome', () => {
+  expect([...playClips].sort()).toEqual(manifest.general.map(c => c.key).sort());
+  expect(new Set(cuts.map(c => c.key)).size).toBe(cuts.length);
+  const heard = new Set<string>();
+  for (let seed = 0; seed < 128; seed++) {
+    const calls = matchCalls(seed);
+    expect(calls.size).toBe(14);
+    expect(calls).toEqual(matchCalls(seed));
+    expect(['extras', 'through']).toContain(calls.get('conversion:good'));
+    expect(['no-extras', 'unsuccessful']).toContain(calls.get('conversion:missed'));
+    expect(calls.get('scrum-win:steal')).toBe('tighthead');
+    for (const id of calls.values()) heard.add(id);
+  }
+  expect(heard).toEqual(new Set(playClips));
+});
+
+it.each([1, 2])('plays general calls without names at ×%i and protects breaks, rulings and tries', async speed => {
+  vi.stubEnv('VITE_APP_ENV', 'dev');
+  vi.stubEnv('VITE_DEV_COMMENTARY', '1');
+  const calls = matchCalls(7);
+  const loader = { ...audio, commentarySampleRate: 32000, loadCommentaryClip: vi.fn(async (url: string) => {
+    const clip = buffer(url.split('/').pop()!.slice(0, -4));
+    return { ...clip, length: Math.ceil(32000 * clip.duration) } as AudioBuffer;
+  }) };
+  voice = new VoiceCommentary('caller-c', loader, [], false, undefined, undefined, 7);
+  await vi.waitFor(() => expect(loader.loadCommentaryClip).toHaveBeenCalledTimes(25 + calls.size));
+  const ids = loader.loadCommentaryClip.mock.calls.map(([url]) => url.split('/').pop()!.slice(0, -4));
+  expect(ids.slice(25)).toEqual([...calls.values()]);
+  expect(cuts.filter(c => ids.includes(c.key)).reduce((n, c) => n + c.bytes, 0)).toBeLessThanOrEqual(500_000);
+  expect(ids.reduce((n, id) => n + Math.ceil(32000 * lengths[id]!) * 4, 0)).toBeLessThanOrEqual(12_000_000);
+  const spoken = () => audio.playCommentaryClip.mock.calls.map(([c]) => (c as AudioBuffer & { id: string }).id);
+  voice.setSpeed(4);
+  voice.offer('dart', ''); voice.flush();
+  voice.setSpeed(speed);
+  voice.offer('step', '', {}, 1); voice.flush(2);
+  expect(spoken()).toEqual([]);
+  voice.offer('dart', ''); voice.offer('line-break', ''); voice.offer('step', ''); voice.flush();
+  expect(spoken()).toEqual(['break']);
+  voice.offer('six-again', ''); voice.flush();
+  voice.offer('scrum-win:steal', ''); voice.flush();
+  voice.offer('try', ''); voice.offer('fend', ''); voice.flush();
+  expect(spoken()).toEqual(['break', 'reset', 'tighthead', 'try']);
 });

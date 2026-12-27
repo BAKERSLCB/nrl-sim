@@ -295,15 +295,42 @@ describe('AudioEngine (fake context)', () => {
     } finally { session.mockRestore(); }
   });
 
+  it('reserves speech at its native rate and leaves effects on the live context', async () => {
+    vi.stubEnv('VITE_APP_ENV', 'dev');
+    vi.stubEnv('VITE_DEV_COMMENTARY', '1');
+    const offline = new FakeAudioContext();
+    offline.sampleRate = 32000;
+    const decoder = vi.fn(function () { return offline; });
+    vi.stubGlobal('OfflineAudioContext', decoder);
+    const voice = vi.spyOn(offline, 'decodeAudioData');
+    const other = vi.spyOn(fake, 'decodeAudioData');
+    try {
+      expect(engine.commentarySampleRate).toBe(32000);
+      await engine.loadCommentaryClip('/audio/caller-c/fields.m4a');
+      await engine.loadCommentaryClip('/audio/music/test.m4a');
+      expect(decoder).toHaveBeenCalledExactlyOnceWith(1, 1, 32000);
+      expect(voice).toHaveBeenCalledOnce();
+      expect(other).toHaveBeenCalledOnce();
+    } finally { vi.unstubAllEnvs(); }
+  });
+
+  it('keeps the live reservation rate when a separate decoder is unavailable', () => {
+    vi.stubEnv('VITE_APP_ENV', 'dev');
+    vi.stubEnv('VITE_DEV_COMMENTARY', '1');
+    vi.stubGlobal('OfflineAudioContext', class { constructor() { throw new Error('Unavailable'); } });
+    try { expect(engine.commentarySampleRate).toBe(fake.sampleRate); }
+    finally { vi.unstubAllEnvs(); }
+  });
+
   it('lets an older invitation fetch only the approved dev supplements from the game', async () => {
     vi.stubEnv('VITE_APP_ENV', 'dev');
     vi.stubEnv('VITE_DEV_COMMENTARY', '1');
     const session = vi.spyOn(trial, 'currentTrial').mockReturnValue({ mode: 'caller-c', clips: new Map() });
     try {
-      for (const id of ['shape', 'running', 'ironbark', 'park', 'try', 'unknown']) await engine.loadCommentaryClip('/audio/caller-c/' + id + '.m4a');
+      for (const id of ['shape', 'running', 'ironbark', 'park', 'scoot', 'try', 'unknown']) await engine.loadCommentaryClip('/audio/caller-c/' + id + '.m4a');
       vi.stubEnv('VITE_RELEASE', '1');
       await engine.loadCommentaryClip('/audio/caller-c/shape.m4a');
-      expect(vi.mocked(fetch).mock.calls.map(([url]) => url)).toEqual(['shape', 'running', 'ironbark', 'park'].map(key => '/audio/caller-c/' + key + '.m4a'));
+      expect(vi.mocked(fetch).mock.calls.map(([url]) => url)).toEqual(['shape', 'running', 'ironbark', 'park', 'scoot'].map(key => '/audio/caller-c/' + key + '.m4a'));
     } finally { session.mockRestore(); vi.unstubAllEnvs(); }
   });
 

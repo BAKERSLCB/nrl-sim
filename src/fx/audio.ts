@@ -21,6 +21,7 @@ import { clubLoopOn } from '../systems/clubLoop';
 
 import { spendsPointsMyself, setSpendPointsMyself } from '../systems/training';
 import { openers, surnames } from './callerFinals';
+import { playClips } from './callerCPlay';
 import { devCalls } from './callerCGeneral';
 import { currentTrial } from '../labs/callerTrial';
 import { syncDevMarker } from '../labs/marker';
@@ -46,7 +47,7 @@ import { careerNamespace } from '../core/storage/local';
 import { currentCareerMode } from '../labs/coordinateSwitch';
 import { withSlotWriter } from '../core/storage/writerSession';
 
-const devSupplementPaths = new Set([...devCalls, ...openers, ...surnames].map(key => key + '.m4a'));
+const devSupplementPaths = new Set([...devCalls, ...openers, ...surnames, ...playClips].map(key => key + '.m4a'));
 
 // ── Public sfx names (BAK-200) ─────────────────────────────────────────────
 
@@ -518,7 +519,25 @@ export class AudioEngine {
   private readonly speechQueue: (() => void)[] = [];
   private readonly sampleQueue: (() => void)[] = [];
 
-  private async decodePilotClip(ctx: AudioContext, data: ArrayBuffer, signal?: AbortSignal): Promise<AudioBuffer | null> {
+  // Decode speech at the files' native rate. Otherwise a 48 kHz output device
+  // spends half as much again on every cached line. Playback stays on the live
+  // context, which resamples just the sounds currently playing.
+  private speechDecoder: BaseAudioContext | undefined;
+
+  private callerDecoder(ctx: AudioContext): BaseAudioContext {
+    if (this.speechDecoder) return this.speechDecoder;
+    this.speechDecoder = ctx;
+    if (devCommentaryOn() && ctx.sampleRate > 32000 && typeof OfflineAudioContext !== 'undefined') {
+      try {
+        this.speechDecoder = new OfflineAudioContext(1, 1, 32000);
+      } catch {
+        // Reserve at the live rate on devices without a separate decoder.
+      }
+    }
+    return this.speechDecoder;
+  }
+
+  private async decodePilotClip(ctx: BaseAudioContext, data: ArrayBuffer, signal?: AbortSignal): Promise<AudioBuffer | null> {
     if (this.decoding < 2) this.decoding++;
     else await new Promise<void>(ready => (signal ? this.speechQueue : this.sampleQueue).push(ready));
     try {
@@ -541,12 +560,13 @@ export class AudioEngine {
         && !(devCommentaryOn() && devSupplementPaths.has(url.slice(prefix.length)))) {
         const clip = trial.clips.get(url);
         // decodeAudioData takes ownership. Keep the verified original for later matches.
-        return clip && !signal?.aborted ? await this.decodePilotClip(this.ctx, clip.slice(0), signal) : null;
+        return clip && !signal?.aborted ? await this.decodePilotClip(this.callerDecoder(this.ctx), clip.slice(0), signal) : null;
       }
       const response = await fetch(url, signal ? { signal } : undefined);
       if (!response.ok) return null;
       const data = await response.arrayBuffer();
-      return callerCEnabled() ? await this.decodePilotClip(this.ctx, data, signal) : await this.ctx.decodeAudioData(data);
+      const decoder = url.startsWith(prefix) ? this.callerDecoder(this.ctx) : this.ctx;
+      return callerCEnabled() ? await this.decodePilotClip(decoder, data, signal) : await this.ctx.decodeAudioData(data);
     } catch {
       return null; // Missing media and interrupted loads leave the ticker (or the music cue) out.
     }
@@ -664,7 +684,7 @@ export class AudioEngine {
   }
 
   get commentarySampleRate(): number {
-    return this.ctx?.sampleRate ?? 0;
+    return this.ctx && !this.disposed ? this.callerDecoder(this.ctx).sampleRate : 0;
   }
 
   /** Schedule both parts on the audio clock. A frame or a timer between them would change the pause. */
@@ -949,6 +969,7 @@ export class AudioEngine {
   dispose(fade = 0): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.speechDecoder = undefined;
     for (const off of this.unsubs) off();
     this.unsubs = [];
     for (const t of this.timers) clearTimeout(t);

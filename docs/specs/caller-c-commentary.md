@@ -14,6 +14,16 @@ Open [dev](https://nrl-sim-dev.pages.dev/) and play the semi at 1×. No prompt o
 
 See [deployment](../deployment.md#dev-commentary) for staging and rollback. Keep the authenticated player for private comparisons.
 
+## General play
+
+**28 December 2026 · Dev playtest [#2018](https://github.com/ch-leon/nrl-sim/issues/2018).** Leon asked for general commentary next. The new session adds 40 voice-only cuts across 34 events for the opening finals and eligible Australian League Career matches. Use the same live game for normal dev visits and the older invitation.
+
+- At 1× and 2× use the actual event and outcome. A chip and a regather are separate opportunities. A defence that stays square gets a different call from one that buys the dummy. Only a successful kick earns points. No name is required.
+- Leave routine kick-off catches quiet. For steps and fends, leave space for a break unless at least four active defenders are more than three metres ahead. Keep four seconds between ordinary starts, eight between breaks and forty before repeating an ordinary line. Six again and a scrum won against the feed explain possession immediately. Tries take priority. No backlog after a pause, interruption or silent seek.
+- Choose one reading each for a catch, dummy-half run, step, fend, conversion made or missed, six again and a scrum steal. Draw six other events without replacement using the fixture seed. No gameplay random numbers are consumed. Load up to 14 cuts after existing calls and names, subject to the same 500,000 byte request budget, two concurrent loads and 12 MB decoded or reserved per engine.
+- The new files add 287,894 bytes to the hosted library (130 cuts, 1,077,521 bytes total). Decode game speech at its native 32 kHz on higher-rate devices that support a separate decoder. Fall back to budgeting at the live rate when unavailable. Effects and music stay on the live context. The older invitation still carries its original 56 files separately.
+- Verify in mobile WebKit and listen on iPhone for timing, especially a named break just after a step. Additional banter and clearance for production remain open.
+
 ## Redcliffe finals
 
 **27 December 2026 · Dev playtest [#2001](https://github.com/ch-leon/nrl-sim/issues/2001).** Leon set the blocked general session aside and asked to move ahead with new material. This separate finals session uses the selected voice. No new captions. The former anonymous finals restriction below is superseded on normal dev.
@@ -21,7 +31,7 @@ See [deployment](../deployment.md#dev-commentary) for staging and rollback. Keep
 - Offer one introduction on the first kick-off. For the home semi against Toowoomba, alternate by match seed between Reaper Park and the fixture. In the grand final use the actual Southport or Wolves pairing, or the Reapers’ pursuit of three straight. The demo establishes two titles. Never infer a player milestone or previous club from that backstory.
 - At the second-half kick-off, offer the shelf joke only if Redcliffe are ahead outside the close finish restriction. It uses the second-half joke slot. Consume kick-offs during silent catch-up. No repeat after points, in golden point or during Skip. Ordinary speeds, interruptions, mute and missed-load rules apply.
 - On dev, match a rostered player’s last word against 26 new recorded surnames on both team sheets. Only the fixed audio keys can be loaded. The 26 surnames match 292 entries in the opening catalogue before line-up and ambiguity checks. A chosen nickname or None wins. Drop a shared name across starters and both benches. Use a unique name on eligible breaks and tries, and in ordinary careers on verified milestones. The three original full-name aliases and the Rename list stay as before.
-- The 90 game files total 789,627 bytes. A normal match schedules at most 500,000 encoded bytes. Load the selected introduction first. Prioritise existing nickname choices and rulings over extra surname files. Never wait for a missing file. Keep the two-load and 12 MB decoded/reserved limits. The older invitation still transfers its original pack separately, so that visit can exceed 500 kB.
+- Before the general play session, the 90 game files totalled 789,627 bytes. A normal match schedules at most 500,000 encoded bytes. Load the selected introduction first. Prioritise existing nickname choices and rulings over extra surname files. Never wait for a missing file. Keep the two-load and 12 MB decoded/reserved limits. The older invitation still transfers its original pack separately, so that visit can exceed 500 kB.
 
 ## Kick or run
 

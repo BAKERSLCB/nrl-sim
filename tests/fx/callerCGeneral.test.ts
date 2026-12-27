@@ -279,3 +279,22 @@ it('keeps the trophy joke out of close games, interruptions and losing positions
     expect(general.choose('kickoff', frame(2, 3, -10), { finals })).toBeUndefined();
   }
 });
+
+it('leaves kick-off returns and the last defenders clear for a line break', () => {
+  const trial = new CallerCGeneral(9, 2.5);
+  const event = { side: 'home', slot: 2, tick: 10, text: '' } as const;
+  const caught = { ...event, kind: 'set-start', detail: 'caught' };
+  trial.eventKey({ ...event, kind: 'kickoff' }, 'kickoff');
+  expect(trial.eventKey(caught, 'set-start:caught')).not.toBe('set-start:caught');
+  trial.eventKey({ ...event, kind: 'kick' }, 'kick:long');
+  expect(trial.eventKey(caught, 'set-start:caught')).toBe('set-start:caught');
+
+  const defenders = [51, 52, 53, 70, 75, 80].map((x, slot) => ({ side: 'away', x, slot }));
+  const picture = { ...frame(), players: [{ ...event, x: 50 }, ...defenders] } as Snapshot;
+  for (const kind of ['step', 'fend']) {
+    picture.players[0]!.x = 50;
+    expect(trial.eventKey({ ...event, kind }, kind, picture)).not.toBe(kind);
+    picture.players[0]!.x = 40;
+    expect(trial.eventKey({ ...event, kind }, kind, picture)).toBe(kind);
+  }
+});

@@ -713,7 +713,7 @@ export class MatchScene extends Phaser.Scene {
         } } : {}),
         ...(voiceMode === 'off' || (voiceMode === 'caller-c' && !caller) ? {}
           : { voice: new VoiceCommentary(voiceMode, initAudio(), caller?.names, caller?.former,
-            caller && !inFinalsTrial() && this.fixture?.stageId === 'finals' ? this.fixture : undefined, caller?.finals) }),
+            caller && !inFinalsTrial() && this.fixture?.stageId === 'finals' ? this.fixture : undefined, caller?.finals, live.seed) }),
         ...(caller ? { caller } : {}),
         ...(caller && !hasCallerClip('scrum-joke') ? { callerScrum: 'straight' as const } : {}),
         home: this.home,
