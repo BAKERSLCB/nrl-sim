@@ -2349,6 +2349,7 @@ button.nrl-event-choice:is(:disabled, [aria-disabled="true"]) { cursor: default;
   padding-block: 5px;
   pointer-events: none;
 }
+.nrl-local-welcome .nrl-coach-copy { text-wrap: balance; }
 .nrl-local-welcome .nrl-hint-x { pointer-events: auto; }
 .nrl-hint-text { flex: 1 1 auto; min-width: 0; }
 .nrl-btn.nrl-hint-x { flex: 0 0 auto; width: 44px; min-height: 44px; padding: 0; background: transparent; font-family: var(--nrl-f-body); }

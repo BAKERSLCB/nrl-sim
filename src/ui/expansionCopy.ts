@@ -3,7 +3,7 @@ import type { GameState, Objective } from '../core/state';
 import { fmtMoney } from '../utils/money';
 import { coachAddress } from './coachName';
 
-export const OPENING_ADVICE = "I’d put up a Training Paddock in Club ▸ Build and sign a player in Squad ▸ Recruit. Or hit Play Week for Round 1.";
+export const OPENING_ADVICE = "I’d get a Training Paddock for drills (Club ▸ Build) and sign a player (Squad ▸ Recruit). Or hit Play Week for Round 1.";
 
 export const EXPANSION_COPY = {
   title: "You're in the league",

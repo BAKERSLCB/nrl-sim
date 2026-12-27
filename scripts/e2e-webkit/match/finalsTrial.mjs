@@ -202,6 +202,22 @@ export async function playFinalsTrial(browser, url) {
       // No offer or new career slot before the Local form.
       assert.equal(await page.locator('.nrl-paywall').count(), 0);
       assert.equal(await page.evaluate(() => [1, 2, 3].some(n => localStorage.getItem('nrl-sim-save-slot-' + n) !== null)), false);
+      // The current finals story must also hand over to a playable club, not just the legacy checkpoints.
+      await page.fill('[data-nrl-clubname]', 'Toowoomba Bandits');
+      await nrl('start').tap();
+      const welcome = page.locator('[data-hint="local-welcome"]');
+      await welcome.waitFor();
+      assert.match(await welcome.textContent(), /Mick Dorney.*Training Paddock.*sign a player.*Play Week/);
+      assert.equal(await page.locator('[data-nrl-local], [data-nrl-paywall], .nrl-tutorial').count(), 0);
+      const local = await read('nrl-sim-save-slot-1');
+      assert.equal(local.week, 1);
+      assert.equal(local.facilities.length, 0);
+      assert.equal(local.prologue.firstSigning, undefined);
+      await snap('13-own-club');
+      await page.locator('[data-hud="advance"]').tap();
+      await page.locator('.nrl-mo-controls').waitFor({ timeout: 90000 });
+      assert.equal(await welcome.count(), 0);
+      await snap('14-round-one');
       assert.deepEqual(errors, []);
       log(`ok finals trial ${width}×${height}, seed ${seed}: semi ${won ? 'won, final played' : 'lost, Local licence offered'}`);
     } catch (error) {
