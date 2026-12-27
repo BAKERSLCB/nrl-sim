@@ -13,6 +13,8 @@ Android test APK and local dev. The build switch is `VITE_DEV_SETTINGS`, on unle
 remove Developer settings.** The switch is not saved on the browser, so turning
 it off hides the entry again for anyone who never opened `?labs=1`.
 
+On the [ordinary dev site](caller-c-commentary.md#ordinary-dev-visits), Caller C defaults on. The ordinary Settings switch shares the saved voice preference. Caller C and Off are normal sound choices here. Stock and Phone still count as experiments.
+
 Opening the [private Caller C trial](caller-c-commentary.md#full-matches-on-dev) shows the entry for that dev tab and starts spoken commentary with Caller C. Changing the voice there applies to the tab. A reload returns to the saved preference. Reset all still clears the saved developer settings and switches the current voice off.
 
 **Release builds (`VITE_RELEASE`).** `VITE_DEV_SETTINGS=0` only hides the logo-tap
@@ -87,7 +89,7 @@ stored 100 or 80 stays, and a stored 60 reads as the default. Choosing 80m now s
 | **Playtest career** | Set up playtest career, or Return to my career (below). | Refused during a live, parked or resumable match, on the Match scene, and during Advance Until |
 | **Short Roguelite run** | Play the short run (below). Not shown in a playtest career. | As the playtest career |
 | **Experiments → Match controls** | Unchanged from Labs. Off by default. | The next match |
-| **Experiments → Spoken match commentary** | Off, Stock clips or Phone voice. Stock clips use placeholder recordings for the spike. [Voice commentary spike](voice-commentary-spike.md). | The next watched match |
+| **Experiments → Spoken match commentary** | Off, Stock clips, Phone voice or Caller C where enabled. Stock clips use placeholder recordings for the spike. [Voice commentary spike](voice-commentary-spike.md). | The next watched match |
 | **Reset all** (class `nrl-labs-off`) | Turns the experiments and overrides off. The hints already seen stay. It hides the page only when `VITE_DEV_SETTINGS` is off; while the switch is on, the entry stays in Settings with everything off (the logo unlock is left as it is). In a playtest career it first leaves the way Return does; any playtest keys left behind are cleared. | Mid-match in a playtest career it is refused and changes nothing |
 
 Every control is at least 44px tall and every section is labelled. The page scrolls

@@ -262,3 +262,9 @@ Prod covers the web game only. Real Android and iOS apps need, first:
   their next major versions is a `.github` change, so it waits for Leon's OK. Check the
   other pinned actions at the same time (`setup-java`, `setup-android`, `upload-artifact`
   and the GitHub Pages actions), which may get the same warning.
+
+## Dev commentary
+
+Only deploy-dev enables `VITE_DEV_COMMENTARY=1` with `VITE_APP_ENV=dev`. After the build, `scripts/stage-dev-commentary.mjs` uses the dev environment secret `CALLER_C_BUILD_KEY` to fetch the pinned game audio from the dedicated Cloudflare Worker `big-coach-dev-commentary`. Never give this key a Vite prefix. The script checks the pack and every clip against the manifest before writing any files. Failure stops publication. The browser only fetches individual public files on dev during play or a nickname preview. Neither the offline precache nor release builds include the audio.
+
+For replacement audio, verify the approved folder with `CALLER_C_DIR=… node scripts/check-caller-c.mjs`. Concatenate the edits in manifest order, serve the result under its SHA-256 with a .bin suffix behind the same build authentication, and update the pinned hash and manifest together. Keep the previous version until rollout succeeds. Never upload voice references or private listening pages. For an emergency rollback remove both the dev commentary flag and staging step in deploy-dev and redeploy.

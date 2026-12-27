@@ -79,6 +79,8 @@ Anyone with an account can download those, save them under the same names and ru
 
 The music is separate: Leon's anthem, [decision log](project/records/decision-log/anthem-music-plays-only-at-the-big-moments.md).
 
-## Caller C private listening pilot · 24 December 2026
+## Caller C · 27 December 2026
+
+The [dev playtest](specs/caller-c-commentary.md#ordinary-dev-visits) makes the 56 AI-generated game clips available on the normal dev site. The production and offline packages exclude them.
 
 The [56 speech edits](../scripts/caller-c-lines.json) come from the original OpenAI Sound Caller C audition and the follow-up naming and possession sessions. On 26 December the private trial added “Last tackle!”, “Short ball!” and “They’ve hit the front!” from the same audition. The open-play follow-up uses “Two down!”, “Twenty out!”, “One to beat!” and a short chuckle from that audition. The possession session added eight rulings. Two shorter cuts explain a knock-on and a forward pass when play continues. The cheeky scrum edit joins the new “Knock-on!” to the original chuckle. The punchlines appear as text. The trial uses mono AAC at 32 kHz, targeting 56 kb/s for the first 26 clips and 40 kb/s for 30 new reusable nickname calls from the follow-up OpenAI Sound session on 26 December. Leon approved reusing the three surname takes across all three milestones after listening to the comparison. These generated voice recordings are separate from the CC0 sound effects above. The originals, voice references and encoded files stay outside Git. Commercial distribution clearance remains unverified. See the [listening report](status/2026-12-24-caller-c-sizing.md).

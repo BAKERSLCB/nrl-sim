@@ -72,6 +72,8 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Caller C on [dev](https://nrl-sim-dev.pages.dev/).** Watch the opening semi at 1× for live calls, referee decisions and the odd joke. In Australian League Career, pick a recorded nickname under Player → Rename. Turn off **Caller C** in Settings to keep just the match sounds from the next game ([#1984](https://github.com/ch-leon/nrl-sim/issues/1984)).
+
 - **iPhone updates.** The Australian App Store check uses the installed iOS bundle ID and marketing version. Development builds skip it ([#1678](https://github.com/ch-leon/nrl-sim/issues/1678)).
 
 - **Hear Caller C from the semi-final (private playtest).** Check sound before starting Grand Final Week. The Reapers get live calls for breaks, tries, possession changes and the occasional joke. Win through to hear the Grand Final too. Personal career stories stay with League Career.

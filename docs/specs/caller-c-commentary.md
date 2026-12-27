@@ -2,9 +2,17 @@
 
 [Roadmap](../hub/roadmap.md#designs-and-ideas) · [Implementation plan](../superpowers/plans/2026-12-24-caller-c.md) · [Existing voice experiment](voice-commentary-spike.md)
 
+## Ordinary dev visits
+
+**27 December 2026 · Approved [#1984](https://github.com/ch-leon/nrl-sim/issues/1984).** Leon chose “For everyone who opens the normal dev site”. This replaces the invitation requirement below for dev. The 56 finished game cuts are public on dev only. Audition files, previews, credentials and raw takes stay private. Production clearance and a physical iPhone match are outstanding.
+
+Open [dev](https://nrl-sim-dev.pages.dev/) and play the semi at 1×. No prompt or extra tab is required. Keep the opening finals anonymous and use the existing Australian League Career rules for named and milestone calls. The Settings switch labelled Caller C identifies the AI voice and applies to the next match. Respect master sound and saved voice preferences. Earlier builds stored no value for Off, so those devices start with the default. Off and Reset all now persist the opt-out. The normal caller alone never marks a developer session or changes analytics consent.
+
+See [deployment](../deployment.md#dev-commentary) for staging and rollback. Keep the authenticated player for private comparisons.
+
 ## Opening finals for invited testers
 
-**27 December 2026 · Private test for [#1912](https://github.com/ch-leon/nrl-sim/issues/1912).** Leon wants more testers to hear Caller C. A fresh dev visit starts at Grand Final Week, outside the original League Career pilot. Use a separate invitation for the group. Keep the ordinary dev visit, other voice settings and production unchanged.
+**27 December 2026 · Private test for [#1912](https://github.com/ch-leon/nrl-sim/issues/1912).** Leon wants more testers to hear Caller C. A fresh dev visit starts at Grand Final Week, outside the original League Career pilot. Use a separate invitation for the group. The later decision above changes ordinary dev visits. Other voice settings and production stay unchanged.
 
 - Run `node scripts/build-caller-trial.mjs --testers` with the same private folder as below. The generated `e2e-output/caller-testers.html` contains the verified game pack. Only serve it behind tester authentication, separately from access to the listening library. Never include the invitation, generated file or access key in Git or CI artifacts.
 - Open Big Coach from the invitation. The optional sound check uses “One to beat!” from the verified pack. Play with Caller C stops the sample. Watch at 1×. Reopen the invitation after a refresh.

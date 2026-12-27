@@ -106,7 +106,8 @@ import { openPaywall } from './ui/screens/paywall';
 import { announcePlaytest, applyPlaytestPreset, bootCareerNamespace, freshPlaytestLeagueStart, markPlaytestBuilt, setMatchSceneProbe } from './labs/devCareer';
 import { currentCareerMode } from './labs/coordinateSwitch';
 import { syncDevMarker } from './labs/marker';
-import { callerCEnabled, devSettingsBuildOn, devBootTarget, e2eHooksOn } from './labs/flags';
+import { currentTrial } from './labs/callerTrial';
+import { devSettingsBuildOn, devBootTarget, e2eHooksOn } from './labs/flags';
 import { loadPlayerArt, loadPortraitArt } from './labs/playerArt';
 import { askToShareStats } from './ui/shareStats';
 import { canAskToShare, reportHandledFailure, startAnalytics, startErrorReporting, track } from './analytics';
@@ -236,7 +237,7 @@ async function boot(): Promise<void> {
   // the time the career and Phaser are ready, the trusted tap has ended.
   let primed: AudioContext | undefined;
   const pilot = window as Window & { __callerCAudio?: () => Promise<AudioContext> };
-  if (callerCEnabled()) {
+  if (currentTrial() || (devSettingsBuildOn() && import.meta.env.VITE_CALLER_C === '1')) {
     pilot.__callerCAudio = async () => {
       if (!primed || primed.state === 'closed') primed = new AudioContext();
       await primed.resume();
@@ -505,7 +506,7 @@ async function boot(): Promise<void> {
   // Each tab registers under its first segment's key and holds the rest; CLUB is the tile
   // sheet (internal id 'office'; 'club' is the grounds). Guide, Settings and Save & quit
   // are the ⚙ menu, top right.
-  if (callerCEnabled()) delete pilot.__callerCAudio;
+  if (pilot.__callerCAudio) delete pilot.__callerCAudio;
   initAudio(primed);
   const openSettings = initAudioUi();
   setMatchSettingsOpener(openSettings); // the pause sheet's Settings

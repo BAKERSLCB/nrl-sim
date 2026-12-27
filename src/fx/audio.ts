@@ -22,7 +22,7 @@ import { clubLoopOn } from '../systems/clubLoop';
 import { openAllUnlocks } from '../systems/unlocks';
 import { spendsPointsMyself, setSpendPointsMyself } from '../systems/training';
 import { currentTrial } from '../labs/callerTrial';
-import { callerCEnabled, commentaryMode, devSettingsEntryVisible } from '../labs/flags';
+import { callerCEnabled, commentaryMode, devCommentaryOn, devSettingsEntryVisible, setCommentaryMode } from '../labs/flags';
 import { unlockPhoneVoice } from './voiceCommentary';
 import { musicAllowed, writeSoundPrefs } from './titleMusic';
 import { bus, type Events } from '../core/events';
@@ -1122,6 +1122,21 @@ export function _resetAudioForTest(): void {
   engine = null;
 }
 
+/** A 44px switch with what it does under its name. */
+const toggle = (name: string, hint: string, get: () => boolean, set: (on: boolean) => void, cls = ''): { row: HTMLElement; sync: () => void } => {
+  const box = el('input', { class: 'nrl-switch', attrs: { type: 'checkbox', 'aria-label': name } });
+  box.addEventListener('change', () => set(box.checked));
+  const row = el('label', { class: `nrl-audio-row nrl-settings-toggle${cls ? ` ${cls}` : ''}` },
+    box, el('span', { class: 'nrl-settings-text' }, el('b', { text: name }), ...(hint ? [el('small', { text: hint })] : [])));
+  return { row, sync: () => { box.checked = get(); } };
+};
+
+function callerSwitch() {
+  if (!devCommentaryOn()) return;
+  return toggle('Caller C', 'AI commentary from the next match',
+    () => commentaryMode() === 'caller-c', on => setCommentaryMode(on ? 'caller-c' : 'off'));
+}
+
 /**
  * Build the Settings dialog (#349 E1) and return its opener, for the ⚙ menu's
  * Settings item and the match's pause sheet: sound, the
@@ -1158,18 +1173,11 @@ export function initAudioUi(): () => void {
   });
   showVolume();
 
-  /** A 44px switch with what it does under its name. */
-  const toggle = (name: string, hint: string, get: () => boolean, set: (on: boolean) => void, cls = ''): { row: HTMLElement; sync: () => void } => {
-    const box = el('input', { class: 'nrl-switch', attrs: { type: 'checkbox', 'aria-label': name } });
-    box.addEventListener('change', () => set(box.checked));
-    const row = el('label', { class: `nrl-audio-row nrl-settings-toggle${cls ? ` ${cls}` : ''}` },
-      box, el('span', { class: 'nrl-settings-text' }, el('b', { text: name }), ...(hint ? [el('small', { text: hint })] : [])));
-    return { row, sync: () => { box.checked = get(); } };
-  };
   const setSetting = (patch: Partial<Pick<GameState['settings'], 'keyMoments' | 'weekSummary' | 'teamLetters' | 'textSize' | 'haptics'>>): void => {
     setState({ settings: { ...getState().settings, ...patch } });
     save(getState());
   };
+  const caller = callerSwitch();
   const mute = toggle('Mute', '', () => getState().settings.muted, (on) => eng.setMuted(on));
   const coachCalls = toggle('Coach calls', 'Nudge your side mid-match: hit-up, shift, kick early…',
     () => getState().settings.coachCalls !== false, (on) => { setMatchSettings({ coachCalls: on }); save(getState()); }, 'nrl-live-toggle');
@@ -1320,7 +1328,7 @@ export function initAudioUi(): () => void {
     el('div', { class: 'nrl-settings-cols' },
       el('div', { class: 'nrl-settings-col' },
         el('label', { class: 'nrl-audio-row nrl-audio-volume' }, el('b', { text: 'Volume' }), slider, volumeNum),
-        mute.row, coachCalls.row, liveRivals.row, keyMoments.row, spendPoints.row, teamLetters.row, ...(vibration ? [vibration.row] : [])),
+        mute.row, ...(caller ? [caller.row] : []), coachCalls.row, liveRivals.row, keyMoments.row, spendPoints.row, teamLetters.row, ...(vibration ? [vibration.row] : [])),
       el('div', { class: 'nrl-settings-col' },
         label('Text size', 'nrl-settings-textsize-label'),
         textSizeRow,
@@ -1341,6 +1349,7 @@ export function initAudioUi(): () => void {
   ensureAudioStyles();
   return () => {
     syncUnlocks();
+    caller?.sync();
     labs.remove();
     if (devSettingsEntryVisible()) content.querySelector('.nrl-settings-col:last-child')?.append(labs);
     syncInstallVisibility();
@@ -1419,6 +1428,11 @@ export function openTitleSettings(onRemove?: () => void, onArchiveDelete?: () =>
   const content = el('div', { class: 'nrl-audio-settings' },
     el('div', { class: 'nrl-audio-title nrl-settings-head' }, el('h2', { text: 'Settings' })),
     el('p', { class: 'nrl-settings-text', text: 'Career options are in ⚙ ▸ Settings once a career is open.' }));
+  const caller = callerSwitch();
+  if (caller) {
+    caller.sync();
+    content.append(caller.row);
+  }
   if (devSettingsEntryVisible()) content.append(developerSettingsButton(onRemove));
   if (canInstall()) {
     const install = button('Install app', () => {
