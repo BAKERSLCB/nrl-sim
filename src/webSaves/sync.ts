@@ -1,0 +1,219 @@
+// Title-only, called after gameplay has closed and flushed the local save.
+// The owner's slot IS the durable queue entry. Compare its bytes with the
+// acknowledged checksum on every pass, including after a crash or lost reply.
+import { migrateState, SLOT_COUNT } from '../core/save';
+import { SAVE_VERSION } from '../core/state';
+import { liveMatchKey, saveMetaKey, webAttachmentKey, webOwnerPrefix } from '../core/storageKeys';
+import { resolveSaveConflict } from '../core/storage/conflict';
+import { LocalSaveStore, prefixedStorage, type StorageLike } from '../core/storage/local';
+import { checksumOf, factsFromSource, nextMeta } from '../core/storage/meta';
+import type { SaveMeta } from '../core/storage/types';
+import { canWriteSlot, slotWriterLocksSupported, withSlotWriter } from '../core/storage/writerSession';
+import { checkSlot, InvalidSave, StaleCopy, WebRemote, type Snapshot } from './remote';
+
+export type SyncState =
+  | { kind: 'empty' | 'queued' | 'synced' | 'offline' | 'failed' | 'changed' | 'signed-out'
+      | 'invalid' | 'update-required' | 'parked-match' | 'busy' | 'occupied' | 'unavailable' }
+  | { kind: 'conflict'; device: SaveMeta; cloud: SaveMeta };
+
+type Result = SyncState['kind'];
+type Guard = () => boolean;
+type Action = (current: Guard) => Promise<SyncState>;
+
+class Blocked extends Error {
+  constructor(readonly kind: Exclude<Result, 'conflict'>) { super(kind); }
+}
+
+function validate({ payload, meta }: Snapshot): void {
+  let source: unknown;
+  try { source = JSON.parse(payload); } catch { throw new InvalidSave(); }
+  const facts = factsFromSource(source);
+  if (facts.saveVersion > SAVE_VERSION) throw new Blocked('update-required');
+  if (facts.saveVersion !== meta.saveVersion || meta.club !== facts.club ||
+    meta.season !== facts.season || meta.week !== facts.week) throw new InvalidSave();
+  const result = migrateState(source);
+  if (!result.ok || !result.state.competitions?.leagueCareer) throw new InvalidSave();
+  // Keep original bytes. The game's normal Continue path handles migration,
+  // including preservation before any version upgrade or repair.
+}
+
+function intact(store: LocalSaveStore, slot: number, expected: string | null, current: Guard): void {
+  if (!current() || store.read(slot) !== expected) throw new StaleCopy();
+  if (store.storage.getItem(liveMatchKey(slot)) !== null) throw new Blocked('parked-match');
+}
+
+function record(storage: StorageLike, key: string, value: string): void {
+  storage.setItem(key, value);
+  if (storage.getItem(key) !== value) throw new Blocked('failed');
+}
+
+export class WebCareerSync {
+  private readonly local: LocalSaveStore;
+  private readonly prefix: string;
+  private running = false;
+
+  constructor(private readonly storage: StorageLike, private readonly remote: WebRemote) {
+    this.prefix = webOwnerPrefix(remote.owner);
+    this.local = new LocalSaveStore(prefixedStorage(storage, this.prefix), SLOT_COUNT);
+  }
+
+  private async run(slot: number, action: Action, namespace: string | null = this.prefix): Promise<SyncState> {
+    checkSlot(slot);
+    if (!this.remote.current()) return { kind: 'signed-out' };
+    if (slotWriterLocksSupported() && canWriteSlot(slot, namespace)) return { kind: 'busy' };
+    try {
+      const lock = await withSlotWriter(slot, namespace, owns =>
+        action(() => owns() && this.remote.current()));
+      if (!this.remote.current()) return { kind: 'signed-out' };
+      return 'value' in lock ? lock.value : { kind: 'busy' };
+    } catch (err) {
+      if (!this.remote.current()) return { kind: 'signed-out' };
+      if (err instanceof Blocked) return { kind: err.kind };
+      if (err instanceof StaleCopy) return { kind: 'changed' };
+      if (err instanceof InvalidSave) return { kind: 'invalid' };
+      return { kind: 'failed' };
+    }
+  }
+
+  private install(slot: number, snapshot: Snapshot, expected: string | null, current: Guard, synced: boolean): void {
+    const { payload, meta } = snapshot;
+    intact(this.local, slot, expected, current);
+    const sidecar = synced ? { ...meta, lastSyncedChecksum: meta.checksum }
+      : nextMeta(null, payload, factsFromSource(JSON.parse(payload)), this.local.deviceId(), Date.now());
+    this.local.write(slot, payload, sidecar, undefined, true, current, expected);
+    this.local.flush();
+    if (this.local.storedMeta(slot)?.checksum !== sidecar.checksum ||
+      this.local.storedMeta(slot)?.lastSyncedChecksum !== sidecar.lastSyncedChecksum) throw new Blocked('failed');
+  }
+
+  /** Only after the account and exact source shown by the consent UI are confirmed.
+   * Never scan the guest's other slots or read the finals / playtest namespaces. */
+  attach(slot: number, consent: { owner: string; checksum: string; confirmed: true }): Promise<SyncState> {
+    return this.run(slot, async guestCurrent => {
+      if (consent.confirmed !== true || consent.owner !== this.remote.owner) throw new StaleCopy();
+      const guest = new LocalSaveStore(this.storage, SLOT_COUNT);
+      const payload = guest.read(slot);
+      if (!payload || checksumOf(payload) !== consent.checksum) throw new StaleCopy();
+      const source = { payload, meta: guest.listing(slot, payload).meta! };
+      validate(source);
+      return this.run(slot, async owns => {
+        const current = () => guestCurrent() && owns();
+        intact(guest, slot, payload, current);
+        if (this.local.read(slot) !== null) throw new Blocked('occupied');
+        const key = webAttachmentKey(slot);
+        const owner = this.storage.getItem(key);
+        if (owner !== null && owner !== this.remote.owner) throw new Blocked('unavailable');
+        // Fail closed on quota or crash. The same owner can retry an incomplete copy.
+        record(this.storage, key, this.remote.owner);
+        this.install(slot, source, null, () => current() && this.storage.getItem(key) === this.remote.owner
+          && guest.read(slot) === payload && this.storage.getItem(liveMatchKey(slot)) === null, false);
+        return { kind: 'queued' };
+      });
+    }, null);
+  }
+
+  private async reconcile(slot: number, cloud: SaveMeta | null, current: Guard): Promise<SyncState> {
+    const payload = this.local.read(slot);
+    intact(this.local, slot, payload, current);
+    const device = this.local.listing(slot, payload).meta;
+    if (!device && !cloud) return { kind: 'empty' };
+    if (cloud && cloud.saveVersion > SAVE_VERSION) throw new Blocked('update-required');
+    const decision = resolveSaveConflict(device, cloud);
+    const base = device?.lastSyncedChecksum;
+    if (device && payload !== null) {
+      // The payload hash was just recomputed. Don't migrate an unchanged
+      // late-season career on every title visit.
+      if (decision === 'same' && base === device.checksum) return { kind: 'synced' };
+      validate({ payload, meta: device });
+      if (cloud && decision !== 'same') {
+        // Timestamps and per-device revisions can't prove ancestry. Even a
+        // same-device win needs the other side to match the last shared base.
+        const push = decision === 'keep-local' && base === cloud.checksum;
+        const pull = decision === 'take-remote' && base === device.checksum && cloud.lastSyncedChecksum === base;
+        if (!push && !pull) return { kind: 'conflict', device, cloud };
+      }
+      if (!cloud && base) throw new Blocked('unavailable'); // deleted or incomplete listing
+      if (decision === 'keep-local') {
+        await this.remote.write(slot, payload, device, cloud?.checksum ?? null);
+      }
+      if (decision === 'same' || decision === 'keep-local') {
+        intact(this.local, slot, payload, current);
+        if (base !== device.checksum) record(this.local.storage, saveMetaKey(slot),
+          JSON.stringify({ ...device, lastSyncedChecksum: device.checksum }));
+        return { kind: 'synced' };
+      }
+    }
+    const incoming = await this.remote.snapshot(slot);
+    if (!incoming || incoming.meta.checksum !== cloud?.checksum) throw new StaleCopy();
+    validate(incoming);
+    this.install(slot, incoming, payload, current, true);
+    return { kind: 'synced' };
+  }
+
+  /** One metadata request per title/reconnect. Never busy-loop on a failed CAS. */
+  async refresh(online = true): Promise<SyncState[]> {
+    const all = (kind: Exclude<Result, 'conflict'>): SyncState[] =>
+      Array.from({ length: SLOT_COUNT }, () => ({ kind }));
+    if (!this.remote.current()) return all('signed-out');
+    if (!online) return all('offline');
+    if (this.running) return all('busy');
+    this.running = true;
+    try {
+      const rows = await this.remote.list();
+      const results: SyncState[] = [];
+      for (const { slot, meta } of rows) {
+        results.push(await this.run(slot, current => this.reconcile(slot, meta, current)));
+      }
+      return this.remote.current() ? results : all('signed-out');
+    } catch (err) {
+      return all(!this.remote.current() ? 'signed-out' : err instanceof InvalidSave ? 'invalid' : 'failed');
+    } finally {
+      this.running = false;
+    }
+  }
+
+  /** Keep both branches. First verify a separate copy of this device's career
+   * in a free local AND cloud slot. Only then may the original take the cloud
+   * bytes the player saw. A failure can leave an extra copy, never a lost one. */
+  keepBoth(slot: number, free: number, choice: Extract<SyncState, { kind: 'conflict' }>): Promise<SyncState> {
+    return this.run(slot, async owns => {
+      if (slot === free) throw new Blocked('occupied');
+      const payload = this.local.read(slot);
+      if (!payload || checksumOf(payload) !== choice.device.checksum) throw new StaleCopy();
+      const local = { payload, meta: this.local.listing(slot, payload).meta! };
+      validate(local);
+      const cloud = await this.remote.snapshot(slot);
+      if (!cloud || cloud.meta.checksum !== choice.cloud.checksum) throw new StaleCopy();
+      validate(cloud);
+      return this.run(free, async other => {
+        const current = () => owns() && other();
+        intact(this.local, slot, payload, current);
+        if (this.local.read(free) !== null || (await this.remote.list())[free - 1].present)
+          throw new Blocked('occupied');
+        intact(this.local, slot, payload, current);
+        this.install(free, local, null, current, false);
+        const saved = await this.reconcile(free, null, current);
+        if (saved.kind !== 'synced') return saved;
+        const latest = await this.remote.list();
+        if (latest[slot - 1].meta?.checksum !== cloud.meta.checksum ||
+          latest[free - 1].meta?.checksum !== local.meta.checksum) throw new StaleCopy();
+        intact(this.local, free, payload, current);
+        this.install(slot, cloud, payload, current, true);
+        return { kind: 'synced' };
+      });
+    });
+  }
+
+  /** Explicit recovery always creates a separate playable copy. */
+  restoreBackup(slot: number, free: number): Promise<SyncState> {
+    return this.run(free, async current => {
+      if (free === slot || this.local.read(free) !== null || (await this.remote.list())[free - 1].present)
+        throw new Blocked('occupied');
+      const backup = await this.remote.snapshot(slot, true);
+      if (!backup) throw new Blocked('unavailable');
+      validate(backup);
+      this.install(free, backup, null, current, false);
+      return { kind: 'queued' };
+    });
+  }
+}

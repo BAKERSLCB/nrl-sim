@@ -1,6 +1,14 @@
 # Commercial saves — storage adapter, save metadata and conflict rules
 **GitHub:** #360 (commercial foundations 01) | **Status:** shipped, no cloud yet; iOS native mirror added (docs/specs/ios.md Phase 2)
 
+## Web launch draft, 26 December 2026
+
+[Web save rehearsal and integration checklist](../status/web-saves-1679.md) covers
+the disconnected adapter for [#1679](https://github.com/ch-leon/nrl-sim/issues/1679).
+The launch scope is paid web careers only. The original cross-platform proposal
+and v21 size estimate below are historical. The shipped game still uses local
+saves and the existing iOS mirror.
+
 ## Problem
 Saves are the whole `GameState` as JSON (v21, about 140 KB) in three localStorage
 slots. Every platform will share one account with cloud saves, iOS can clear browser
