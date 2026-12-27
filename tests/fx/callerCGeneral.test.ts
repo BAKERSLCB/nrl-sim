@@ -197,7 +197,7 @@ it.each(['knock-on', 'forward-pass'])('remembers a %s through advantage without 
 });
 
 it('only offers a real open-play wind-up or last-tackle carry once per play', () => {
-  const sim = new LiveSim(sideSheet('H', { rating: 60 }), sideSheet('A', { rating: 60 }), 3);
+  const sim = new LiveSim(sideSheet('H', { rating: 60 }), sideSheet('A', { rating: 60 }), 2);
   const caller = new CallerCGeneral(3, 2.5);
   const heard = new Set<string>();
   const decisions = new Set<number>();
@@ -235,8 +235,9 @@ it('does not retry a decision after an interruption or a silent seek', () => {
 });
 
 it('keeps a selected field goal quiet before its kick animation begins', () => {
-  // This field goal was found before runners through a hole kept the ball (engine revision 63).
-  onTestFinished(applyTuning({ 'live.holeM': 0 }));
+  // This field goal was found before runners through a hole kept the ball (engine revision 63)
+  // and before the better choices with the ball (64).
+  onTestFinished(applyTuning({ 'live.holeM': 0, 'live.freeManPass': 0, 'live.markedM': 0, 'lastTackle.readOn': 0, 'kickContest.chip.on': 0 }));
   const sim = new LiveSim(sideSheet('H', { rating: 60 }), sideSheet('A', { rating: 60 }), 217);
   while (!sim.finished && sim.tick < 6185) sim.step();
   while (!sim.finished && sim.tick < 6202) {
@@ -247,6 +248,8 @@ it('keeps a selected field goal quiet before its kick animation begins', () => {
 });
 
 it('withdraws the wind-up at contact even though the play phase continues', () => {
+  // This wind-up was found before the better choices with the ball (engine revision 64).
+  onTestFinished(applyTuning({ 'live.freeManPass': 0, 'live.markedM': 0, 'lastTackle.readOn': 0, 'kickContest.chip.on': 0 }));
   const sim = new LiveSim(sideSheet('H', { rating: 60 }), sideSheet('A', { rating: 60 }), 3);
   while (!sim.finished && sim.tick < 2455) sim.step();
   expect(sim.openPlayChoice).toBe('kick');

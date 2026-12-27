@@ -398,9 +398,10 @@ describe('measuring and reporting', () => {
     // Revision 57 (meet the pass near the line, #1629) re-pins both; were 10-0:120:a35815980a099432 and 8-14:154:da5e6d0baebc6f57.
     // Revision 61 (a clear runner near the line keeps the ball) re-pins balanced; was 16-6:160:1d81c2bc8a768ab6. Expansive holds.
     // Revision 63 (a runner through a hole keeps the ball) re-pins both; were 16-4:149:0529314a00d20ecd and 12-14:154:8abcd9b65f0def42.
-    { attack: 'balanced' as const, expected: '20-0:161:03aa3768933931a9', beforeLines: '0-10:153:a4efdb3ca7139c00', beforeScrums: '4-10:145:da79afca49c41633', beforeAdvantage: '4-10:146:b6c1457d86b5b895', clockOff: '13-10:155:57426901f7cbc31f', impactOff: '13-10:145:79abb32eab53a59a', standsOff: '13-10:145:79abb32eab53a59a' },
+    // Revision 64 (better choices with the ball) re-pins both; were 20-0:161:03aa3768933931a9 and 8-10:142:50eee4848ba3a411.
+    { attack: 'balanced' as const, expected: '10-0:150:f0a35719e3885243', beforeLines: '0-10:153:a4efdb3ca7139c00', beforeScrums: '4-10:145:da79afca49c41633', beforeAdvantage: '4-10:146:b6c1457d86b5b895', clockOff: '13-10:155:57426901f7cbc31f', impactOff: '13-10:145:79abb32eab53a59a', standsOff: '13-10:145:79abb32eab53a59a' },
     // Revision 33 changes the late short kick-off's chase. Expansive was 0-4:143:8b7e15d034df2eb7.
-    { attack: 'expansive' as const, expected: '8-10:142:50eee4848ba3a411', beforeLines: '0-0:156:fab8cc4dfa3c7303', beforeScrums: '0-0:133:f6c0f4ed50ae2dbe', beforeAdvantage: '4-0:132:7601123495de3fb2', clockOff: '0-1:138:b982bd41ff05e4eb', impactOff: '0-1:138:b982bd41ff05e4eb', standsOff: '0-1:138:b982bd41ff05e4eb', beforeReturns: '0-6:147:52d52acd0272a5fe' },
+    { attack: 'expansive' as const, expected: '4-13:149:979944711821b44a', beforeLines: '0-0:156:fab8cc4dfa3c7303', beforeScrums: '0-0:133:f6c0f4ed50ae2dbe', beforeAdvantage: '4-0:132:7601123495de3fb2', clockOff: '0-1:138:b982bd41ff05e4eb', impactOff: '0-1:138:b982bd41ff05e4eb', standsOff: '0-1:138:b982bd41ff05e4eb', beforeReturns: '0-6:147:52d52acd0272a5fe' },
   ])('pins an even $attack / Slide match (seed 1)', async ({ attack, expected, beforeLines, beforeScrums, beforeAdvantage, clockOff, impactOff, standsOff, beforeReturns }) => {
     const replay = () => liveFingerprint(new LiveSim(sideSheet('H', { rating: 60, tactics: { attack } }), sideSheet('A', { rating: 60 }), 1));
     expect((await replay()).pin).toBe(expected);
@@ -507,12 +508,13 @@ describe('measuring and reporting', () => {
     // Revision 62 (a man level with him no longer makes a runner pass) re-pins both; were 1-1:148:69a05b597a9b63b0 and
     // 4-12:173:cc594792d61abe32. With live.runOnOn at 0 both still hold.
     // Revision 63 (a runner through a hole keeps the ball) re-pins both; were 0-1:151:e8a172511024b08a and 0-12:152:4c75cd1df236143a.
-    { name: 'plays-on', aiCoach: false, expected: '14-0:163:63f972ef8076087d', silent: '14-0:159:105963a4ff69ea78', beforeLines: '6-0:158:83093ab3193ab134', beforeScrums: '0-0:148:6cb3adb47355ad51', shiftOff: '6-0:149:d9681f7bf5670fb2', beforeAdvantage: '0-0:141:fda5337fbb712425', clockOff: '0-6:138:45572dfeb7a225d1', impactOff: '0-6:133:bb5c0142e24364b4', standsOff: '0-6:133:bb5c0142e24364b4', beforeReturns: '4-10:155:79024e6ce6d03277' },
+    // Revision 64 (better choices with the ball) re-pins both; were 14-0:163:63f972ef8076087d and 4-12:160:eb78da45f9bb121e.
+    { name: 'plays-on', aiCoach: false, expected: '6-17:147:4c271f9b1c75ca43', silent: '6-17:145:f48e4b77b196a89d', beforeLines: '6-0:158:83093ab3193ab134', beforeScrums: '0-0:148:6cb3adb47355ad51', shiftOff: '6-0:149:d9681f7bf5670fb2', beforeAdvantage: '0-0:141:fda5337fbb712425', clockOff: '0-6:138:45572dfeb7a225d1', impactOff: '0-6:133:bb5c0142e24364b4', standsOff: '0-6:133:bb5c0142e24364b4', beforeReturns: '4-10:155:79024e6ce6d03277' },
     // Revision 33 changes the late short kick-off's chase. The Hard match was 8-0:164:ef22df585d1de571.
     // Revision 45 keeps in-goal pickups live. Hard was 0-6:162:18817c5a46d08ebe.
     // Revision 58 (#1819): saying how plays end adds three events to each. In the replay before the running lines a
     // called play falls apart, so it is no longer paid: one call-paid fewer, was 8-0:174:263d152ac3ccbd2f.
-    { name: 'plays-on-hard', aiCoach: true, expected: '4-12:160:eb78da45f9bb121e', silent: '4-12:156:afe6f4abaead6185', beforeLines: '8-0:173:3835dbc150d9a62b', beforeScrums: '10-12:159:9237577aa9e1009f', shiftOff: '0-1:127:4657084cf21aa913', beforeAdvantage: '0-1:127:4657084cf21aa913', clockOff: '0-10:160:c9c6855002de5af6', impactOff: '0-10:160:c9c6855002de5af6', standsOff: '0-10:148:ee54e8d79a90e3cf' },
+    { name: 'plays-on-hard', aiCoach: true, expected: '16-4:186:4e2162af6ffd050d', silent: '16-4:181:810f8a2b36cb0ac4', beforeLines: '8-0:173:3835dbc150d9a62b', beforeScrums: '10-12:159:9237577aa9e1009f', shiftOff: '0-1:127:4657084cf21aa913', beforeAdvantage: '0-1:127:4657084cf21aa913', clockOff: '0-10:160:c9c6855002de5af6', impactOff: '0-10:160:c9c6855002de5af6', standsOff: '0-10:148:ee54e8d79a90e3cf' },
   ])('pins $name: an even Balanced / Slide match with set plays (seed 1)', async ({ aiCoach, expected, silent, beforeLines, beforeScrums, shiftOff, beforeAdvantage, clockOff, impactOff, standsOff, beforeReturns }) => {
     const home = { ...sideSheet('H', { rating: 60 }), plays: ['block-play' as const, 'cut-out-winger' as const, 'kick-pass' as const] };
     const replay = () => liveFingerprint(new LiveSim(home, sideSheet('A', { rating: 60 }), 1, aiCoach ? { aiCoach: ['home'] } : {}));

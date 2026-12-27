@@ -311,7 +311,7 @@ describe('discovery protection', () => {
 
   it('waives only the reviewed match and stops again at the next risk after a bye', async () => {
     // Keep the original seeded match and its uninterrupted path to the bye.
-    onTestFinished(applyTuning({ 'live.holdGoalLine': 0, 'live.meetPassM': 0, 'live.finishFromM': 0, 'live.runOnOn': 0, 'live.holeM': 0, 'live.shortLineBust': 0, 'dhCover.on': 0 }));
+    onTestFinished(applyTuning({ 'live.holdGoalLine': 0, 'live.meetPassM': 0, 'live.finishFromM': 0, 'live.runOnOn': 0, 'live.holeM': 0, 'live.freeManPass': 0, 'live.markedM': 0, 'lastTackle.readOn': 0, 'kickContest.chip.on': 0, 'live.shortLineBust': 0, 'dhCover.on': 0 }));
     await draw();
     const s = accept();
     const approval = miniMissionRisk(s,true);

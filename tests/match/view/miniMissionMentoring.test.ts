@@ -87,7 +87,7 @@ it.each([
 it('records only decisive skills with real identities, without changing scores, events or RNG', () => {
   const home = sheet('H',true), away = sheet('A');
   // The kick-off chase (engine revision 51) moved seed 2's decisive Big Boot; so did meeting the pass (revision 57). The test is about the evidence.
-  onTestFinished(applyTuning({ 'live.restartChaseOn': 0, 'live.meetPassM': 0, 'live.finishFromM': 0, 'live.runOnOn': 0, 'live.holeM': 0 }));
+  onTestFinished(applyTuning({ 'live.restartChaseOn': 0, 'live.meetPassM': 0, 'live.finishFromM': 0, 'live.runOnOn': 0, 'live.holeM': 0, 'live.freeManPass': 0, 'live.markedM': 0, 'lastTackle.readOn': 0, 'kickContest.chip.on': 0 }));
   const opts = {seed:2}; // Seed 1 has no decisive Big Boot since dummy-half cover (engine revision 48).
   const {missionEvidence,featuredPlay,...ordinary} = runMatch(home,away,opts);
   // Everybody shares a name here. The fans' pick is still the right man.
@@ -171,8 +171,8 @@ it('films the first act that stood, and names a missed kick or forward pass for 
 });
 
 it('never films a passage the referee called back in a real match', () => {
-  // The kick-off chase (engine revision 51) moved seed 24's called-back first act past seed 100; the test is about the filming.
-  onTestFinished(applyTuning({ 'live.restartChaseOn': 0 }));
+  // The kick-off chase (engine revision 51) moved seed 24's called-back first act past seed 100, and so did the better choices with the ball (64); the test is about the filming.
+  onTestFinished(applyTuning({ 'live.restartChaseOn': 0, 'live.freeManPass': 0, 'live.markedM': 0, 'lastTackle.readOn': 0, 'kickContest.chip.on': 0 }));
   // Find real first acts that came back for a scrum or penalty, then play those matches with the cameras on him.
   let wiped = 0;
   for (let seed = 1; seed <= 100 && !wiped; seed++) {

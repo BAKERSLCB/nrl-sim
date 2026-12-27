@@ -1,9 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished } from 'vitest';
 import { LiveSim, LIVE } from '../../../src/match/league/live';
 import { sideSheet } from '../../../src/match/balance/measure';
 import { passFlight } from '../../../src/match/core/ball';
 import { statsOf } from '../../../src/match/league/live/types';
 import { goalChance } from '../../../src/match/league/goals';
+import { applyTuning } from '../../../src/match/league/tuning';
 
 /** Fixed geometry and dice exercise the actual passing/catching and kick-off paths. */
 class SplitSim extends LiveSim {
@@ -43,6 +44,8 @@ class SplitSim extends LiveSim {
 
 describe('Handling and Kicking match responsibilities (#536)', () => {
   it('uses Handling for passing, independently of Kicking', () => {
+    // The only receiver has a defender 4.7 m off him, a pass he no longer throws (engine revision 64).
+    onTestFinished(applyTuning({ 'live.markedM': 0 }));
     expect(new SplitSim().passing(1, 100)).toBe(false);
     expect(new SplitSim().passing(100, 1)).toBe(true);
     expect(new SplitSim().passing(100, 100)).toBe(true);
