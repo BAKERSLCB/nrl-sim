@@ -159,7 +159,7 @@ ${MOTION_CSS}
 .nrl-title-logo { display: block; margin: 0 auto; max-width: min(70vw, 360px); max-height: 72px; object-fit: contain; }
 .nrl-title-parent { margin: 0; line-height: 1.2; text-align: center; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 0.625rem;
   letter-spacing: 0.2em; text-transform: uppercase; color: ${C.muted}; }
-/* "A SUPERCOOKED GAME": SUPER in Archivo Black, COOKED in the accent. */
+/* "A STRAIGHT COOKED GAME": STRAIGHT in Archivo Black, COOKED in the accent. */
 .nrl-title-parent :is(.nrl-parent-lead, .nrl-wordmark-accent) { font-family: 'Archivo Black', 'Arial Black', sans-serif; font-weight: 400;
   font-size: 0.875rem; letter-spacing: 0; color: ${C.text}; }
 .nrl-title-parent .nrl-wordmark-accent { color: ${C.accent}; }
@@ -500,7 +500,7 @@ export function titleHeading(brand: Brand = BRAND): HTMLElement[] {
   }
   const out: HTMLElement[] = [h1];
   if (brand.parentBrand.show) {
-    // "A SUPERCOOKED GAME", COOKED in the accent.
+    // "A STRAIGHT COOKED GAME", COOKED in the accent.
     const line = fillParentLine(mk('p', 'nrl-title-parent'), brand);
     line.setAttribute('data-nrl-parent-brand', '');
     out.push(line);

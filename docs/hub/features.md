@@ -72,6 +72,8 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **iPhone updates.** The Australian App Store check uses the installed iOS bundle ID and marketing version. Development builds skip it ([#1678](https://github.com/ch-leon/nrl-sim/issues/1678)).
+
 - **Pick a name Caller C can say (private trial).** Player → Rename now offers 33 recorded choices. Try Turbo, Bluey or Wombat, hear a sample and save it alongside any written name. Only eligible players on the two team sheets need their name loaded.
 
 - **Rep footy (tests only).** The selectors pick Bush and Beach and run a seeded match for
@@ -86,6 +88,8 @@ What's in the game, with the PR that added each.
 - **More Caller C moments (private trial).** Hear a chosen name when a runner breaks clear, “One to beat!” when a single defender remains, and two more calls at the play-the-ball. A knock-on can earn a chuckle and a cheeky caption. Rocket, Chook and Big Red are available as try replay text in Player → Rename. [Trial coverage](../specs/caller-c-career-stories.md#an-ordinary-saturday).
 
 - **Caller C follows the play (private trial).** Listen for “Short ball!”, “Last tackle!” and “They’ve hit the front!” A chosen nickname can come through on an ordinary try. The coach gets a rare joke for a set play that breaks the line. A verified old-club try can earn a replay caption. The private phone preview requests media playback when you tap Check sound or Play the try. [Trial rules](../specs/caller-c-career-stories.md#an-ordinary-saturday).
+
+- **Straight Cooked studio credit.** Careers and loading now show A STRAIGHT COOKED GAME with COOKED in orange ([#1678](https://github.com/ch-leon/nrl-sim/issues/1678)).
 
 - **Lists stay where you left them.** On some iPhones, adding a stat point sent the Spend points list back to the top. It now stays on the row you're on, and so do Undo and Auto-spend rest. Squad, Recruit, Contracts, Kit bag, and the Lineup bench and pitch had the same jump when they redrew.
 - **Meet the ladder finish and the board's off your back.** A season that meets the board's ladder goal no longer loses patience over a missed building or rival goal, and can't end in the sack. You still miss that goal's cash and supporters. Miss the ladder goal and every miss counts, as before. The season review and the Guide say so. [Board objectives](../specs/finance-prototype.md#board-objectives-692), [#1901](https://github.com/ch-leon/nrl-sim/issues/1901)
