@@ -694,3 +694,4 @@ Every balance run, newest last. Each folder has the plan, the raw results and `r
 | 20261226-125004-standard | standard | f968c2b | main | [report](runs/20261226-125004-standard/report.md) |
 | 20261226-130034-hotplate-bench | Hotplate bench | f9f6a798 | codex/rep-footy-absences | [report](runs/20261226-130034-hotplate-bench/report.md) |
 | 20261226-132412-standard | standard | 4d90e27 | main | [report](runs/20261226-132412-standard/report.md) |
+| 20261227-045541-finish-the-try | finish-the-try | 4318248 | claude/project-thread-555cnv | [report](runs/20261227-045541-finish-the-try/report.md) |
