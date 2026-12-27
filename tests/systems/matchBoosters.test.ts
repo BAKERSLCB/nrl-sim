@@ -556,6 +556,7 @@ it.each([577, 911])('matches the canonical opening snapshots without Card Week a
   // Revision 57 (meet the pass near the line, #1629) changes both careers; the opening matches hold.
   // Revision 59 (rivals bring set plays, #1821) changes both; with plays.aiPlays.normal at 0 the old snapshots hold.
   // Revision 62 (a man level with him no longer makes a runner pass) changes both careers; with live.runOnOn at 0 the old snapshots hold.
+  // Revision 63 (a runner through a hole keeps the ball) changes both; with live.holeM at 0 the old snapshots hold.
   expect({ career: gameplayDigest(legacyCareer), match: gameplayDigest(legacyMatch) }).toMatchSnapshot('no cards');
 
   clearMatch();

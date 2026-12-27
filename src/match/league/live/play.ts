@@ -320,15 +320,18 @@ export abstract class LivePlay extends LiveKicks {
   }
 
   /**
-   * About to pass, but the nearest man is only level with him (or behind, when
-   * committed() finds nobody in front): he keeps it and runs on, unless somebody
-   * in front of him is close too. No dice.
+   * About to pass, but he keeps it and runs on. Either the nearest man is only level with
+   * him (or behind, when committed() finds nobody in front) and nobody in front is within
+   * engageM; or he is through a hole, with one man near in front and that man off to the side. No dice.
    */
   private runsOn(h: Player, nearest: Player | undefined, defenders: readonly Player[]): boolean {
-    if (LIVE.runOnOn <= 0 || !nearest) return false;
+    if (!nearest) return false;
     const ahead = (d: Player) => (d.body.pos.x - h.body.pos.x) * this.dir;
-    return ahead(nearest) <= LIVE.runOnAheadM && !defenders.some((d) => !this.locked(d) && this.retreatLine(d) === null
-      && ahead(d) > LIVE.runOnAheadM && dist(d.body.pos, h.body.pos) < LIVE.engageM);
+    const front = defenders.filter((d) => !this.locked(d) && this.retreatLine(d) === null && ahead(d) > LIVE.runOnAheadM);
+    if (LIVE.runOnOn > 0 && ahead(nearest) <= LIVE.runOnAheadM && !front.some((d) => dist(d.body.pos, h.body.pos) < LIVE.engageM)) return true;
+    if (LIVE.holeM <= 0 || this.toLine(h) <= LIVE.finishFromM) return false;
+    const near = front.filter((d) => dist(d.body.pos, h.body.pos) < LIVE.holeM);
+    return near.length === 1 && Math.abs(near[0]!.body.pos.y - h.body.pos.y) > ahead(near[0]!);
   }
 
   /** He ran it over the line this tick (a step back he was short of it), not caught or picked up already over it. */

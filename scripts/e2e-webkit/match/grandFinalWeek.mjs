@@ -18,13 +18,13 @@ export async function runGrandFinalWeek(browser) {
   const url = await startServer({ commercial: true });
   const runs = process.env.E2E_PROLOGUE_NORMAL === '1'
     ? [{ width: 568, height: 320, seed: 3, option: 1, path: 'normal' }]
-    : [{ width: 844, height: 390, seed: 28, option: 0, path: 'fast' },
+    : [{ width: 844, height: 390, seed: 16, option: 0, path: 'fast' },
        // The skip has to lose, so the loss board stays covered. Revision 48 (dummy-half cover, #1762)
        // turned seed 4's skip into a 32–16 win, as revision 46 did seed 2's. Revision 50 (morale on match
        // day: this route goes on the radio, so the Reapers play at 57) did the same to seed 10's, and revision 52
        // (set plays that finish, #1814) to seed 12's, and revision 55 (direct plays that hold a defender, #1817)
-       // to seed 13's; seed 17 loses.
-       { width: 568, height: 320, seed: 17, option: 1, path: 'skip' }];
+       // to seed 13's, and revision 63 (a runner through a hole keeps the ball) to seed 17's; seed 12 loses again.
+       { width: 568, height: 320, seed: 12, option: 1, path: 'skip' }];
   let failures = await playFinalsTrial(browser, url);
   for (const route of runs) {
     const { width, height, seed, option, path } = route;
@@ -325,8 +325,10 @@ export async function runGrandFinalWeek(browser) {
       // Revision 55 (direct plays that hold a defender, #1817): fast is unchanged, skip was seed 13 at 12–16.
       // Revision 57 (meet the pass near the line, #1629): fast was seed 33 at 22–10, skip was 10–30. Seed 28 wins 24–19 whoever wins the scuffle.
       // Revision 62 (a man level with him no longer makes a runner pass): fast was 24–19, skip was 10–16. Fast still wins and skip still loses.
-      if (path === 'fast') assert.deepEqual([result.scored, result.conceded], [22, 16]);
-      if (path === 'skip') assert.deepEqual([result.scored, result.conceded], [4, 28]);
+      // Revision 63 (a runner through a hole keeps the ball): fast was seed 28 at 22–16, which now wins only when the scuffle is lost, and skip was
+      // seed 17 at 4–28. Seed 16 wins 20–8 whoever wins the scuffle.
+      if (path === 'fast') assert.deepEqual([result.scored, result.conceded], [20, 8]);
+      if (path === 'skip') assert.deepEqual([result.scored, result.conceded], [16, 24]);
       if (result.won) {
         assert.ok(await page.locator('.gf-cup').evaluate(cup => {
           const copy = document.querySelector('.gf-poster-copy');

@@ -97,6 +97,11 @@ export const LIVE = {
   runOnOn: 1,
   /** …a man counts as in front once he is more than this far ahead, metres. */
   runOnAheadM: 0.5,
+  /**
+   * Through the hole: further out than finishFromM, a carrier about to pass also keeps the ball when only one
+   * defender is within this many metres in front of him, and that man is more across than ahead. 0 = off.
+   */
+  holeM: 8,
   /** A defender this close to the carrier makes the tackle. */
   tackleReach: 1.2,
   /** The defensive line stands this far off the ruck. */

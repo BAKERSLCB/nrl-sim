@@ -177,11 +177,16 @@ across too late could still make him pass a metre out. An offload in the tackle 
 unchanged: by then he has been caught. Evidence:
 [close-range tries](../status/2026-12-close-range-tries.md).
 
-**Run on** (`live.runOnOn` 1, engine revision 62 — *awaiting Leon's look*).
+**Run on** (`live.runOnOn` 1, engine revision 62).
 Anywhere on the field, a carrier about to throw an ordinary pass keeps the ball and runs
 when the nearest defender is level with him (or behind, which is rare: men behind rank
 last) and nobody in front is within `live.engageM`. With a man close in front he still
 passes, even with a beaten man behind him. See [running on](../status/2026-12-running-on.md).
+
+**Through the hole** (`live.holeM` 8, engine revision 63 — *awaiting Leon's look*).
+More than `live.finishFromM` out, he also keeps it when only one defender is near in
+front of him and that man is off to the side (more across than ahead). See
+[through the hole](../status/2026-12-through-the-hole.md).
 
 **On the move** (lab feedback round 2). A pass is thrown to where the receiver will be,
 allowing for his run-up (current forward speed, then acceleration to top speed, over

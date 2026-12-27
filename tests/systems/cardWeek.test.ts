@@ -1164,9 +1164,11 @@ describe('a League week with the card week on', () => {
     // at 0 both still give the old ones (577 was 7c24c13c…, 911 was 5e4d39df…).
     // Revision 62 (a man level with him no longer makes a runner pass) moves both; with live.runOnOn at 0 both still
     // give the old ones (577 was 5b7a9663…, 911 was 940c7269…).
-    [577, '4874dc08c6c592057a35e924ce3100be10ab57d9f3c2c54d2525c610fd057eb1'],
+    // Revision 63 (a runner through a hole keeps the ball) moves both; with live.holeM at 0 both still give the old
+    // ones (577 was 4874dc08…, 911 was 71dca1ce…).
+    [577, '03aa2e82ab646db9f5027bc54ba2105ede823cd18f1effd3f20fbf7c15066a12'],
     // With #1625's specials off, seed 911's goal-line fingerprint is a16137af… (3bc813f0… was measured with specials on).
-    [911, '71dca1ce9aa8bbf549ea7a1773aa17d7b5357ab42ee2ee1e63facc685a52ae5e'],
+    [911, '429de0bb2721a5a8c545252073fff632256a324f8c9c0bee447687c14fe8367d'],
   ])('a career without a card week keeps its training, match fingerprint and cap (seed %i)', (seed, expectedFingerprint) => {
     // The big one and Line him up (#1582, revision 43) move rival kickers' and hookers' matches; with
     // specials off both careers hold their fingerprints, so the pin plays with specials off.
