@@ -174,10 +174,14 @@ it('drops the feed explanation immediately when the other side steals the scrum'
 
 it.each(['shape', 'running'])('plays %s at normal speed and yields to rulings and scores', id => {
   voice.setSpeed(4);
-  voice.offer('caller:' + id, ''); voice.flush();
+  const choice = id === 'shape' ? 'kick' : 'run';
+  voice.offer('caller:' + id, ''); voice.flush(undefined, undefined, choice);
   expect(spoken()).toEqual([]);
   voice.setSpeed(1);
   voice.offer('caller:' + id, '', {}, 42); voice.flush(42);
+  voice.offer('caller:' + id, '', {}, 42); voice.flush(42, undefined, choice === 'kick' ? 'run' : 'kick');
+  expect(spoken()).toEqual([]);
+  voice.offer('caller:' + id, '', {}, 42); voice.flush(42, undefined, choice);
   voice.offer('strip', ''); voice.flush();
   voice.offer('try', ''); voice.flush();
   expect(spoken()).toEqual([id, 'strip', 'try']);

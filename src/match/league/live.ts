@@ -83,7 +83,8 @@ export class LiveSim extends LivePositioning implements MatchSim {
       return !kick.kickoff && !kick.dropOut && kick.at > this.tick && this.players[kick.kicker] === this.holder()
         ? 'kick' : undefined;
     }
-    return this.lastPlay && this.tackles === SET_TACKLES - 1 && this.kickCall === 'run' ? 'run' : undefined;
+    // A field-goal decision can already own this carry before its drop kick is armed.
+    return !this.fgCall && this.lastPlay && this.tackles === SET_TACKLES - 1 && this.kickCall === 'run' ? 'run' : undefined;
   }
 
   // ── Tick ──────────────────────────────────────────────────────────────────

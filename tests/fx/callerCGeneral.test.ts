@@ -232,3 +232,23 @@ it('does not retry a decision after an interruption or a silent seek', () => {
   g.action({ ...snap, tick: 202 }, SET_TACKLES - 1, 'run');
   expect(g.action({ ...snap, tick: 203 }, SET_TACKLES - 1, 'run')).toBeUndefined();
 });
+
+it('keeps a selected field goal quiet before its kick animation begins', () => {
+  const sim = new LiveSim(sideSheet('H', { rating: 60 }), sideSheet('A', { rating: 60 }), 217);
+  while (!sim.finished && sim.tick < 6185) sim.step();
+  while (!sim.finished && sim.tick < 6202) {
+    expect(sim.openPlayChoice).toBeUndefined();
+    sim.step();
+  }
+  expect(sim.snapshot().events.some(e => e.kind === 'drop-goal')).toBe(true);
+});
+
+it('withdraws the wind-up at contact even though the play phase continues', () => {
+  const sim = new LiveSim(sideSheet('H', { rating: 60 }), sideSheet('A', { rating: 60 }), 3);
+  while (!sim.finished && sim.tick < 2455) sim.step();
+  expect(sim.openPlayChoice).toBe('kick');
+  const phase = sim.snapshot().phase?.since;
+  while (!sim.finished && sim.tick < 2460) sim.step();
+  expect(sim.snapshot().phase?.since).toBe(phase);
+  expect(sim.openPlayChoice).toBeUndefined();
+});

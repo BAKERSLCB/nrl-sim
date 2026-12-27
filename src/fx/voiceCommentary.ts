@@ -38,6 +38,7 @@ type Call = {
   seconds: number;
   /** A slow frame can leave a routine call behind the current phase. */
   phaseStart?: number;
+  choice?: 'kick' | 'run';
   joke?: boolean;
   award?: 'penalty' | 'turnover';
   aside?: string;
@@ -176,6 +177,7 @@ export class VoiceCommentary {
     }
     this.pending = {
       priority, seconds: selection.seconds,
+      ...(routine === 'shape' ? { choice: 'kick' as const } : routine === 'running' ? { choice: 'run' as const } : {}),
       ...(award ? { award: key.startsWith('penalty') ? 'penalty' as const : 'turnover' as const } : {}),
       joke: routine === 'scrum-joke' || (!!payoff && this.speed < 4),
       ...(aside ? { aside } : {}),
@@ -213,11 +215,13 @@ export class VoiceCommentary {
     if (call && call.seconds <= durationLimit(call.priority, this.speed)) this.pending = call;
   }
 
-  flush(phaseStart?: number, showAside?: (line: string) => () => void): void {
+  flush(phaseStart?: number, showAside?: (line: string) => () => void, choice?: 'kick' | 'run'): void {
     const call = this.pending;
     this.pending = undefined;
     if (!call || document.hidden || this.audio.commentaryVolume === 0) return;
     if (call.phaseStart !== undefined && call.phaseStart !== phaseStart) return;
+    // One frame can step through both wind-up and contact without changing phase.
+    if (call.choice && call.choice !== choice) return;
     if (this.active && this.active.call.priority >= call.priority) return;
     this.stop();
     const end = (): void => {
