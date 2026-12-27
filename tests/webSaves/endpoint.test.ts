@@ -70,3 +70,15 @@ it('resolves the displayed hint and opaque scope with the same server session', 
   expect(hashes).toHaveLength(2);
   expect(hashes[0]).toBe(hashes[1]);
 });
+
+it('enforces the inclusive UTF-8 career limit separately from the request limit', async () => {
+  const post = vi.fn(async () => Response.json(true));
+  vi.stubGlobal('fetch', post);
+  const raw = p_payload.replace('Fixture', 'Montréal');
+  const exact = raw.padEnd(2 * 1024 * 1024 - 1);
+  const create = (payload: string) => request({ ...write, p_payload: payload,
+    p_meta: nextMeta(null, payload, factsOf(payload), 'device', 1) });
+  expect((await handleSave(create(exact), key)).status).toBe(200);
+  expect((await handleSave(create(exact + ' '), key)).status).toBe(413);
+  expect(post).toHaveBeenCalledTimes(1);
+});

@@ -1,17 +1,16 @@
 // Local rehearsal only. #1971 owns the HttpOnly cookie and revocable session.
 // This route is never included in a hosted Functions deployment.
+import { bytes, MAX_REQUEST_BYTES, MAX_SAVE_BYTES } from '../../src/webSaves/limits';
 import { checksumOf, factsOf, parseMeta } from '../../src/core/storage/meta';
 
 const origin = 'http://127.0.0.1:5179';
-const limit = 3 * 1024 * 1024; // JSON envelope around a 2 MiB career
 const hex = /^[0-9a-f]{14}$/;
-const bytes = (s: string) => new TextEncoder().encode(s).length;
 const reply = (status: number, data: unknown = null) => Response.json(data, {
   status, headers: { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' },
 });
 
 async function readBody(request: Request): Promise<unknown> {
-  if (Number(request.headers.get('content-length')) > limit) throw new RangeError();
+  if (Number(request.headers.get('content-length')) > MAX_REQUEST_BYTES) throw new RangeError();
   const reader = request.body?.getReader();
   if (!reader) return null;
   const decoder = new TextDecoder('utf-8', { fatal: true });
@@ -20,7 +19,7 @@ async function readBody(request: Request): Promise<unknown> {
     const part = await reader.read();
     if (part.done) return JSON.parse(data + decoder.decode());
     size += part.value.byteLength;
-    if (size > limit) { void reader.cancel(); throw new RangeError(); }
+    if (size > MAX_REQUEST_BYTES) { void reader.cancel(); throw new RangeError(); }
     data += decoder.decode(part.value, { stream: true });
   }
 }
@@ -39,7 +38,7 @@ function valid(input: unknown): input is Record<string, unknown> {
   if (p_op === 'read' || p_op === 'backup') return keys === 3;
   if (p_op !== 'write' || keys !== 6 || (p_expected !== null &&
     (typeof p_expected !== 'string' || !hex.test(p_expected)))) return false;
-  if (typeof p_payload !== 'string' || bytes(p_payload) > 2097152 || !object(p_meta)) return false;
+  if (typeof p_payload !== 'string' || !object(p_meta)) return false;
   const fields = ['club', 'season', 'week', 'updatedAt', 'revision', 'checksum', 'deviceId', 'saveVersion', 'lastSyncedChecksum'];
   if (Object.keys(p_meta).some(k => !fields.includes(k))) return false;
   const raw = JSON.stringify(p_meta);
@@ -65,6 +64,8 @@ export async function handleSave(request: Request, serviceKey: string): Promise<
   let input: unknown;
   try { input = await readBody(request); }
   catch (err) { return reply(err instanceof RangeError ? 413 : 400); }
+  if (object(input) && input.p_op === 'write' && typeof input.p_payload === 'string' &&
+    bytes(input.p_payload) > MAX_SAVE_BYTES) return reply(413);
   if (!valid(input)) return reply(400);
   try {
     const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(handle));

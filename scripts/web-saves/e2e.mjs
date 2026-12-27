@@ -29,10 +29,11 @@ async function codeFor(address) {
   throw Error('Local mail not delivered');
 }
 
+const sizeCheck = process.argv.includes('--save-limit');
 const journey = process.argv.includes('--continue');
 const quit = process.argv.includes('--quit');
 const stress = process.argv.includes('--stress');
-const source = readFileSync((journey || stress || quit ? undefined : process.argv[2]) ?? 'tests/fixtures/saves/league-career/v32-au-week-19.json', 'utf8');
+const source = readFileSync((journey || stress || quit || sizeCheck ? undefined : process.argv[2]) ?? 'tests/fixtures/saves/league-career/v32-au-week-19.json', 'utf8');
 const fixture = JSON.parse(source);
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
 const pages = [];
@@ -54,7 +55,7 @@ async function device(width) {
   page.setDefaultTimeout(25000);
   page.on('pageerror', e => errors.push(e.name));
   await context.route('**/*', route => new URL(route.request().url()).origin === site ? route.continue() : route.abort());
-  await page.goto(site + (journey || stress || quit ? '/?e2e' : ''));
+  await page.goto(site + (journey || stress || quit || sizeCheck ? '/?e2e' : ''));
   return page;
 }
 async function signIn(page, address, first) {
@@ -180,7 +181,7 @@ async function safeguards() {
     }
   });
   await careers(b);
-  await state(b, 1, 'failed');
+  await state(b, 1, 'storage-full');
   assert.equal(await b.locator('[data-save-action="continue"]').count(), 0);
   assert.equal(await guest(b), null);
   await b.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('pressure-')).forEach(k => localStorage.removeItem(k)));
@@ -258,7 +259,8 @@ async function safeguards() {
 
 let journeys = 0;
 try {
-  if (quit) await quitRecovery();
+  if (sizeCheck) await sizeBoundary();
+  else if (quit) await quitRecovery();
   else if (stress) await safeguards();
   else if (journey) {
     assert.equal(await playFinalsTrial(browser, site + '/?e2e', paidClub), 0);
@@ -266,7 +268,7 @@ try {
     assert.deepEqual(errors, []);
   } else await recovery();
 } catch (error) {
-  for (const page of pages.filter(p => !p.isClosed())) console.error(await page.evaluate(() =>
+  if (!sizeCheck) for (const page of pages.filter(p => !p.isClosed())) console.error(await page.evaluate(() =>
     [...document.querySelectorAll('[data-web-saves], .nrl-title-brand')].map(n => n.textContent?.slice(0, 350))));
   throw error;
 } finally { await browser.close(); }
@@ -514,4 +516,94 @@ async function quitRecovery() {
   assert.ok(after[0] === local[0] && after[2] === original[2]);
   assert.deepEqual(errors, []);
   console.log('PASS offline exit released the writer and the queued save reached another browser after reconnect');
+}
+
+// Pass three adjacent closed-season QA artifacts, generated locally. Only
+// aggregate sizes and pass/fail are logged. All accounts and data are disposable.
+async function sizeBoundary() {
+  const [prior, near, over] = process.argv.slice(3).map(path => readFileSync(path, 'utf8'));
+  const limit = 2 * 1024 * 1024;
+  const lengths = [prior, near, over].map(raw => Buffer.byteLength(raw));
+  assert.ok(lengths[0] < lengths[1] && lengths[1] <= limit && lengths[1] > limit * 0.98 && lengths[2] > limit);
+  const a = await device(844);
+  await signIn(a, email, true);
+  sql(`insert into coach_private.web_grants(owner_id,verified_order) select id,id::text from auth.users where email='${email}'`);
+  await a.evaluate(raw => localStorage.setItem('nrl-sim-save-slot-1', raw), prior);
+  await careers(a);
+  await action(a, 'attach');
+  await action(a, 'confirm');
+  await state(a, 1, 'synced');
+  const row = () => sql(`select octet_length(payload),octet_length(previous_payload),pg_column_size(payload),
+    pg_column_size(previous_payload),s.xmin from career_private.slots s join auth.users u on u.id=s.owner_id
+    where u.email='${email}' and slot=1`);
+  // Substitute the next season through the real adapter. Validate it for
+  // admission before rehearsing the upload and ordinary browser Continue.
+  const advance = raw => a.evaluate(async raw => {
+    const { LocalSaveStore, prefixedStorage } = await import('/src/core/storage/local.ts');
+    const { nextMeta, factsOf } = await import('/src/core/storage/meta.ts');
+    const { saveJson } = await import('/src/core/storage/saveJson.ts');
+    const { migrateState } = await import('/src/core/save.ts');
+    const state = JSON.parse(raw);
+    if (saveJson(state) !== raw || !migrateState(state).ok) throw Error('Expected an admitted QA save');
+    const key = Object.keys(localStorage).find(k => k.startsWith('nrl-sim-web:') && k.endsWith('nrl-sim-save-slot-1'));
+    const prefix = key.split('nrl-sim-save-slot-1')[0];
+    const store = new LocalSaveStore(prefixedStorage(localStorage, prefix), 3);
+    const meta = nextMeta(store.storedMeta(1), raw, factsOf(raw), store.deviceId(), Date.now());
+    store.write(1, raw, meta, undefined, true, undefined, store.read(1));
+    store.flush();
+  }, raw);
+  await action(a, 'back');
+  await advance(near);
+  await panel(a);
+  await state(a, 1, 'synced');
+  const before = row();
+  assert.deepEqual(before.split('|').slice(0, 2).map(Number), [lengths[1], lengths[0]]);
+  console.log('PASS near limit, raw bytes and stored column bytes including previous', before.split('|').slice(0, 4).map(Number));
+  await action(a, 'back');
+  await advance(over);
+  // Exercise the server limit independently of the client-side preflight.
+  const result = await a.evaluate(async () => {
+    const key = Object.keys(localStorage).find(k => k.startsWith('nrl-sim-web:') && k.endsWith('nrl-sim-save-slot-1'));
+    const meta = JSON.parse(localStorage[key.replace('save-slot-', 'save-meta-')]);
+    const body = JSON.stringify({ p_op: 'write', p_scope: key.split(':')[1], p_slot: 1, p_payload: localStorage[key],
+      p_meta: meta, p_expected: meta.lastSyncedChecksum });
+    const res = await fetch('/api/web-saves', { method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Coach-Request': '1' }, body });
+    return [res.status, new TextEncoder().encode(body).length];
+  });
+  assert.equal(result[0], 413);
+  assert.ok(result[1] < 3 * 1024 * 1024);
+  assert.equal(row(), before);
+  console.log('PASS over limit, payload and JSON request bytes', lengths[2], result[1]);
+  let writes = 0;
+  a.on('request', req => {
+    if (req.url().endsWith('/api/web-saves') && req.postDataJSON().p_op === 'write') writes++;
+  });
+  await panel(a);
+  await state(a, 1, 'too-large');
+  await action(a, 'retry');
+  await state(a, 1, 'too-large');
+  await careers(a);
+  await state(a, 1, 'too-large');
+  const overState = JSON.parse(over);
+  const loaded = await continueGame(a);
+  assert.ok(loaded[0] === overState.clubName && loaded[1] === overState.season && loaded[2] === overState.week);
+  await a.locator('[data-playing-save]').filter({ hasText: 'Saved here only' }).waitFor();
+  const b = await device(844);
+  await signIn(b, email, false);
+  await careers(b);
+  await state(b, 1, 'synced');
+  await action(b, 'backup');
+  await action(b, 'confirm');
+  await state(b, 2, 'synced');
+  const restored = await b.evaluate(() => {
+    const key = Object.keys(localStorage).find(k => k.startsWith('nrl-sim-web:') && k.endsWith('nrl-sim-save-slot-1'));
+    return [localStorage[key], localStorage[key.slice(0, -1) + '2']];
+  });
+  assert.ok(restored[0] === near && restored[1] === prior);
+  assert.equal(row(), before);
+  assert.equal(writes, 0);
+  await a.locator('[data-playing-save]').filter({ hasText: 'Saved here only' }).waitFor();
+  assert.deepEqual(errors, []);
+  console.log('PASS oversized Continue after reload, zero client writes, previous and latest recovered byte for byte');
 }

@@ -305,3 +305,39 @@ it('does not send parked matches or acknowledge after logout or lease loss', asy
   expect(d.local.storedMeta(1)?.lastSyncedChecksum).toBe(checksumOf(original));
   expect(d.local.read(1)).toBe(changed('Playing'));
 });
+
+it('retains an oversized edit without uploading, acknowledging or displacing its last good copies', async () => {
+  const d = device();
+  const previous = snapshot(original);
+  d.server.rows.set(1, previous);
+  await d.check();
+  const good = changed('Current');
+  d.play(good);
+  expect((await d.check()).kind).toBe('synced');
+  const big = changed('Next').padEnd(2097153);
+  d.play(big);
+  expect((await d.check()).kind).toBe('too-large');
+  expect((await d.sync.publish(1, () => true)).kind).toBe('too-large');
+  expect((await device(d.server, d.storage).check()).kind).toBe('too-large');
+  expect(d.local.storedMeta(1)?.lastSyncedChecksum).toBe(checksumOf(good));
+  expect(d.local.read(1) === big).toBe(true);
+  expect(d.server.writes).toBe(1);
+  expect(d.server.rows.get(1)?.payload === good).toBe(true);
+  expect(d.server.backup.get(1)).toBe(previous);
+  d.server.rows.set(1, snapshot(changed('Remote')));
+  const conflict = await d.check();
+  if (conflict.kind !== 'conflict') throw Error('Divergent remote must still require consent');
+  expect((await d.sync.keepBoth(1, 2, conflict)).kind).toBe('too-large');
+  expect(d.local.read(2)).toBeNull();
+  expect(d.server.writes).toBe(1);
+});
+
+it('rejects oversized guest migration before claiming a slot', async () => {
+  const d = device();
+  const big = original.padEnd(2097153);
+  d.storage.setItem(slotKey(1), big);
+  expect((await d.sync.attach(1, { ...consent, checksum: checksumOf(big) })).kind).toBe('too-large');
+  expect(d.storage.getItem(slotKey(1)) === big).toBe(true);
+  expect(d.local.read(1)).toBeNull();
+  expect(d.server.writes).toBe(0);
+});
