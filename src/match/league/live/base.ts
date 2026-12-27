@@ -970,6 +970,7 @@ export abstract class LiveBase {
   protected abstract goForBonus(h: Player): boolean;
   protected abstract heldUpAtLine(h: Player): boolean;
   protected abstract score(scorer: Player): void;
+  protected abstract markersHeld(carrier: Player, hold?: number): boolean;
   protected abstract committed(h: Player, defenders: readonly Player[]): Player[];
   protected abstract candidates(passer: Player, plan?: AttackPlan): Candidate[];
   protected abstract currentMarkers(): Player[];

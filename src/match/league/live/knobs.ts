@@ -105,6 +105,13 @@ export const LIVE = {
   holdGoalLine: 1,
   /** A pass coming down this close to the try line is met: the nearest free defender goes to the receiver while the ball is in the air (#1629). 0 = off. */
   meetPassM: 10,
+  /**
+   * Back himself: this close to the try line, a carrier about to pass keeps it when no
+   * defender can get to him before he is over. 0 = off.
+   */
+  finishFromM: 10,
+  /** …and still counts as clear when the quickest cover would get this far inside tackling reach. */
+  finishSlackM: 0.5,
   /** A big hit drives the carrier back this far. */
   driveBack: 2.5,
   /** A support runner this close can take an offload. */
