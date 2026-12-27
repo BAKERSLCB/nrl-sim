@@ -72,6 +72,8 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Kick or run?** On [dev](https://nrl-sim-dev.pages.dev/) at 1× or 2×, listen for “He shapes to kick” as the kicker winds up, or “Oh, they’re running it!” when the attack runs the last. Both come from Caller C’s original session ([#1991](https://github.com/ch-leon/nrl-sim/issues/1991)).
+
 - **More live commentary on dev.** At 1× and 2×, Caller C can call the second tackle of the opening set, come back to the last tackle later in the half and vary his calls on clean breaks. A strip, penalty or try still cuts through ([#1987](https://github.com/ch-leon/nrl-sim/issues/1987)).
 
 - **Caller C on [dev](https://nrl-sim-dev.pages.dev/).** Watch the opening semi at 1× for live calls, referee decisions and the odd joke. In Australian League Career, pick a recorded nickname under Player → Rename. Turn off **Caller C** in Settings to keep just the match sounds from the next game ([#1984](https://github.com/ch-leon/nrl-sim/issues/1984)).

@@ -4,11 +4,19 @@
 
 ## Ordinary dev visits
 
-**27 December 2026 · Approved [#1984](https://github.com/ch-leon/nrl-sim/issues/1984).** Leon chose “For everyone who opens the normal dev site”. This replaces the invitation requirement below for dev. The 56 finished game cuts are public on dev only. Audition files, previews, credentials and raw takes stay private. Production clearance and a physical iPhone match are outstanding.
+**27 December 2026 · Approved [#1984](https://github.com/ch-leon/nrl-sim/issues/1984).** Leon chose “For everyone who opens the normal dev site”. This replaces the invitation requirement below for dev. The original 56 game cuts and two additional dev calls are public on dev only. Audition files, previews, credentials and raw takes stay private. Production clearance and a physical iPhone match are outstanding.
 
 Open [dev](https://nrl-sim-dev.pages.dev/) and play the semi at 1×. No prompt or extra tab is required. Keep the opening finals anonymous and use the existing Australian League Career rules for named and milestone calls. The Settings switch labelled Caller C identifies the AI voice and applies to the next match. Respect master sound and saved voice preferences. Earlier builds stored no value for Off, so those devices start with the default. Off and Reset all now persist the opt-out. The normal caller alone never marks a developer session or changes analytics consent.
 
 See [deployment](../deployment.md#dev-commentary) for staging and rollback. Keep the authenticated player for private comparisons.
+
+## Kick or run
+
+**27 December 2026 · Approved [#1991](https://github.com/ch-leon/nrl-sim/issues/1991).** Leon chose voice only and two unused takes from the original Caller C session. No added captions. The new recording session was blocked. New spoken jokes and additional events remain open.
+
+At 1× and 2×, offer “He shapes to kick” on the actual open-play wind-up before contact. Ignore restarts, drop-outs and goal attempts. Offer “Oh, they’re running it!” only when the side has the ball and commits to running on the last. Consume the opportunity once per play, including during a silent seek. Keep the existing four-second gap, forty seconds before the same phrase, and immediate priority for scores and rulings.
+
+The old 56-cut invitation remains byte-for-byte identical. Dev hosts two extra cuts totalling 18,950 bytes, also fetched from dev during an invited live game. The entire server library is 516,981 bytes. A match with the 26 largest distinct name files would request at most 480,075 bytes. The original invitation transfers its full 498,031-byte pack before the match. Its two extra requests can bring the total visit above 500 kB. Warm the extra calls last so a full 12 MB audio pool can omit them without displacing names or rule explanations. Keep the two concurrent loads and the release and offline exclusions.
 
 ## Opening finals for invited testers
 

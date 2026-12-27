@@ -395,5 +395,21 @@
       "bytes": 6428,
       "sha256": "eb400f19c28ce75505fdfc95e3984e9665ebe0630c96d02eccc1f1d58effd13a"
     }
+  ],
+  "devLines": [
+    {
+      "key": "shape",
+      "text": "He shapes to kick.",
+      "seconds": 1.2,
+      "bytes": 8725,
+      "sha256": "d32d2a326c4261c4fc8cd749d42c02af21e09c163e2b98d74a52373011c007eb"
+    },
+    {
+      "key": "running",
+      "text": "Oh, they’re running it!",
+      "seconds": 1.47,
+      "bytes": 10225,
+      "sha256": "f95b42c836ff1d5cc7375b93a37821f2f2cf06a84b0c799713f8db3c23e9db83"
+    }
   ]
 }

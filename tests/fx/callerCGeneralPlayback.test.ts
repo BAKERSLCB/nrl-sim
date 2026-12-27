@@ -12,6 +12,8 @@ beforeEach(async () => {
   vi.stubGlobal('document', new EventTarget());
   vi.stubGlobal('window', new EventTarget());
   vi.clearAllMocks();
+  vi.stubEnv('VITE_APP_ENV', 'dev');
+  vi.stubEnv('VITE_DEV_COMMENTARY', '1');
   now = 0;
   const load = vi.fn(async (url: string) => {
     const id = url.split('/').pop()!.slice(0, -4);
@@ -23,13 +25,14 @@ beforeEach(async () => {
     loadCommentaryClip: load, playCommentaryClip: play,
     duckCrowdForCommentary() {}, onStalled: () => () => {},
   });
-  await vi.waitFor(() => expect(load.mock.calls.some(([url]) => url.endsWith('/scrum-joke.m4a'))).toBe(true));
+  await vi.waitFor(() => expect(load.mock.calls.some(([url]) => url.endsWith('/running.m4a'))).toBe(true));
   vi.spyOn(performance, 'now').mockImplementation(() => now);
 });
 afterEach(() => {
   voice.destroy();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
 });
 
 function spoken() {
@@ -167,4 +170,15 @@ it('drops the feed explanation immediately when the other side steals the scrum'
   voice.flush(undefined, () => remove);
   voice.offer('scrum-win:steal', '');
   expect(remove).toHaveBeenCalledOnce();
+});
+
+it.each(['shape', 'running'])('plays %s at normal speed and yields to rulings and scores', id => {
+  voice.setSpeed(4);
+  voice.offer('caller:' + id, ''); voice.flush();
+  expect(spoken()).toEqual([]);
+  voice.setSpeed(1);
+  voice.offer('caller:' + id, '', {}, 42); voice.flush(42);
+  voice.offer('strip', ''); voice.flush();
+  voice.offer('try', ''); voice.flush();
+  expect(spoken()).toEqual([id, 'strip', 'try']);
 });

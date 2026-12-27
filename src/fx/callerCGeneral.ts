@@ -53,7 +53,8 @@ export function awardCaption(key: string, actor?: Side, coach?: Side): string | 
   }
 }
 
-export type CallerRoutine = AwardClip | 'two' | 'twenty' | 'last' | 'short' | 'bomb' | 'intercept' | 'held' | 'scrum-joke';
+export const devCalls = ['shape', 'running'] as const;
+export type CallerRoutine = AwardClip | typeof devCalls[number] | 'two' | 'twenty' | 'last' | 'short' | 'bomb' | 'intercept' | 'held' | 'scrum-joke';
 export type CallerLine = CallerCue & { scrumJoke?: string; award?: string };
 const scrumCaptions = [
   'That’s going straight in the group chat.',
@@ -65,6 +66,8 @@ type Picture = Pick<Snapshot, 'clock' | 'score' | 'tick' | 'events'>;
 /** Use the live ticker keys. A handling error and the scrum it causes get one call. */
 export function callerRoutine(key: string, cue?: CallerLine): CallerRoutine | undefined {
   switch (key) {
+    case 'caller:shape': return 'shape';
+    case 'caller:running': return 'running';
     case 'caller:two': return 'two';
     case 'caller:twenty': return 'twenty';
     case 'caller:last': return 'last';
@@ -125,9 +128,15 @@ export class CallerCGeneral {
     return key;
   }
 
+  private decisionPhase = -1;
+
   /** Only offer the live moment. Playback spaces calls that actually started. */
-  action({ phase, clock, tick, ball, events, attacking }: Snapshot, tackles: number) {
+  action({ phase, clock, tick, ball, events, attacking }: Snapshot, tackles: number, choice?: 'kick' | 'run') {
+    // Consume even a silent or interrupted decision. Never call it on a later frame.
+    const decision = phase?.kind === 'play' && choice && this.decisionPhase !== phase.since;
+    if (decision) this.decisionPhase = phase.since;
     if (!clock || clock.siren || clock.finished || clock.half > 2 || events.some(e => callerInterruption(e.kind))) return;
+    if (decision) return choice === 'kick' ? 'caller:shape' : 'caller:running';
     if (phase?.kind === 'ruck' && phase.since === tick && tackles < SET_TACKLES) {
       if (tackles === SET_TACKLES - 1) return 'caller:last';
       if (attacking) {

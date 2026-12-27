@@ -464,7 +464,7 @@ export class LivePlayback {
       if (!this.skipping) this.keyMoments.phase(this.sim.phaseKind);
       if (this.callerGeneral) {
         const cur = this.runner.cur;
-        const action = this.callerGeneral.action(cur, this.sim.tackleCount);
+        const action = this.callerGeneral.action(cur, this.sim.tackleCount, this.sim.openPlayChoice);
         if (action && !this.skipping) opts.voice?.offer(action, '', undefined, cur.phase?.since);
       }
       this.finishHighlights();

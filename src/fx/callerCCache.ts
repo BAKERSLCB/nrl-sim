@@ -1,7 +1,8 @@
 import type { AudioEngine } from './audio';
 import type { CallerCue, CallerName } from './callerC';
 import type { CallerTitle } from './callerCTitle';
-import { awardClips, type CallerRoutine } from './callerCGeneral';
+import { devCommentaryOn } from '../labs/flags';
+import { awardClips, devCalls, type CallerRoutine } from './callerCGeneral';
 import { callerClipLimit, hasCallerClip } from './callerCAssets';
 
 const routines: readonly CallerRoutine[] = ['last', 'short', 'two', 'twenty', 'bomb', 'intercept', 'held', ...awardClips, 'scrum-joke'];
@@ -51,6 +52,8 @@ export class CallerCCache {
       clips.add('repeat');
     }
     for (const key of routines) clips.add(key);
+    // Preserve the existing names, scoring and possession calls on large sheets.
+    if (devCommentaryOn()) for (const key of devCalls) clips.add(key);
     for (const key of clips) {
       if (!hasCallerClip(key)) continue;
       this.pool.jobs.push({ owner: this, run: () => this.load(key) });

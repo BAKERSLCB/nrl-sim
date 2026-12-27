@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
 const hash = data => createHash('sha256').update(data).digest('hex');
-const version = 'b0628e09d85f0809dd392ad192a9896e04e25b2daeb47b88a0ef563a01216a64';
+const version = 'b59ebae989fcede4f362e45eda502ea3ea90558f87f7152ca59fdc738a24c4c7';
 const key = process.env.CALLER_C_BUILD_KEY;
 if (!key || process.env.VITE_APP_ENV !== 'dev' || process.env.VITE_RELEASE) {
   throw new Error('Caller C staging requires the dev deployment and its build key');
@@ -14,12 +14,16 @@ const response = await fetch('https://big-coach-dev-commentary.straightcooked.wo
 });
 if (!response.ok) throw new Error('Caller C source returned ' + response.status);
 const data = Buffer.from(await response.arrayBuffer());
-if (data.length > 500000 || hash(data) !== version) throw new Error('Unexpected Caller C pack');
+if (hash(data) !== version) throw new Error('Unexpected Caller C pack');
 
-const { lines } = JSON.parse(readFileSync(new URL('./caller-c-lines.json', import.meta.url), 'utf8'));
+const { lines, devLines } = JSON.parse(readFileSync(new URL('./caller-c-lines.json', import.meta.url), 'utf8'));
+// The original invitation still transfers only its signed-off 56 cuts. The
+// two dev-only clips are separate same-origin files, warmed last if they fit.
+if (lines.reduce((sum, line) => sum + line.bytes, 0) > 500000
+    || devLines.reduce((sum, line) => sum + line.bytes, 0) > 20000) throw new Error('Caller C exceeds the audio budget');
 const clips = new Map();
 let offset = 0;
-for (const { key, bytes, sha256 } of lines) {
+for (const { key, bytes, sha256 } of [...lines, ...devLines]) {
   const clip = data.subarray(offset, offset + bytes);
   if (!/^[a-z0-9-]+$/.test(key) || clips.has(key) || clip.length !== bytes || hash(clip) !== sha256) {
     throw new Error('Invalid Caller C clip ' + key);

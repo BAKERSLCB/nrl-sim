@@ -1,3 +1,5 @@
+import { LiveSim } from '../../src/match/league/live';
+import { sideSheet } from '../../src/match/balance/measure';
 import { FIELD_LENGTH } from '../../src/match/core/field';
 import { SET_TACKLES } from '../../src/config';
 import { expect, it } from 'vitest';
@@ -191,4 +193,42 @@ it.each(['knock-on', 'forward-pass'])('remembers a %s through advantage without 
   key('advantage', cause);
   expect(callerRoutine(key('advantage-over', 'tackle-zero', 'home'))).toBeUndefined();
   expect(callerRoutine(key('advantage-over', ''))).toBeUndefined();
+});
+
+it('only offers a real open-play wind-up or last-tackle carry once per play', () => {
+  const sim = new LiveSim(sideSheet('H', { rating: 60 }), sideSheet('A', { rating: 60 }), 3);
+  const caller = new CallerCGeneral(3, 2.5);
+  const heard = new Set<string>();
+  const decisions = new Set<number>();
+  while (!sim.finished) {
+    sim.step();
+    const snap = sim.snapshot();
+    const key = caller.action(snap, sim.tackleCount, sim.openPlayChoice);
+    if (key !== 'caller:shape' && key !== 'caller:running') continue;
+    expect(decisions.has(snap.phase!.since)).toBe(false);
+    decisions.add(snap.phase!.since);
+    expect(snap.phase?.kind).toBe('play');
+    expect(snap.ball.holder?.side).toBe(snap.attacking);
+    const holder = snap.players.find(p => p.side === snap.attacking && p.slot === snap.ball.holder?.slot)!;
+    if (key === 'caller:shape') {
+      expect(holder.kick?.strikeTick).toBeGreaterThan(snap.tick);
+      expect(holder.kick?.restartDir).toBeUndefined();
+      expect(holder.goalKick).toBeUndefined();
+    } else {
+      expect(sim.tackleCount).toBe(SET_TACKLES - 1);
+      expect(holder.kick).toBeUndefined();
+    }
+    heard.add(callerRoutine(key)!);
+  }
+  expect([...heard].sort()).toEqual(['running', 'shape']);
+});
+
+it('does not retry a decision after an interruption or a silent seek', () => {
+  const g = new CallerCGeneral(7, 2.5);
+  const snap = { ...early, phase: { kind: 'play', since: 198 }, ball: {} } as Snapshot;
+  expect(g.action({ ...snap, events: [{ tick: 200, kind: 'coach-call', text: '' }] }, 3, 'kick')).toBeUndefined();
+  expect(g.action({ ...snap, tick: 201 }, 3, 'kick')).toBeUndefined();
+  snap.phase!.since = 202;
+  g.action({ ...snap, tick: 202 }, SET_TACKLES - 1, 'run');
+  expect(g.action({ ...snap, tick: 203 }, SET_TACKLES - 1, 'run')).toBeUndefined();
 });

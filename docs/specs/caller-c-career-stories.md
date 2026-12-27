@@ -10,6 +10,8 @@
 
 ## An ordinary Saturday
 
+**27 December 2026 · [Kick or run](caller-c-commentary.md#kick-or-run).** Two original takes join the dev playtest. Keep the remaining requests for spoken banter and general calls open. Leon chose voice only for the additions.
+
 **27 December 2026 · Dev pacing trial [#1987](https://github.com/ch-leon/nrl-sim/issues/1987).** Leon heard too little commentary on the private link. At 1× and 2× let a later live moment qualify if an earlier call was blocked. Apply timing to actual playback starts. A silent seek never speaks or spends a chance. Keep the same 56 cuts. Compare the longest quiet passages and repeated phrases on a phone. The fixed listening reel does not change.
 
 **26 December 2026 · Private experiment for [#1912](https://github.com/ch-leon/nrl-sim/issues/1912).** The [verified inventory](../../scripts/caller-c-lines.json) contains 56 edits from the chosen sessions totalling 498,031 bytes. These selection rules are for listening feedback.

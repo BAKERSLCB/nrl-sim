@@ -6,7 +6,7 @@ import { VoiceCommentary } from '../../src/fx/voiceCommentary';
 import manifest from '../../scripts/caller-c-lines.json';
 import recorded from '../../src/data/recordedCommentaryNames.json';
 
-const lengths: Record<string, number> = Object.fromEntries(manifest.lines.map(({ key, seconds }) => [key, seconds]));
+const lengths: Record<string, number> = Object.fromEntries([...manifest.lines, ...manifest.devLines].map(({ key, seconds }) => [key, seconds]));
 function buffer(id: string) {
   const duration = lengths[id] ?? 1.1;
   return { id, duration, length: Math.ceil(48000 * duration), numberOfChannels: 1 } as unknown as AudioBuffer;
@@ -27,7 +27,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   audio.commentaryVolume = 1;
 });
-afterEach(() => { voice?.destroy(); vi.unstubAllGlobals(); });
+afterEach(() => { voice?.destroy(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 async function ready() {
   voice = new VoiceCommentary('caller-c', audio, ['marlow', 'sampson', 'barrow', 'barrow']);
   await vi.waitFor(() => expect(load).toHaveBeenCalledTimes(26));
@@ -117,6 +117,28 @@ it('fits the longest 26 distinct names and every shared phrase at 48 kHz', async
   const requested = load.mock.calls.map(([url]) => url.split('/').pop()!.slice(0, -4));
   expect(requested.filter(key => key in recorded).sort()).toEqual(picked.sort());
   expect(requested.reduce((sum, key) => sum + buffer(key).length * 4, 0)).toBeLessThanOrEqual(12_000_000);
+});
+
+it('warms both dev calls after the base pack, deferring to the memory ceiling on large sheets', async () => {
+  vi.stubEnv('VITE_APP_ENV', 'dev');
+  vi.stubEnv('VITE_DEV_COMMENTARY', '1');
+  voice = new VoiceCommentary('caller-c', audio);
+  await vi.waitFor(() => expect(load).toHaveBeenCalledTimes(25));
+  for (const { key } of manifest.devLines) {
+    expect(load.mock.calls.some(([url]) => url.endsWith('/' + key + '.m4a'))).toBe(true);
+  }
+  voice.destroy();
+  load.mockClear();
+  const names = (Object.keys(recorded) as (keyof typeof recorded)[]).sort((a, b) => lengths[b]! - lengths[a]!);
+  const picked = names.slice(0, 26);
+  voice = new VoiceCommentary('caller-c', audio, picked);
+  await vi.waitFor(() => expect(load.mock.calls.length).toBeGreaterThanOrEqual(49));
+  const requested = load.mock.calls.map(([url]) => url.split('/').pop()!.slice(0, -4));
+  expect(requested.filter(key => key in recorded).sort()).toEqual(picked.sort());
+  expect(requested.reduce((sum, key) => sum + buffer(key).length * 4, 0)).toBeLessThanOrEqual(12_000_000);
+  const bytes = [...manifest.lines, ...manifest.devLines].sort((a, b) => b.bytes - a.bytes);
+  const largest = bytes.filter(l => l.key in recorded).slice(0, 26);
+  expect([...bytes.filter(l => !(l.key in recorded)), ...largest].reduce((sum, l) => sum + l.bytes, 0)).toBeLessThanOrEqual(500_000);
 });
 
 it('refuses a second concurrent reservation above the byte limit and releases it on failure', async () => {

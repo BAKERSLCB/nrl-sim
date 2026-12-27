@@ -75,6 +75,17 @@ export class LiveSim extends LivePositioning implements MatchSim {
     if (opts.touchJudges) this.touchJudges = startingTouchJudges();
   }
 
+  /** Presentation only. Read the actual wind-up or a committed last-tackle carry. */
+  get openPlayChoice(): 'kick' | 'run' | undefined {
+    if (this.phase.kind !== 'play' || this.pendingGoal || this.holder()?.side !== this.attacking) return;
+    const kick = this.pendingKick;
+    if (kick) {
+      return !kick.kickoff && !kick.dropOut && kick.at > this.tick && this.players[kick.kicker] === this.holder()
+        ? 'kick' : undefined;
+    }
+    return this.lastPlay && this.tackles === SET_TACKLES - 1 && this.kickCall === 'run' ? 'run' : undefined;
+  }
+
   // ── Tick ──────────────────────────────────────────────────────────────────
   step(): void {
     if (this.phaseSeen === null) this.phaseSeen = this.phase;
