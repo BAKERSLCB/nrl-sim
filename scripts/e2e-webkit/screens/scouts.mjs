@@ -143,7 +143,6 @@ export async function runScouts(browser) {
       await page.locator('[data-nrl-start]').tap();
       await confirmStartingLeague(page);
       await page.locator('[data-expansion-work]').tap();
-      await page.locator('.nrl-tutorial-skip').tap();
       // No Scout Office yet: off, and it says so, at both sizes.
       await openNav(page, 'recruit');
       await page.locator(BUTTON).waitFor();

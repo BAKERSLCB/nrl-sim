@@ -30,13 +30,11 @@ export async function runDifficulty(browser) {
           await page.locator('[data-nrl-start]').tap();
           await confirmStartingLeague(page);
           await page.locator('[data-expansion-work]').tap();
-          await page.waitForSelector('.nrl-tutorial-skip');
           const correct = await page.evaluate(() => {
             const s = window.__nrlState();
             return s.settings.difficulty === 'normal' && !s.roguelite && !s.cardWeek && !!s.unlocks;
           });
           if (!correct) record.problems.push('Expected a Normal Management club with staged unlocks');
-          await page.locator('.nrl-tutorial-skip').tap();
           await page.screenshot({ path: join(out, `${width}x${height}-club-home.png`) });
           await page.reload();
           await page.locator('[data-nrl-new-2]').tap();

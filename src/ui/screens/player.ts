@@ -1149,7 +1149,7 @@ export function openPlayerPage(player: Player, opened: PlayerContext, opts: {
 
   // A full sheet in the band above the dock (#203); ◂ back is the one close (#349 A5).
   // A drill-in from a list: it cuts in, with no dialog's entrance (#606).
-  // nrl-player-free: a free agent's page (Sign on its Deal tab), the one the tutorial's signing step rings (#838).
+  // nrl-player-free: a free agent's page (Sign on its Deal tab).
   const backdrop = openModal(content, { class: `nrl-player-modal${opened.kind === 'freeAgent' ? ' nrl-player-free' : ''}`, region: true, cut: true, onRemove: removed });
   backdrop.addEventListener('click', event => {
     if (event.target === backdrop) returnToOwner = true;

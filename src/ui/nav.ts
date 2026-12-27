@@ -95,7 +95,7 @@ export interface Nav {
    */
   setDot(id: string, on: boolean, label?: string): void;
   /**
-   * Open directly, bypassing tile locks (the HUD, tutorial and warning links). Every
+   * Open directly, bypassing tile locks (the HUD and warning links). Every
    * registered key, plus OFFICE_ID (CLUB's tiles) and HOME_ID (back to the grounds).
    */
   open(id: string): void;

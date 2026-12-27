@@ -141,15 +141,9 @@ export async function runPortrait(browser) {
     const o = await state();
     rec.notes.push(`loop awake, canvas ${o.canvas}`);
   });
-  await step('tutorial-skipped', async () => {
-    const skip = page.locator('.nrl-tutorial-skip');
-    if (!(await skip.count())) return [];
-    await skip.tap();
-    await page.waitForSelector('.nrl-tutorial', { state: 'detached' });
-    // The tour's first step opened Build (#370); back to the grounds, where the decisions chip shows.
-    await page.keyboard.press('Escape');
-    await page.waitForSelector('.nrl-screen-region', { state: 'detached', timeout: 5000 }).catch(() => {});
-    if (await page.locator('.nrl-screen-region').count()) throw new Error('Build stayed open after the tour was skipped');
+  await step('grounds-ready', async () => {
+    await page.locator('[data-hud="advance"]').waitFor();
+    if (await page.locator('.nrl-tutorial').count()) throw new Error('unexpected tour');
   });
   // SQUAD opens its Lineup or its list, whichever was last used (SuperCOOKED 30–31).
   const squadSheet = page.locator(':is([data-screen-key="squad"], [data-screen-key="lineup"])');

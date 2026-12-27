@@ -33,7 +33,6 @@ export async function runUnlocks(browser) {
       await confirmStartingLeague(page);
       await page.locator('[data-expansion-work]').tap();
       await page.waitForFunction(() => window.__nrlState);
-      await page.locator('.nrl-tutorial-skip').tap();
       await checkRoundOne(page);
       await toGrounds(page);
       await shot('club-home');
@@ -107,7 +106,6 @@ export async function runUnlocks(browser) {
       await confirmStartingLeague(veteran);
       await veteran.locator('[data-expansion-work]').tap();
       await veteran.waitForFunction(() => window.__nrlState);
-      await veteran.locator('.nrl-tutorial-skip').tap();
       check(await veteran.evaluate(() => !window.__nrlState().unlocks), 'veteran setup omits unlocks');
       await openNav(veteran, 'build');
       check(await veteran.locator('.nrl-build-row').count() === 12, 'veteran Build lists all 12 facilities');

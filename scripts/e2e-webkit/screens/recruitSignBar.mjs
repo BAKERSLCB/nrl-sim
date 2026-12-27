@@ -83,8 +83,6 @@ export async function runRecruitSignBar(browser) {
       await page.evaluate(() => window.__restoreRecruitClock());
       await confirmStartingLeague(page);
       await page.locator('[data-expansion-work]').tap();
-      await page.locator('.nrl-tutorial-skip').tap();
-      await page.waitForSelector('.nrl-tutorial', { state: 'detached' });
       await toGrounds(page);
       await page.evaluate(() => {
         const s = window.__nrlState();

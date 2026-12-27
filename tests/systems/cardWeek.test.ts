@@ -2001,7 +2001,7 @@ describe('v38 save exports', () => {
     expect(member.wage).toBe(staffWage(s, 'analyst'));
   });
 
-  it('announces a levelled signing and advances the recruit tutorial event only on joining', async () => {
+  it('announces a levelled signing and emits the signing event only on joining', async () => {
     __setStorage(stubLocalStorage());
     let state = planted(await career(37), 'propSigning');
     state = changed(takeCard(state, 0));

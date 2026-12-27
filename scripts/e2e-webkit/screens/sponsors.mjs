@@ -366,7 +366,6 @@ export async function runSponsors(browser) {
       await page.locator('[data-nrl-start]').tap();
       await confirmStartingLeague(page);
       await page.locator('[data-expansion-work]').tap();
-      await page.locator('.nrl-tutorial-skip').tap();
       // No Sponsor Board yet: the list shows greyed under a line saying to build one.
       await openNav(page, 'sponsors');
       await page.locator(SCREEN).waitFor();

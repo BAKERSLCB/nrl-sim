@@ -68,11 +68,12 @@ describe('demoAllowsAdvance (#362)', () => {
     expect(demoAllowsAdvance({ season: 2, week: 1 }, demo)).toBe(false);
   });
 
-  it('only includes Season 1 Week 1 for a Local licence with both saved choices', () => {
+  it('only includes Season 1 Week 1 for a Local licence with any or no saved choices', () => {
     const receipt = { runId: 'b'.repeat(32), formerClubId: 'rival-reapers', ending: 'sacked' } as const;
     const first = { season: 1, week: 1 };
     for (const partial of [receipt, { ...receipt, firstFacility: 'f1' }, { ...receipt, firstSigning: 'p1' }]) {
-      expect(demoAllowsAdvance({ ...first, prologue: partial }, demo)).toBe(false);
+      expect(demoAllowsAdvance({ ...first, prologue: partial }, demo)).toBe(true);
+      expect(demoAllowsAdvance({ ...first, week: 2, prologue: partial }, demo)).toBe(false);
     }
     const prologue = { ...receipt, firstFacility: 'f1', firstSigning: 'p1' };
     expect(demoAllowsAdvance({ ...first, prologue }, demo)).toBe(true);

@@ -185,7 +185,6 @@ export async function runKitBag(browser) {
         await page.locator('[data-nrl-start]').tap();
         await confirmStartingLeague(page);
         await page.locator('[data-expansion-work]').tap();
-        await page.locator('.nrl-tutorial-skip').tap();
         await page.evaluate(size => {
           window.__nrlState().settings.textSize = size;
           if (size === 'large') {

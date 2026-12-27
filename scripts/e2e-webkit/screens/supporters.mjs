@@ -113,7 +113,6 @@ export async function runSupporters(browser) {
       await page.locator('[data-nrl-start]').tap();
       await confirmStartingLeague(page);
       await page.locator('[data-expansion-work]').tap();
-      await page.locator('.nrl-tutorial-skip').tap();
       // Build a Canteen: its tile says 4 Snags a week (the facility card names the day it opens).
       await openNav(page, 'build');
       const canteen = page.locator('[data-screen-key="build"] [data-facility="canteen"]');

@@ -62,7 +62,6 @@ export async function runCardPlayReview(browser, url = BASE) {
     await page.locator('[data-nrl-start]').tap();
     await confirmStartingLeague(page);
     await page.locator('[data-expansion-work]').tap();
-    await page.locator('.nrl-tutorial-skip').tap();
 
     const { targetId, fullbackId } = await page.evaluate(() => {
       const s = window.__nrlState();

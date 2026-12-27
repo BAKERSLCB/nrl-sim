@@ -22,7 +22,6 @@ export async function runOpeningRound(browser) {
       await page.locator('[data-nrl-start]').tap();
       await confirmStartingLeague(page);
       await page.locator('[data-expansion-work]').tap();
-      await page.locator('.nrl-tutorial-skip').tap();
       const week = await page.locator('.nrl-dock-week').innerText();
       if (!/WK\s*1/.test(week) || !week.includes('/21')) throw new Error(`the dock did not label week 1 of the league (${week})`);
       await shot('grounds');

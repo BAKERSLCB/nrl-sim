@@ -48,19 +48,14 @@ export interface FirstRun {
 
 /**
  * Pure: whether `ent` may play the week `state` is on. False only with the flag
- * on. A Local licence includes one trial after both first-day choices. The legacy allowance is
+ * on. A Local licence includes Round 1 with any squad and facilities. The legacy allowance is
  * kept for earlier saves without a prologue receipt.
  */
 export function demoAllowsAdvance(state: Pick<GameState, 'season' | 'week' | 'prologue'>, ent: Entitlements): boolean {
   if (!commercialEnabled() || hasFullGame(ent, PLATFORM)) return true;
-  if (state.prologue) return state.season === 1 && state.week === 1 && clubReady(state);
+  if (state.prologue) return state.season === 1 && state.week === 1;
   if (state.season !== DEMO.season) return state.season < DEMO.season;
   return state.week <= DEMO.lastWeek;
-}
-
-/** Only a verified first build and signing may start the Local trial (#1327). */
-export function clubReady(state: Pick<GameState, 'prologue'>): boolean {
-  return !!(state.prologue?.firstFacility && state.prologue.firstSigning);
 }
 
 // ── Grandfathering ──────────────────────────────────────────────────────────
@@ -163,11 +158,6 @@ export function slotEntitlements(state: Pick<GameState, 'clubName' | 'prologue'>
  */
 export function demoBlocked(state: GameState = getState()): boolean {
   return commercialEnabled() && !careerNamespace() && !demoAllowsAdvance(state, slotEntitlements(state));
-}
-
-/** The setup and the end of the free trial both block advances, but only the latter offers the game. */
-export function localSetupPending(state: GameState): boolean {
-  return !!state.prologue && state.season === 1 && state.week === 1 && !clubReady(state) && demoBlocked(state);
 }
 
 export function localDemoEnded(state: GameState): boolean {

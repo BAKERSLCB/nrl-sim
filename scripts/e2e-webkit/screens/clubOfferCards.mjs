@@ -76,7 +76,6 @@ export async function runClubOfferCards(browser) {
     await page.locator('[data-nrl-start]').tap();
     await confirmStartingLeague(page);
     await page.locator('[data-expansion-work]').tap();
-    await page.locator('.nrl-tutorial-skip').tap();
     await page.evaluate(() => {
       const s = window.__nrlState();
       const now = s.competitions.calendar.elapsedIntervals;

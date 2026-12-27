@@ -43,7 +43,7 @@ import { getEntitlementService } from '../commercial/entitlements';
 import { finalsJustEnded, showPrologueEntry } from './prologue/entry';
 import { openLoginDialog, openPaywall } from './screens/paywall';
 import { HOVER_FILL, listenForPress, MOTION_CSS } from './dom';
-import { HINTS } from './tutorial';
+import { HINTS } from './hints';
 import { bus } from '../core/events';
 import { ladderStanding } from '../systems/board';
 import { ordinal } from './hud';
@@ -451,7 +451,7 @@ function jerseyUrl(kit: Kit): string {
 }
 
 /**
- * The tip under the loading bar: one of the game's first-visit hints (tutorial.ts HINTS), so the
+ * The tip under the loading bar: one of the game's first-visit hints (hints.ts HINTS), so the
  * loading screen says nothing the game doesn't already say. A different one most times.
  */
 export function loadingTip(now = Date.now()): string {

@@ -136,8 +136,6 @@ async function newCareer(page) {
   await page.locator('[data-nrl-league-selection]').waitFor({ state: 'detached', timeout: 60000 });
   await page.click('[data-expansion-work]');
   await page.waitForSelector('.nrl-dock');
-  const skip = page.locator('.nrl-tutorial-skip');
-  if (await skip.count()) await skip.first().click();
 }
 
 /** A handled failure's $exception (#1663): only the allowlist, handled, no stack or message. */

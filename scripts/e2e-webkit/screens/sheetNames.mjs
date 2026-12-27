@@ -79,8 +79,6 @@ export async function runSheetNames(browser) {
     await page.locator('[data-nrl-start]').tap();
     await confirmStartingLeague(page);
     await page.locator('[data-expansion-work]').tap();
-    await page.locator('.nrl-tutorial-skip').tap();
-    await page.waitForSelector('.nrl-tutorial', { state: 'detached' });
     // Points to spend put a badge on a card and a row, which takes room from the name.
     await page.evaluate(() => { for (const p of window.__nrlState().squad.slice(0, 4)) p.unspentPoints = 2; });
     for (const { w, h, side, foot } of RUNS) {

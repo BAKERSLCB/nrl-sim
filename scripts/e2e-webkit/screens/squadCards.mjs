@@ -20,8 +20,6 @@ async function startClub(page, cardWeek = false) {
   await page.locator('[data-nrl-start]').tap();
   await confirmStartingLeague(page);
   await page.locator('[data-expansion-work]').tap();
-  await page.locator('.nrl-tutorial-skip').tap();
-  await page.waitForSelector('.nrl-tutorial', { state: 'detached' });
 }
 
 async function waitForSquad(page) {

@@ -27,7 +27,6 @@ export async function runCoachCalls(browser, sizes) {
       await page.locator('[data-nrl-start]').tap();
       await confirmStartingLeague(page);
       await page.locator('[data-expansion-work]').tap();
-      await page.locator('.nrl-tutorial-skip').tap();
       await openNav(page, 'calls');
       await page.locator('[data-coach-calls] [data-calls-group]').first().waitFor();
       const p = await page.evaluate(() => {

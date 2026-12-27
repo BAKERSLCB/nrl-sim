@@ -19,7 +19,7 @@ export async function checkPublicClubForm(page) {
 
 /**
  * After Start, the new club is a League career waiting on its first league.
- * Confirm that league so the expansion intro and the tutorial can show.
+ * Confirm that league so the expansion intro can show.
  * `press` is for a phone held upright, where the rotate card covers the chooser
  * and only a DOM click lands.
  */

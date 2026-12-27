@@ -62,8 +62,6 @@ export async function runRecruitCards(browser) {
       await page.evaluate(() => window.__restoreRecruitClock());
       await confirmStartingLeague(page, press);
       await press('[data-expansion-work]');
-      await press('.nrl-tutorial-skip');
-      await page.waitForSelector('.nrl-tutorial', { state: 'detached' });
       // #1377: no home tab; the lit tab (or CLUB, for its tiles) closes what is up. Clicks: portrait has no touch.
       const home = () => toGrounds(page, (loc) => loc.click());
       await home();

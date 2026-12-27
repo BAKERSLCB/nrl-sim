@@ -27,10 +27,8 @@ export async function runWhatsNew(browser) {
       await tap('[data-nrl-start]');
       await confirmStartingLeague(page);
       await tap('[data-expansion-work]');
-      await page.locator('.nrl-tutorial-skip').waitFor();
       assert.equal(await card.count(), 0);
       assert.equal(await page.evaluate(() => localStorage.getItem('nrlsim.lastSeenVersion')), notes[0].version);
-      await tap('.nrl-tutorial-skip');
       await page.evaluate(() => localStorage.setItem('nrlsim.lastSeenVersion', '0.0.1'));
       await page.reload();
       await tap('[data-nrl-continue-1]');

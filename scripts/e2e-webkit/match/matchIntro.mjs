@@ -19,7 +19,6 @@ async function toKickOff(page) {
   await page.locator('[data-nrl-start]').tap();
   await confirmStartingLeague(page);
   await page.locator('[data-expansion-work]').tap();
-  await page.locator('.nrl-tutorial-skip').tap();
   await page.evaluate(() => {
     const s = window.__nrlState();
     s.settings.coachCalls = false;

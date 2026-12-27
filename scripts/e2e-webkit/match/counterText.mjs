@@ -51,7 +51,6 @@ async function playCounterText(browser, out, width, height, textSize, seed) {
       await page.locator('[data-nrl-start]').tap();
       await confirmStartingLeague(page);
       await page.locator('[data-expansion-work]').tap();
-      await page.locator('.nrl-tutorial-skip').tap();
       await page.evaluate(([size, seed]) => {
         window.__restoreNow();
         const s = window.__nrlState();

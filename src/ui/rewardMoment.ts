@@ -10,7 +10,6 @@ import { settledMoments, type RewardArt, type RewardMoment, type RewardPrize } f
 import { currencyIcon, gearIcon, pixelIcon } from './clubLoop';
 import { activeScreen, button, closeModal, dialogOpen, el, openModal } from './dom';
 import { honourIcon, honourStage } from './honoursArt';
-import { isTutorialActive } from './tutorial';
 import { MATCH_ACTIVE_CLASS } from './updatePrompt';
 import './rewardMoment.css';
 
@@ -91,7 +90,7 @@ function look(): void {
   timer = undefined;
   if (!rewardMomentsWaiting() || getState().sacked) { waiting = []; return; }
   // A test build's multi-week skip runs on; what settled off the field opens on one card at the end.
-  if (advanceInProgress() || document.body.classList.contains(MATCH_ACTIVE_CLASS) || dialogOpen() || activeScreen() !== null || isTutorialActive()) {
+  if (advanceInProgress() || document.body.classList.contains(MATCH_ACTIVE_CLASS) || dialogOpen() || activeScreen() !== null) {
     timer = setTimeout(look, LOOK_AGAIN_MS);
     return;
   }

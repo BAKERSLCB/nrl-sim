@@ -46,7 +46,6 @@ try {
   await tap('[data-nrl-start]');
   await confirmStartingLeague(page);
   await tap('[data-expansion-work]');
-  await tap('.nrl-tutorial-skip');
   const first = await read(1);
   assert.equal(first.settings.difficulty, 'normal');
   assert.ok(!first.roguelite && !first.cardWeek && first.unlocks);

@@ -12,7 +12,6 @@ import { fmtMoney } from '../utils/money';
 import { el, button, openModal, closeModal, activeScreen, dialogOpen } from './dom';
 import { CARD_FAMILY_COLOURS, cardFace, ensureCardPartStyles, priceBadge } from './cards';
 import { MATCH_ACTIVE_CLASS } from './screens/matchOverlay';
-import { isTutorialActive } from './tutorial';
 import { openCardPlayReview } from './cardPlayReview';
 import { cardAction, cardActionPrice, cardProblem, cardWeekFaceView, cardWeekPlayer } from './cardWeekPresentation';
 import { cardSnapshot, duplicateCardMotion, revealCards, takeCardMotion } from './cardMotion';
@@ -411,7 +410,7 @@ export function openCardPick(grant?: number): HTMLElement | null {
   return screen;
 }
 
-/** Wait behind the week summary, decisions, screens and tutorial. A grant is acknowledged once. */
+/** Wait behind the week summary, decisions and screens. A grant is acknowledged once. */
 export function initCardWeekPick(summaryPending: () => boolean = () => false): () => void {
   if (!getState().cardWeek) return () => {};
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -422,9 +421,9 @@ export function initCardWeekPick(summaryPending: () => boolean = () => false): (
     const s = getState();
     const offer = unshownCardOffer(s);
     if (!offer || s.sacked) { stopPoll(); return; }
-    // CLUB's tiles count as a screen (#1377): the tutorial's first step leaves them up when skipped.
+    // CLUB's tiles count as a screen (#1377).
     if (pickBlocked(s) || advanceInProgress() || summaryPending() || dialogOpen() || activeScreen() !== null
-      || isTutorialActive() || matchOnScreen() || document.querySelector('[data-expansion-intro]') || document.getElementById('nrl-nav-sheet')?.hidden === false) return;
+      || matchOnScreen() || document.querySelector('[data-expansion-intro]') || document.getElementById('nrl-nav-sheet')?.hidden === false) return;
     stopPoll();
     openCardPick(offer.grant);
   };

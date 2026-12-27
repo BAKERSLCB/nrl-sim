@@ -55,7 +55,6 @@ export async function runWeekStart(browser) {
       await page.locator('[data-nrl-start]').tap();
       await confirmStartingLeague(page);
       await page.locator('[data-expansion-work]').tap();
-      await page.locator('.nrl-tutorial-skip').tap();
       const strip = page.locator('.nrl-resource-strip');
       await strip.waitFor();
       assert.deepEqual(await strip.locator('[data-resource]').evaluateAll(nodes => nodes.map(node => node.dataset.resource)),
@@ -398,7 +397,6 @@ export async function runWeekStart(browser) {
     await page.locator('[data-nrl-start]').tap();
     await confirmStartingLeague(page);
     await page.locator('[data-expansion-work]').tap();
-    await page.locator('.nrl-tutorial-skip').tap();
     await toGrounds(page);
     await page.locator('[data-card-pick] .nrl-screen-x').tap();
     assert.deepEqual(await page.locator('.nrl-resource-slot:visible').evaluateAll(nodes => nodes.map(node => node.dataset.resource)), ['cash']);

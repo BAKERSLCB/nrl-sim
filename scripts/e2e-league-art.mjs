@@ -36,7 +36,6 @@ async function open(browser, size, saved) {
     await confirm.tap();
     await confirm.waitFor({ state: 'detached' });
     await page.locator('[data-expansion-work]').tap({ timeout: 5000 }).catch(() => {});
-    await page.locator('.nrl-tutorial-skip').tap({ timeout: 5000 }).catch(() => {});
   }
   await page.locator('.nrl-dock [data-hud="advance"]').waitFor();
   return { page, errors };

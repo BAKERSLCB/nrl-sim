@@ -1,23 +1,21 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { __setCommercial } from '../../src/commercial/flags';
-import { __resetDemo, clubReady, demoBlocked } from '../../src/commercial/demo';
+import { __resetDemo, demoBlocked } from '../../src/commercial/demo';
 import { __resetEntitlementService, getEntitlementService } from '../../src/commercial/entitlements';
 import { bus } from '../../src/core/events';
 import { getState } from '../../src/core/state';
-import { slotKey } from '../../src/core/storageKeys';
 import { advanceUntil } from '../../src/core/advance';
 import { advanceWeek, advanceWeeks, withFastForward, clearTickHooks, clearHeldWeek } from '../../src/core/time';
 import { registerFixturesSystem } from '../../src/systems/fixtures';
 import { registerPlayerMatchSystem } from '../../src/systems/matchday';
 import { STARTING_FACILITIES } from '../../src/data/facility';
-import { commitFirstChoice, firstChoices } from '../../src/prologue/firstDay';
-import { prepareLeagueCareer } from '../../src/systems/leagueCareerSetup';
-import { prepareSigning } from '../../src/systems/freeagency';
-import { validatePlotPlacement } from '../../src/world/placement';
-import { finished, localClub, localStore, reopen } from './local';
+import { save } from '../../src/core/save';
+import { buildFacility, validCells } from '../../src/world/placement';
+import { discoveredFreeAgents } from '../../src/systems/playerCareer';
+import { prepareSigning, signPlayer } from '../../src/systems/freeagency';
+import { localClub, localStore, reopen } from './local';
 
-let storage: ReturnType<typeof localStore>;
-beforeEach(() => { storage = localStore(); });
+beforeEach(() => { localStore(); });
 afterEach(() => {
   clearHeldWeek();
   clearTickHooks();
@@ -28,27 +26,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it('always has a legal second choice on Normal', async () => {
-  for (const seed of [1, 16, 409, 65533, 0xbadbeef]) {
-    const run = finished();
-    const s = await prepareLeagueCareer({ seed, prologue: run, clubName: 'Dogs' });
-    expect(s.settings.difficulty).toBe('normal');
-    s.prologue = { runId: run.id, ending: 'sacked', formerClubId: 'rival-reapers' };
-    const { builds, signings } = firstChoices(s);
-    expect(builds.length, `${seed} builds, cash ${s.money}`).toBeGreaterThan(0);
-    expect(signings.length).toBeGreaterThan(0);
-    for (const b of builds) {
-      expect(validatePlotPlacement(s, b.id, b.x, b.y).ok).toBe(true);
-      expect(signings.some(q => prepareSigning({ ...s, money: s.money - b.cost }, q.id).ok)).toBe(true);
-    }
-    for (const p of signings) {
-      const deal = prepareSigning(s, p.id, true);
-      expect(deal.ok && builds.some(b => validatePlotPlacement(deal.next, b.id, b.x, b.y).ok)).toBe(true);
-    }
-  }
-}, 30000);
-
-it.each([false, true])('books both actions once, plays Round 1 and gates every path in Week 2 (champion=%s)', async won => {
+it.each(['', 'build', 'sign', 'build sign', 'sign build'])('allows Round 1 after [%s], then gates every Week 2 path', async choices => {
+  const won = choices.startsWith('build');
   const start = await localClub(won);
   expect(start.pack).toBe('au');
   expect(start.squad.length).toBeGreaterThan(9);
@@ -58,27 +37,29 @@ it.each([false, true])('books both actions once, plays Round 1 and gates every p
   expect(start.cardWeek).toBeUndefined();
   expect(start.prologue?.ending).toBe(won ? 'champion' : 'sacked');
   expect(start.competitions?.leagueCareer?.access).toHaveLength(1);
-  expect(demoBlocked()).toBe(true);
-  const first = won ? firstChoices(start).builds.slice(-1)[0]! : firstChoices(start).signings.slice(-1)[0]!;
-  expect(commitFirstChoice(first)).toEqual({ ok: true });
-  const half = reopen();
-  expect(clubReady(half)).toBe(false);
-  expect(demoBlocked()).toBe(true);
-  expect(commitFirstChoice(first).ok).toBe(false);
-  expect(half.money).toBe(start.money - first.cost);
-  const second = won ? firstChoices(half).signings[0]! : firstChoices(half).builds[0]!;
-  expect(commitFirstChoice(second)).toEqual({ ok: true });
-  expect(commitFirstChoice(second).ok).toBe(false);
-  const club = reopen();
-  expect(clubReady(club)).toBe(true);
-  expect(club.money).toBe(start.money - first.cost - second.cost);
-  expect(club.facilities).toHaveLength(1);
-  expect(club.prologue?.firstFacility).toBe(club.facilities[0]!.id);
-  expect(club.squad).toHaveLength(start.squad.length + 1);
-  expect(club.squad.slice(-1)[0]?.id).toBe(club.prologue?.firstSigning);
-  expect(club.freeAgents.some(p => p.id === club.prologue?.firstSigning)).toBe(false);
-  expect(firstChoices(club)).toEqual({ builds: [], signings: [] });
   expect(demoBlocked()).toBe(false);
+  let club = reopen();
+  let cash = club.money;
+  for (const choice of choices.split(' ').filter(Boolean)) {
+    if (choice === 'build') {
+      const { x, y } = validCells(club, 'trainingPaddock')[0]!;
+      const placed = buildFacility('trainingPaddock', x, y);
+      expect(placed).toBeTruthy();
+      cash -= placed!.constructionSpend!;
+    } else {
+      const player = discoveredFreeAgents(club).find(p => prepareSigning(club, p.id, true).ok)!;
+      const quote = prepareSigning(club, player.id, true);
+      if (!quote.ok) throw new Error(quote.message);
+      expect(signPlayer(club, player.id, { intoLineup: true }).ok).toBe(true);
+      cash -= quote.fee;
+    }
+    save(getState());
+    club = reopen();
+    expect(club.money).toBe(cash);
+    expect(demoBlocked()).toBe(false);
+  }
+  expect(club.facilities).toHaveLength(Number(choices.includes('build')));
+  expect(club.squad).toHaveLength(start.squad.length + Number(choices.includes('sign')));
   registerFixturesSystem();
   registerPlayerMatchSystem();
   const done = vi.fn();
@@ -104,27 +85,5 @@ it.each([false, true])('books both actions once, plays Round 1 and gates every p
     await getEntitlementService().purchase('standard');
     expect(demoBlocked()).toBe(false);
     expect(reopen()).toEqual(after);
-  } finally { remove(); }
-}, 25000);
-
-it('a failed second write never publishes, double-spends or invites a sale', async () => {
-  const start = await localClub();
-  const build = firstChoices(start).builds[0]!;
-  expect(commitFirstChoice(build).ok).toBe(true);
-  const before = getState();
-  const signing = firstChoices(before).signings[0]!;
-  const signed = vi.fn();
-  const remove = bus.on('player:signed', signed);
-  const save = storage.setItem;
-  try {
-    storage.setItem = (key, raw) => { if (key !== slotKey(1)) save(key, raw); };
-    expect(commitFirstChoice(signing).ok).toBe(false);
-    expect(getState()).toBe(before);
-    expect(signed).not.toHaveBeenCalled();
-    expect(clubReady(reopen())).toBe(false);
-    storage.setItem = save;
-    expect(commitFirstChoice(signing).ok).toBe(true);
-    expect(signed).toHaveBeenCalledTimes(1);
-    expect(clubReady(reopen())).toBe(true);
   } finally { remove(); }
 }, 25000);

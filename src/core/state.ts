@@ -597,7 +597,7 @@ export interface GameState {
     runId: string;
     formerClubId: 'rival-reapers';
     ending: 'sacked' | 'champion';
-    /** Durable receipts. The player or building can leave later. */
+    /** Legacy first-day receipts. Neither is required to play. */
     firstFacility?: string;
     firstSigning?: string;
     /** Stable identity of the first competitive meeting, including a cup tie. */
@@ -633,8 +633,8 @@ export interface GameState {
    * playbackSpeed: a legacy setting used to resume a match saved before its progress record stored speed.
    * keyMoments: slow the match for line breaks, tries and the last two minutes (#366); on when absent.
    * weekSummary: the weekly summary card after each advance (#368); on when absent.
-   * hintsSeen: the screens whose first-visit hint has shown (#370). Absent: no hints (a save
-   * from before the three-tap onboarding); `[]`: armed by the onboarding, none seen yet.
+   * tutorialDone: retained for save compatibility. The guided tour has been retired.
+   * hintsSeen: screens whose hint has shown. Absent on old saves with hints disabled.
    * textSize: the UI's text size (#371: ui/textSize.ts); absent reads as 'normal'.
    * teamLetters: each side's letter over its players on the pitch (#371); off when absent.
    * haptics: the buzz under a tap (ui/haptics.ts); on when absent.

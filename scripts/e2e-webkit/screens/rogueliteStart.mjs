@@ -89,7 +89,6 @@ export async function checkRogueliteStart(browser) {
     await page.locator('[data-opening-confirm]').tap();
     await confirmStartingLeague(page);
     await page.locator('[data-expansion-work]').tap();
-    await page.locator('.nrl-tutorial-skip').tap();
     // CLUB is the tile sheet since the five-tab dock (#1549); the card tray shows on the grounds.
     await toGrounds(page);
     await page.locator('[data-tray-in-play]').tap();

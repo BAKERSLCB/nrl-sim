@@ -33,7 +33,6 @@ async function signAndReload(page, card, out) {
   await phone(page, 844, 390, 1);
   await confirmStartingLeague(page);
   await page.locator('[data-expansion-work]').tap();
-  await page.locator('.nrl-tutorial-skip').tap();
   await toGrounds(page);
   await page.locator('[data-tray-in-play]').tap();
   await phone(page, 375, 667, 1.3);

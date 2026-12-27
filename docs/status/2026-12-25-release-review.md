@@ -78,6 +78,8 @@ I lost the grand final 12–24. Redcliffe finished second, above third-placed Th
 
 ### Show what the first purchase buys
 
+**28 December 2026 · Accepted in [#2021](https://github.com/ch-leon/nrl-sim/issues/2021).** Keep League free of weekly fees and remove the old guided tour and mandatory shopping screen. Mick recommends the ordinary Build and Recruit screens. Coaches can go straight into Round 1. [Opening rules](../specs/demo-prologue.md#local-opening)
+
 My demo offered Training Paddock for $8,000 plus “$80/week”, Weights Room $150/week, Canteen $120/week and Sponsor Board $100/week. League doesn’t debit those amounts. In ordinary Management, the Paddock says “No recurring upkeep”, but both weekly output labels were clipped at 844 × 390. The layout checker still passed.
 
 <!-- shots:facility -->

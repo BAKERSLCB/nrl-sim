@@ -241,7 +241,6 @@ export async function runRogueliteOpening(browser, url = BASE) {
     const recruit = pack.find(card => card.kind === 'player');
     await confirmStartingLeague(page);
     await page.locator('[data-expansion-work]').tap();
-    await page.locator('.nrl-tutorial-skip').tap();
     await toGrounds(page);
     await page.locator('[data-tray-in-play]').tap();
     const card = page.locator('[data-opening-card="' + recruit.cardId + '"]');

@@ -4,8 +4,7 @@
 
 A coach gets a week at the Redcliffe Reapers and a shot at a premiership. Decisions
 and incidents are guaranteed. The match result is earned. After the final Mick
-offers a Local licence. The player gets to see their own ground, build a facility
-and sign a player, then play Round 1 for free. Time the revised
+offers a Local licence. The coach can play Round 1 for free on arrival at their own ground. Time the revised
 route on a phone before relying on the original 8–12 minute target.
 
 **26 December 2026 · Accepted by Leon in the [release review](../status/2026-12-25-release-review.md).**
@@ -36,7 +35,7 @@ Play Week, coach calls, the report, the gate and the weekly settlement.
 
 **Its own save.** The club lives under `FINALS_PREFIX` with its own writer lock, so
 no career slot, purchase or live match can be written by it. It is mirrored on iOS
-and cleared by Developer settings' reset. Export, import and Replay tutorial are
+and cleared by Developer settings' reset. Export and import are
 hidden in it. Analytics events and the demo gate are off in it, as in any namespace.
 Error reports, which start on the title, still go. A save from a newer version of the
 game is left untouched and the title asks for an update. A damaged one is never
@@ -181,18 +180,21 @@ the [one-screen AU Local setup](1313-roguelite-start.md) on Normal Management. S
 normal squad, budget, board and league access. The Reapers stay in Premier.
 The old club's wealth, players, equipment, sanctions and trophies stay there.
 
-The grounds open first. The coach can start with a facility or a signing.
-`firstChoices` prices all unlocked starter buildings at valid sites, checks
-the actual unsigned shortlist and cap, and reserves enough cash for the
-cheapest viable second action. The signing goes through the same fee,
-lineup, player history and books as Recruit. Construction uses an open plot
-and the normal price. Each action writes and verifies the entire slot before
-the UI announces it. The durable receipts are the two instance IDs. Moving
-on or removing a building later cannot award another first day.
+### Local opening
 
-With both choices saved, Mick names the new signing. **Manage my club** opens
-the ordinary club controls. A reload also goes straight there. The coach can
-choose a side, watch or skip Round 1 and review the result. All
+**Accepted by Leon on 28 December 2026 in the release review.** [#2021](https://github.com/ch-leon/nrl-sim/issues/2021)
+
+The grounds open with Play Week ready. Mick suggests a Training Paddock and
+a signing in a short note. His advice takes no tap to dismiss before playing.
+Other new Management clubs get the same advice in the league welcome.
+Keep first-visit hints and the Guide. Remove the guided tour and its replay
+buttons. The Reapers finals prompts stay with that story.
+
+The coach can build, sign, do both in either order or keep the cash. Use the
+ordinary Build and Recruit screens, prices, cap checks, Undo and saves.
+There is no reserve for a second purchase and no weekly fee for either.
+Previous first-day receipts stay readable and have no effect on access.
+The coach can choose a side, watch or skip Round 1 and review the result. All
 advance paths stop before playing Week 2. A failed write must be retried
 before the store appears. Dismissing the report or reopening the save never
 opens the offer.
@@ -200,8 +202,8 @@ opens the offer.
 The [launch offer](../hub/marketing.md#pricing) appears over the current club
 on a Week 2 advance. There is one full-game purchase for this storefront.
 The test store makes no charge. Back and **Not now** return to the same club
-without advancing. Buying or restoring opens Week 2 with the kit, player,
-building, budget and match result intact. There is no replay button on the
+without advancing. Buying or restoring opens Week 2 with the kit, squad,
+facilities, budget and match result intact. There is no replay button on the
 offer. Only older demos without a Local receipt retain the Week 3 allowance.
 See [coach analytics](../hub/coach-analytics.md#the-demo-and-one-off-unlock).
 
@@ -219,7 +221,7 @@ Reapers to the new ground on seed 50. Both ties are Week 7. See
 ## Playing it through (#1328)
 
 Start fresh in the commercial build. Ask the coach to play Grand Final Week,
-start their own club and tell you what they want to build next. Time the trip
+start their own club and choose what to do next. Check that they can play immediately and find both optional actions without prompting. Time the trip
 to the first offer, including reading and decisions. Record any extra time
 spent exploring separately. Decline the offer, reload the saved club and
 confirm the first result before trying Restore. The [playtest record](../status/2026-12-grand-final-week.md)

@@ -20,7 +20,6 @@ async function start(browser, viewport, reducedMotion) {
   await page.locator('[data-nrl-start]').tap();
   await confirmStartingLeague(page);
   await page.locator('[data-expansion-work]').tap();
-  await page.locator('.nrl-tutorial-skip').tap();
   return { context, page };
 }
 

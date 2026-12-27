@@ -25,7 +25,6 @@ export async function runCardTray(browser) {
     await page.locator('[data-nrl-start]').tap();
     await confirmStartingLeague(page);
     await page.locator('[data-expansion-work]').tap();
-    await page.locator('.nrl-tutorial-skip').tap();
     await toGrounds(page);
     await pick.locator('.nrl-screen-x').tap();
     for (const id of ['cashInjection', 'assistantCoach', 'playmaker']) {

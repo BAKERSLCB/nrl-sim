@@ -135,10 +135,7 @@ export async function runFlow(browser, { w: W, h: H, text }) {
     await tap('[data-nrl-start]');
     await confirmStartingLeague(page);
     await page.locator('[data-expansion-work]').tap();
-    await page.waitForSelector('.nrl-tutorial-skip');
-    await tap('.nrl-tutorial-skip');
-      await checkRoundOne(page);
-    await page.waitForSelector('.nrl-tutorial', { state: 'detached' });
+    await checkRoundOne(page);
     await club();
     return out;
   });

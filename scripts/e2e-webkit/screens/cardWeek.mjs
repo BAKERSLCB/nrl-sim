@@ -617,7 +617,6 @@ export async function runCardWeek(browser) {
     await confirmStartingLeague(page);
     assert.equal(await page.evaluate(() => window.__nrlState().unlocks.screens === undefined), true);
     await page.locator('[data-expansion-work]').tap();
-    await page.locator('.nrl-tutorial-skip').tap();
     await toGrounds(page);
     await page.locator(PICK).waitFor();
     const larger = await page.evaluate(() => {

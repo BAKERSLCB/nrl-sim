@@ -148,7 +148,7 @@ export const CLUB_PAGES: readonly GuidePage[] = [
     title: 'Your week',
     sections: [
       {
-        text: `A new club plays Round 1 in Week 1. A standard year has ${ROUND_ONE_YEAR.weeks} weeks with ${LOCAL.regularRounds} league rounds, five Cup dates and finals for the top ${LOCAL.finalsSize}. Play Week runs one week: training and injuries, income, any scheduled match and the rivals’, the ladder, the free-agent pool (it refreshes every 4 weeks), then an autosave.`,
+        text: `A new club plays Round 1 in Week 1. Play straight away or try Club ▸ Build and Squad ▸ Recruit first. Both are optional and neither adds weekly fees. A standard year has ${ROUND_ONE_YEAR.weeks} weeks with ${LOCAL.regularRounds} league rounds, five Cup dates and finals for the top ${LOCAL.finalsSize}. Play Week runs one week: training and injuries, income, any scheduled match and the rivals’, the ladder, the free-agent pool (it refreshes every 4 weeks), then an autosave.`,
       },
       {
         heading: 'Career path',

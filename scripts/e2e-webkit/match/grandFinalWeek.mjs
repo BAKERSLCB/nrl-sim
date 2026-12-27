@@ -201,7 +201,7 @@ export async function runGrandFinalWeek(browser) {
     const loadClub = async () => {
       await page.reload();
       await nrl('continue-1');
-      await visible('[data-nrl-local]');
+      await visible('[data-hud="advance"]');
       await size();
     };
     try {
@@ -354,11 +354,11 @@ export async function runGrandFinalWeek(browser) {
       await page.fill('[data-nrl-groundname]', 'The Patch');
       await checkPublicClubForm(page);
       await nrl('start');
-      await visible('[data-nrl-local-build]');
+      await visible('[data-hint="local-welcome"]');
       await size();
       await page.waitForTimeout(2100);
       await snap('12-local');
-      assert.equal(await page.locator('.gf-local-ground.nrl-toast-reserve, .nrl-toast-lane:not([hidden]) .nrl-toast').count(), 0);
+      assert.equal(await page.locator('[data-nrl-local], [data-nrl-paywall], .nrl-tutorial').count(), 0);
       const local = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), SLOT);
       assert.equal(local.settings.difficulty, 'normal');
       assert.ok(local.unlocks && !local.roguelite && !local.cardWeek);
@@ -367,35 +367,23 @@ export async function runGrandFinalWeek(browser) {
       assert.equal(start.coach, 'Sam');
       assert.equal(start.building.length, 0);
       assert.equal(start.week, 1);
-      for (const step of option ? ['sign', 'build'] : ['build', 'sign']) {
-        assert.equal(await page.locator('[data-nrl-paywall]').count(), 0);
-        await nrl('local-' + step);
-        await visible('.gf-local-choice');
-        await snap('13-' + step);
-        await tap('.gf-local-choice');
-        const saved = await club();
-        assert.ok(saved.story[step === 'build' ? 'firstFacility' : 'firstSigning']);
-        if (!saved.story.firstSigning || !saved.story.firstFacility) {
-          await loadClub();
-          assert.deepEqual(await club(), saved);
-        }
+      const note = page.locator('[data-hint="local-welcome"]');
+      assert.match(await note.textContent(), /Training Paddock.*sign a player.*Play Week.*Week 1 is free/);
+      assert.ok(await note.evaluate(el => {
+        const box = el.getBoundingClientRect();
+        const play = document.querySelector('[data-hud="advance"]').getBoundingClientRect();
+        return box.top >= 0 && box.bottom <= innerHeight && (box.bottom <= play.top || box.top >= play.bottom
+          || box.right <= play.left || box.left >= play.right);
+      }), 'Mick must leave Play Week clear');
+      if (option) {
+        await loadClub();
+        assert.equal(await note.count(), 0, 'Continue should not repeat Mick’s note');
       }
-      // Both choices and the club's opening league round are free.
-      await visible('[data-nrl-local-play-on]');
-      assert.equal(await page.locator('[data-nrl-paywall]').count(), 0);
-      assert.match(await page.locator('.gf-local-caption').textContent(), /Week 1 is free/);
       const ready = await club();
       assert.equal(ready.club, 'Toowoomba Bandits');
       assert.equal(ready.ground, 'The Patch');
-      assert.deepEqual(ready.building, [ready.story.firstFacility]);
-      assert.equal(ready.players.length, start.players.length + 1);
-      assert.ok(ready.players.includes(ready.story.firstSigning));
-      assert.ok(ready.money < start.money);
-      assert.equal(ready.week, 1);
-      await snap('14-ready');
-      await nrl('local-play-on');
-      await page.waitForSelector('[data-nrl-local]', { state: 'detached' });
-      assert.deepEqual(await club(), ready);
+      assert.deepEqual(ready, start);
+      assert.equal(await page.locator('[data-nrl-local], [data-nrl-paywall], .nrl-tutorial').count(), 0);
       await snap('14-free-week');
       await tap('[data-hud="advance"]');
       await visible('.nrl-mo-controls', 90000);

@@ -24,13 +24,13 @@ Only players who said yes to sharing play stats are counted (opt-in since 24 Dec
 
 | Event | What happened |
 | --- | --- |
-| `demo_completed` | The first Local trial was saved and the unowned club reached Week 2. Count once per enrolled career, including recovery on reload. Legacy demos keep their existing week boundary. |
+| `demo_completed` | The first Local league result was saved and the unowned club reached Week 2. Count once per enrolled career, including recovery on reload. Legacy demos keep their existing week boundary. |
 | `unlock_offer_viewed` | The full-game dialog opened. `entry` distinguishes the demo gate from the title. Reopening the offer is another impression. |
 | `purchase_tapped` | The Buy action began. Launch offers use the store route. Historical events may have a web link route. |
 | `purchase_result` | One attempt returned a bounded `outcome`. Only `confirmed` means a store adapter verified a new, live transaction for the requested unlock. `cancelled` and `failed` distinguish backing out from a technical or store failure. `test`, `already_owned` and `unverified` are separate. Restores and logins never create a purchase event. |
 
 Start with offer impressions compared with demo completions, then taps per impression and confirmations per store tap. Filter offer and checkout events to `entry = demo` for the end-of-demo offer. Impressions and taps can repeat. These are engagement and attempt rates. Title interactions are buffered until a career opens. Each storefront now shows only its own checkout.
 
-Start measuring a career when the coach takes the Local club. [Grand Final Week](../specs/demo-prologue.md) and isolated replays never count towards career firsts. The real Local signing and build count in either order. Play Week, multi-week runs and fast-forward all include the first Local week and require ownership to play Week 2. A failed save creates no completion or offer. Closing the offer and coming back creates a fresh impression. A retry of an owned tier cannot add a second confirmation.
+Start measuring a career when the coach takes the Local club. [Grand Final Week](../specs/demo-prologue.md) and isolated replays never count towards career firsts. The first signing and first build are independent, optional actions. A coach can finish the demo without either event. Play Week, multi-week runs and fast-forward all include the first Local week and require ownership to play Week 2. A failed save creates no completion or offer. Closing the offer and coming back creates a fresh impression. A retry of an owned tier cannot add a second confirmation.
 
 The store is a local stub and prices in the UI are placeholders. A live price or conversion experiment needs a real store adapter, an actual offer and its store reporting. Use the store's proceeds and refunds for revenue. No price, receipt, account, club, player, save or fixture identifier is transmitted as an event property.

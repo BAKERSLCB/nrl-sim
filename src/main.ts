@@ -89,17 +89,17 @@ import { wireHaptics } from './ui/haptics';
 import { captureInstallPrompt, initPwa } from './fx/pwa';
 import { initLandscapeGuard, sleepLoopIfPortrait } from './ui/orientation';
 import { densityScaleConfig, trackDensity } from './world/density';
-import { initFirstVisitHints, setTutorialScreens, startTutorial, whenTutorialDone, STEPS as TUTORIAL_STEPS } from './ui/tutorial';
+import { initFirstVisitHints, welcomeLocalCoach } from './ui/hints';
 import { afterGuidance } from './ui/whatsNew';
 import { commitUndo, initUndo } from './systems/undo';
 import { closeLoading, lazyOpener, screenDeps } from './ui/lazyScreen';
 import { clearLiveMatch, readLiveMatch } from './systems/liveMatchRecord';
 import { isLabHash } from './match/lab/controller';
 import { COMMERCIAL_AVAILABLE, commercialEnabled } from './commercial/flags';
-import { localSetupPending, initCommercial, recordFirstRun, setDemoSlot } from './commercial/demo';
+import { demoBlocked, initCommercial, recordFirstRun, setDemoSlot } from './commercial/demo';
 import { followReunionNews } from './prologue/reunion';
 import { introduceReunion } from './ui/prologue/reunion';
-import { showFirstDay, showLocalOffer } from './ui/prologue/firstDay';
+import { showLocalOffer } from './ui/prologue/localOffer';
 import { inFinalsTrial, openFinalsCareer, trialOver } from './prologue/finalsTrial';
 import { initFinalsGuide, openTrialOver } from './ui/prologue/finalsGuide';
 import { openPaywall } from './ui/screens/paywall';
@@ -413,7 +413,7 @@ async function boot(): Promise<void> {
   // Never in a release build (VITE_RELEASE).
   if (e2eHooksOn(location.search)) {
     const w = window as unknown as {
-      __nrlGame?: Phaser.Game; __nrlState?: () => GameState; __nrlTutorialText?: string[];
+      __nrlGame?: Phaser.Game; __nrlState?: () => GameState;
       __nrlShowCard?: (cardId: string) => boolean; __nrlNotify?: (n: Events['ui:notify']) => void;
       __nrlGrantGear?: (id: GearId) => void; __nrlTune?: (knobs: Record<string, number>) => void;
       __nrlShowCardWeek?: (cardId: string) => string | null;
@@ -439,8 +439,6 @@ async function boot(): Promise<void> {
     };
     // scripts/e2e-webkit.mjs fires a burst of toasts at the lane (#339).
     w.__nrlNotify = (n) => bus.emit('ui:notify', n);
-    // Every tutorial step's copy, for scripts/e2e-webkit.mjs's fit check (#208).
-    w.__nrlTutorialText = TUTORIAL_STEPS.map((st) => st.text);
   }
   // Opened upright, the rotate card is already up but the game did not exist
   // when it first asked for a pause. Sleep once the loop has actually started
@@ -588,7 +586,7 @@ async function boot(): Promise<void> {
     nav.registerScreen('calls', COACH_CALLS_TITLE, () => openCoachCallsScreen(), { hidden: true });
     // Set plays (#326): your attack coach's plays to buy, MATCHDAY ▸ Plays' Playbook ▸.
     nav.registerScreen('playbook', PLAYBOOK_TITLE, () => openPlaybookScreen(), { hidden: true });
-    // The Guide (#188); Replay tutorial is in its footer. Its own chunk (#400), fetched on the first open.
+    // The Guide (#188). Its own chunk (#400), fetched on the first open.
     let guideAttempts = 0;
     const loadGuide = (): Promise<typeof import('./ui/guide/guide')> => {
       if (guideAttempts++ > 0) {
@@ -653,15 +651,12 @@ async function boot(): Promise<void> {
   refreshBadges();
 
   if (COMMERCIAL_AVAILABLE && inFinalsTrial()) initFinalsGuide(id => nav.open(id));
-  setTutorialScreens((id) => nav.open(id)); // each step opens its own screen (#337)
-  if (!getState().competitions?.leagueCareer) startTutorial();
-  initFirstVisitHints(); // a line atop Lineup, News, Finance and Contracts the first time each opens (#370)
-  // Hold the install hint until both setup choices and the first match tutorial are done.
-  let firstDayHint: (() => void) | undefined;
+  initFirstVisitHints();
+  if (!getState().competitions?.leagueCareer) afterGuidance();
   initPwa({ holdIosHint: show => {
-    if (inFinalsTrial()) return; // The club to install the game for comes after the finals.
-    if (localSetupPending(getState())) firstDayHint = show;
-    else whenTutorialDone(show);
+    const state = getState();
+    if (inFinalsTrial() || (state.season === 1 && state.week === 1)) return;
+    show();
   } });
 
   // A live match in progress when the app was closed (#73): the save is from the
@@ -720,16 +715,8 @@ async function boot(): Promise<void> {
   async function startLeagueGuidance(): Promise<void> {
     const state = getState();
     if (state.sacked || weekHeld() || playerMatchPending() || leagueChoiceRequired(state)) return;
-    if (COMMERCIAL_AVAILABLE && state.prologue && localSetupPending(state)) {
-      const release = holdFirstClubBackdrop();
-      holdClubNotices('prologue', true);
-      try { await showFirstDay(); } finally { release(); holdClubNotices('prologue', false); }
-      if (getState().prologue?.runId === state.prologue.runId && !localSetupPending(getState())) {
-        startTutorial();
-        if (firstDayHint) whenTutorialDone(firstDayHint);
-        firstDayHint = undefined;
-      }
-      return;
+    if (state.prologue && state.season === 1 && state.week === 1) {
+      welcomeLocalCoach(COMMERCIAL_AVAILABLE && demoBlocked({ ...state, week: 2 }));
     }
     const installation = stateInstallation();
     // The hint is what gates it, including Continue of a career that has not seen it yet.
@@ -740,7 +727,7 @@ async function boot(): Promise<void> {
       try { await showExpansionIntro(); } finally { release(); }
     }
     await showBigThreeNews(holdFirstClubBackdrop);
-    if (stateInstallation() === installation && !getState().sacked && !weekHeld()) startTutorial();
+    if (stateInstallation() === installation && !getState().sacked && !weekHeld()) afterGuidance();
   }
 }
 

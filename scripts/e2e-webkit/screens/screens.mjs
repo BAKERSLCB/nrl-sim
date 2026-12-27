@@ -52,7 +52,7 @@ const NAV_SCREENS = [
   { id: 'contracts', box: '.nrl-screen-region', rows: '.nrl-contracts-table tbody tr', primary: ['[data-back]'] },
   { id: 'history', box: '.nrl-screen-region', rows: '.nrl-history-body tr, .nrl-history-empty', card: '.nrl-history-body' },
   // The Guide is in the ⚙ menu (#1377): no tab is lit for it, and a dock tab is its way out on a phone.
-  { id: 'help', box: '.nrl-screen-region .nrl-modal', rows: '.nrl-guide-body :is(p, li, h3)', prose: '.nrl-guide-body', primary: ['.nrl-guide-replay'], exit: '.nrl-nav [data-nav-more]', gear: true },
+  { id: 'help', box: '.nrl-screen-region .nrl-modal', rows: '.nrl-guide-body :is(p, li, h3)', prose: '.nrl-guide-body', primary: ['.nrl-guide-tab'], exit: '.nrl-nav [data-nav-more]', gear: true },
 ].map((s) => ({ exit: LIT_TAB, ...s }));
 
 /**
@@ -389,9 +389,6 @@ export async function runScreens(browser, { w: W, h: H, safe }) {
     await tap('[data-nrl-start]');
     await confirmStartingLeague(page);
     await page.locator('[data-expansion-work]').tap();
-    await page.waitForSelector('.nrl-tutorial-skip');
-    await tap('.nrl-tutorial-skip');
-    await page.waitForSelector('.nrl-tutorial', { state: 'detached' });
     const c = await chromeReport(page, null);
     rec.notes.push(c.note);
     return c.problems;
@@ -605,7 +602,7 @@ export async function runScreens(browser, { w: W, h: H, safe }) {
     await step(`screen-${spec.id}`, async (rec) => {
       await openNav(page, spec.id);
       await page.waitForSelector(spec.box);
-      // #370: a first visit's hint line is checked in the tutorial walk; the screen is measured without it.
+      // #370: first-visit hints are checked with Mick’s other lines; the screen is measured without it.
       if (await page.locator('.nrl-hint-x').count()) {
         await page.locator('.nrl-hint-x').tap();
         rec.notes.push('first-visit hint dismissed');
@@ -1229,8 +1226,6 @@ export async function runLongNames(browser) {
       await press('[data-nrl-start]');
       await confirmStartingLeague(page, press);
       await press('[data-expansion-work]');
-      await press('.nrl-tutorial-skip');
-      await page.locator('.nrl-tutorial').waitFor({ state: 'detached' });
       await page.evaluate(() => {
         const s = window.__nrlState();
         s.lineup.tactics = { attack: 'expansive', defence: 'compressed' };

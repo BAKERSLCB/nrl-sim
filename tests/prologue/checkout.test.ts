@@ -11,7 +11,6 @@ import { advanceWeeks, clearTickHooks, clearHeldWeek } from '../../src/core/time
 import { registerFixturesSystem } from '../../src/systems/fixtures';
 import { getState } from '../../src/core/state';
 import { slotKey } from '../../src/core/storageKeys';
-import { commitFirstChoice, firstChoices } from '../../src/prologue/firstDay';
 import { buildPaywall } from '../../src/ui/screens/paywall';
 import { stubDocument, type StubNode } from '../ui/stubDom';
 import { localClub, localStore, reopen } from './local';
@@ -45,15 +44,10 @@ it('records completion once for the saved Round 1 result, never on setup, an ear
   bus.emit('facility:built', undefined);
   const start = await localClub();
   const off = initGameAnalytics(start, true);
-  demoStops();
-  expect(commitFirstChoice(firstChoices(start).signings[0]!).ok).toBe(true);
-  demoStops();
-  expect(names()).toEqual(['career_started', 'first_signing']);
+  expect(demoStops()).toBe(false);
+  expect(names()).toEqual(['career_started']);
   off();
-  const half = reopen();
-  const stop = initGameAnalytics(half, false);
-  expect(commitFirstChoice(firstChoices(half).builds[0]!).ok).toBe(true);
-  expect(names()).toEqual(['career_started', 'first_signing', 'first_facility_built']);
+  const stop = initGameAnalytics(reopen(), false);
   registerFixturesSystem();
   advanceWeeks(1);
   expect(names().filter(name => name === 'demo_completed')).toHaveLength(1);
@@ -68,8 +62,6 @@ it('waits for a failed Round 1 save to recover before reporting completion or op
   const start = await localClub();
   initGameAnalytics(start, true);
   registerFixturesSystem();
-  expect(commitFirstChoice(firstChoices(start).builds[0]!).ok).toBe(true);
-  expect(commitFirstChoice(firstChoices(getState()).signings[0]!).ok).toBe(true);
   const before = localStorage.getItem(slotKey(1));
   const write = localStorage.setItem;
   const offer = vi.fn();
@@ -104,8 +96,6 @@ it.each(['AU', 'US'])('only offers the current store in a saved test club in %s'
 it('retains the same slot through cancellation, offline failure, repeated taps, restore and a test purchase', async () => {
   const start = await localClub();
   initGameAnalytics(start, true);
-  expect(commitFirstChoice(firstChoices(start).builds[0]!).ok).toBe(true);
-  expect(commitFirstChoice(firstChoices(getState()).signings[0]!).ok).toBe(true);
   registerFixturesSystem();
   advanceWeeks(1);
   expect(reopen().week).toBe(2);

@@ -59,7 +59,6 @@ async function toTheMatch(page) {
   await page.locator('[data-nrl-start]').tap();
   await confirmStartingLeague(page);
   await page.locator('[data-expansion-work]').tap();
-  await page.locator('.nrl-tutorial-skip').tap();
   await page.evaluate(() => { window.__nrlState().settings.coachCalls = false; });
   await page.locator('.nrl-dock [data-hud="advance"]').tap();
   for (let i = 0; i < 2; i++) {

@@ -52,7 +52,6 @@ export async function runScrums(browser) {
     await page.locator('[data-nrl-start]').tap();
     await confirmStartingLeague(page);
     await page.locator('[data-expansion-work]').tap();
-    await page.locator('.nrl-tutorial-skip').tap();
     // Club ownership/equipment is covered by the Playbook journey; enter Matchday with these three.
     await page.evaluate(plays => {
       window.restoreScrumClock();

@@ -488,7 +488,6 @@ async function run() {
     await page.locator('[data-expansion-work]').tap();
     await page.waitForFunction(() => document.querySelector('.nrl-dock') && window.__nrlGame?.scene.isActive('Grounds'));
   });
-  if (await page.locator('.nrl-tutorial-skip').count()) await page.locator('.nrl-tutorial-skip').tap();
   await wait(500);
   await timed('grounds frame rate (3 s)', async () => {
     const fps = await page.evaluate(() => new Promise((res) => {

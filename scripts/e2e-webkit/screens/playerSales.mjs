@@ -90,8 +90,6 @@ export async function runPlayerSales(browser) {
       await page.locator('[data-nrl-start]').tap();
       await confirmStartingLeague(page);
       await page.locator('[data-expansion-work]').tap();
-      await page.locator('.nrl-tutorial-skip').tap();
-      await page.locator('.nrl-tutorial').waitFor({ state: 'detached' });
       const fixture = await page.evaluate(() => window.__nrlState());
       const player = fixture.squad[0];
       player.name = 'Alexander Longsurname';

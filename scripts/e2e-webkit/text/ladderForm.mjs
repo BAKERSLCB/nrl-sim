@@ -55,7 +55,6 @@ export async function runLadderForm(browser) {
     await page.locator('[data-nrl-start]').tap();
     await confirmStartingLeague(page);
     await page.locator('[data-expansion-work]').tap();
-    await page.locator('.nrl-tutorial-skip').tap();
       await checkRoundOne(page);
   });
   await step('five-rounds', async (rec) => {

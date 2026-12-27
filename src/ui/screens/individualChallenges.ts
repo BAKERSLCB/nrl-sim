@@ -25,7 +25,7 @@ import { button, closeModal, closeScreen, el, openModal } from '../dom';
 import { gearIcon } from '../clubLoop';
 import { gearPrizeText } from '../gearCopy';
 import { fitnessTone, playerCard } from '../parts';
-import { markHintSeen } from '../tutorial';
+import { markHintSeen } from '../hints';
 import { fatigueBookingNote } from '../weeklyFatigue';
 import { abilities, decided, duelVerdict, outcomeName, paragraph, playGuide, report } from './individualChallengeCopy';
 import { fitnessPct } from './player';

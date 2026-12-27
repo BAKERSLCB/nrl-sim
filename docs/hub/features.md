@@ -1,6 +1,6 @@
 # Features
 
-Last updated: 2026-12-27
+Last updated: 2026-12-28
 
 What's in the game, with the PR that added each.
 
@@ -72,9 +72,11 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Play Round 1 with the squad you’ve got.** Mick suggests a Training Paddock and a signing. Spend in either order, do just one or keep the cash. Play Week is ready straight away. There’s no guided tour or weekly fee. [Opening rules](../specs/demo-prologue.md#local-opening) · [#2021](https://github.com/ch-leon/nrl-sim/issues/2021)
+
 - **Round 1 starts in Week 1.** Every new Management club plays for ladder points straight away. A standard season takes 21 weeks. The first league match includes a half-base grant, and buildings pay double in Weeks 4, 9, 14 and 19. [Calendar and balance](../specs/career-competitions.md#round-1-in-week-1) · [#1997](https://github.com/ch-leon/nrl-sim/issues/1997)
 
-- **Your first week is free.** Lose the semi and **Start My Own Club** takes you to Kev and Mick. Sign a player, build a facility and play Round 1 for free. The [demo](../specs/demo-prologue.md) saves the result before offering the full game on your next Play Week.
+- **Your first week is free.** Lose the semi and **Start My Own Club** takes you to Kev and Mick. Play Round 1 for free with your own club. The [demo](../specs/demo-prologue.md) saves the result before offering the full game on your next Play Week.
 - **One screen to start a club.** Name your club, coach and ground, choose your colours and tap **Start career**. New clubs use Normal Management. Buildings and Club tiles open through play. [Developer Settings](../specs/1313-roguelite-start.md) holds the optional Roguelite switch, unlock shortcuts and legacy difficulties.
 - **One test purchase per storefront.** Both offers show a single full-game unlock for the current platform. Testing remains free. [Launch conditions](marketing.md#pricing).
 
@@ -201,7 +203,7 @@ What's in the game, with the PR that added each.
 - **Your club on the title screen.** The title shows a corner of the ground under lights, with the captain and six players from the club you played last, in its colours. With no saves it shows the opening club. New Club has the same ground, darker and without players, and its crowd and stands follow the colours you pick. The picture is still for now; which version to animate is open. [#1723](https://github.com/ch-leon/nrl-sim/issues/1723)
 - **Haircuts you can pick from behind.** Every haircut has its own shape and neckline when a player faces away, and black or dark brown hair shows its strands. Braids hang in ropes over the collar, so the captain's back on the New Club screen no longer looks like a second face. Faces and side views have not changed. [#1719](https://github.com/ch-leon/nrl-sim/issues/1719)
 - **Import during a match.** Replace a career from the pause menu and the incoming club keeps its own match progress. ([PR #1684](https://github.com/ch-leon/nrl-sim/pull/1684))
-- **Mick Dorney has a proper portrait.** The football manager is drawn with the same painters and in the same frame as the players: navy cap, grey hair, gold polo. He appears in the introduction, tutorial, inbox, decisions, week summary and prologue, and looks pleased, worried or straight to suit the line. On the shortest phones the week summary no longer cuts off his line. [#1726](https://github.com/ch-leon/nrl-sim/issues/1726)
+- **Mick Dorney has a proper portrait.** The football manager is drawn with the same painters and in the same frame as the players: navy cap, grey hair, gold polo. He appears in the introduction, hints, inbox, decisions, week summary and prologue, and looks pleased, worried or straight to suit the line. On the shortest phones the week summary no longer cuts off his line. [#1726](https://github.com/ch-leon/nrl-sim/issues/1726)
 - **A closer look at your club.** The club grounds open close enough, on a phone, tablet or laptop, to see who is training and which building is which. Drag or pinch to see the rest. A brand-new club has players passing and running drills, the coach, physio and groundskeeper at work, and training gear on the turf. In an away week you open on the squad boarding the bus, and anyone left out trains at home. Players at the grounds now have the same faces, hair and headgear as in a match. ([#1727](https://github.com/ch-leon/nrl-sim/issues/1727))
 - **Tidier club grounds.** The boundary fence and the trees now pass behind the grandstand at every level. On fully upgraded buildings the light poles stand either side, clear of the doors and signs. ([#1721](https://github.com/ch-leon/nrl-sim/issues/1721))
 - **Side navigation on every landscape phone and tablet.** The week, club tabs and Play Week sit down the left in the browser and in the native apps, including on narrow phones and at Large and Larger text. The rail stays slim on narrow screens, the week menu opens beside it, and the sheets use the height the bottom bar used to take. Desktop keeps the bottom dock.
@@ -419,7 +421,7 @@ What's in the game, with the PR that added each.
 
 - **Grand Final Week on a small screen.** See what’s free before starting. Friday’s play leads the playbook on Saturday, the trophy sits clear of the score and the new club gets a quiet moment before the first decision. [#1328](https://github.com/ch-leon/nrl-sim/issues/1328) · [Demo](../specs/demo-prologue.md)
 
-- **Your first day in Local.** Pick a real facility and sign a player in either order. The game saves each choice before it offers the one-off unlock. When the draw brings the Reapers back, Mick remembers how you left. Available behind the commercial switch with the test store. [#1327](https://github.com/ch-leon/nrl-sim/issues/1327) · [Demo](../specs/demo-prologue.md)
+- **Your first day in Local.** Build and recruit at your own pace. When the draw brings the Reapers back, Mick remembers how you left. Available behind the commercial switch with the test store. [#1327](https://github.com/ch-leon/nrl-sim/issues/1327) · [Demo](../specs/demo-prologue.md)
 
 - **Contest a high kick.** The chaser leads with a shoulder while the receiver lifts a knee. Both reach with open hands and bend their legs as they land.
 
@@ -1116,9 +1118,9 @@ What's in the game, with the PR that added each.
 
 - New careers open facilities through season one, with a veteran setup skip and a confirmed Settings skip; old saves keep everything open ([PR](https://github.com/ch-leon/nrl-sim/pull/497)).
 
-- Fictional football manager Mick Dorney gives the tutorial, first-visit hints, weekly summary, coach News and seven event cards one voice and pixel portrait ([PR](https://github.com/ch-leon/nrl-sim/pull/494)).
+- Fictional football manager Mick Dorney gives first-visit hints, weekly summary, coach News and seven event cards one voice and pixel portrait ([PR](https://github.com/ch-leon/nrl-sim/pull/494)).
 
-- Optional coach name at new-game setup; the first tutorial bubble and board objectives address you by name, with “Coach” for unnamed careers ([PR](https://github.com/ch-leon/nrl-sim/pull/491)).
+- Optional coach name at new-game setup; the board objectives address you by name, with “Coach” for unnamed careers ([PR](https://github.com/ch-leon/nrl-sim/pull/491)).
 
 Newest first; merge dates in UTC.
 

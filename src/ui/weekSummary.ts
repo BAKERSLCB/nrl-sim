@@ -13,7 +13,7 @@ import { sponsorProgressLine, sponsorResultLine } from '../systems/sponsorDeals'
 // listens to the bus rather than wrapping the advance (core/advance.ts,
 // core/time.ts and ui/decisions.ts are untouched). It waits for a live match
 // (Back to Club), a ▾ run, a dialog (a decision card, the season review), an open
-// screen and the tutorial. The Settings popup can switch it off
+// screen. The Settings popup can switch it off
 // (settings.weekSummary; absent = on). No Phaser.
 
 import { coachLine, summaryRemark, summaryRemarkKey, SUMMARY_MOODS } from './coachVoice';
@@ -36,7 +36,6 @@ import { infoPill, type Tone } from './parts';
 import { MATCH_ACTIVE_CLASS } from './screens/matchOverlay';
 import { FINANCE_LINE_LABELS } from './screens/finance';
 import { rewardMomentsOpen, rewardMomentsWaiting } from './rewardMoment';
-import { isTutorialActive } from './tutorial';
 import { leagueFinalsRound, leagueSeasonView } from '../systems/leagueSeasonView';
 import { miniMissionWeekLine, miniMissionWeekUpdate, type MiniMissionUpdate } from './miniMissionReceipt';
 
@@ -306,9 +305,9 @@ export function weekLevelUps(before: WeekSnapshot, after: WeekSnapshot): WeekSta
 /** Should the card show now? Pure over what the page reports, for unit tests. */
 export function summaryCanShow(p: {
   due: boolean; enabled: boolean; sacked: boolean; advancing: boolean; held: boolean;
-  matchOnScreen: boolean; dialog: boolean; screen: boolean; tutorial: boolean;
+  matchOnScreen: boolean; dialog: boolean; screen: boolean;
 }): boolean {
-  return p.due && p.enabled && !p.sacked && !p.advancing && !p.held && !p.matchOnScreen && !p.dialog && !p.screen && !p.tutorial;
+  return p.due && p.enabled && !p.sacked && !p.advancing && !p.held && !p.matchOnScreen && !p.dialog && !p.screen;
 }
 
 const MOOD_WORD: Readonly<Record<BoardMood, string>> = { happy: 'happy', watching: 'watching', worried: 'worried' };
@@ -467,7 +466,6 @@ export function initWeekSummary(opts: {
       matchOnScreen,
       dialog: dialogOpen() && !rewardMomentsOpen(),
       screen: activeScreen() !== null || (clubLoop && !!document.querySelector('.nrl-placebar:not([hidden]), .nrl-hud-menu:not([hidden]), [data-nav-more][aria-expanded="true"]')),
-      tutorial: isTutorialActive(),
     };
     const clear = summaryCanShow(gate);
     if (!clear || cards) {
@@ -534,7 +532,7 @@ export function initWeekSummary(opts: {
     pendingFatigue.clear();
     due = true;
     soon();
-    // Nothing announces a dialog closing, Back to Club or the tutorial's end: look again now and then.
+    // Nothing announces a dialog closing or Back to Club: look again now and then.
     if (!poll) poll = setInterval(tryShow, 400);
   });
   // Remember both sides of the week's recovery and appearance loads. A player

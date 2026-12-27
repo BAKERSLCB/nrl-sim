@@ -130,7 +130,7 @@ export function captureInstallPrompt(): void {
 /**
  * Idempotently wire install-prompt capture, SW registration and the iOS hint.
  * Safe to call in any environment; no-ops without a DOM. `holdIosHint` defers
- * the hint (main.ts holds it until the tutorial ends, #337 U4).
+ * the hint (main.ts keeps it out of opening week).
  */
 export function initPwa(opts: { holdIosHint?: (show: () => void) => void } = {}): void {
   if (MATCH_PREVIEW) return;

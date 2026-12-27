@@ -28,7 +28,6 @@ export async function runFormerDerby(browser) {
       await confirmStartingLeague(page);
       await page.locator('[data-expansion-work]').tap();
       await page.waitForFunction(() => window.__nrlState);
-      await page.locator('.nrl-tutorial-skip').tap();
       await checkRoundOne(page);
       const state = await page.evaluate(() => window.__nrlState());
       if (state.home || state.objectives.some(o => /derby rival/i.test(o.text))) throw new Error('Geographic setup or objective is still active');

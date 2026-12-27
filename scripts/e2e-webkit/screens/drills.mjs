@@ -162,7 +162,6 @@ export async function runDrills(browser) {
       await page.locator('[data-nrl-start]').tap();
       await confirmStartingLeague(page);
       await page.locator('[data-expansion-work]').tap();
-      await page.locator('.nrl-tutorial-skip').tap();
       // Build a Training Paddock: it makes 4 Protein a week and unlocks Chase the Ute.
       step('build Training Paddock');
       await openNav(page, 'build');

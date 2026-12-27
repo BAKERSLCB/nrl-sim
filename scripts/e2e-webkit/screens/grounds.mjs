@@ -1,5 +1,5 @@
 // The club grounds. On a phone they open close in, on people, an empty plot and (once there is
-// one) a building, the same again back from a match, and the tutorial's first build lands where
+// one) a building, the same again back from a match, and the first build lands where
 // the coach can see it (#1727). At each grandstand level nothing beyond the far fence draws over
 // the stand (#1721). Leaves pictures of a new club, of one with every building at level 3, of the
 // return from a match and of each stand.
@@ -66,17 +66,17 @@ async function openingAt(browser, out, [width, height]) {
     await page.waitForTimeout(1200);
     assert.equal(await clock(), before, `${name}: the week's scene ran on behind the welcome screen`);
 
-    // The tutorial's first building.
+    // Choose Build from the club menu.
     await page.locator('[data-expansion-work]').tap();
+    await page.locator('.nrl-nav [data-nav-more]').tap();
     await page.locator('.nrl-nav-sheet button:has-text("Build")').first().tap();
     await page.locator('[data-screen-key="build"] [data-facility="trainingPaddock"]').first().tap();
     await page.locator('[data-place-facility="trainingPaddock"]').tap();
     await page.locator('.nrl-placebar:not([hidden])').waitFor();
     await page.waitForFunction(() => !window.__nrlGame.scene.getScene('Grounds').cameras.main.panEffect.isRunning);
-    assert.equal((await openingView(page)).ghost, true, `${name}: the tutorial's paddock is off screen`);
-    await page.screenshot({ path: join(out, `tutorial-${name}.png`) });
+    assert.equal((await openingView(page)).ghost, true, `${name}: the paddock is off screen`);
+    await page.screenshot({ path: join(out, `paddock-${name}.png`) });
     await page.locator('.nrl-placebar-cancel').tap();
-    await page.locator('.nrl-tutorial-skip').tap();
     await page.addStyleTag({ content: '.nrl-nav-sheet, .nrl-screen-region { visibility: hidden !important; }' });
     const reopen = async (facilities) => {
       await page.evaluate((list) => {
@@ -118,7 +118,6 @@ async function afterMatch(browser, out) {
     await page.locator('[data-nrl-start]').tap();
     await confirmStartingLeague(page);
     await page.locator('[data-expansion-work]').tap();
-    await page.locator('.nrl-tutorial-skip').tap();
     await page.evaluate(() => { window.__nrlState().facilities = [{ id: 'gym', defId: 'teamGym', level: 3, x: 5, y: 13 }]; });
     let played = false;
     for (let i = 0; i < 8 && !played; i++) played = await advanceOnce(page) === 'match';
@@ -150,7 +149,6 @@ export async function runGrounds(browser) {
     await page.locator('[data-nrl-start]').tap();
     await confirmStartingLeague(page);
     await page.locator('[data-expansion-work]').tap();
-    await page.locator('.nrl-tutorial-skip').tap();
     // The pictures are of the grounds alone.
     await page.addStyleTag({ content: '#ui-root { visibility: hidden !important; }' });
     for (const level of [1, 2, 3]) {

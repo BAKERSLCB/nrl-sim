@@ -358,16 +358,14 @@ export async function openNav(page, id) {
 }
 
 /**
- * Close whichever of the welcome card and the tutorial a League career opened with, once it has loaded or a league is
- * confirmed. Each is up by then or not coming, so one that is up is waited on: a slow runner can need seconds to take
- * the tap, and a welcome card left open covers the dock.
+ * Close the League welcome card if present. A slow runner can take seconds to register the tap.
  */
 export async function skipGuidance(page) {
   await page.locator('[data-nrl-league-loading]').waitFor({ state: 'detached' });
-  for (const [card, close] of [['[data-expansion-intro]', '[data-expansion-work]'], ['.nrl-tutorial', '.nrl-tutorial-skip']]) {
-    if (!(await page.locator(card).count())) continue;
-    await page.locator(close).tap();
-    await page.locator(card).waitFor({ state: 'detached' });
+  const intro = page.locator('[data-expansion-intro]');
+  if (await intro.count()) {
+    await page.locator('[data-expansion-work]').tap();
+    await intro.waitFor({ state: 'detached' });
   }
 }
 

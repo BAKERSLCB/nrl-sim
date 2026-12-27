@@ -117,8 +117,6 @@ export async function runPlaybook(browser, sizes = [[667, 375], [844, 390]]) {
       await page.locator('[data-nrl-start]').tap();
       await confirmStartingLeague(page);
       await page.locator('[data-expansion-work]').tap();
-      const skip = page.locator('.nrl-tutorial-skip');
-      if (await skip.count()) await skip.tap();
 
       // No attack coach yet: the Playbook says how to get one.
       begin('empty playbook');

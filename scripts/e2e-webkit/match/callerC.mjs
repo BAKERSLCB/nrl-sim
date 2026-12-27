@@ -25,7 +25,6 @@ async function watch(browser, milestone) {
     await page.locator('[data-nrl-start]').tap();
     await confirmStartingLeague(page);
     await page.locator('[data-expansion-work]').tap();
-    await page.locator('.nrl-tutorial-skip').tap();
     await page.clock.setSystemTime(Date.now());
     for (let i = 0; i < 4; i++) await playPhoneWeek(page);
     equal(requests.length, 0, 'unexpected request in preseason');

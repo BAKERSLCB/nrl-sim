@@ -225,8 +225,6 @@ export async function runMatchPlays(browser, sizes = [[844, 390], [667, 375], [5
         await page.locator('[data-nrl-start]').tap();
         await confirmStartingLeague(page);
         await page.locator('[data-expansion-work]').tap();
-        const skip = page.locator('.nrl-tutorial-skip');
-        if (await skip.count()) await skip.tap();
         if (withPlays) {
           // A club that has bought three plays and taken them in (phase 2's Playbook and Lineup do this by tapping; webkit playbook.mjs checks that).
           await page.evaluate((ids) => { const s = window.__nrlState(); s.playbook.owned = [...ids]; s.lineup.plays = [...ids]; }, PLAYS);

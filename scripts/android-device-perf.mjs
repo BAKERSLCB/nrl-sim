@@ -403,7 +403,6 @@ async function measure() {
   await page.locator('[data-nrl-league-selection]').waitFor({ state: 'detached', timeout: 60000 });
   await page.locator('[data-expansion-work]').tap();
   await page.waitForFunction(() => document.querySelector('.nrl-dock') && window.__nrlGame?.scene.isActive('Grounds'));
-  if (await page.locator('.nrl-tutorial-skip').count()) await page.locator('.nrl-tutorial-skip').tap();
   await page.waitForTimeout(2000);
   await clearDialogs().catch((e) => log('  clearDialogs:', e.message));
   await page.waitForTimeout(1000);

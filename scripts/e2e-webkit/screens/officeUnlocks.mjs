@@ -19,7 +19,6 @@ export async function runOfficeUnlocks(browser) {
     await page.addInitScript(buildListView); // reads the List rows
     const shot = async (tag) => {
       await page.setViewportSize({ width, height });
-      // CLUB's tiles (#1377: the tutorial's first tap leaves them up when it is skipped).
       await openNav(page, 'office');
       const tiles = await page.locator('.nrl-nav-sheet [data-screen]').evaluateAll((nodes) => nodes.map((b) => ({ id: b.dataset.screen, locked: b.getAttribute('aria-disabled') === 'true', text: b.textContent, opacity: getComputedStyle(b).opacity })));
       record.rounds.push({ tag, tiles });
@@ -79,7 +78,6 @@ export async function runOfficeUnlocks(browser) {
       await page.locator('[data-nrl-start]').tap();
       await confirmStartingLeague(page);
       await page.locator('[data-expansion-work]').tap();
-      await page.locator('.nrl-tutorial-skip').tap();
       await page.waitForFunction(() => !!window.__nrlState);
       const start = await shot('start');
       const staff = start.find(t => t.id === 'staff');

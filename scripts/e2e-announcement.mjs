@@ -129,7 +129,6 @@ try {
   assert.equal(await club.evaluate(msg => window.announcement.show(msg), bulletin), false, 'never interrupts a league choice');
   await confirmStartingLeague(club);
   await club.locator('[data-expansion-work]').tap();
-  if (await club.locator('.nrl-tutorial-skip').count()) await club.locator('.nrl-tutorial-skip').tap();
   await toGrounds(club);
   await club.waitForFunction(() => window.__nrlGame?.scene.isActive('Grounds') && !document.querySelector('.nrl-screen-region, .nrl-expansion'));
   await club.evaluate(async () => (await import('/src/ui/textSize.ts')).applyTextSize('larger'));

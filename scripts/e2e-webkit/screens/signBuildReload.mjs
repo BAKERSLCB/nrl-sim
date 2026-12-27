@@ -74,8 +74,6 @@ export async function runSignBuildReload(browser) {
     await page.locator('[data-nrl-start]').tap();
     await confirmStartingLeague(page);
     await page.locator('[data-expansion-work]').tap();
-    await page.locator('.nrl-tutorial-skip').tap();
-    await page.locator('.nrl-tutorial').waitFor({ state: 'detached' });
     await toGrounds(page);
 
     step = 'sign a player';

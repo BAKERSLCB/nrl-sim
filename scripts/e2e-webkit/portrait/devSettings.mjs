@@ -80,7 +80,6 @@ export async function runDevSettings(browser) {
     await page.locator('[data-nrl-start]').tap();
     await confirmStartingLeague(page);
     await page.locator('[data-expansion-work]').tap();
-    if (await page.locator('.nrl-tutorial-skip').count()) await page.locator('.nrl-tutorial-skip').tap();
     await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
     const startedCareer = await careerKeys();
     if (!startedCareer['nrl-sim-save-slot-1']) throw new Error('no normal save in slot 1');
@@ -99,7 +98,6 @@ export async function runDevSettings(browser) {
     await page.goto(`${BASE}&labs=1`);
     await page.locator('[data-nrl-continue-1]').tap();
     await page.waitForFunction(() => typeof window.__nrlState === 'function');
-    if (await page.locator('.nrl-tutorial-skip').count()) await page.locator('.nrl-tutorial-skip').tap();
     const clubName = await page.evaluate(() => window.__nrlState().clubName);
     await page.evaluate(() => window.dispatchEvent(new Event('pagehide'))); // whatever is unsaved lands now, as a backgrounded tab would
     let normal = await careerKeys();
@@ -184,14 +182,9 @@ export async function runDevSettings(browser) {
     await page.setViewportSize({ width: 844, height: 390 });
     await page.waitForTimeout(300);
     if (await page.locator('[data-nrl-league-selection]').count()) await confirmStartingLeague(page);
-    // The intro is mounted after confirm returns. Wait for it, then the tutorial.
+    // The intro is mounted after confirm returns. Wait for it.
     const work = page.locator('[data-expansion-work]');
     if (await work.waitFor({ timeout: 15000 }).then(() => true).catch(() => false)) await work.tap();
-    const skipTut = page.locator('.nrl-tutorial-skip');
-    if (await skipTut.waitFor({ timeout: 15000 }).then(() => true).catch(() => false)) {
-      await skipTut.tap();
-      await page.locator('.nrl-tutorial').waitFor({ state: 'detached' });
-    }
     await advanceToMatch(page);
     await page.locator('.nrl-mo-bar [data-coach]').waitFor({ timeout: 30000 });
     if ((await page.locator('.nrl-mo-controls .nrl-mo-speed').getAttribute('data-speed')) !== '1') throw new Error('the match did not open at ×1');
@@ -264,7 +257,6 @@ export async function runDevSettings(browser) {
     await page.locator('[data-nrl-continue-1]').tap();
     // Continue resolves the title before async boot installs the E2E hooks (main.ts).
     await page.waitForFunction(() => typeof window.__nrlState === 'function');
-    if (await page.locator('.nrl-tutorial-skip').count()) await page.locator('.nrl-tutorial-skip').tap();
     const back = await page.evaluate(() => window.__nrlState().clubName);
     if (back !== clubName) throw new Error(`continued into ${back}, want ${clubName}`);
     step('Return: title, normal keys byte for byte, no playtest key left');

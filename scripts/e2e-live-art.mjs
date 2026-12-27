@@ -116,7 +116,6 @@ try {
   await career.locator('[data-nrl-league-confirm]').click();
   await career.locator('[data-nrl-league-selection]').waitFor({ state: 'detached', timeout: 60000 });
   await career.locator('[data-expansion-work]').click();
-  await career.locator('.nrl-tutorial-skip').click();
   await career.locator('.nrl-dock [data-hud="advance"]').click();
   for(let i=0;i<2;i++) {
     const ask=career.locator('[data-confirm-advance], [data-ask-proceed]');

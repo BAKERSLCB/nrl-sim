@@ -116,8 +116,6 @@ export async function checkCareerTabs(page, report, shot) {
   await confirmStartingLeague(owner);
   await owner.locator('[data-expansion-work]').tap();
   await owner.locator('.nrl-dock').waitFor();
-  const skip = owner.locator('.nrl-tutorial-skip');
-  if (await skip.count()) await skip.first().tap();
   await owner.locator('[data-hud="advance"]').tap();
   await owner.waitForFunction(() => document.querySelector('[data-ask-proceed], .nrl-mo-controls'));
   const proceed = owner.locator('[data-ask-proceed]');

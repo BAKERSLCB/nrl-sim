@@ -19,7 +19,7 @@
 // sideways page scroll); a page or console error during a step fails it. Writes
 // e2e-output/<WxH>/report.json and exits 1 if anything failed. Slot 1 is dumped
 // to e2e-output/<WxH>/saves/v<version>-<point>.json at four points (after the
-// tutorial, mid-season, after the rollover, season 2) for the save corpus in
+// opening, mid-season, after the rollover, season 2) for the save corpus in
 // tests/fixtures/saves (see the README there).
 //
 //   npm run e2e:season
@@ -576,11 +576,10 @@ async function play() {
     await page.waitForSelector('.nrl-dock');
     await wait(1000);
   });
-  await step('tutorial', async () => {
-    const skip = page.locator('.nrl-tutorial-skip');
-    if (!(await skip.count())) return 'no tutorial shown';
+  await step('opening-grounds', async (rec) => {
+    if (await page.locator('.nrl-tutorial, [data-nrl-local]').count()) throw new Error('unexpected guided setup');
+    await dumpSave('opening-grounds', rec);
   });
-  await step('tutorial-skipped', async (rec) => { await tap('.nrl-tutorial-skip'); await dumpSave('after-tutorial', rec); });
   await step('opening-round', async () => checkOpeningRound(await page.evaluate(() => window.__nrlState())));
 
   // A phone held upright: the rotate card covers whatever is up and the loop sleeps

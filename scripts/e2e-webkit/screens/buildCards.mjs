@@ -38,47 +38,31 @@ export async function runBuildCards(browser) {
       await press('[data-nrl-start]');
       await confirmStartingLeague(page, press);
       await press('[data-expansion-work]');
-      await page.locator('.nrl-tutorial-bubble[data-step="build"]').waitFor();
-      // The tutorial's first tap opens CLUB's tiles with Build framed (#1377): Build, then its cards.
-      await press('#nrl-nav-sheet:not([hidden]) .nrl-btn[data-screen="build"]');
+      await openBuild();
       await page.locator(screen).waitFor();
       // Cards is the default (#1115): nothing stored, no tap on the switch.
       assert.equal(await page.locator(view('cards')).getAttribute('aria-pressed'), 'true');
       assert.equal(await page.evaluate(() => localStorage.getItem('nrlsim.buildView')), null);
-
-      // The ring moves from the menu's tile to the card on the tutorial's next poll, and its bubble is drawn
-      // again with it. A tap on Skip that spans that is lost, so wait for the ring to arrive.
-      await page.waitForFunction((selector) => {
-        const face = document.querySelector(selector)?.getBoundingClientRect();
-        const ring = document.querySelector('.nrl-tutorial-cutout')?.getBoundingClientRect();
-        return face && ring && Math.abs(face.left - ring.left) < 6 && Math.abs(face.top - ring.top) < 6;
-      }, card('trainingPaddock'));
 
       if (width === 667) {
         const before = await page.evaluate(() => window.__nrlState().money);
         await press(card('trainingPaddock'));
         assert.equal(await page.locator(placement).count(), 0, 'selecting a face does not enter placement');
         assert.equal(await page.evaluate(() => window.__nrlState().money), before);
-        await page.locator('.nrl-tutorial-bubble[data-step="build"]').filter({ hasText: 'Tap Place it' }).waitFor();
         await press(place);
-        await page.locator('.nrl-tutorial-bubble[data-step="place"]').waitFor();
+        await page.locator(placement).waitFor();
         assert.match(await page.locator(`${placement} [data-place-go]`).textContent(), /Build here · \$8,000/);
         await press(`${placement} [data-place-go]`);
         assert.deepEqual(await page.evaluate(() => {
           const s = window.__nrlState();
           return { money: s.money, facilities: s.facilities.map(f => [f.defId, f.level]) };
         }), { money: before - 8000, facilities: [['trainingPaddock', 1]] });
-        await page.locator('.nrl-tutorial-bubble[data-step="recruit"]').waitFor();
-        await page.locator('[data-screen-key="recruit"] .nrl-row-action:not(:disabled)').first().click();
-        await page.locator('.nrl-tutorial-bubble[data-step="advance"]').waitFor();
+        await home();
         await press('.nrl-hud-actions > [data-hud="advance"]');
         await press('.nrl-mo-controls [data-pause]');
         await press('.nrl-mo-sheet [data-skip]');
         await press('.nrl-mo-ft [data-back-to-club]');
-        await page.waitForFunction(() => window.__nrlState().settings.tutorialDone && !document.querySelector('.nrl-tutorial'));
-      } else {
-        await press('.nrl-tutorial-skip');
-        await page.locator('.nrl-tutorial').waitFor({ state: 'detached' });
+        await page.waitForFunction(() => window.__nrlState().week === 2);
       }
       await home();
       for (const size of ['normal', 'large', 'larger']) {
@@ -114,6 +98,8 @@ export async function runBuildCards(browser) {
           const actions = await page.locator('.nrl-build-bar').boundingBox();
           assert.ok(notice && actions && actions.y + actions.height <= notice.y + 1, 'selection bar clear of the toast');
         }
+        assert.match(await page.locator('.nrl-build-bar').innerText(), /one-off cost/i);
+        assert.match(await page.locator('.nrl-build-bar-detail').innerText(), /No recurring upkeep/i);
         const pane = page.locator('.nrl-build-browser');
         await pane.evaluate(el => { el.scrollTop = 0; });
         const controls = [

@@ -89,7 +89,7 @@ export const EVENT_MOODS: Readonly<Record<string, CoachMood>> = {
   cursedJersey: 'worried', borrowedBoots: 'worried',
 };
 
-/** Compact enough for a tutorial bar, with the role available to assistive tools. */
+/** Compact enough for a hint, with the role available to assistive tools. */
 export function coachLine(text: string, opts: { class?: string; mood?: CoachMood | undefined } = {}): HTMLElement {
   ensureCoachStyles();
   return el('div', { class: `nrl-coach-line${opts.class ? ` ${opts.class}` : ''}`, attrs: { 'data-coach-line': '' } },

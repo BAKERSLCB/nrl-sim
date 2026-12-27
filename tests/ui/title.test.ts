@@ -579,7 +579,7 @@ describe('retry after a missing UK pack (#1690)', () => {
 
 describe('the loading screen (SuperCOOKED 10)', () => {
   it('shows the wordmark, a bar with no made-up number, what it is doing and one of the game\'s hints', async () => {
-    const { HINTS } = await import('../../src/ui/tutorial');
+    const { HINTS } = await import('../../src/ui/hints');
     const root = new StubNode('div');
     const overlay = showLeagueLoading(root as unknown as HTMLElement).element as unknown as StubNode;
     expect(overlay.getAttribute('data-nrl-league-loading')).toBe('');

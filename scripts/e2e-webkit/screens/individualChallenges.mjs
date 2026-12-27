@@ -17,7 +17,6 @@ async function continueCareer(page, raw) {
   await page.waitForFunction(() => !!window.__nrlState?.()?.competitions?.leagueCareer);
   const s = JSON.parse(raw);
   if (!s.settings.hintsSeen?.includes('expansion-intro')) await page.locator('[data-expansion-work]').click();
-  if (!s.settings.tutorialDone) await page.locator('.nrl-tutorial-skip').click();
 }
 async function install(page, s) {
   const raw = JSON.stringify(s);
@@ -202,7 +201,6 @@ async function startMickPreset(page, preset) {
   await page.locator('[data-opening-confirm]').tap();
   await confirmStartingLeague(page);
   await page.locator('[data-expansion-work]').tap();
-  await page.locator('.nrl-tutorial-skip').tap();
 }
 
 export async function runIndividualChallenges(browser) {
@@ -554,7 +552,6 @@ export async function runIndividualChallenges(browser) {
       await page.locator('[data-opening-confirm]').tap();
       await confirmStartingLeague(page);
       await page.locator('[data-expansion-work]').tap();
-      await page.locator('.nrl-tutorial-skip').tap();
       await openNav(page, 'club');
       await page.locator('[data-tray-in-play]').tap();
       await page.locator('[data-opening-card="finnMarlow"]').tap();

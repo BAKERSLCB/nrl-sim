@@ -37,7 +37,6 @@ export async function runLabsControls(browser) {
     await page.locator('[data-nrl-start]').tap();
     await confirmStartingLeague(page);
     await page.locator('[data-expansion-work]').tap();
-    await page.locator('.nrl-tutorial-skip').tap();
     await page.clock.setSystemTime(Date.now());
     // Seed 2 reaches our fifth tackle in the opening league match. Seed 1 can
     // finish without another eligible carry after the 150 live samples.

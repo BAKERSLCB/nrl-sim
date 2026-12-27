@@ -11,7 +11,6 @@ import { createNewGame, getState, loadState, setState } from '../../src/core/sta
 import { setCareerNamespace } from '../../src/core/storage/local';
 import * as portraits from '../../src/art/portrait';
 import { advanceWeek, advanceWeeks, clearHeldWeek, clearSeasonHooks, clearTickHooks } from '../../src/core/time';
-import { commitFirstChoice, firstChoices } from '../../src/prologue/firstDay';
 import { initLeague, registerFixturesSystem } from '../../src/systems/fixtures';
 import { renameClub } from '../../src/systems/rename';
 import { closeModal, closeScreen } from '../../src/ui/dom';
@@ -211,9 +210,7 @@ describe('a new player’s club, from Grand Final Week', () => {
     recordFirstRun([{ slot: 1, status: 'ok', clubName: 'Old Mates' }]);
     viaKit('Older Mates'); // the existing career had both names
     const before = storage.map.get(FIRST_RUN_KEY);
-    const club = await localClub();
-    expect(commitFirstChoice(firstChoices(club).builds[0]!).ok).toBe(true);
-    expect(commitFirstChoice(firstChoices(getState()).signings[0]!).ok).toBe(true);
+    await localClub();
     registerFixturesSystem();
     advanceWeeks(1);
     loadState({ ...getState(), clubName: name });
@@ -228,15 +225,13 @@ describe('a new player’s club, from Grand Final Week', () => {
     expect(storage.map.get(FIRST_RUN_KEY)).toBe(before);
   });
 
-  it('is not offered the game by the trial, or by the free building and signing', async () => {
+  it('is not offered the game by the trial, or by playing the free opening round', async () => {
     recordFirstRun([]);
     setCareerNamespace('nrl-sim-finals:');
     expect(playsOn()).toBe(true);
     setCareerNamespace(null);
     storage.map.set(saves.slotKey(1), JSON.stringify(await localClub()));
     reopen();
-    expect(commitFirstChoice(firstChoices(getState()).builds[0]!)).toEqual({ ok: true });
-    expect(commitFirstChoice(firstChoices(getState()).signings[0]!)).toEqual({ ok: true });
     registerFixturesSystem();
     advanceWeeks(1);
     expect(getState().week).toBe(2);

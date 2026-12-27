@@ -42,7 +42,6 @@ export async function runPauseSettings(browser) {
       await page.locator('[data-nrl-start]').tap();
       await confirmStartingLeague(page);
       await page.locator('[data-expansion-work]').tap();
-      await page.locator('.nrl-tutorial-skip').tap();
       await page.evaluate(() => {
         window.__nrlState().settings.playbackSpeed = 8;
         localStorage.setItem('nrlsim.logMode', 'full');

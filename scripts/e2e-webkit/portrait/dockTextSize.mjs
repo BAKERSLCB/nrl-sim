@@ -225,12 +225,9 @@ export async function runDockTextSize(browser) {
       await press('[data-nrl-start]');
       await confirmStartingLeague(page, press);
       await press('[data-expansion-work]');
-      await page.waitForSelector('.nrl-tutorial-skip');
       // From here we are measuring HTML controls, not the animating grounds. This also
       // keeps the tablet's larger software-rendered canvas from starving touch events in CI.
       await page.evaluate(() => window.__nrlGame?.loop.sleep());
-      await press('.nrl-tutorial-skip');
-      await page.waitForSelector('.nrl-tutorial', { state: 'detached' });
       // A contract inside 4 weeks: Squad's dot (#369) shows on the next state change (the text size, below).
       const who = await page.evaluate(() => {
         const s = window.__nrlState();

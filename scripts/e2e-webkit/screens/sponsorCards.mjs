@@ -21,7 +21,6 @@ export async function runSponsorCards(browser) {
     await page.locator('[data-nrl-start]').click();
     await confirmStartingLeague(page, selector => page.locator(selector).click());
     await page.locator('[data-expansion-work]').click();
-    await page.locator('.nrl-tutorial-skip').click();
 
     await page.evaluate(() => {
       const state = window.__nrlState();
@@ -31,7 +30,6 @@ export async function runSponsorCards(browser) {
       state.clubLoop.sponsors.renewed = { dazzasUtes: state.season };
       state.clubLoop.supporters.reached = ['regulars'];
     });
-    // The skipped tutorial's first step left CLUB's tiles up (#1377): open them only if they're down.
     if (!(await page.locator('.nrl-nav-sheet:not([hidden])').count())) await page.locator('.nrl-nav [data-nav-more]').click();
     await page.locator('.nrl-nav-sheet [data-screen="sponsors"]').click();
     const screen = page.locator(SCREEN);

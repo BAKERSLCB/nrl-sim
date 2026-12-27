@@ -21,8 +21,6 @@ export async function runStaffPlaybookCards(browser) {
       await page.locator('[data-nrl-start]').tap();
       await confirmStartingLeague(page);
       await page.locator('[data-expansion-work]').tap();
-      const skip = page.locator('.nrl-tutorial-skip');
-      if (await skip.count()) await skip.tap();
       await openNav(page, 'settings');
       await page.locator(`.nrl-settings-textsize [data-seg="${size}"]`).tap();
       await page.locator(`html[data-text-size="${size}"]`).waitFor();

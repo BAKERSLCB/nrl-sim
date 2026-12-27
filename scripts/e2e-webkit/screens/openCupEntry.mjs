@@ -27,11 +27,6 @@ async function finishGuidance(page, source, press = 'tap') {
     await intro.locator('[data-expansion-work]')[press]();
     await intro.waitFor({ state: 'detached' });
   }
-  if (!source.settings.tutorialDone) {
-    const tutorial = page.locator('.nrl-tutorial');
-    await tutorial.locator('.nrl-tutorial-skip')[press]();
-    await tutorial.waitFor({ state: 'detached' });
-  }
 }
 
 async function continueCareer(page, raw, press = 'tap') {

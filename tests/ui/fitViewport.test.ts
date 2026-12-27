@@ -1,9 +1,4 @@
-// #206: on an iPhone in Safari (landscape) the tutorial bubble was blown up 2.17×
-// and Skip / Next sat off the bottom, so a new game could not start. The layout
-// itself is checked in WebKit by scripts/e2e-webkit.mjs (npm run e2e:webkit);
-// these pin the CSS that makes it hold, since the vitest environment has no layout.
 import { describe, it, expect, beforeAll } from 'vitest';
-import { TUTORIAL_CSS } from '../../src/ui/tutorial';
 import { CSS } from '../../src/ui/dom';
 import { OVERLAY_CSS } from '../../src/ui/screens/matchOverlay';
 
@@ -29,29 +24,6 @@ describe('index.html (#206)', () => {
   });
   it('keeps the viewport at scale 1 across a rotation', () => {
     expect(html).toMatch(/name="viewport"[^>]*maximum-scale=1/);
-  });
-});
-
-describe('tutorial bubble fits the viewport (#206)', () => {
-  it('caps its height to the dynamic viewport, with a vh fallback first', () => {
-    const bubble = rule(TUTORIAL_CSS, '.nrl-tutorial-bubble');
-    expect(bubble).toMatch(/max-height: calc\(100vh[^;]*;\s*max-height: calc\(100dvh/);
-    expect(bubble).toContain('flex-direction: column');
-    expect(rule(TUTORIAL_CSS, '.nrl-tutorial-centered')).toContain('100dvh');
-  });
-  it('scrolls the copy and never shrinks Skip / Next', () => {
-    const text = rule(TUTORIAL_CSS, '.nrl-tutorial-text');
-    expect(text).toContain('overflow-y: auto');
-    expect(text).toContain('min-height: 0');
-    expect(rule(TUTORIAL_CSS, '.nrl-tutorial-actions')).toContain('flex: 0 0 auto');
-  });
-  it('the landscape-phone dock keeps a height cap too', () => {
-    const block = TUTORIAL_CSS.slice(TUTORIAL_CSS.indexOf('@media (max-height: 500px)'));
-    expect(block).toContain('max-height: calc(100dvh');
-  });
-  it('the landscape-phone dock is wide enough for every step unscrolled (#208)', () => {
-    const block = TUTORIAL_CSS.slice(TUTORIAL_CSS.indexOf('@media (max-height: 500px)'));
-    expect(block).toContain('max-width: min(60vw, 300px)');
   });
 });
 

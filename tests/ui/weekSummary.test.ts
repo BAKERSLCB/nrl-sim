@@ -243,14 +243,14 @@ describe('weekSnapshot (#368)', () => {
 });
 
 describe('the card waits (#368)', () => {
-  const ready = { due: true, enabled: true, sacked: false, advancing: false, held: false, matchOnScreen: false, dialog: false, screen: false, tutorial: false };
+  const ready = { due: true, enabled: true, sacked: false, advancing: false, held: false, matchOnScreen: false, dialog: false, screen: false };
 
   it('shows when due and nothing is in the way', () => {
     expect(summaryCanShow(ready)).toBe(true);
   });
 
-  it('waits for a run, a held week, the match (Back to Club), a dialog, a screen and the tutorial; never with the setting off', () => {
-    for (const k of ['advancing', 'held', 'matchOnScreen', 'dialog', 'screen', 'tutorial', 'sacked'] as const) {
+  it('waits for a run, a held week, the match (Back to Club), a dialog, a screen; never with the setting off', () => {
+    for (const k of ['advancing', 'held', 'matchOnScreen', 'dialog', 'screen', 'sacked'] as const) {
       expect(summaryCanShow({ ...ready, [k]: true })).toBe(false);
     }
     expect(summaryCanShow({ ...ready, enabled: false })).toBe(false);

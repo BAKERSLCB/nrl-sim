@@ -97,7 +97,6 @@ export async function runPlaytest(browser, W = 667, H = 375) {
     await page.locator('[data-nrl-start]').tap();
     await confirmStartingLeague(page);
     await page.locator('[data-expansion-work]').tap();
-    await page.locator('.nrl-tutorial-skip').tap();
     // A fixed strong-pack rival fixture makes the displayed style deterministic.
     await page.evaluate(() => {
       for (const club of window.__nrlState().league.clubs) for (const p of club.squad ?? []) {

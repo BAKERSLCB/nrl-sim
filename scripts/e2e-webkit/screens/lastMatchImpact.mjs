@@ -72,7 +72,6 @@ export async function runLastMatchImpact(browser) {
     await page.locator('[data-nrl-start]').tap();
     await confirmStartingLeague(page);
     await page.locator('[data-expansion-work]').tap();
-    await page.locator('.nrl-tutorial-skip').tap();
     await openNav(page, 'club');
     await page.locator('[data-card-pick] .nrl-screen-x').tap();
     await page.evaluate(() => {

@@ -84,7 +84,6 @@ export async function runTryShot(browser) {
       await page.locator('[data-nrl-start]').tap();
       await confirmStartingLeague(page);
       await page.locator('[data-expansion-work]').tap();
-      await page.locator('.nrl-tutorial-skip').tap();
       await page.clock.setSystemTime(Date.now());
       // No prompts: this is about the picture, whoever scores.
       await page.evaluate(() => { const s = window.__nrlState().settings; s.coachCalls = false; });

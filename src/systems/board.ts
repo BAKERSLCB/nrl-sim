@@ -474,7 +474,7 @@ export function registerBoardSystem(): void {
   };
   registerSeasonHook('board-season', 20, () => announceObjectives());
   const s = getState();
-  // The first goals belong in News without queuing a toast over the tutorial.
+  // The first goals belong in News without queuing a toast over the welcome.
   if (!s.sacked && s.objectives.length === 0 && s.league.clubs.length > 0) announceObjectives(true);
   else ensureObjectives();
 }

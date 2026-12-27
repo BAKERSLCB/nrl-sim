@@ -408,7 +408,6 @@ export async function runMissions(browser) {
     await page.locator('[data-nrl-start]').tap();
     await confirmStartingLeague(page);
     await page.locator('[data-expansion-work]').tap();
-    await page.locator('.nrl-tutorial-skip').tap();
     // A Scout Office (opened early, as scouts.mjs does; the unlock is not what this checks).
     await page.evaluate(() => {
       const s = window.__nrlState();

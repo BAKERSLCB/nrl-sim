@@ -106,7 +106,6 @@ export async function runRoguelite(browser) {
     await page.locator('[data-opening-confirm]').tap();
     await confirmStartingLeague(page);
     await page.locator('[data-expansion-work]').tap();
-    await page.locator('.nrl-tutorial-skip').tap();
     await toGrounds(page);
     // #1278: the first-five record sits in "The board wants" on SEASON ▸ Ladder, behind the Board chip (#1378, #1651).
     await openNav(page, 'ladder');
