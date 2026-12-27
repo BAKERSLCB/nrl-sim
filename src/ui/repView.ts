@@ -79,7 +79,7 @@ export function repPreview(state: GameState, support?: RepSide, keep?: string, s
   });
   const sent = travelling?.size ?? 0;
   return { answer, picks, team, opponent, opposition, sent, cancelled,
-    payment: sent * repPayment(series.tier), cost: cancelled ? 0 : picks.find(p => p.playerId === keep)?.cost ?? 0 };
+    payment: sent * repPayment(series), cost: cancelled ? 0 : picks.find(p => p.playerId === keep)?.cost ?? 0 };
 }
 
 export function supporterLine(side?: RepSide) {

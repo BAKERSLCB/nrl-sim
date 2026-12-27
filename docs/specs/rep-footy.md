@@ -36,13 +36,14 @@ After a full series, ask coaches which selection they remember and whether cover
 
 | Part | What it adds | Status |
 | --- | --- | --- |
-| 1. The call-up | Two sides, three matches, the selectors' call, absences at every club, results and history | Phone trial · [season proof](https://github.com/ch-leon/nrl-sim/issues/1935) next |
+| 1. The call-up | Two sides, three matches, the selectors' call, absences at every club, results and history | [Career comparison](https://github.com/ch-leon/nrl-sim/issues/1935) · [revised terms](../status/rep-footy-tuning.md) |
 | 2. The big job | Watch rep matches, earn the rep coaching job, pick the side, coach it live | [Live phone trial](https://github.com/ch-leon/nrl-sim/issues/1938) |
 | 3. The grudge | A rival rep coach who remembers you, plus records for most games and tries | [Private trial](https://github.com/ch-leon/nrl-sim/issues/1940) |
 
 The small-phone trial of part 1 was completed on 26 December in [#1936](https://github.com/ch-leon/nrl-sim/pull/1936).
-Career comparisons continue in [#1935](https://github.com/ch-leon/nrl-sim/issues/1935).
-Leon asked to finish all three parts, test the balance and tune it before release.
+Leon then asked for all three parts and a balance pass. The [first career comparison](https://github.com/ch-leon/nrl-sim/issues/1935)
+covered all three divisions. The [follow-up](../status/rep-footy-tuning.md) checks the revised rules
+in the full game and in a separate group of careers that played their opening year normally.
 
 ## Part 1 rules
 
@@ -103,8 +104,8 @@ When the calendar enters a rep week, pick both sides once and save them.
    in both simulation modes. Revisit form only with comparable stats and a picker that scores form too.
 4. Each side takes the best nine by position through the existing auto-pick, then the next four as
    its bench.
-5. Enforce the club limit across **both sides together**. A club loses at most **four**, and never so
-   many that it drops below 13 fit players. While a club is over its limit, drop its
+5. Enforce the club limit across **both sides together**. A club can send up to **five**.
+   Leave at least 13 fit for Saturday. A club already at 13 or below sends nobody. While a club is over its limit, drop its
    lowest-ranked pick from consideration and choose both sides again. Protect a starting nine
    before filling benches. If a club can supply either side, favour a legal match over a higher rating.
 6. If a side can't reach 13, it plays with a short bench. If it can't field nine, call that match off
@@ -134,7 +135,7 @@ scroll together under the score.
   the week settles, unless he has been kept home. Say why when it is refused.
 - If a player is kept home or can't travel at departure, replace him with the next-ranked eligible player
   **on the same side from another club**. Never call up another of the coach's players. Recheck
-  eligibility, the combined four and the 13-fit floor at departure, including every replacement.
+  eligibility, the combined club limit and the 13-fit floor at departure, including every replacement.
   Keep unaffected picks. Fill starting gaps before benches. Play short or call off under the same rules
   as the initial draw. The coach never gets a second call for the same match.
 - Rival clubs always let their players go.
@@ -151,18 +152,25 @@ allocation, run `NRL_REP_COVER_CASES=3000 npx vitest run tests/systems/repFooty.
 
 ### What it costs and pays
 
-These are starting values. Keep them together in one data file.
+**Decision · private trial, 26 December 2026.** Use these terms for a new series.
+The selectors, coach, Guide, call, save checks and settlement use the same
+[terms](../../src/data/repFooty.ts). See the [career results](../status/rep-footy-tuning.md).
 
-| Outcome | Starting value |
+| Outcome | New series |
 | --- | --- |
 | Player goes | 50 base XP, replacing that week's ordinary training XP, with age and trait modifiers but no facility bonus |
 | Player goes | +8 morale |
-| Player kept home | −10 morale the first time, −20 the second, −30 the third for the same player this series. He can play on Saturday |
-| Club payment, per player who goes | A quarter of the division's match base: $2,000 Local, $3,000 Championship, $4,500 Premier |
+| Player kept home | −10 morale the first time, −15 the second, −20 the third for the same player this series. He can play on Saturday |
+| Payment to each sending club, per traveller | One eighth of the division's match base. $1,000 Local, $1,500 Championship, $2,250 Premier |
 | Injury | The engine's ordinary rate, landing on the real player at any club |
 
 50 XP is a normal week's 10 training XP plus a starter's 40. Bench players get it too. Add no XP for
 tries or Player of the Match. Rival players get no XP, because their weekly development already covers it.
+
+Pay for each player on the final travelling list, including an unused reserve. A late replacement
+earns the fee for his own club. A withdrawn player earns nothing. A club walkover adds no
+gate and does not undo a played rep match. Rival payments use the same bounds as other
+League prizes. A payment changes cash and leaves the salary cap alone.
 
 Payment, XP, morale and injury land once, when the week settles. A called-off match pays nothing,
 costs no morale and leaves ordinary training in place. Count only settled refusals in played matches,
@@ -171,7 +179,7 @@ by player ID. Reset the count at the next series. A withdrawal through injury co
 ### Club games without them
 
 - **Every** selected player is unavailable for his club that week, at rival clubs as well as the
-  coach's. Rivals currently pick from everyone fit, so this is new work.
+  coach's. A rival on rep duty stays off the sheet even if he is fit.
 - One function must answer "who is away from this club this week". Use it for the rival's match sheet,
   background matches, every walkover check, scouting, lineup hints and the rival squad screen. The opponent
   previewed must be the opponent played.
@@ -220,13 +228,13 @@ hover-only information. Copy follows [tone](../hub/tone.md).
 
 ## Where it goes in the code
 
-A starting point from main at `5c621de`, not a required structure.
+Use the same rules for the playable match, Play Week, save admission and the selectors' preview.
 
 | Job | Look at |
 | --- | --- |
-| Rules, dates and values | New `src/data/repFooty.ts`; compare `src/data/playerAssignmentRules.ts` |
-| Selection and settlement | New `src/systems/repFooty.ts`; compare `src/systems/playerAssignments.ts` |
-| Confirmed travellers | `repDuty` in `src/systems/repDuty.ts`. Step 2 uses a temporary week in tests. Step 3 reads the confirmed series here, including on reload. Keep the selectors on `nonRepReservations` so travellers can play the rep match |
+| Rules, dates and values | `src/data/repFooty.ts`, `repTerms` and `src/systems/repHonours.ts` |
+| Selection and settlement | `src/systems/repFooty.ts`, `repCoach.ts`, `repSeries.ts` and `repCommit.ts` |
+| Confirmed travellers | `repDuty` in `src/systems/repDuty.ts` reads the confirmed series, including on reload. The selectors use `nonRepReservations` so travellers can play the rep match |
 | Coach's absences | `clubReservations` in `src/systems/playerAvailability.ts`; `campDisposalProblem` for sales |
 | Rival absences, full matches | `rivalSheet`, `rivalJobs` in `src/systems/rivalRound.ts`; every other `rivalSheet` caller in `src/ui`, `src/systems` and `src/labs` |
 | Rival absences, quick scores | `simulateRivalRound` and `cheapSimScore` in `src/systems/fixtures.ts`; `rivalForWeek` and `squadStrength` in `src/systems/league.ts` |
@@ -234,9 +242,11 @@ A starting point from main at `5c621de`, not a required structure.
 | Fitness | Coach's club: `fitByKickoff` in `src/systems/kickoffFitness.ts`. Rivals: `isFieldable` in `src/systems/lineup.ts` |
 | Twins | `src/systems/miniMissions/twinBond.ts` |
 | Playing and saving the week | The League interval in `src/core/time.ts`; `completeCamp` shows the return step |
-| Running the match | `playMatchesInWorker` and `playMatchFallback` in `src/systems/matchJobs.ts` |
+| Running the match | `repMatchJob` in `src/systems/repFooty.ts`, `playMatchJob` in `src/systems/matchJobs.ts` and `src/systems/repLive.ts` |
+| Payments | `repPayment` in `src/systems/repHonours.ts`, `settleReps` in `src/systems/repSeries.ts` and the wallet helpers in `src/systems/competitionRewards.ts` |
+| Saved calls and games | `src/systems/repValidation.ts` and `src/core/storage/repClock.ts` |
 | XP | `applyAssignmentAward` in `src/systems/assignmentTraining.ts`, whose base XP is a parameter |
-| Injuries | Rivals: `injureRivalPlayers` in `src/systems/rivals.ts`. Coach's players: `applyMatchInjuries` in `src/systems/matchday.ts`, which is private to that file. Both match on **club ID**, but rep results carry the rep side's ID, so map each player back to his club first |
+| Injuries | `repResult` in `src/systems/repSeries.ts` matches the side and player. `settleReps` maps each player back to his club |
 | Missions | `unavailable` in `src/systems/miniMissions/facts.ts`, which already reads the away list |
 | Switch | `src/labs/experiments.ts` |
 
@@ -250,7 +260,12 @@ A starting point from main at `5c621de`, not a required structure.
   with one receipt. A cancelled game has no awards. A parked match replays from the saved
   booking using the same draw seed. Enable Rep footy in Developer settings before
   choosing a league. The first call records allegiance when the answer is saved.
-- Old saves load with no series, and no backdated results or payments.
+- **Save v70** stores the terms with each series. Series saved in v67–69 finish on terms 1.
+  Four can go, keeping the same player costs 10, 20 then 30 morale, and the managed club
+  alone gets a quarter of the match base per traveller. The upgrade adds no payments.
+  It keeps unanswered calls, edited selections, parked games, unpaid scores and settled receipts.
+  The next series uses terms 2 from the table above. The lifetime side rule stays at version 1.
+- Earlier saves without a series load with no backdated results or payments.
 - Reject the new field in a save that claims an older version. Validate IDs, dates, the club limit,
   duplicate players, status order and one receipt per match.
 - A failed save must not pay the club while leaving the player away, or the reverse. Follow the
@@ -284,7 +299,7 @@ One PR each, in order. The experiment stays off in all of them.
 - Selection: ties, short positions, injured and banned players, a rival with one week left, exactly 13 fit, a club over the limit
   on both sides, a called-off match.
 - The answer: swap the one refusal, reject two, check repeat costs, reset, unanswered advances, sales
-  and releases. Test replacements with four already away, exactly 13 left and no legal reserve.
+  and releases. Test replacements at both the old and new club limits, exactly 13 left and no legal reserve.
 - Identical selection with and without rival stats. Compare quick scores with temporary strengths,
   check saved strengths and verify that the coach's facilities never heal a rival.
 - First call, unused reserve, return commentary, transfer, retirement, series tie and reload after honours.
@@ -295,13 +310,13 @@ One PR each, in order. The experiment stays off in all of them.
   Include established Season 2+ squads across divisions and both rival simulation settings. Report
   win rate in rep weeks and other weeks, players lost per club, injuries, cash, title rate and side wins.
   Compare releasing everyone with keeping a star, including repeat refusals. Report short benches,
-  cancellations, walkovers and how often the four-player cap and 13-fit floor bind by club strength.
+  cancellations, walkovers and how often the club limit and 13-fit floor bind by club strength.
 
 Watch two things in that report. Strong clubs lose the most players by design, so check that rep weeks
 squeeze them without deciding the title. A fixed hash can also hand one side the better players
 in the opening catalogue. If Bush or Beach wins more than 60% of matches, change the hash salt before release.
 
-### What the trial showed
+### What the first trial showed
 
 A throwaway trial on 24 December used ratings-only selection, with the limit of four but without the 13-fit
 rule, on 24 fresh Local careers:
@@ -311,16 +326,18 @@ rule, on 24 fresh Local careers:
 - Sixteen matches ran through the unchanged engine. Bush won 6, and the average margin was 8 points.
 - Picking from all 24 clubs instead took almost only Premier players, so Local coaches would rarely be involved.
 
-Keep the one-league pool. Four is provisional. Recheck it with the fit floor and established squads
-before release. The fresh-career trial alone cannot establish balance.
+Keep the one-league pool and the 13-fit floor. In [48 established careers](https://github.com/ch-leon/nrl-sim/issues/1935)
+the original limit of four made a full game impossible on at least 119 of 432 release dates.
+At five the same squads would be short on at least 64 dates. A sixth place would reduce
+that to 58 and could cost a deep club another starter. The [revised trial](../status/rep-footy-tuning.md)
+also reduces the cost of a repeat refusal and pays every sending club at a lower rate.
 
 ## Later parts
 
 **The big job.** Finish top of the ladder or win the grand final and next season's job with your side is
-yours. Pick your thirteen from any club in the league, within the four-player limit, then coach the match
+yours. Pick your thirteen from any club in the league, within the combined club limit, then coach the match
 live before your club game. Win the series to keep the job. Lose it and you have to earn it again. The fun is
-the conflict: pick your own star and you may lose on Saturday, or leave him out and he knows who did it. The
-match screen, live record and resume path assume the coach's own club, so check them first.
+choosing between your two teams. Pick your own star and you may lose on Saturday. Leave him out and he knows who did it.
 
 **Appointment rules in the private trial, 26 December 2026** ([#1937](https://github.com/ch-leon/nrl-sim/issues/1937)).
 Save v68 records the job on annual entry. The invitation appears in News and Season → Events.
@@ -392,8 +409,10 @@ remembered result, the coaching record and the filters on the record book.
 ## Open choices
 
 Keep Bush v Beach and the Hotplate, a barbecue plate the winners scratch their name on, subject to
-the name check below. Tune the four-player cap, refusal penalties, XP, morale and payments from
-the season report and play-test. Hold public release until those checks pass.
+the name check below. The [balance pass](../status/rep-footy-tuning.md) covers automatic selection.
+Ask coaches how often they pick a club rival over their own star, whether the refusal feels
+worth it and whether they changed recruitment for cover. Leave the experiment off by
+default pending the name check, hands-on feedback and a release decision.
 
 Don't call it State of Origin or use Origin branding: the Australian Rugby League Commission
 [protects that name](https://www.spruson.com/ip-law/australian-rugby-league-commission-protecting-its-brands-and-golden-history-through-ip/).

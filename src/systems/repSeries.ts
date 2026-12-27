@@ -1,12 +1,12 @@
 import type { GameState, Player } from '../core/state';
 import { supportedCampCalendar } from '../data/playerAssignments';
 import {
-  REP_RULES, REP_SIDES, type RepBooking, type RepGame, type RepLine, type RepPick,
+  REP_RULES, REP_SIDES, repTerms, type RepBooking, type RepGame, type RepLine, type RepPick,
   type RepReceipt, type RepSeries, type RepSide,
 } from '../data/repFooty';
 import type { MatchResult } from '../sim/events';
 import { applyAssignmentAward } from './assignmentTraining';
-import { creditPlayerPrize } from './competitionRewards';
+import { creditPlayerPrize, rivalCashAfterPrize } from './competitionRewards';
 import { foldEvents } from './matchEventStats';
 import { injuryClearsByKickoff } from './kickoffFitness';
 import { matchIncomeTier } from './matchIncomeTier';
@@ -30,7 +30,7 @@ export function openRepSeries(state: GameState): GameState {
   const support = previous[previous.length - 1]?.support;
   const job = repJob(state, state.season);
   const series: RepSeries = {
-    season: state.season, hashVersion: REP_RULES.hashVersion, clubs: [...clubs], tier: matchIncomeTier(state),
+    terms: 2, season: state.season, hashVersion: REP_RULES.hashVersion, clubs: [...clubs], tier: matchIncomeTier(state),
     ...(support ? { support } : {}), ...(job ? { job } : {}), games: [],
   };
   return { ...state, competitions: { ...c, repFooty: [...previous, series] } };
@@ -139,7 +139,7 @@ export function repResult(state: GameState, booking: RepBooking, job: MatchJob, 
   });
   const keep = booking.keep;
   const refused = keep && findRefused(state, keep);
-  const payment = players.filter(p => p.clubId === state.clubId).length * repPayment(series.tier);
+  const payment = players.filter(p => p.clubId === state.clubId).length * repPayment(series);
   return {
     week: state.week, status: 'played', bush: result.homeScore, beach: result.awayScore, players, payment,
     ...(refused && (booking.live ? !booking.keptInjury : injuryClearsByKickoff(refused, state)) ? { refusal: { playerId: refused.id, name: refused.name, cost: refusalCost(series, refused.id) } } : {}),
@@ -192,11 +192,23 @@ export function settleReps(state: GameState, result: RepReceipt): GameState {
     }
     return { ...p, morale: clampMorale(p.morale + REP_RULES.morale), injuredWeeks: Math.max(p.injuredWeeks, line.injury) };
   };
-  const involved = new Set(players.map(p => p.clubId));
+  // A watched result is still unpaid. Only this settlement advances the
+  // booking to 'played', so reloading or retrying cannot credit either wallet twice.
+  const series = currentRepSeries(state)!;
+  const fee = repPayment(series);
+  const count = new Map<string, number>();
+  for (const p of players) count.set(p.clubId, (count.get(p.clubId) ?? 0) + 1);
+  if (result.payment !== (count.get(state.clubId) ?? 0) * fee) throw Error('Wrong rep payment for these travellers.');
   const refused = result.refusal?.playerId;
   const squad = state.squad.map(p => updated(p, state.clubId));
-  const clubs = state.league.clubs.map(c => c.squad && (involved.has(c.id) || refused && c.squad.some(p => p.id === refused))
-    ? { ...c, squad: c.squad.map(p => updated(p, c.id)) } : c);
+  const clubs = state.league.clubs.map(c => {
+    const sent = count.get(c.id) ?? 0;
+    if (!c.squad || (!sent && !(refused && c.squad.some(p => p.id === refused)))) return c;
+    const squad = c.squad.map(p => updated(p, c.id));
+    return sent && c.id !== state.clubId && repTerms(series).payRivals
+      ? { ...c, squad, cash: rivalCashAfterPrize(c, sent * fee) }
+      : { ...c, squad };
+  });
   const freeAgents = refused ? state.freeAgents.map(p => updated(p)) : state.freeAgents;
   if (travellers.size) throw new Error('A returning representative is missing.');
   const paid = result.payment ? creditPlayerPrize(state, state.season, result.payment) : state;

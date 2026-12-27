@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import type { GameState, Player } from '../../src/core/state';
-import { REP_SIDES, type RepSide } from '../../src/data/repFooty';
+import { REP_RULES, REP_SIDES, type RepSide } from '../../src/data/repFooty';
 import { ownLeague } from '../../src/systems/sponsorFixture';
 import { playRepMatch, repDeparture, repMatchJob, repSide, selectRepTeams, type RepPick } from '../../src/systems/repFooty';
 import { acceptLeagueEntry, previewLeagueEntry } from '../../src/systems/leagueEntry';
@@ -44,7 +44,7 @@ function legal(s: GameState, picks: RepPick[]) {
   }
   for (const { id, squad } of division) {
     const n = picks.filter(p => p.clubId === id).length;
-    expect(n).toBeLessThanOrEqual(4);
+    expect(n).toBeLessThanOrEqual(REP_RULES.maxAway);
     if (n) expect(squad.length - n).toBeGreaterThanOrEqual(13);
   }
 }
@@ -134,7 +134,7 @@ it('breaks ties by ID and replaces one refusal without calling the coach again',
   s.squad.forEach(p => rate(p, 99));
   const picks = selectRepTeams(s)!;
   const ours = picks.filter(p => p.clubId === s.clubId);
-  expect(ours.map(p => p.playerId)).toEqual(s.squad.map(p => p.id).sort().slice(0, 4));
+  expect(ours.map(p => p.playerId)).toEqual(s.squad.map(p => p.id).sort().slice(0, 5));
   const final = repDeparture(s, picks, ours[0]!.playerId)!;
   legal(s, final);
   expect(final).toHaveLength(26);

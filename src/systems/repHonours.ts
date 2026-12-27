@@ -1,14 +1,15 @@
 import type { GameState } from '../core/state';
-import { FINANCE_TIERS, type FinanceTier } from '../data/financeRules';
-import { REP_RULES, type RepLine, type RepReceipt, type RepSeries, type RepSide } from '../data/repFooty';
+import { FINANCE_TIERS } from '../data/financeRules';
+import { REP_RULES, repTerms, type RepLine, type RepReceipt, type RepSeries, type RepSide } from '../data/repFooty';
 
-export function repPayment(tier: FinanceTier): number {
-  return Math.round(FINANCE_TIERS[tier].matchBase * REP_RULES.matchBaseShare);
+export function repPayment(series: Pick<RepSeries, 'tier' | 'terms'>): number {
+  return Math.round(FINANCE_TIERS[series.tier].matchBase * repTerms(series).matchBaseShare);
 }
 
 export function refusalCost(series: RepSeries, id: string): number {
   const previous = series.games.filter(g => g.status === 'played' && g.refusal?.playerId === id).length;
-  return REP_RULES.refusalCosts[Math.min(previous, REP_RULES.refusalCosts.length - 1)]!;
+  const costs = repTerms(series).refusalCosts;
+  return costs[Math.min(previous, costs.length - 1)]!;
 }
 
 export function repTally(series: RepSeries, includePending = false) {

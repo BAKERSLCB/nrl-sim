@@ -20,7 +20,7 @@ import { departForReps } from '../../src/systems/repSeries';
 import { registerTrainingSystem } from '../../src/systems/training';
 import { finishMatch } from '../helpers/clubLoopCareer';
 import { bytes, clone, installCupTestHooks } from '../helpers/openCupCareer';
-import { repWeek } from '../helpers/repCareer';
+import { checkRepWallets, repWeek } from '../helpers/repCareer';
 
 installCupTestHooks();
 let first: GameState;
@@ -130,6 +130,7 @@ describe('rep kick-off before the club match', () => {
     reload();
     const done = currentRepSeries(getState())!.games[0] as RepReceipt;
     expect(done).toMatchObject(expected);
+    checkRepWallets(before, getState(), done, 1000);
     for (const line of done.players.filter(p => p.clubId === before.clubId)) expect(line.xp).toBeGreaterThan(0);
     expect(readLiveMatch()).toBeNull();
   }, 30000);

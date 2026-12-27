@@ -3,12 +3,13 @@ import { ON_FIELD } from '../config';
 import type { GameState, Player } from '../core/state';
 import { supportedCampCalendar } from '../data/playerAssignments';
 import { overallRating } from '../data/player';
-import { REP_RULES, REP_SIDES, type RepPick, type RepSide } from '../data/repFooty';
+import { REP_RULES, REP_SIDES, repTerms, type RepPick, type RepSide } from '../data/repFooty';
 import { repSheet, repTeamSize } from '../match/repFooty';
 import { fitByKickoff } from './kickoffFitness';
 import { autoPick, isFieldable } from './lineup';
 import { playMatchJob, type MatchJob } from './matchJobs';
 import { nonRepReservations, lineupAbsences, reservationCovers } from './playerAvailability';
+import { currentRepSeries } from './repDuty';
 import { hashString } from './rivals';
 import { ownLeague } from './sponsorFixture';
 
@@ -48,10 +49,11 @@ export function repPool(state: GameState): Field {
   const players = new Map<string, Player>();
   const candidates: RepPick[] = [];
   const limits = new Map<string, number>();
+  const { maxAway } = repTerms(currentRepSeries(state));
   for (const clubId of ownLeague(state)?.entrantIds ?? []) {
     const fit = clubId === state.clubId ? repFitSquad(state)
       : state.league.clubs.find(c => c.id === clubId)?.squad?.filter(isFieldable) ?? [];
-    const limit = Math.min(REP_RULES.maxAway, fit.length - REP_RULES.minimumLeft);
+    const limit = Math.min(maxAway, fit.length - REP_RULES.minimumLeft);
     if (limit <= 0) continue;
     limits.set(clubId, limit);
     for (const p of fit) {

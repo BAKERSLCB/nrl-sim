@@ -61,3 +61,5 @@ export const REP_FOOTY_SAVE_VERSION = 67;
 export const REP_COACH_SAVE_VERSION = 68;
 /** A watched rep match can be parked or awaiting the club interval. */
 export const REP_LIVE_SAVE_VERSION = 69;
+/** A series carries the terms offered when it opened, including on a parked match. */
+export const REP_TERMS_SAVE_VERSION = 70;

@@ -31,7 +31,7 @@ import { answerRepCall, callForReps, departForReps, openRepSeries, settleReps } 
 import { applyTraining, registerTrainingSystem } from '../../src/systems/training';
 import { finishMatch } from '../helpers/clubLoopCareer';
 import { bytes, clone, fixtureHooks, installCupTestHooks } from '../helpers/openCupCareer';
-import { nextYear, repStart, repWeek } from '../helpers/repCareer';
+import { checkRepWallets, nextYear, repStart, repWeek } from '../helpers/repCareer';
 
 installCupTestHooks();
 let first: GameState;
@@ -188,7 +188,7 @@ describe('annual entry and the saved call', () => {
     const trip = departForReps(confirmed);
     const result = trip.result!;
     expect(departForReps(reload(confirmed))).toEqual(trip);
-    expect(result.payment).toBe(ours.length * 2000);
+    expect(result.payment).toBe(ours.length * 1000);
     const settled = settleReps(trip.state, result);
     expect(settleReps(settled, result)).toBe(settled);
     expect(settled.money - confirmed.money).toBe(result.payment);
@@ -270,6 +270,7 @@ describe('settlement and recovery', () => {
     expect(loadSlot()).toMatchObject({ status: 'ok', state: settled });
     finishMatch(resumed);
     expect(getState()).toBe(settled);
+    checkRepWallets(confirmed, settled, expected, 1000);
   });
 
   it('keeps ordinary training and clears every commitment when the sides run out of starters', () => {
@@ -282,6 +283,7 @@ describe('settlement and recovery', () => {
     expect(currentRepGame(trip.state)).toEqual({ week: 9, status: 'cancelled' });
     expect(repDuty(trip.state)).toBeUndefined();
     expect(trip.state.money).toBe(state.money);
+    expect(trip.state.league.clubs.map(c => c.cash)).toEqual(state.league.clubs.map(c => c.cash));
     expect(trip.state.squad).toEqual(state.squad);
     loadState(trip.state);
     const trained = applyTraining(trip.state);
@@ -326,8 +328,11 @@ describe('settlement and recovery', () => {
     const record = currentRepGame(returned) as RepReceipt;
     expect(record.players.find(p => p.playerId === oursId)!.xp).toBeGreaterThan(0);
     expect(record.players.find(p => p.playerId === rival.playerId)!.xp).toBeUndefined();
-    expect(repPayment('championship')).toBe(3000);
-    expect(repPayment('premier')).toBe(4500);
+  });
+
+  it.each([['local', 1000], ['championship', 1500], ['premier', 2250]] as const)('pays the saved rate in %s', (tier, amount) => {
+    expect(repPayment({ tier, terms: 2 })).toBe(amount);
+    expect(repPayment({ tier, terms: 1 })).toBe(amount * 2);
   });
 
   it('admits a fractional veteran award and never gives him ordinary training too', () => {
@@ -343,8 +348,8 @@ describe('settlement and recovery', () => {
     expect(veteran.xp).toBeCloseTo(((player.xp ?? 0) + 12.5) % PROGRESSION.XP_PER_LEVEL);
   });
 
-  it('credits an injury replacement in the deciding game and finishes all three real club weeks', () => {
-    call();
+  it('credits an injury replacement on the original four-player draw across all three club weeks', () => {
+    repWeek(9, 1);
     const stop = registerGameSystems();
     try {
       for (let week = 9; week <= 15; week++) {
@@ -369,15 +374,16 @@ describe('settlement and recovery', () => {
       const state = getState();
       expect(state.week).toBe(week);
       const series = currentRepSeries(state)!;
-      expect(refusalCost(series, id)).toBe((i + 1) * 10);
+      const cost = [10, 15, 20][i]!;
+      expect(refusalCost(series, id)).toBe(cost);
       const choice = { ...release, week, keep: id };
       expect(answerRepCall(state, { ...choice, support: 'beach' }).ok).toBe(i === 0);
       expect(confirmRepCall(state, choice)).toMatchObject({ ok: true });
       const before = getState().squad.find(p => p.id === id)!.morale;
       advanceWeeks(3);
       const saved = reload(getState());
-      expect(saved.squad.find(p => p.id === id)!.morale).toBe(Math.max(1, before - (i + 1) * 10));
-      expect(currentRepSeries(saved)!.games[i]).toMatchObject({ refusal: { playerId: id, cost: (i + 1) * 10 } });
+      expect(saved.squad.find(p => p.id === id)!.morale).toBe(Math.max(1, before - cost));
+      expect(currentRepSeries(saved)!.games[i]).toMatchObject({ refusal: { playerId: id, cost } });
     }
     expect(repHonours(getState(), id)).toMatchObject({ calls: 0, appearances: 0, wins: 0 });
     expect(repHonours(getState(), other).calls).toBe(3);

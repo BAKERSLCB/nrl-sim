@@ -96,7 +96,7 @@ describe('the big job', () => {
     const again = departForReps(read.state).result!.players;
     expect(again.some(p => p.playerId === incoming.playerId)).toBe(false);
     expect(again.filter(p => p.side === 'beach').length).toBeGreaterThanOrEqual(9);
-    for (const id of currentRepSeries(saved)!.clubs) expect(again.filter(p => p.clubId === id).length).toBeLessThanOrEqual(4);
+    for (const id of currentRepSeries(saved)!.clubs) expect(again.filter(p => p.clubId === id).length).toBeLessThanOrEqual(5);
   }, 20000); // Eight club intervals and two full rep matches, as in the playback tests below.
 
   it.each(['bush', 'beach'] as const)('parks plans and calls on the appointed %s side only', support => {
@@ -143,6 +143,7 @@ describe('the big job', () => {
       expect(answerRepCall(state, { ...reply, selection }).ok).toBe(false);
     const old = openRepSeries(clone(premiers));
     delete currentRepSeries(old)!.job;
+    Reflect.deleteProperty(currentRepSeries(old)!, 'terms');
     const read = migrateState({ ...old, version: REP_FOOTY_SAVE_VERSION });
     expect(read.ok && currentRepSeries(read.state)?.job).toBeUndefined();
     delete currentRepSeries(state)!.job;

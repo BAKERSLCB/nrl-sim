@@ -5,13 +5,19 @@ import type { FinanceTier } from './financeRules';
 export const REP_RULES = {
   weeks: [9, 12, 15],
   hashVersion: 1,
-  maxAway: 4,
+  maxAway: 5,
   minimumLeft: 13,
-  refusalCosts: [10, 20, 30],
+  refusalCosts: [10, 15, 20],
   morale: 8,
   baseXp: 50,
-  matchBaseShare: 0.25,
+  matchBaseShare: 0.125,
+  payRivals: true,
 } as const;
+
+/** Keep the terms agreed at annual entry, even for an unfinished old series.
+ * The allegiance hash is a separate lifetime rule. */
+const ORIGINAL_TERMS = { maxAway: 4, refusalCosts: [10, 20, 30], matchBaseShare: 0.25, payRivals: false } as const;
+export const repTerms = (series?: Pick<RepSeries, 'terms'>) => !series || series.terms === 2 ? REP_RULES : ORIGINAL_TERMS;
 
 export const REP_SIDES = ['bush', 'beach'] as const;
 export type RepSide = typeof REP_SIDES[number];
@@ -80,6 +86,7 @@ export interface RepReceipt {
   bush: number;
   beach: number;
   players: RepLine[];
+  /** Managed club only. Other clubs earn their own shares from these same travellers. */
   payment: number;
   refusal?: { playerId: string; name: string; cost: number };
 }
@@ -89,6 +96,7 @@ export type RepGame = RepCall | RepBooking | RepReceipt | { week: number; status
 export type RepJob = 'title' | 'ladder' | 'retained';
 
 export interface RepSeries {
+  terms: 1 | 2;
   season: number;
   hashVersion: number;
   tier: FinanceTier;

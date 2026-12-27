@@ -1,8 +1,9 @@
 import type { GameState } from '../../core/state';
 import { positionLabel } from '../../data/player';
-import { REP_RULES, repLabel, type RepPick, type RepSeries, type RepSide } from '../../data/repFooty';
+import { REP_RULES, repLabel, repTerms, type RepPick, type RepSeries, type RepSide } from '../../data/repFooty';
 import { autoPick } from '../../systems/lineup';
 import { coachedTeams } from '../../systems/repCoach';
+import { currentRepSeries } from '../../systems/repDuty';
 import { repPool } from '../../systems/repFooty';
 import { hotplateHistory } from '../../systems/repHonours';
 import { button, el } from '../dom';
@@ -89,7 +90,7 @@ export function selectReps(state: GameState, side: RepSide, draft: Draft, body: 
     };
     filter.addEventListener('change', render);
     body.replaceChildren(el('div', { class: 'rep-filter' }, filter, el('p', { class:'rep-intro',
-      text: `Up to ${REP_RULES.maxAway} per club. Leave ${REP_RULES.minimumLeft} fit. A swap can change the other team’s cover.` })), rows);
+      text: `Up to ${repTerms(currentRepSeries(state)).maxAway} per club. Leave ${REP_RULES.minimumLeft} fit. A swap can change the other team’s cover.` })), rows);
     render();
     body.scrollTop = 0;
     filter.focus();

@@ -105,6 +105,11 @@ function creditCash(balance: number, delta: number, label: string): number {
   return next;
 }
 
+/** A single wallet for each rival, including awards earned outside a club fixture. */
+export function rivalCashAfterPrize(club: RivalClub, delta: number): number {
+  return creditCash(club.cash ?? AI_OPENING_CASH, delta, 'rival cash balance');
+}
+
 export function creditPlayerPrize(state: GameState, season: number, delta: number): GameState {
   const matching = state.finance.filter(book => book.season === season);
   if (matching.length > 1) throw new CompetitionRewardError('Ambiguous competition reward season book');
@@ -145,7 +150,7 @@ function settlePromise(state: GameState, promise: PendingCompetitionReward, inst
       case 'cash': {
         const delta = cash!; // The saved quote has already been validated.
         next = rival
-          ? updateRival(next, rival, { cash: creditCash(rival.cash ?? AI_OPENING_CASH, delta, 'rival cash balance') })
+          ? updateRival(next, rival, { cash: rivalCashAfterPrize(rival, delta) })
           : creditPlayerPrize(next, promise.season, delta);
         receipts.push({ ...identity, kind: 'cash', delta });
         break;
