@@ -22,6 +22,7 @@ import { clubLoopOn } from '../systems/clubLoop';
 import { openAllUnlocks } from '../systems/unlocks';
 import { spendsPointsMyself, setSpendPointsMyself } from '../systems/training';
 import { currentTrial } from '../labs/callerTrial';
+import { syncDevMarker } from '../labs/marker';
 import { callerCEnabled, commentaryMode, devCommentaryOn, devSettingsEntryVisible, setCommentaryMode } from '../labs/flags';
 import { unlockPhoneVoice } from './voiceCommentary';
 import { musicAllowed, writeSoundPrefs } from './titleMusic';
@@ -1133,8 +1134,11 @@ const toggle = (name: string, hint: string, get: () => boolean, set: (on: boolea
 
 function callerSwitch() {
   if (!devCommentaryOn()) return;
-  return toggle('Caller C', 'AI commentary from the next match',
-    () => commentaryMode() === 'caller-c', on => setCommentaryMode(on ? 'caller-c' : 'off'));
+  return toggle('Caller C (AI)', 'Commentary from the next match',
+    () => commentaryMode() === 'caller-c', on => {
+      setCommentaryMode(on ? 'caller-c' : 'off');
+      syncDevMarker();
+    });
 }
 
 /**
