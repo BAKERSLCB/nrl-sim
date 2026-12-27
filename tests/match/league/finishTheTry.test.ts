@@ -46,6 +46,7 @@ class CloseSim extends LiveSim {
 }
 
 const CLEAR = { ahead: 0, across: 4 };
+const WIDE = { ahead: 1.5, across: 3 };
 const COVERED = { ahead: 3, across: 0 };
 let undo = () => {};
 afterEach(() => { undo(); undo = () => {}; });
@@ -70,8 +71,27 @@ describe.each([1, -1] as const)('a carrier close to the line, direction %i', (wa
     expect(new CloseSim(way, 14, COVERED).decide()).toBe('pass');
     expect(new CloseSim(way, 14, CLEAR).second(COVERED).decide()).toBe('pass');
   });
+  it('further out, runs on through a hole: one man near in front, more across than ahead', () => {
+    expect(new CloseSim(way, 14, WIDE).decide()).toBe('keep');
+    expect(new CloseSim(way, 14, WIDE).second({ ahead: -2, across: 1 }).decide()).toBe('keep');
+    // Another man in front within reach of the hole closes it.
+    expect(new CloseSim(way, 14, WIDE).second({ ahead: 6, across: 0 }).decide()).toBe('pass');
+    // Close in, passing scores more often, so only a clear run keeps it there.
+    const reach = { ahead: 2.5, across: 2.6 };
+    expect(new CloseSim(way, 14, reach).decide()).toBe('keep');
+    expect(new CloseSim(way, 8, reach).decide()).toBe('pass');
+  });
+  it('through the hole he just runs: no free dummy', () => {
+    const sim = new CloseSim(way, 14, WIDE);
+    expect(sim.decide()).toBe('keep');
+    expect(sim.tickEvents.some((e) => e.kind === 'dummy-pass')).toBe(false);
+  });
+  it('with live.holeM at 0 a man off to the side in front makes him pass, as he used to', () => {
+    undo = applyTuning({ 'live.holeM': 0 });
+    expect(new CloseSim(way, 14, WIDE).decide()).toBe('pass');
+  });
   it('with live.runOnOn at 0 a man level with him makes him pass, as he used to', () => {
-    undo = applyTuning({ 'live.runOnOn': 0 });
+    undo = applyTuning({ 'live.runOnOn': 0, 'live.holeM': 0 });
     expect(new CloseSim(way, 14, CLEAR).decide()).toBe('pass');
   });
   it('keeps it instead of shifting it wide on the last', () => {
@@ -83,7 +103,7 @@ describe.each([1, -1] as const)('a carrier close to the line, direction %i', (wa
     expect(new CloseSim(way, 4, COVERED).setPlay().decide()).toBe('pass');
   });
   it('with live.finishFromM at 0 he passes as he used to', () => {
-    undo = applyTuning({ 'live.finishFromM': 0, 'live.runOnOn': 0 });
+    undo = applyTuning({ 'live.finishFromM': 0, 'live.runOnOn': 0, 'live.holeM': 0 });
     expect(new CloseSim(way, 4, CLEAR).decide()).toBe('pass');
     expect(new CloseSim(way, 4, CLEAR).lastTackle().decide()).toBe('pass');
     expect(new CloseSim(way, 4, CLEAR).setPlay().decide()).toBe('pass');

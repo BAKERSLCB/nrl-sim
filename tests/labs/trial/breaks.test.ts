@@ -47,7 +47,7 @@ describe('the breaks use the club game’s players', () => {
   afterEach(() => { vi.restoreAllMocks(); });
 
   it('running out for both halves, walking off at half-time and after the final whistle', () => {
-    const found = ticks(1, s => s.tick === 0 || s.phase?.kind === 'half-time' || s.phase?.kind === 'full-time' || (s.phase?.kind === 'restart' && s.phase.since === s.tick && s.clock?.seconds === 0));
+    const found = ticks(2, s => s.tick === 0 || s.phase?.kind === 'half-time' || s.phase?.kind === 'full-time' || (s.phase?.kind === 'restart' && s.phase.since === s.tick && s.clock?.seconds === 0));
     const draw = drawer();
     const kickOffs = found.filter(([, s]) => s.phase?.kind === 'restart' && s.clock?.seconds === 0);
     expect(new Set(kickOffs.map(([, s]) => s.clock!.half))).toEqual(new Set([1, 2]));

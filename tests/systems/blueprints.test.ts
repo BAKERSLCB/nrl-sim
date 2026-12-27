@@ -97,7 +97,7 @@ it('keeps the no-Card Week production unlock ladder and the seeded career rival 
   // Revision 57 (meet the pass near the line, #1629) moves rival results again; was cb64213d….
   // The first nine club stories (#942) deal different decisions; without those nine it is still 5566beae….
   // Revision 59 (rivals bring set plays, #1821) puts them on the sheets; with plays.aiPlays.normal at 0 it still gives 33d4ece4….
-  expect(gameplayDigest(rounds)).toMatchInlineSnapshot(`"c7ae52632b550777d84f64ef60ff81979fe86fb61ae73127267771f461cdd0e5"`);
+  expect(gameplayDigest(rounds)).toMatchInlineSnapshot(`"01b3ceaab6661711c76f222b9bc3d8adeb2565e6828566187e771486d4c15f74"`);
 }, 30_000);
 
 it('refuses real placement until the free card is played, then charges the unchanged build price', async () => {
@@ -132,7 +132,7 @@ it('keeps a played blueprint and other locks through a real League rollover and 
   // With BIFF (#329) on, seed 866's board runs out of patience before the rollover; this
   // test is about blueprint locks, so it plays the season on the rules before BIFF.
   // A clear runner keeping the ball near the line (revision 61) gets this seed sacked too, so that is off as well.
-  onTestFinished(applyTuning({ 'scuffle.high': 0, 'scuffle.bigHit': 0, 'scuffle.ruck': 0, 'live.finishFromM': 0, 'live.runOnOn': 0 }));
+  onTestFinished(applyTuning({ 'scuffle.high': 0, 'scuffle.bigHit': 0, 'scuffle.ruck': 0, 'live.finishFromM': 0, 'live.runOnOn': 0, 'live.holeM': 0 }));
   storage();
   loadState(changed(plantCard(enter(await prepare()), blueprint)));
   expect(playChosenCard('pick', 0, undefined, getState().cardWeek!.offers[0]!.grant).ok).toBe(true);

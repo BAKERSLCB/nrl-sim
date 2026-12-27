@@ -1,6 +1,6 @@
 # Running on · a defender level with him is no reason to pass
 
-27 December 2026 · Engine revision 62 · Awaiting an OK before it merges
+27 December 2026 · Engine revision 62 · Approved and merged (#1993)
 
 Reported from watched matches: a player makes a half break, and with the defender
 already behind him he still throws the pass early. The [close-range rule](2026-12-close-range-tries.md)
@@ -83,4 +83,5 @@ more than 10 m out with a man within 4.5 m behind and another within 4.5 m in fr
 With a man in his path the pass is fair. That split was picked after seeing the data, so it
 was measured again on 220 fresh matches. It held: with the front man more across than ahead
 (268 cases), 5.6 m passing and 8.9 m keeping it (+3.3 ± 0.8), ball lost 23% against 13%. With
-him more ahead than across (413 cases), keeping it was worse by 1.5 ± 0.6 m. Not built yet.
+him more ahead than across (413 cases), keeping it was worse by 1.5 ± 0.6 m. Built next as
+[through the hole](2026-12-through-the-hole.md).
