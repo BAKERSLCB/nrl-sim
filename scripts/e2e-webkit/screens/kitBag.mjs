@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, IPHONE_UA, OUT_ROOT, confirmStartingLeague, log, openNav, reachProblems, setupStep, toGrounds } from '../common.mjs';
+import { BASE, IPHONE_UA, OUT_ROOT, confirmStartingLeague, log, openNav, reachProblems, waitForClubForm, toGrounds } from '../common.mjs';
 
 const BAG = '[data-kit-bag]';
 const DIALOG = '.nrl-kit-dialog';
@@ -180,9 +180,8 @@ export async function runKitBag(browser) {
       const shot = name => page.screenshot({ path: join(out, `${tag}-${name}.png`) });
       try {
         await page.goto(BASE);
-        await setupStep(page, 1);
+        await waitForClubForm(page);
         await page.locator('[data-nrl-clubname]').fill('Kit Bag FC');
-        await setupStep(page, 2);
         await page.locator('[data-nrl-start]').tap();
         await confirmStartingLeague(page);
         await page.locator('[data-expansion-work]').tap();

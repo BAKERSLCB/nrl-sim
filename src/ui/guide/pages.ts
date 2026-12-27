@@ -15,7 +15,7 @@ import { NINES } from '../../match/league/rules';
 import { TACTIC_BLURB } from '../tacticsBlurbs';
 import { getState, type GameState } from '../../core/state';
 import { fmtMoney } from '../../utils/money';
-import { BOARD, DIFFICULTY, ECON, GROUNDS, LEAGUE, PRIZE, PROGRESSION } from '../../config';
+import { BOARD, ECON, GROUNDS, LEAGUE, PRIZE, PROGRESSION } from '../../config';
 import { activePack } from '../../content';
 import { AU_CAREER_PROFILE } from '../../content/career/au';
 import { INITIAL_CALENDAR, INITIAL_TRIAL_SLOTS } from '../../content/career/calendar';
@@ -105,7 +105,7 @@ export function setPlaysBullets(): string[] {
     `Take up to ${PLAYS.takeMax} into a match with PLAYS on the Lineup screen. From the play-the-ball or a tap restart, your half picks the one that suits, at most ${PLAYS.auto.perHalf} a half: the one he has left longest, then the one least likely to break down. Your order breaks ties.`,
     `Each play needs ${IQ_INLINE} from the men who run it; the Playbook shows who falls short. Short of it, a play breaks down more often: mostly a wasted tackle, now and then an intercept, and a kicking play can go straight to a defender.`,
     'A play of your own attack style breaks down less and pays off more when the squad fits the style; some defences read some plays (Slide reads the shifts).',
-    'Rivals bring their own, except in Card Week careers: none on Easy, one on Normal and up to three on Hard. Next match lists them under Plays.',
+    'Check Plays in Next match to see what the other side can run. Rivals leave their plays at home in Card Week careers.',
   ];
 }
 
@@ -164,7 +164,7 @@ export const CLUB_PAGES: readonly GuidePage[] = [
         bullets: [
           'Season 5 is par at 10,000 points. Add 1,000 per season earlier or take off 1,000 per season later. A 2–0 sweep adds 50.',
           'Add 50 for each finals title at a new highest league, up to 150. The first Open Cup, Break the Line and Invitational wins add 100, 50 and 100 respectively.',
-          'Starting difficulty adds 0 on Easy, 100 on Normal or 200 on Hard. The first Series win locks the score in History and on your save slot.',
+          'The score includes your starting bonus, worth 100 points for a new club. The first Series win locks the score in History and on your save slot.',
           'Keep Playing resumes the same club in Week 4 after a sweep, or Week 5 after a decider. The Week 4 trial payment is still due after a sweep. Back to Title keeps the save ready to continue.',
         ],
       },
@@ -198,15 +198,15 @@ export const CLUB_PAGES: readonly GuidePage[] = [
             `Played matches pay a guaranteed base: Local ${fmtMoney(FINANCE_TIERS.local.matchBase)}, Championship ${fmtMoney(FINANCE_TIERS.championship.matchBase)}, Premier ${fmtMoney(FINANCE_TIERS.premier.matchBase)}. Home venue income adds ${homeRate}% of that base, plus ${grandstandRates} with a Grandstand at levels 1 / 2 / 3. Crowds remain a visual measure of supporters and form, not an extra ticket payment.`,
             `Wins add ${matchCashQuote({ ...matchRates, result: 'win' }).performance}% of the base; draws add ${matchCashQuote({ ...matchRates, result: 'draw' }).performance}%. Trials pay ${matchCashQuote({ ...matchRates, kind: 'trial' }).base}% of the base only. Byes, unplayed fixtures and idle weeks earn nothing.`,
             sponsorBullet(),
-            `Finals prize money at the rollover: ${fmtMoney(PRIZE.PER_FINALS_WEEK)} for every finals week played, ${fmtMoney(PRIZE.GRAND_FINAL)} more for a grand final and ${fmtMoney(PRIZE.PREMIERSHIP)} for the premiership. Easy pays ${percent(DIFFICULTY.easy.prize)} of that and Hard ${percent(DIFFICULTY.hard.prize)}; Normal pays it as written.`,
-            `The board pays ${fmtMoney(BOARD.GRANT_PER_MET)} for every objective met (Easy ${percent(DIFFICULTY.easy.prize)}, Hard ${percent(DIFFICULTY.hard.prize)}); some event cards pay too.`,
+            `Finals prize money at the rollover: ${fmtMoney(PRIZE.PER_FINALS_WEEK)} for every finals week played, ${fmtMoney(PRIZE.GRAND_FINAL)} more for a grand final and ${fmtMoney(PRIZE.PREMIERSHIP)} for the premiership.`,
+            `The board pays ${fmtMoney(BOARD.GRANT_PER_MET)} for every objective met. Some event cards pay too.`,
           ];
         },
       },
       {
         heading: 'Going out',
         bullets: [
-          'A signing fee: one year’s wage up front, or a quarter of that for an Academy prospect. A Scout Office takes 10% off the fee per level. The salary then sits on the cap, not the bank, and difficulty does not scale either number.',
+          'A signing fee: one year’s wage up front, or a quarter of that for an Academy prospect. A Scout Office takes 10% off the fee per level. The salary then counts towards your cap.',
           'Releasing a player: a quarter of the salary still to run, and never more than one year’s salary. It is refused when the cash is short. The signing fee is not refunded.',
           `Building and upgrading take cash. ${facilityFees}`,
           `Keeping a player costs a signing-on fee: ${Math.round(RENEWAL_FEE_RATE * 100)}% of the yearly pay he wants, for each season of the new deal. His new salary starts when the current deal ends.`,
@@ -322,7 +322,7 @@ export const CLUB_PAGES: readonly GuidePage[] = [
       {
         heading: 'Reading the opposition',
         bullets: [
-          'Every rival plays a style. On Easy it keeps its own squad style. On Normal and Hard rivals read your last three league plans, never your upcoming pick; Hard also weighs your squad fit and can react to the plan seen in the first half. Vary your plans to keep them guessing.',
+          'Every rival plays a style. Rivals can read your last three league plans. They can’t see your upcoming pick. Vary your plans to keep them guessing.',
           'The next-match card says how they play (“They play Expansive · Rush”); the ladder tags each club (EXP·RSH) and a rival’s squad page names it.',
         ],
       },
@@ -373,12 +373,12 @@ export const CLUB_PAGES: readonly GuidePage[] = [
         heading: 'Supporters and the board',
         bullets: [
           `A new club has ${supportersText(REP_BASELINE)} supporters, and home crowds follow the count. Supporters move with the finish: the top four gain (${signedSupporters(4)} for first, down to ${signedSupporters(1)}), the bottom four lose (${signedSupporters(-1)} to ${signedSupporters(-4)}), each finals win adds ${fmtSupporters(supporterDelta(REP_FINALS_WIN))} and a lost grand final ${fmtSupporters(supporterDelta(REP_GRAND_FINAL_LOSS))}. The count then settles ${percent(REP_DECAY)} of the way back toward ${supportersText(REP_BASELINE)}, so a club has to keep earning them.`,
-          `The board sets objectives each season (a ladder finish, beating a rival, or building) and keeps 5 points of patience: a missed objective costs one, a clean sweep earns one back, and zero means the sack. The ladder finish comes first: meet it and the other goals cost no patience, and you can’t be sacked that season. Reaching the grand final, or winning the premiership, meets the ladder finish from any place on the table. Cash is not an objective. A building goal asks only for facilities the cash can pay for when the goals are set, at the cheapest build price, and it is left off when the cash cannot buy one. Each one met pays ${fmtMoney(BOARD.GRANT_PER_MET)} and ${supporterChangeText(BOARD.REP_PER_MET)}. Easy pays ${percent(DIFFICULTY.easy.prize)} of the grant and Hard ${percent(DIFFICULTY.hard.prize)}. "The board wants", at the top of Season ▸ Ladder and on Staff & Board, shows how each objective stands: tap one for where you are.`,
+          `The board sets objectives each season (a ladder finish, beating a rival, or building) and keeps 5 points of patience: a missed objective costs one, a clean sweep earns one back, and zero means the sack. The ladder finish comes first: meet it and the other goals cost no patience, and you can’t be sacked that season. Reaching the grand final, or winning the premiership, meets the ladder finish from any place on the table. Cash is not an objective. A building goal asks only for facilities the cash can pay for when the goals are set, at the cheapest build price, and it is left off when the cash cannot buy one. Each one met pays ${fmtMoney(BOARD.GRANT_PER_MET)} and ${supporterChangeText(BOARD.REP_PER_MET)}. "The board wants", at the top of Season ▸ Ladder and on Staff & Board, shows how each objective stands: tap one for where you are.`,
         ],
       },
       {
         heading: 'Rivals',
-        text: `Rival squads age and develop. Each club’s rating comes from its best nine. At the start of a new season, rivals renew or release players. Clubs with cash and salary-cap room can sign free agents to fill gaps, one signing each at a time. In the top league the Big Three get first go, and each title you win there makes them aim ${BIG_THREE_CHASE.STEP} points higher next season, up to ${BIG_THREE_CHASE.LIMIT}. A card tells you before the season starts. Rivals play a little above their rating on Hard and below it on Easy.`,
+        text: `Rival squads age and develop. Each club’s rating comes from its best nine. At the start of a new season, rivals renew or release players. Clubs with cash and salary-cap room can sign free agents to fill gaps, one signing each at a time. In the top league the Big Three get first go, and each title you win there makes them aim ${BIG_THREE_CHASE.STEP} points higher next season, up to ${BIG_THREE_CHASE.LIMIT}. A card tells you before the season starts.`,
       },
     ],
   },

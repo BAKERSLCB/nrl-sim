@@ -6,7 +6,9 @@ import { bus } from '../../src/core/events';
 import { getState } from '../../src/core/state';
 import { slotKey } from '../../src/core/storageKeys';
 import { advanceUntil } from '../../src/core/advance';
-import { advanceWeek, advanceWeeks, withFastForward } from '../../src/core/time';
+import { advanceWeek, advanceWeeks, withFastForward, clearTickHooks, clearHeldWeek } from '../../src/core/time';
+import { registerFixturesSystem } from '../../src/systems/fixtures';
+import { registerPlayerMatchSystem } from '../../src/systems/matchday';
 import { STARTING_FACILITIES } from '../../src/data/facility';
 import { commitFirstChoice, firstChoices } from '../../src/prologue/firstDay';
 import { prepareLeagueCareer } from '../../src/systems/leagueCareerSetup';
@@ -17,16 +19,20 @@ import { finished, localClub, localStore, reopen } from './local';
 let storage: ReturnType<typeof localStore>;
 beforeEach(() => { storage = localStore(); });
 afterEach(() => {
+  clearHeldWeek();
+  clearTickHooks();
+  bus.clear();
   __setCommercial(null);
   __resetDemo();
   __resetEntitlementService();
   vi.unstubAllGlobals();
 });
 
-it.each(['easy', 'normal', 'hard'] as const)('always has a legal second choice on %s', async difficulty => {
+it('always has a legal second choice on Normal', async () => {
   for (const seed of [1, 16, 409, 65533, 0xbadbeef]) {
     const run = finished();
-    const s = await prepareLeagueCareer({ seed, difficulty, prologue: run, clubName: 'Dogs' });
+    const s = await prepareLeagueCareer({ seed, prologue: run, clubName: 'Dogs' });
+    expect(s.settings.difficulty).toBe('normal');
     s.prologue = { runId: run.id, ending: 'sacked', formerClubId: 'rival-reapers' };
     const { builds, signings } = firstChoices(s);
     expect(builds.length, `${seed} builds, cash ${s.money}`).toBeGreaterThan(0);
@@ -42,7 +48,7 @@ it.each(['easy', 'normal', 'hard'] as const)('always has a legal second choice o
   }
 }, 30000);
 
-it.each([false, true])('uses ordinary funds, books both actions once and gates every path (champion=%s)', async won => {
+it.each([false, true])('books both actions once, plays one trial and gates every path in Week 2 (champion=%s)', async won => {
   const start = await localClub(won);
   expect(start.pack).toBe('au');
   expect(start.squad.length).toBeGreaterThan(9);
@@ -57,6 +63,7 @@ it.each([false, true])('uses ordinary funds, books both actions once and gates e
   expect(commitFirstChoice(first)).toEqual({ ok: true });
   const half = reopen();
   expect(clubReady(half)).toBe(false);
+  expect(demoBlocked()).toBe(true);
   expect(commitFirstChoice(first).ok).toBe(false);
   expect(half.money).toBe(start.money - first.cost);
   const second = won ? firstChoices(half).signings[0]! : firstChoices(half).builds[0]!;
@@ -71,19 +78,31 @@ it.each([false, true])('uses ordinary funds, books both actions once and gates e
   expect(club.squad.slice(-1)[0]?.id).toBe(club.prologue?.firstSigning);
   expect(club.freeAgents.some(p => p.id === club.prologue?.firstSigning)).toBe(false);
   expect(firstChoices(club)).toEqual({ builds: [], signings: [] });
+  expect(demoBlocked()).toBe(false);
+  registerFixturesSystem();
+  registerPlayerMatchSystem();
   const done = vi.fn();
   const remove = bus.on('commercial:demoEnded', done);
   try {
+    advanceWeeks(1);
+    expect(done).not.toHaveBeenCalled();
+    const after = reopen();
+    expect(after.week).toBe(2);
+    expect(after.prologue).toEqual(club.prologue);
+    expect(after.competitions!.instances.flatMap(i => i.fixtures).some(f =>
+      f.slot === 1 && [f.homeId, f.awayId].includes(after.clubId) && f.status === 'completed')).toBe(true);
+    expect(demoBlocked()).toBe(true);
     advanceWeek();
     advanceWeeks(4);
     withFastForward(advanceWeek);
-    await advanceUntil({ kind: 'weeks', weeks: 3 }, async () => {});
-    expect(done).toHaveBeenCalled();
-    expect(getState()).toEqual(club);
+    const run = await advanceUntil({ kind: 'weeks', weeks: 3 }, async () => {});
+    expect(run).toMatchObject({ weeksPlayed: 0, stop: { kind: 'demo' } });
+    expect(done).toHaveBeenCalledTimes(4);
+    expect(getState()).toEqual(after);
+    await getEntitlementService().purchase('standard');
+    expect(demoBlocked()).toBe(false);
+    expect(reopen()).toEqual(after);
   } finally { remove(); }
-  await getEntitlementService().purchase('standard');
-  expect(demoBlocked()).toBe(false);
-  expect(reopen()).toEqual(club);
 }, 25000);
 
 it('a failed second write never publishes, double-spends or invites a sale', async () => {

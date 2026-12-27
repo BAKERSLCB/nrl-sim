@@ -624,16 +624,15 @@ describe('title flow new-game options', () => {
     delete (globalThis as unknown as { document?: unknown }).document;
   });
 
-  it('returns the picked colours and difficulty', async () => {
+  it('returns the picked colours on Normal', async () => {
     clearSave();
     const root = makeStubEl('div');
     const p: Promise<TitleChoice> = showTitleFlow(root as unknown as HTMLElement);
     await vi.dynamicImportSettled();
     root.querySelector('[data-nrl-primary="#c0392b"]')!.click();
-    root.querySelector('[data-nrl-difficulty-hard]')!.click();
     root.querySelector('[data-nrl-start]')!.click();
     const choice = await p;
-    expect(choice.difficulty).toBe('hard');
+    expect(choice.difficulty).toBe('normal');
     expect(choice.colors?.[0]).toBe('#c0392b');
     expect(isValidColorPair(choice.colors![0], choice.colors![1])).toBe(true);
   });

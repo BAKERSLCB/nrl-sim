@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { advanceToMatch, confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, reachProblems, setupStep, setupStepNow, topRightProblems } from '../common.mjs';
+import { advanceToMatch, confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, reachProblems, waitForClubForm, topRightProblems } from '../common.mjs';
 
 // A phone that opens already upright (390×844, the portrait pair of 844×390).
 // The rotate card covers the title, the menus, the grounds and the match, and
@@ -90,15 +90,15 @@ export async function runPortrait(browser) {
   const RESUME = 'RESUME MATCH ▸';
 
   const prompt = page.locator('.nrl-rotate');
-  const next = page.locator('[data-nrl-next]');
+  const start = page.locator('[data-nrl-start]');
   const coveredSetup = async () => {
-    await next.evaluate(node => node.focus());
-    assert.equal(await next.evaluate(node => node === document.activeElement), false);
+    await start.evaluate(node => node.focus());
+    assert.equal(await start.evaluate(node => node === document.activeElement), false);
     for (const key of ['Tab', 'Enter', 'Tab', 'Space', 'Shift+Tab', 'Enter']) {
       await page.keyboard.press(key);
       assert.equal(await page.evaluate(() => !!document.activeElement?.closest('#ui-root')), false,
         `${key} left focus in the covered UI`);
-      assert.equal(await setupStepNow(page), 1, `${key} advanced the covered setup`);
+      assert.equal(await start.count(), 1, `${key} advanced the covered setup`);
     }
   };
   await step('portrait-startup-keyboard', async () => {
@@ -112,22 +112,20 @@ export async function runPortrait(browser) {
   });
   await step('setup-rotation-keyboard', async () => {
     await turn(844, 390);
-    await next.waitFor();
-    await next.focus();
-    assert.equal(await next.evaluate(node => node === document.activeElement), true);
+    await start.waitFor();
+    await start.focus();
+    assert.equal(await start.evaluate(node => node === document.activeElement), true);
     await turn(390, 844);
     await prompt.waitFor();
     await coveredSetup();
     await turn(844, 390);
     await prompt.waitFor({ state: 'hidden' });
-    assert.equal(await next.evaluate(node => node === document.activeElement), true, 'rotation lost focus on Next');
-    await page.keyboard.press('Enter');
-    await page.waitForFunction(() => document.querySelector('[data-nrl-setup-step]')?.getAttribute('data-nrl-setup-step') === '2');
+    assert.equal(await start.evaluate(node => node === document.activeElement), true, 'rotation lost focus on Start');
   });
   await step('portrait-boot', async (rec) => {
     await turn(390, 844);
     await prompt.waitFor();
-    await setupStep(page, 2, { dom: true });
+    await waitForClubForm(page);
     await press('[data-nrl-start]');
     await confirmStartingLeague(page, press);
     await press('[data-expansion-work]');

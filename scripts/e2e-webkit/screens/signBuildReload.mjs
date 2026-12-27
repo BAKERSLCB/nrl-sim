@@ -8,7 +8,7 @@
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, IPHONE_UA, OUT_ROOT, confirmStartingLeague, openNav, setupStep, toGrounds } from '../common.mjs';
+import { BASE, IPHONE_UA, OUT_ROOT, confirmStartingLeague, openNav, waitForClubForm, toGrounds } from '../common.mjs';
 
 const RECRUIT = '[data-screen-key="recruit"]';
 const BAR = `${RECRUIT} .nrl-recruit-signbar`;
@@ -69,7 +69,7 @@ export async function runSignBuildReload(browser) {
   let step = 'start a career';
   try {
     await page.goto(BASE);
-    await setupStep(page);
+    await waitForClubForm(page);
     await page.evaluate(() => window.__restoreClock());
     await page.locator('[data-nrl-start]').tap();
     await confirmStartingLeague(page);

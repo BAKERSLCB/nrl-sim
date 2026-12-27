@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, OUT_ROOT, buildListView, closeWeekSummary, confirmStartingLeague, log, openNav, playSkippedWeek, reachProblems, setupStep, resizeScreen } from '../common.mjs';
+import { BASE, OUT_ROOT, buildListView, closeWeekSummary, confirmStartingLeague, log, openNav, playSkippedWeek, reachProblems, waitForClubForm, resizeScreen } from '../common.mjs';
 import { textSize } from '../text/textSize.mjs';
 import { withDrillDiagnostics } from './drillsDiagnostics.mjs';
 
@@ -157,9 +157,8 @@ export async function runDrills(browser) {
       const page = await openPage();
       step('create League career');
       await page.goto(BASE);
-      await setupStep(page, 1);
+      await waitForClubForm(page);
       await page.locator('[data-nrl-clubname]').fill('Drill Club');
-      await setupStep(page, 2);
       await page.locator('[data-nrl-start]').tap();
       await confirmStartingLeague(page);
       await page.locator('[data-expansion-work]').tap();

@@ -1,6 +1,6 @@
 # Marketing
 
-Last updated: 2026-12-20 (status as of 20 Dec 2026)
+Pricing updated 27 December 2026. Other status as of 20 December 2026.
 
 Sources: `src/brand.ts`, `src/commercial/`, `docs/specs/commercial-*.md` and the
 issues on [apps](https://github.com/ch-leon/nrl-sim/issues/335),
@@ -39,19 +39,22 @@ From `src/brand.ts`, shown in Settings and meant for the store listing:
 
 ## Pricing
 
-Premium, with a free demo and a one-off unlock. Tiers in the code: **demo**,
-**standard** (full game on the platform it was bought on) and **all platforms**
-(full game everywhere).
+**26 December 2026 · Accepted by Leon in the [release review](../status/2026-12-25-release-review.md).**
+Keep testing free. Each storefront will offer one full-game unlock for that
+platform (Standard) after purchase, cancellation, recovery and restore are
+verified there. Both test offers must say that no charge is made.
+Keep All Platforms off sale until a second device can restore access and
+continue the same club without losing progress. Honour existing entitlements.
 
-- **Price: Open.** None set. The paywall shows a placeholder dash until a store
-  supplies the price.
-- **Cross-buy: Open.** Is cross-buy included in standard, or only in all platforms?
-  The code switch is off (standard unlocks its own platform).
-- **Launch demo.** [Grand Final Week](../specs/demo-prologue.md) aims for 8–12 minutes.
-  Coach a Premier side, then build and sign once at your own Local club.
-  Show the saved club, kit and ground. Offer the one-off unlock only when the coach taps
-  Play Week 1, with Not now beside it.
-  Replay stays free. Only older demo careers keep the three-week allowance.
+- **Australian launch price.** Leon approved A$9.99 on 27 December
+  ([#1959](https://github.com/ch-leon/nrl-sim/issues/1959)). The store supplies
+  the local price. The test screen shows a dash until a price is available.
+- **Cross-buy.** Off for launch.
+- **Launch demo.** Coach the Reapers in [Grand Final Week](../specs/demo-prologue.md),
+  then build, sign and play the first trial with your own Local club for free.
+  Show the saved result before offering the one-off unlock on a Week 2 advance.
+  **Not now** keeps the club open. Only older demos without a Local receipt keep
+  their three-week allowance. Recheck the original 8–12 minute target on a phone.
 - **Today's web players: Open.** Code placeholder: careers already on a device keep
   the full game.
 
@@ -60,8 +63,8 @@ Premium, with a free demo and a one-off unlock. Tiers in the code: **demo**,
 - **RevenueCat: planned** for who owns what across Apple, Google and web. Today
   the game uses a local stub with a RevenueCat-shaped seam: no account, SDK or keys.
 - **Web checkout: Open.** Paddle or Stripe?
-- Each country's store rules (in-app only, link out, "Already bought? Log in") drive
-  what the paywall shows (`src/commercial/storeRules.ts`).
+- Each store offers its own unlock and restore. Keep web checkout on the web,
+  even where the [store rules](../../src/commercial/storeRules.ts) permit links.
 - The demo gate, paywall and login sit behind the commercial switch, which is off on
   the live build. The storage adapter, content packs and brand config are in use.
 

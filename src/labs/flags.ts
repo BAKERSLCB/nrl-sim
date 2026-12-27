@@ -15,6 +15,7 @@
 // releaseBuild() is that one rule; main.ts and fx/pwa.ts ask it before booting #lab,
 // #artlab or the ?e2e hooks.
 /// <reference types="vite/client" />
+import type { Difficulty } from '../config';
 import { currentTrial } from './callerTrial';
 import { browserStorage } from '../core/storage/local';
 import { DEV_SETTINGS_UNLOCK_KEY, LABS_KEY } from '../core/storageKeys';
@@ -41,6 +42,8 @@ export interface LabsState {
   overrides?: Record<string, boolean>;
   /** Physical field choice, applied by restarting between matches. Absent means DEFAULT_FIELD_LENGTH. */
   fieldLength?: FieldLength;
+  /** Legacy starts only. Never applied to a loaded career or Mick's licence. */
+  newClubDifficulty?: Exclude<Difficulty, 'normal'>;
   /** Spoken match commentary, absent uses this build's default. */
   commentary?: CommentaryMode;
   /** Set while the playtest career is the one being played (#519). */
@@ -72,6 +75,7 @@ export function readLabs(raw: unknown): LabsState {
     const out: LabsState = { visible: s.visible, on: { ...s.on }, hintsSeen: [...s.hintsSeen] };
     // The newer fields are read on their own: a bad one is dropped, never the rest.
     if (flagMap(s.overrides) && Object.keys(s.overrides).length) out.overrides = { ...s.overrides };
+    if (s.newClubDifficulty === 'easy' || s.newClubDifficulty === 'hard') out.newClubDifficulty = s.newClubDifficulty;
     if (isFieldLength(s.fieldLength) && s.fieldLength !== DEFAULT_FIELD_LENGTH) out.fieldLength = s.fieldLength;
     if (s.commentary === 'off' || s.commentary === 'stock' || s.commentary === 'phone' || s.commentary === 'caller-c') out.commentary = s.commentary;
     const marker = readMarker(s.testCareer);
@@ -260,10 +264,24 @@ function experimentalVoice(): boolean {
   return mode !== 'off' && !(mode === 'caller-c' && devCommentaryOn() && !currentTrial());
 }
 
+export const SHOW_ROGUELITE = 'show-roguelite';
+export const OPEN_ALL = 'open-all';
+
+export function newClubDifficulty(): Difficulty {
+  return devSettingsEntryVisible() ? applied().newClubDifficulty ?? 'normal' : 'normal';
+}
+
+export function setNewClubDifficulty(value: Difficulty): void {
+  if (!devSettingsEntryVisible()) return;
+  if (value === 'normal') delete state().newClubDifficulty;
+  else state().newClubDifficulty = value;
+  persist();
+}
+
 /** An override, experiment, short field or playtest career is actually on. The entry being listed is not. */
 function developerChangesOn(): boolean {
   const s = applied();
-  if (s.testCareer !== undefined) return true;
+  if (s.testCareer !== undefined || newClubDifficulty() !== 'normal') return true;
   if (Object.values(s.overrides ?? {}).some((v) => v === true)) return true;
   if (Object.values(s.on).some((v) => v === true)) return true;
   return fieldLengthPreference() !== DEFAULT_FIELD_LENGTH || experimentalVoice();
@@ -343,6 +361,7 @@ export function developerSession(): DeveloperSession | null {
   const s = applied();
   const on = (m: Record<string, boolean> | undefined): string[] => Object.keys(m ?? {}).filter((k) => m![k] === true).sort();
   const experiments = on(s.on);
+  if (newClubDifficulty() !== 'normal') experiments.push('legacy-difficulty');
   if (experimentalVoice()) experiments.push('spoken-commentary');
   if (fieldLengthPreference() !== DEFAULT_FIELD_LENGTH) experiments.push(`field-${fieldLengthPreference()}m`);
   return { testCareer: s.testCareer !== undefined, overrides: on(s.overrides), experiments: experiments.sort() };

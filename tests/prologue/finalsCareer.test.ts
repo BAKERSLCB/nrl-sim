@@ -24,7 +24,7 @@ import { chooseEvent } from '../../src/systems/events';
 import { getCurrentFixture } from '../../src/systems/fixtures';
 import { leagueCareerStateProblem } from '../../src/systems/leagueEntryValidation';
 import { settledMoments } from '../../src/systems/rewardMoments';
-import { finalsPrompt } from '../../src/ui/prologue/finalsGuide';
+import { finalsPrompt, openTrialOver } from '../../src/ui/prologue/finalsGuide';
 import type { MemStorage } from '../commercial/memStorage';
 import { localStore } from './local';
 
@@ -165,20 +165,19 @@ describe('the finals club (#1321)', () => {
     expect(await reload(run)).toBe('over');
   });
 
-  it('replays a lost semi without touching a career slot, and drops the old attempt', async () => {
+  it('leaves a lost semi through Save & quit with no intermediate replay or confirmation', async () => {
     storage.setItem(slotKey(1), '{"mine":true}');
     storage.setItem(liveMatchKey(1), 'my match');
     const run = start();
     await open(run);
     controlledSportingInterval(false);
+    const quit = vi.fn();
+    bus.on('ui:openScreen', quit);
+    openTrialOver();
+    expect(quit).toHaveBeenCalledWith({ id: 'quit' });
     save(getState());
     setCareerNamespace(null);
-    const next = ok(retryFinals(run)).run;
-    expect(next).toMatchObject({ coachName: 'Sam', replay: false });
-    expect(retryFinals(run).ok).toBe(false);
-    expect(readFinals(next).at).toBe('fresh');
-    const s = await open(next);
-    expect(finalsStage(s)!.at).toBe('semi');
+    expect(readFinals(run)).toMatchObject({ at: 'over', result: { semi: true, won: false } });
     expect(storage.getItem(slotKey(1))).toBe('{"mine":true}');
     expect(storage.getItem(liveMatchKey(1))).toBe('my match');
   });

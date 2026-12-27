@@ -72,7 +72,6 @@ export function initCareerCelebration(): () => void {
       if (installation !== stateInstallation() || state.careerCompletion !== completion) return;
       const result = completion;
       const rival = state.league.clubs.find(club => club.id === result.rivalId)?.name ?? result.rivalId;
-      const difficulty = result.difficulty[0].toUpperCase() + result.difficulty.slice(1);
       const points = (value: number) => value.toLocaleString('en-AU');
       const keep = button('Keep playing', closeModal, { class: 'nrl-btn-primary' });
       const quit = button('Back to title', () => {
@@ -87,7 +86,7 @@ export function initCareerCelebration(): () => void {
         el('p', { text: `Won 2–${result.seriesLosses} against ${rival} · Season ${result.season}, Week ${result.week}` }),
         el('strong', { text: `Career score ${points(result.score)}` }),
         el('p', { text: `Season score ${points(result.base)} · Sweep +${result.sweep}` }),
-        el('p', { text: `Honours +${result.honours} · ${difficulty} +${result.bonus}` }),
+        el('p', { text: `Honours +${result.honours} · Starting bonus +${result.bonus}` }),
         el('div', { class: 'nrl-career-honours' },
           el('span', { text: `New league titles ${result.titles}` }),
           el('span', { text: `Open Cup ${result.cups}` }),

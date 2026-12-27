@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, confirmStartingLeague, IPHONE_UA, openDecisionsFromInbox, openNav, OUT_ROOT, setupStep, toGrounds } from '../common.mjs';
+import { BASE, confirmStartingLeague, IPHONE_UA, openDecisionsFromInbox, openNav, OUT_ROOT, waitForClubForm, toGrounds } from '../common.mjs';
 
 const CASES = [
   [390, 844, 'normal', 1, 'portrait'],
@@ -45,7 +45,7 @@ export async function runDecisionsTraits(browser) {
         });
       }
       await page.goto(BASE);
-      await setupStep(page);
+      await waitForClubForm(page);
       await page.locator('[data-nrl-start]').tap();
       await confirmStartingLeague(page);
       await page.locator('[data-expansion-work]').tap();

@@ -1,11 +1,15 @@
 import { spawn } from 'node:child_process';
 import { join } from 'node:path';
 import { HOST, requireFreePort, startPreview } from '../lib/previewServer.mjs';
-export { confirmStartingLeague, setupStep, setupStepNow, slotMenu } from './newClub.mjs';
+export { confirmStartingLeague, waitForClubForm, checkPublicClubForm, slotMenu } from './newClub.mjs';
 
 // Playwright serializes this function into a fresh page, so keep it self-contained.
-export function enableCardWeek() {
-  localStorage.setItem('nrl-sim-labs', JSON.stringify({ visible: true, on: { 'card-week': true }, hintsSeen: [] }));
+export function openAllForQA() {
+  localStorage.setItem('nrl-sim-labs', JSON.stringify({ visible: true, on: {}, hintsSeen: [], overrides: { 'open-all': true } }));
+}
+
+export function enableCardWeek(overrides = {}) {
+  localStorage.setItem('nrl-sim-labs', JSON.stringify({ visible: true, on: { 'card-week': true }, hintsSeen: [], overrides }));
   localStorage.setItem('nrlsim.iosInstallHintShown', '1');
 }
 

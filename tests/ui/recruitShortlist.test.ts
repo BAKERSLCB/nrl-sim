@@ -177,7 +177,8 @@ describe('recruitPools: Upgrades, Can sign and All', () => {
     expect(recruitPools({ ...s, freeAgents: [player('slow', 'hooker', 30)], playerPopulation: { ...s.playerPopulation, shortlistIds: ['slow'] } }).pickId).toBeNull();
   });
 
-  it.each(['easy', 'normal', 'hard'] as const)('affordability is the signing fee itself on %s', (difficulty) => {
+  it('affordability is the signing fee itself on Normal', () => {
+    const difficulty = 'normal';
     const s = state(Array.from({ length: 5 }, (_, i) => player(`a${i}`, 'hooker', 60, 1000)));
     s.settings = { ...s.settings, difficulty };
     const p = s.freeAgents[0]!;

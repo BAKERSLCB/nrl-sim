@@ -17,7 +17,7 @@ import { getState, setState, resetForNewSeason, stateInstallation, type Fixture,
 import { bus } from './events';
 import { WEEKS_PER_SEASON } from '../config';
 import { inTrials } from './season';
-import { demoStops } from '../commercial/demo';
+import { demoStops, localDemoEnded } from '../commercial/demo';
 import { hasStructuralCalendar, isPlayableLeagueCareer, leagueValidationRuntimeKey, settleStructuralCalendar, structuralAdvanceProblem, structuralSeasonResolved } from '../systems/competitionCalendar';
 import { formerPlayerNews } from '../systems/formerPlayerNews';
 import { closeLeagueSeason } from '../systems/leagueCareer';
@@ -642,7 +642,9 @@ function finishLeagueInterval(interval: LeagueInterval, settled: GameState, paus
     const completion = !interval.source.careerCompletion ? next.careerCompletion : undefined;
     const publishFixtures = (): void => bus.emitSettled('league:fixtures-settled', { before: interval.source, after: progressed },
       () => stateInstallation() === interval.installation);
-    const verifiedMatch = !!interval.afterSaved || !!completion || verifiedCupInterval(interval);
+    // Fast-forward must save the free trial just as a watched match does.
+    const verifiedMatch = !!interval.afterSaved || !!completion || verifiedCupInterval(interval)
+      || (interval.source.week === 1 && localDemoEnded(next));
     if (final || verifiedMatch) {
       try {
         if (verifiedMatch) saveSettledLeagueMatch(getState(), interval, () => {

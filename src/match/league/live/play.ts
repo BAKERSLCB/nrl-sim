@@ -14,7 +14,8 @@ import { CHASE, chaseLastWeights } from '../chase';
 import { FINISHER_M, TRAIT_PTS, announce, bootMult, stepTraits } from '../traits';
 import type { RoleRef } from '../../../data/plays';
 import { traitBoost, type TraitInstance } from '../../../data/traits';
-import { tiredness } from '../fatigue';
+import { legsSpeed, tiredness } from '../fatigue';
+import { paceMult } from '../gas';
 import { HELD_UP, WRESTLE, ruckTicks } from '../wrestle';
 import { GOALS } from '../goals';
 import { PENALTY } from '../penalties';
@@ -26,6 +27,7 @@ import { PLAYS, livePlay, roleSlot } from '../plays';
 import { WEATHER, puntCarry } from '../weather';
 import { SHAPES, openSideOf, type AttackingShape } from '../attackingShapes';
 import { LIVE } from './knobs';
+import { finishRoom } from './finish';
 import { GOAL_LINE_STAND } from '../goalLineStand';
 import { other, type Player, type Phase, type PendingKick, type ScriptedPlay } from './types';
 import { LiveKicks } from './kicks';
@@ -196,8 +198,10 @@ export abstract class LivePlay extends LiveKicks {
         if (to) {
           this.kickCall = 'run';
           h.decided = true;
-          this.pass(h, to);
-          return;
+          if (!this.backsHimself(h, defenders)) {
+            this.pass(h, to);
+            return;
+          }
         }
       } else if (this.kickCall !== 'run' && (this.tick - h.catchTick >= LIVE.kickRunTicks || nearD < LIVE.engageM)) {
         this.pendingKick = this.planKick(h, this.kickCall, undefined, true);
@@ -218,10 +222,13 @@ export abstract class LivePlay extends LiveKicks {
       // Ball-watching (#1203): a link whose marker is caught out backs himself at the hole, as when crowded the shift is off.
       if (crowded || h.decided || held > wide.waitTicks || this.lapseRun(h)) this.phase.shape = null;
       else if (held >= wide.handsTicks && next) {
-        shape.openSide.receiving++;
         h.decided = true;
-        this.pass(h, next);
-        return;
+        if (!this.backsHimself(h, defenders)) {
+          shape.openSide.receiving++;
+          this.pass(h, next);
+          return;
+        }
+        this.phase.shape = null;
       }
     }
 
@@ -248,7 +255,7 @@ export abstract class LivePlay extends LiveKicks {
       }
       const passAt = LIVE.passBase + h.stats.handling / 300 + TRAIT_PTS.playmakerPass * maker + plan.pass;
       const roll = receiver === null ? 1 : this.rng.next();
-      if (receiver !== null && roll < passAt) {
+      if (receiver !== null && roll < passAt && !this.backsHimself(h, defenders)) {
         const to = this.players[receiver]!;
         if (Math.abs(to.body.pos.y - h.body.pos.y) > MAX_LAT_M) {
           this.emit('cut-out', `${h.name} throws the cut-out ball to ${to.name}`, h, announce(h.traits.find((t) => t.id === 'playmaker')));
@@ -258,7 +265,8 @@ export abstract class LivePlay extends LiveKicks {
         this.pass(h, to);
         return;
       }
-      if (LIVE.dummyChance > 0 && LIVE.dummyTicks > 0 && receiver !== null && nearest && nearD >= LIVE.stepRange
+      // A runner backing himself had rolled a pass, so he has no carry roll to shape a dummy from.
+      if (LIVE.dummyChance > 0 && LIVE.dummyTicks > 0 && receiver !== null && roll >= passAt && nearest && nearD >= LIVE.stepRange
         && !intent && !called && !this.scripted && !early && !kickEarly && !this.lastPlay && this.tick >= h.immuneUntil) {
         // Partition the existing carry roll, keeping pass probability and RNG consumption intact.
         const carryFrom = clamp(passAt, 0, 1);
@@ -295,6 +303,20 @@ export abstract class LivePlay extends LiveKicks {
         return;
       }
     }
+  }
+
+  /**
+   * About to pass close to the line: he keeps it when nobody can stop him getting
+   * there. Only men who could make the tackle count. No dice.
+   */
+  private backsHimself(h: Player, defenders: readonly Player[]): boolean {
+    const toLine = this.toLine(h);
+    if (toLine > LIVE.finishFromM) return false;
+    const held = this.markersHeld(h);
+    const cover = defenders.filter((d) => !this.locked(d) && this.retreatLine(d) === null && this.tick >= d.cooldownUntil
+      && !this.lapsed(d) && !this.playHolds(d) && !(held && this.markers.includes(this.indexOf(d))));
+    const speed = h.body.maxSpeed * paceMult(h.gas, h.sprinting) * LIVE.carrySpeed * legsSpeed(h.energy) * (h.hurt ? WEATHER.hurtSpeed : 1);
+    return finishRoom(h.body, this.dir, toLine, speed, cover.map((d) => d.body)) >= -LIVE.finishSlackM;
   }
 
   /** He ran it over the line this tick (a step back he was short of it), not caught or picked up already over it. */
@@ -380,6 +402,8 @@ export abstract class LivePlay extends LiveKicks {
       h.decided = false;
       return 'fall';
     }
+    // Clear to the line, the try beats the script: he carries on and the play is left where it is.
+    if (!scrumRelease && this.backsHimself(h, this.side(other(h.side)))) return 'carry';
     if (Math.abs(next.body.pos.y - h.body.pos.y) > MAX_LAT_M) {
       this.emit('cut-out', `${h.name} throws the cut-out ball to ${next.name}`, h);
       this.events[this.events.length - 1]!.toSlot = next.slot;

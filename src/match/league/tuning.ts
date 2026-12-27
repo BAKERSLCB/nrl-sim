@@ -44,26 +44,15 @@ import { SCUFFLE } from './scuffle';
 import { BIN } from './sinbin';
 import { PLAYS, POSTS_CHARGE } from './plays';
 import { SPECIALS } from './specials';
-import { DIFFICULTIES, DIFFICULTY } from '../../config';
+import { DIFFICULTY } from '../../config';
 
-/**
- * The difficulty's edge (N12.2) by name, `difficulty.hard.rivalEdge`: it lives
- * in config.ts's DIFFICULTY beside the club-side numbers (money, wages), which
- * are not match knobs, so only this field is named, read and written through.
- */
-const DIFFICULTY_EDGE = Object.fromEntries(
-  DIFFICULTIES.map((d) => [
-    d,
-    {
-      get rivalEdge(): number {
-        return DIFFICULTY[d].rivalEdge;
-      },
-      set rivalEdge(v: number) {
-        DIFFICULTY[d].rivalEdge = v;
-      },
-    },
-  ]),
-);
+// Only Normal is tuned. The other multipliers still apply when resuming old saves.
+const DIFFICULTY_EDGE = {
+  normal: {
+    get rivalEdge(): number { return DIFFICULTY.normal.rivalEdge; },
+    set rivalEdge(v: number) { DIFFICULTY.normal.rivalEdge = v; },
+  },
+};
 
 /** Sheet adjustments used only by the headless balance harness. */
 export const BALANCE_FIXTURE = { wingerSpeed: 0 };
@@ -150,9 +139,13 @@ function creatable(parts: readonly string[]): boolean {
  */
 const REGISTRY = knobRegistry(KNOBS, { creatable, hint: 'see `npm run balance -- --list`' });
 
+// The shared plays table still serves saved careers. Keep its legacy counts out of experiments.
+const retired = new Set(['plays.aiPlays.easy', 'plays.aiPlays.hard']);
+
 /** Problems with a set of overrides, one line each (empty when it is fine). */
 export function checkTuning(over: Overrides): string[] {
-  return REGISTRY.check(over);
+  return [...REGISTRY.check(over), ...Object.keys(over).filter(key => retired.has(key))
+    .map(key => key + ': only Normal is available for tuning')];
 }
 
 /**
@@ -160,10 +153,11 @@ export function checkTuning(over: Overrides): string[] {
  * was. Throws on an unknown path or a non-number value, before changing anything.
  */
 export function applyTuning(over: Overrides): () => void {
+  if (Object.keys(over).some(key => retired.has(key))) throw new Error(checkTuning(over).join('\n'));
   return REGISTRY.apply(over);
 }
 
 /** Every numeric knob and its current value, by path (for `--list` and the docs). */
 export function listKnobs(): { path: string; value: number }[] {
-  return REGISTRY.list();
+  return REGISTRY.list().filter(knob => !retired.has(knob.path));
 }

@@ -2,11 +2,8 @@
 // (commercial foundations 05, #364).
 //
 // Opens when the demo stops an advance (commercial:demoEnded) and from the title
-// screen. What it offers follows the store rules for the storefront and country
-// (src/commercial/storeRules.ts): Buy, Restore purchases and "Already bought? Log
-// in" everywhere; "Buy on the web" only where the store allows a link out; a web
-// price only where it allows one to be mentioned. A region dialog, so the dock
-// stays whole; closing it goes back to the club with the demo still gated.
+// screen. Offer the current storefront's full game and restore, even where
+// another checkout would be permitted. Closing the dialog leaves the gate in place.
 //
 // Commercial flag on only: with it off nothing calls in here and the stylesheet
 // is never added. Styled with the SuperCOOKED tokens (--nrl-*) and dom.ts's buttons and
@@ -26,8 +23,6 @@ import {
 import { PLACEHOLDER_PRICES, type PriceSource } from '../../commercial/prices';
 import { DEV_FAKE_LOGIN, logIn, loginProvider, type LoginProvider } from '../../commercial/login';
 
-// Plain words. No store's name and nothing about buying elsewhere outside the
-// web-only lines (buyWeb, webPrice, webNotOpen), which show only where the rules allow.
 export const PAYWALL_TEXT = {
   demoEnded: "That's the end of the demo. Unlock the full game to keep your career going.",
   fromTitle: 'Unlock the full game and play every season of your career.',
@@ -37,18 +32,15 @@ export const PAYWALL_TEXT = {
     'Your demo club carries on from where it stopped',
   ],
   buy: 'Buy',
-  buyWeb: 'Buy on the web',
-  webPrice: 'On the web',
   restore: 'Restore purchases',
   login: 'Already bought? Log in',
   unlocked: 'Full game unlocked. Your career carries on.',
   restored: 'Purchases restored. Your career carries on.',
   nothingToRestore: 'No purchase found to restore.',
   notBought: "The purchase didn't go through.",
-  webNotOpen: "The web checkout isn't open yet.",
   loginHead: 'Log in',
   loginSoon: 'Accounts are coming soon: sign in with Apple, Google or email.',
-  loginWhy: 'Logging in will bring back what you bought, on any device.',
+  loginWhy: 'To recover a purchase, choose Restore purchases on the platform where you bought the game.',
   loginDev: 'Fake log in (dev)',
   loggedInOwned: 'Logged in. Your career carries on.',
   loggedInNone: 'Logged in. No purchase found on this account.',
@@ -62,13 +54,9 @@ export interface TierCard {
   line: string;
 }
 
-/** The tiers on offer: one card when standard already plays everywhere (cross-buy), else Standard and All platforms. */
-export function tierCards(crossBuyIncluded: boolean): TierCard[] {
-  if (crossBuyIncluded) return [{ tier: 'standard', name: 'Full game', line: 'Every device you play on, with one account' }];
-  return [
-    { tier: 'standard', name: 'Standard', line: 'The full game where you buy it' },
-    { tier: 'allPlatforms', name: 'All platforms', line: 'Phone, tablet and computer, with one account' },
-  ];
+// Existing entitlements still restore. Only the storefront's own unlock is for sale.
+export function tierCards(): TierCard[] {
+  return [{ tier: 'standard', name: 'Full game', line: 'One purchase for this platform' }];
 }
 
 export interface PaywallOptions {
@@ -86,9 +74,7 @@ export interface PaywallOptions {
   devLogin?: boolean | undefined;
   brand?: Brand;
   /** Personalised Local offer. Only rendered inside the saved club. */
-  club?: { name: string; ground: string; jersey: string; later: () => void; replay: () => void };
-  /** Our web checkout once it exists (VITE_WEB_CHECKOUT_URL); unset, its button says it isn't open yet. */
-  webCheckoutUrl?: string | undefined;
+  club?: { name: string; ground: string; jersey: string; later: () => void };
 }
 
 /** The brand's name as the wordmark: its last word in the accent, the whole still one name to read. */
@@ -169,11 +155,7 @@ export function buildPaywall(opts: PaywallOptions, close: () => void): HTMLEleme
     close();
     bus.emit('ui:notify', { text, kind: 'success' });
   };
-  // Web wording only where the rules allow it, and never on the web, where everything is.
-  const testClub = !!opts.club && prices === PLACEHOLDER_PRICES && service.snapshot().source === 'stub';
-  // A test club with no checkout URL has no second web price or shop to visit.
-  const webExtras = storefront !== 'web' && rules.webCheckout && (!testClub || !!opts.webCheckoutUrl);
-
+  const testStore = prices === PLACEHOLDER_PRICES && service.snapshot().source === 'stub';
   const root = el('div', {
     class: 'nrl-paywall',
     attrs: { 'data-nrl-paywall': '', 'data-storefront': storefront, 'data-country': country },
@@ -181,20 +163,15 @@ export function buildPaywall(opts: PaywallOptions, close: () => void): HTMLEleme
 
   const showOffer = (): void => {
     const status = statusLine();
-    const cards = tierCards(crossBuy).map((t, i) => {
+    const cards = tierCards().map(t => {
       const card = el('div', { class: 'nrl-paywall-tier', attrs: { 'data-nrl-paywall-tier': t.tier } },
         el('div', { class: 'nrl-paywall-tier-name', text: t.name }),
         el('div', { class: 'nrl-paywall-tier-line', text: t.line }),
         el('div', { class: 'nrl-paywall-price nrl-num', text: prices.storePrice(t.tier), attrs: { 'data-nrl-paywall-price': t.tier } }),
       );
-      if (webExtras && rules.mayMentionWebPrice) {
-        card.append(el('div', {
-          class: 'nrl-paywall-webprice', text: `${PAYWALL_TEXT.webPrice}: ${prices.webPrice(t.tier)}`, attrs: { 'data-nrl-paywall-webprice': t.tier },
-        }));
-      }
       if (rules.nativePurchase) {
         // The store supplies its own label for this button once it is wired.
-        const label = opts.club ? (i === 0 ? 'Unlock full career' : 'Unlock everywhere') : PAYWALL_TEXT.buy;
+        const label = opts.club ? 'Unlock full career' : PAYWALL_TEXT.buy;
         const buy = button(label, status.act(async () => {
           const props = { entry: opts.reason, route: 'store' } as const;
           track('purchase_tapped', props);
@@ -202,7 +179,7 @@ export function buildPaywall(opts: PaywallOptions, close: () => void): HTMLEleme
           track('purchase_result', { ...props, outcome: result.outcome });
           if (owns(result.entitlements)) unlocked(PAYWALL_TEXT.unlocked);
           else status.say(PAYWALL_TEXT.notBought);
-        }), { class: i === 0 ? 'nrl-btn-primary' : '' });
+        }), { class: 'nrl-btn-primary' });
         buy.setAttribute('data-nrl-paywall-buy', t.tier);
         buy.setAttribute('aria-label', `${label} ${t.name}`);
         card.append(buy);
@@ -221,41 +198,26 @@ export function buildPaywall(opts: PaywallOptions, close: () => void): HTMLEleme
     login.setAttribute('aria-label', PAYWALL_TEXT.login);
     login.setAttribute('data-nrl-paywall-login', '');
     foot.append(login);
-    if (webExtras && rules.externalLink !== 'none') {
-      const web = button(PAYWALL_TEXT.buyWeb, () => {
-        const props = { entry: opts.reason, route: 'web_link' } as const;
-        track('purchase_tapped', props);
-        if (opts.webCheckoutUrl) window.open(opts.webCheckoutUrl, '_blank', 'noopener');
-        else {
-          track('purchase_result', { ...props, outcome: 'failed' });
-          status.say(PAYWALL_TEXT.webNotOpen);
-        }
-      });
-      web.setAttribute('data-nrl-paywall-web', rules.externalLink);
-      foot.append(web);
-    }
 
     const club = opts.club;
     if (club) {
-      const replay = button('Replay the finals', club.replay);
-      replay.setAttribute('data-nrl-paywall-replay', '');
       const later = button('Not now', club.later);
       later.setAttribute('data-nrl-paywall-later', '');
-      foot.append(replay);
       root.replaceChildren(
         el('div', { class: 'nrl-paywall-club' },
           el('img', { attrs: { src: club.jersey, alt: 'Your jersey' } }),
           el('div', {}, el('h2', { class: 'nrl-paywall-brand', text: 'Your club. Your legacy.' }),
-            el('p', { class: 'nrl-paywall-lead', text: `Take ${club.name} to a premiership. Build up ${club.ground}. Face your old club.` })),
+            el('p', { class: 'nrl-paywall-lead', text: `Your first trial is saved. Keep coaching ${club.name} at ${club.ground} from Week 2.` })),
           later),
         el('div', { class: 'nrl-paywall-tiers' }, ...cards),
-        el('div', { class: 'nrl-paywall-note', text: 'One purchase. No subscriptions. No ads. ' + (testClub ? 'Test store · No charge.' : 'Your club is saved.') }),
+        el('div', { class: 'nrl-paywall-note', text: 'One purchase. No subscriptions. No ads. ' + (testStore ? 'Test store · No charge.' : 'Your club is saved.') }),
         status.el, foot,
       );
       return;
     }
     root.replaceChildren(
       brandHead(brand),
+      ...(testStore ? [el('div', { class: 'nrl-paywall-note', text: 'Test store · No charge.' })] : []),
       el('p', { class: 'nrl-paywall-lead', text: opts.reason === 'demo' ? PAYWALL_TEXT.demoEnded : PAYWALL_TEXT.fromTitle }),
       el('div', { class: 'nrl-paywall-grid' },
         el('ul', { class: 'nrl-paywall-includes' }, ...PAYWALL_TEXT.includes.map((t) => el('li', { text: t }))),
@@ -280,11 +242,6 @@ export function buildPaywall(opts: PaywallOptions, close: () => void): HTMLEleme
 
 // ── Opening it ──────────────────────────────────────────────────────────────
 
-function pageOptions(): Partial<PaywallOptions> {
-  const url = import.meta.env.VITE_WEB_CHECKOUT_URL as string | undefined;
-  return { devLogin: import.meta.env.DEV, webCheckoutUrl: url || undefined };
-}
-
 function openDialog(content: HTMLElement): HTMLElement {
   ensurePaywallStyles();
   const backdrop = openModal(content, { region: true, closeButton: true, class: 'nrl-paywall-modal' });
@@ -294,16 +251,15 @@ function openDialog(content: HTMLElement): HTMLElement {
 
 /** Open the paywall as a dialog over the club (or the title screen). */
 export function openPaywall(opts: PaywallOptions): HTMLElement {
-  const dialog = openDialog(buildPaywall({ ...pageOptions(), ...opts }, closeModal));
+  const dialog = openDialog(buildPaywall({ devLogin: import.meta.env.DEV, ...opts }, closeModal));
   track('unlock_offer_viewed', { entry: opts.reason });
   return dialog;
 }
 
 /** "Already bought? Log in" on its own (the title screen's entry). */
 export function openLoginDialog(): HTMLElement {
-  const { devLogin } = pageOptions();
   return openDialog(buildLogin({
-    devLogin,
+    devLogin: import.meta.env.DEV,
     onOwned: () => {
       closeModal();
       bus.emit('ui:notify', { text: PAYWALL_TEXT.loggedInOwned, kind: 'success' });
@@ -326,8 +282,7 @@ export function ensurePaywallStyles(): void {
 
 // Tokens only (dom.ts's --nrl-*). At the title there is no dock under the dialog,
 // so its bottom clears the safe area itself; over the club the dock already does.
-// SuperCOOKED 64: Archivo wordmark, Oswald tiers, JetBrains Mono prices, a ringed first tier,
-// an outline second Buy, text-link Restore / Log in. The same boxes as before.
+// Archivo wordmark, Oswald headings, JetBrains Mono prices and one full-game offer.
 export const PAYWALL_CSS = `
 .nrl-dialog-region .nrl-paywall-modal { width: min(100%, 760px); border-radius: 18px; }
 .nrl-paywall-backdrop { padding-bottom: max(12px, calc(12px + var(--nrl-safe-b) - var(--nrl-nav-h, 0px))); }
@@ -353,7 +308,6 @@ export const PAYWALL_CSS = `
   text-transform: uppercase; color: var(--nrl-text); }
 .nrl-paywall-tier-line { font-size: 0.75rem; color: var(--nrl-text-2); }
 .nrl-paywall-price { margin-top: 4px; font-family: var(--nrl-f-num); font-size: 1.125rem; font-weight: 700; color: var(--nrl-text); }
-.nrl-paywall-webprice { font-family: var(--nrl-f-num); font-size: 0.75rem; color: var(--nrl-muted); }
 /* Buy sits at the card's foot, so the cards' buttons line up whatever their words; the one that is not
    the primary is an outline. */
 .nrl-paywall-tier .nrl-btn { margin-top: auto; width: 100%; border-radius: 10px; font-weight: 700; }

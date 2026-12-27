@@ -33,7 +33,7 @@ import { join } from 'node:path';
 import { chromium } from 'playwright-core';
 import { webkit } from 'playwright-core-webkit';
 import { skipFromPill, toGrounds } from './e2e-webkit/common.mjs';
-import { setupStep } from './e2e-webkit/newClub.mjs';
+import { waitForClubForm } from './e2e-webkit/newClub.mjs';
 import { HOST, requireFreePort, startPreview } from './lib/previewServer.mjs';
 
 const argv = process.argv.slice(2);
@@ -128,9 +128,8 @@ async function answerShare(page, answer) {
 }
 
 async function newCareer(page) {
-  await setupStep(page, 1);
+  await waitForClubForm(page);
   await page.fill('[data-nrl-clubname]', 'Analytics Test FC');
-  await setupStep(page, 2);
   await page.click('[data-nrl-start]');
   await page.locator('[data-nrl-league-selection]').waitFor({ timeout: 60000 });
   await page.locator('[data-nrl-league-confirm]').click();

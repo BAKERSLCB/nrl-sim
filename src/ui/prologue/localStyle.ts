@@ -34,7 +34,7 @@ export const LOCAL_CSS = `
 .gf-local-offer .nrl-paywall-foot .nrl-btn { padding-inline: 6px; }
 .gf-local-offer .nrl-paywall-tier-line { flex: 1; }
 .gf-local-offer .nrl-paywall-tier { display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto 1fr auto; gap: 5px; align-items: center; }
-.gf-local-offer .nrl-paywall-tier > :is(.nrl-paywall-tier-line, .nrl-paywall-webprice, .nrl-btn) { grid-column: 1 / -1; }
+.gf-local-offer .nrl-paywall-tier > :is(.nrl-paywall-tier-line, .nrl-btn) { grid-column: 1 / -1; }
 .gf-local-offer .nrl-paywall-price { grid-area: 1 / 2; margin: 0; }
 .gf-local-offer .nrl-paywall-note { color: var(--nrl-text-2); text-align: center; }
 .gf-local-offer .nrl-paywall-club .nrl-btn { margin-left: auto; flex-shrink: 0; }

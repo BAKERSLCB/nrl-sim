@@ -20,7 +20,8 @@ beforeEach(reset);
 afterEach(() => { reset(); vi.unstubAllGlobals(); });
 
 describe('player-match scouting uses kick-off habit context', () => {
-  it.each(['normal', 'hard'] as const)('%s: seed 42 fixtures, lineup and rival scouting match the emitted kick-off, regardless of upcoming tactics', difficulty => {
+  it('Normal: seed 42 fixtures, lineup and rival scouting match the emitted kick-off, regardless of upcoming tactics', () => {
+    const difficulty = 'normal';
     createNewGame('Scouting', 42, { difficulty });
     initLeague(getState());
     const base = structuredClone(getState());

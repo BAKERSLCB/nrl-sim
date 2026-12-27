@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { confirmStartingLeague, BASE, IPHONE_UA, OUT_ROOT, openNav, setupStep } from '../common.mjs';
+import { confirmStartingLeague, BASE, IPHONE_UA, OUT_ROOT, openNav, openAllForQA, waitForClubForm } from '../common.mjs';
 
 async function reviewGeometry(page) {
   return page.evaluate(() => {
@@ -83,11 +83,10 @@ export async function runPlayerSales(browser) {
     const page = await ctx.newPage();
     page.on('pageerror', error => rec.problems.push(error.message));
     try {
+      await page.addInitScript(openAllForQA);
       await page.goto(BASE);
-      await setupStep(page, 1);
+      await waitForClubForm(page);
       await page.locator('[data-nrl-clubname]').fill('Continuity FC');
-      await setupStep(page, 2);
-      await page.locator('[data-nrl-open-all]').check();
       await page.locator('[data-nrl-start]').tap();
       await confirmStartingLeague(page);
       await page.locator('[data-expansion-work]').tap();

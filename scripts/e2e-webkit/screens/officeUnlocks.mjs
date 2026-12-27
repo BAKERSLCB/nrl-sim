@@ -1,7 +1,7 @@
 // #482, #831, #1075: season-one League CLUB tiles play-through (the Office before #1377); screenshots live in the CI artifact.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { confirmStartingLeague, leagueUnlockProgress, playSkippedWeek, BASE, OUT_ROOT, IPHONE_UA, buildListView, closeWeekSummary, toGrounds, setupStep, openNav, openLeaguePanel } from '../common.mjs';
+import { confirmStartingLeague, leagueUnlockProgress, playSkippedWeek, BASE, OUT_ROOT, IPHONE_UA, buildListView, closeWeekSummary, toGrounds, waitForClubForm, openNav, openLeaguePanel } from '../common.mjs';
 
 const HOME_LOCK = 'Opens after your first home game once the trials are done';
 
@@ -84,8 +84,7 @@ export async function runOfficeUnlocks(browser) {
     };
     try {
       await page.goto(BASE);
-      await setupStep(page);
-      await page.locator('[data-nrl-difficulty-easy]').tap();
+      await waitForClubForm(page);
       await page.locator('[data-nrl-start]').tap();
       await confirmStartingLeague(page);
       await page.locator('[data-expansion-work]').tap();

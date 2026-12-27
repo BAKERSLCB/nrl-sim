@@ -34,7 +34,7 @@ export async function checkCareerScore(page, source, shot, quit) {
   const result = page.locator('[data-career-result]');
   await result.waitFor();
   const text = await result.innerText();
-  assert(['Career score 11,300', 'Won 2–0 against', 'Season 4, Week 3', 'Sweep +50', 'Honours +150', 'Normal +100'].every(part => text.includes(part)), text);
+  assert(['Career score 11,300', 'Won 2–0 against', 'Season 4, Week 3', 'Sweep +50', 'Honours +150', 'Starting bonus +100'].every(part => text.includes(part)), text);
   // Measure settled: mid pop-in the scaled modal reports its 44px buttons as about 43.6px.
   await result.evaluate(card => {
     const running = [];

@@ -31,9 +31,11 @@ const CSS = `
 /** Three beats: the verdict, the new owner, then Mick. A kill comes back to the
  * verdict until the call is taken; that and the licence are the saved steps.
  * Only the licence can lead to the real setup. */
-export function showEnding(page:ProloguePage,run:Prologue,sold = false) {
+export function showEnding(page:ProloguePage,run:Prologue,showBoard = false) {
   const {main} = page;
   const result = run.result!;
+  // A lost semi already showed the score and the way forward. Go straight to Kev.
+  const sold = showBoard || !!result.semi;
   const {won,scored,conceded} = result;
   const opponent = result.opponent ?? 'Southport';
   const poster = nightPoster();
@@ -75,7 +77,7 @@ export function showEnding(page:ProloguePage,run:Prologue,sold = false) {
         + ' I’ve got a paddock, nine blokes and one working floodlight. You busy?', { mood:won ? 'pleased' : 'straight' }),
       el('p',{class:'gf-pitch',text:'A town’s just got a Local League licence. No grandstand, no caravans. Name it and build it your way.'}),
       el('p',{class:'gf-small',text:run.replay ? 'Replay complete. Your club is right where you left it.'
-        : 'Free to start. Pay only to play on into Week 1.'}));
+        : 'Your first trial is free. Unlock the full game to play Week 2.'}));
     action = run.replay ? titleButton('Back to careers ▸','data-nrl-gf-licence',() => { if (page.current()) page.leave(); },true)
       : next('Take the licence ▸','data-nrl-gf-licence',() => acceptLicence(run));
   } else if (sold) {

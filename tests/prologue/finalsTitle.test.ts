@@ -47,7 +47,7 @@ const saved = (): Prologue => {
 async function play(...wins: boolean[]) {
   const t = title();
   if (t.has('[data-nrl-prologue-entry]')) t.tap('prologue-entry');
-  t.tap(t.has('[data-nrl-finals-again]') ? 'finals-again' : 'prologue-start');
+  t.tap('prologue-start');
   await vi.waitFor(() => expect(t.picked.choice).toBeTruthy());
   expect(t.picked.choice!.mode).toBe('finals');
   expect(careerNamespace()).toBe(FINALS_PREFIX);
@@ -102,22 +102,49 @@ describe('the finals from the title (#1321)', () => {
     expect(storage.getItem(slotKey(1))).toBeNull();
   });
 
-  it('lets a lost semi stand, replays it as often as asked, or takes it to the ending', async () => {
+  it('offers only Start My Own Club on a lost semi and on reload, then takes the same result to Kev and Mick', async () => {
     await play(false);
-    const t = title();
-    expect(t.root.querySelector('[data-nrl-finals-over]')!.getAttribute('data-nrl-finals-over')).toBe('semi');
-    expect(saved().result).toBeUndefined();
-    const { id } = saved();
-    await play(false);
-    expect(saved().id).not.toBe(id);
-    const again = title();
-    again.tap('finals-verdict');
+    const before = saved();
+    const loss = () => {
+      const t = title();
+      const card = t.root.querySelector('[data-nrl-finals-over="semi"]')!;
+      expect(card.querySelectorAll('button').map(b => b.textContent)).toEqual(['Start My Own Club ▸']);
+      expect(card.textContent).toContain('Mick’s got a Local League licence for you.');
+      expect(t.has('[data-nrl-back]')).toBe(false);
+      expect(t.has('[data-nrl-finals-again]')).toBe(false);
+      expect(saved()).toEqual(before);
+      return t;
+    };
+    const stale = loss();
+    const current = loss();
+    current.tap('finals-verdict');
     await vi.dynamicImportSettled();
-    expect(saved().result).toMatchObject({ won: false, semi: true, opponent: 'Toowoomba Thunder' });
-    expect(again.has('[data-nrl-gf-result]')).toBe(true);
-    again.tap('gf-board');
-    again.tap('gf-answer');
-    expect(again.has('[data-nrl-gf-licence]')).toBe(true);
+    expect(saved()).toMatchObject({ id: before.id, result: { won: false, semi: true, opponent: 'Toowoomba Thunder' } });
+    expect(current.root.textContent).toContain('Big Kev’s Discount Caravans');
+    expect(current.has('[data-nrl-gf-board]')).toBe(false);
+    stale.tap('finals-verdict');
+    expect(stale.root.querySelector('.gf-error')!.textContent).toContain('changed');
+    expect(stale.has('[data-nrl-back]')).toBe(true);
+    current.tap('gf-answer');
+    current.tap('gf-licence');
+    await vi.dynamicImportSettled();
+    expect(saved()).toMatchObject({ id: before.id, accepted: true });
+    expect(current.has('[data-nrl-form-1]')).toBe(true);
+    expect(current.has('.nrl-paywall')).toBe(false);
+    expect(storage.getItem(slotKey(1))).toBeNull();
+  });
+
+  it('finishes an existing isolated replay without offering a second licence', async () => {
+    await play(false);
+    storage.setItem(PROLOGUE_KEY, JSON.stringify({ ...saved(), replay: true }));
+    const t = title();
+    expect(t.root.querySelector('[data-nrl-finals-over]')!.querySelectorAll('button').map(b => b.textContent))
+      .toEqual(['Finish here ▸']);
+    t.tap('finals-verdict');
+    await vi.dynamicImportSettled();
+    expect(saved().result?.semi).toBe(true);
+    expect(t.has('[data-nrl-gf-licence]')).toBe(false);
+    expect(t.has('[data-nrl-form-1]')).toBe(false);
   });
 
   it('gives an owner an isolated replay that cannot claim a club', async () => {

@@ -1,11 +1,10 @@
-// tests/systems/difficulty.test.ts — GitHub #48: each difficulty applies its multipliers.
+// Normal is the only balance target. Preserve legacy preset and saved multiplier handling.
 import { describe, it, expect } from 'vitest';
 import {
   DIFFICULTY, DIFFICULTIES, isValidColorPair,
   PLAYER_PRIMARY_COLORS, PLAYER_SECONDARY_COLORS, DEFAULT_PLAYER_COLORS,
 } from '../../src/config';
 import { createNewGame, getState, setState } from '../../src/core/state';
-import { bestNineMean } from '../../src/qa/soak';
 import { weeklyWages } from '../../src/systems/economy';
 import { initLeague, PLAYER_ID } from '../../src/systems/fixtures';
 import { FINANCE_STARTING_CASH } from '../../src/data/financeRules';
@@ -15,21 +14,6 @@ import { injuryChance } from '../../src/match/league/weather';
 describe('difficulty multipliers', () => {
   it('normal is the identity', () => {
     expect(DIFFICULTY.normal).toEqual({ wages: 1, injuryRate: 1, rivalEdge: 0, startRating: 0, prize: 1 });
-  });
-
-  it('startRating moves the starting squad: Easy starts stronger than Normal, Hard weaker (#140)', () => {
-    const nine = (d: 'easy' | 'normal' | 'hard'): number => {
-      let total = 0;
-      for (let seed = 1; seed <= 30; seed++) total += bestNineMean(createNewGame('T', seed, { difficulty: d }).squad);
-      return total / 30;
-    };
-    const easy = nine('easy');
-    const normal = nine('normal');
-    const hard = nine('hard');
-    expect(easy - normal).toBeGreaterThan(2);
-    expect(easy - normal).toBeLessThan(5);
-    expect(normal - hard).toBeGreaterThan(2);
-    expect(normal - hard).toBeLessThan(5);
   });
 
   it.each(DIFFICULTIES)('%s scales starting money', (d) => {
@@ -42,42 +26,16 @@ describe('difficulty multipliers', () => {
     expect(createNewGame('T', 1).settings.difficulty).toBe('normal');
   });
 
-  it('Easy pays 90% of the wages (N12: 85% banked an idle club about $150k a season), Hard 115%', () => {
-    expect(DIFFICULTY.easy.wages).toBe(0.9);
-    expect(DIFFICULTY.hard.wages).toBe(1.15);
-    createNewGame('T', 1, { difficulty: 'easy' });
-    const base = getState().squad.reduce((n, p) => n + p.wage, 0);
-    expect(weeklyWages(getState())).toBe(Math.round(base * 0.9));
-  });
-
   it.each(DIFFICULTIES)('%s scales weekly wages', (d) => {
     createNewGame('T', 1, { difficulty: d });
     const base = getState().squad.reduce((n, p) => n + p.wage, 0);
     expect(weeklyWages(getState())).toBe(Math.round(base * DIFFICULTY[d].wages));
   });
 
-  it('Hard’s rival plays with an edge after the spread, Easy’s gives one away, Normal’s has none (N12.2)', () => {
-    expect(DIFFICULTY.hard.rivalEdge).toBeGreaterThan(0);
-    expect(DIFFICULTY.easy.rivalEdge).toBeLessThan(0);
-    expect(rivalEdge('away', 'hard')).toEqual({ side: 'away', points: DIFFICULTY.hard.rivalEdge });
-    expect(rivalEdge('home', 'easy')).toEqual({ side: 'home', points: DIFFICULTY.easy.rivalEdge });
+  it('Normal gives rivals no extra edge and injuries still reflect player risk', () => {
     expect(rivalEdge('away', 'normal')).toBeUndefined();
-  });
-
-  it('Easy pays less prize money, Hard pays more', () => {
-    expect(DIFFICULTY.easy.prize).toBe(0.85);
-    expect(DIFFICULTY.hard.prize).toBe(1.2);
-    expect(DIFFICULTY.easy.prize).toBeLessThan(DIFFICULTY.normal.prize);
-    expect(DIFFICULTY.hard.prize).toBeGreaterThan(DIFFICULTY.normal.prize);
-  });
-
-  it('injury chance scales with the injury rate', () => {
-    const count = (rate: number): number => injuryChance({ injuryRisk: 100 }, rate);
-    const easy = count(DIFFICULTY.easy.injuryRate);
-    const normal = count(DIFFICULTY.normal.injuryRate);
-    const hard = count(DIFFICULTY.hard.injuryRate);
-    expect(easy).toBeLessThan(normal);
-    expect(normal).toBeLessThan(hard);
+    const { injuryRate } = DIFFICULTY.normal;
+    expect(injuryChance({ injuryRisk: 100 }, injuryRate)).toBeGreaterThan(injuryChance({ injuryRisk: 0 }, injuryRate));
   });
 });
 

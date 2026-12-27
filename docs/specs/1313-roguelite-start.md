@@ -1,12 +1,27 @@
 # Starting a Roguelite career
 
-**12 December 2026 · Implemented · [#1313](https://github.com/ch-leon/nrl-sim/issues/1313)**
+**26 December 2026 · Accepted by Leon in the release review.** This supersedes the public mode picker in [#1313](https://github.com/ch-leon/nrl-sim/issues/1313).
+The [review](../status/2026-12-25-release-review.md) found that Mick's licence
+offered Roguelite but saved Management. Release players now have one path.
 
-On **New club → Start**, Management is selected every time a coach opens a fresh
-setup. Roguelite is available alongside it in the shared League game, including
-when developer settings are off. The mode cards use a radio group, so a coach
-can tap anywhere on a card or use the arrow keys. The mode choice stays in the
-current setup while the coach edits their club.
+**New club** shows the club, coach, ground and colours with a live jersey.
+**Start career** validates the names, confirms replacement if the slot is occupied
+and starts Normal Management with staged unlocks. Back returns to the slots.
+Mick’s **See my grounds** uses the same form and always starts a Normal AU Local
+Management club, even if testing overrides were previously selected.
+
+**Developer Settings → New club** offers three independent controls on testing builds.
+**Show Roguelite** adds a mode choice to the same form, defaulting to Management.
+**Unlock everything** opens buildings and Club tiles for new Management clubs.
+Card careers keep blueprint requirements. Developer Settings in a running
+career also has a separate, confirmed shortcut for that club. **Difficulty**
+retains Easy and Hard for manual legacy checks. Reset all clears the overrides.
+Existing careers keep their difficulty, scores, unlocks and mode.
+
+**Normal is the sole development and QA target.** No new tuning, feature work,
+release criteria, balance plans or simulation cohorts for Easy or Hard.
+Compatibility checks for existing saves and developer controls remain.
+Release builds ignore stored switches and developer URLs.
 
 Choosing **Roguelite** reveals the starting club and changes the action to
 **Open pack**. Local starts with the standard squad. The locked Academy Club
@@ -32,8 +47,7 @@ final. **New club** still returns to the title, where the coach can choose
 another slot. Choose Roguelite again to use eligible cards.
 
 Continue uses the mode stored in the selected save. The Roguelite label on a
-save slot comes from the title's existing inspection of those bytes. No global
-mode preference is stored. Card week (test) and the two Silver City presets
+save slot comes from the title's existing inspection of those bytes. The switch controls visibility only. Card week (test) and the two Silver City presets
 remain in Labs. Silver City applies only to Local.
 
 ## Evidence
@@ -47,7 +61,7 @@ remain in Labs. Silver City applies only to Local.
   They also check obsolete controls, switching modes and the Labs boundary.
 - [Phone journey](../../scripts/e2e-webkit/screens/rogueliteStart.mjs) checks
   keyboard and touch controls at 568×320, including Larger text. At 844×390 it
-  opens a pack without Labs, plays a card, resumes with seven remaining and
+  opens a pack after explicit developer opt-in, plays a card, resumes with seven remaining and
   verifies that starting Management in slot two leaves slot one unchanged.
   The existing Roguelite browser check runs this journey and keeps screenshots
   in its test output.

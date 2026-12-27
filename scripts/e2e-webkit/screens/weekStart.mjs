@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdirSync, renameSync } from 'node:fs';
 import { join } from 'node:path';
-import { advanceOnce, BASE, confirmStartingLeague, IPHONE_UA, leaveFullTimeForClub, openNav, OUT_ROOT, setupStep, skipFromPill, toGrounds } from '../common.mjs';
+import { advanceOnce, BASE, confirmStartingLeague, IPHONE_UA, leaveFullTimeForClub, openNav, OUT_ROOT, waitForClubForm, skipFromPill, toGrounds } from '../common.mjs';
 
 const viewport = { width: 844, height: 390 };
 const report = '[data-week-start]';
@@ -51,7 +51,7 @@ export async function runWeekStart(browser) {
     const video = page.video();
     try {
       await page.goto(BASE);
-      await setupStep(page);
+      await waitForClubForm(page);
       await page.locator('[data-nrl-start]').tap();
       await confirmStartingLeague(page);
       await page.locator('[data-expansion-work]').tap();
@@ -376,7 +376,7 @@ export async function runWeekStart(browser) {
   page.setDefaultTimeout(15000);
   try {
     await page.goto(BASE);
-    await setupStep(page);
+    await waitForClubForm(page);
     await page.locator('[data-nrl-card-week]').check();
     await page.locator('[data-nrl-start]').tap();
     await confirmStartingLeague(page);

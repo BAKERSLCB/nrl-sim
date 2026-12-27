@@ -9,7 +9,6 @@ import { overallRating } from '../../src/data/player';
 import { MISSIONS, type MissionId } from '../../src/data/missions';
 import { changeChallenge } from '../../src/systems/individualChallenges';
 import { leagueSeasonView } from '../../src/systems/leagueSeasonView';
-import { DIFFICULTIES } from '../../src/config';
 import { poolTarget } from '../../src/systems/freeagency';
 import {
   applyMission, callMissionHome, clubMatchesIn, firstGradeIds, missionCandidates, missionOptions, missionReturnNotices, missionReturnText,
@@ -342,7 +341,7 @@ describe('send and return, pure (#997)', () => {
     expect(awayPlayerIds(sentNow).has(p.playerId)).toBe(true);
   });
 
-  it('counts a two-week trip down once, then pays the Roundabout $3,000 on every difficulty, never touching the dice', async () => {
+  it('counts a two-week trip down once, then pays the Roundabout $3,000 on Normal, never touching the dice', async () => {
     await leagueCareer();
     const s = until(5);
     const id = ace(s).id;
@@ -351,17 +350,15 @@ describe('send and return, pure (#997)', () => {
     expect(counted.returned).toBeNull();
     expect(counted.state.clubLoop.missions.out).toMatchObject({ weeksToGo: 1 });
     expect(counted.state.money).toBe(s.money);
-    for (const difficulty of DIFFICULTIES) {
-      const out = { ...sent(s, 'roundabout', id, 1), settings: { ...s.settings, difficulty } };
-      const { state, returned } = settleMissions(out);
-      expect(returned).toEqual({ missionId: 'roundabout', playerId: id, playerName: ace(s).name, season: s.season,
-        leftAt: 4, backAt: 4, calledHome: false, reward: { kind: 'cash', amount: 3000 } });
-      expect(state.money).toBe(s.money + 3000);
-      expect(state.finance.find(f => f.season === s.season)!.other).toBe(out.finance.find(f => f.season === s.season)!.other + 3000);
-      expect(state.rngSeed).toBe(s.rngSeed);
-      expect(state.clubLoop.missions.out).toBeNull();
-      expect(missionReturnNotices(returned)).toEqual([{ text: missionReturnText(returned!), kind: 'success', from: 'coach', quiet: true }]);
-    }
+    const out = sent(s, 'roundabout', id, 1);
+    const { state, returned } = settleMissions(out);
+    expect(returned).toEqual({ missionId: 'roundabout', playerId: id, playerName: ace(s).name, season: s.season,
+      leftAt: 4, backAt: 4, calledHome: false, reward: { kind: 'cash', amount: 3000 } });
+    expect(state.money).toBe(s.money + 3000);
+    expect(state.finance.find(f => f.season === s.season)!.other).toBe(out.finance.find(f => f.season === s.season)!.other + 3000);
+    expect(state.rngSeed).toBe(s.rngSeed);
+    expect(state.clubLoop.missions.out).toBeNull();
+    expect(missionReturnNotices(returned)).toEqual([{ text: missionReturnText(returned!), kind: 'success', from: 'coach', quiet: true }]);
     expect(settleMissions(s)).toEqual({ state: s, returned: null });
   });
 

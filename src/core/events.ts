@@ -152,8 +152,6 @@ export interface Events {
     id?: string;
     about?: NoticeSubject;
   };
-  /** Local licence has both durable receipts (#1327). */
-  'commercial:clubReady': undefined;
   /** A demo blocked an advance (#362). */
   'commercial:demoEnded': { season: number; week: number };
 }

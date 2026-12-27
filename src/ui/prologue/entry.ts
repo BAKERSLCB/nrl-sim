@@ -136,7 +136,7 @@ export function showPrologueEntry(page: ProloguePage, previous: Prologue | null,
       : 'You run the Redcliffe Reapers. Win the semi and the Grand Final’s yours to play for.'}),
     el('p',{class:'gf-small',text:replay || resume?.replay
       ? 'Replay for free. Your saved club stays as you left it.'
-      : 'Both matches are free, with no account. Pay once to keep the club you start after.'}),
+      : 'Play the finals and your own club’s first trial free. Pay once to play on from Week 2.'}),
   );
   if (damaged) copy.setAttribute('data-nrl-finals-damaged', '');
   if (newer) error.textContent = newer.message;
@@ -169,30 +169,26 @@ function showRun(page: ProloguePage, run: Prologue): void {
   });
 }
 
-/** The attempt is over. A final goes straight to the board. A lost semi stands until the coach
- * has another crack at it or takes the call. */
+/** The score stays on the same save until the coach takes the licence path. */
 function showFullTime(page: ProloguePage, run: Prologue, result: GrandFinalResult): void {
   const { main } = page;
   const error = el('p', {class:'gf-error', attrs:{role:'alert'}});
+  const links = el('div', {class:'gf-links'}, titleButton('‹ Careers', 'data-nrl-back', page.leave));
   const verdict = () => {
     if (!page.current()) return;
-    const saved = finishFinal(next ?? run, result);
-    if (!saved.ok) { error.textContent = saved.message; return; }
+    const saved = finishFinal(run, result);
+    if (!saved.ok) {
+      error.textContent = saved.message;
+      // A stale tab or write failure still needs a way back to the stored careers.
+      if (result.semi) copy.append(links);
+      return;
+    }
     showRun(page, saved.run);
-  };
-  let next: Prologue | undefined;
-  const again = () => {
-    if (!page.current()) return;
-    const saved = next ? {ok:true as const, run:next} : retryFinals(run);
-    if (!saved.ok) { error.textContent = saved.message; return; }
-    next = saved.run;
-    page.open(saved.run, message => { error.textContent = message; });
   };
   const copy = el('section', {class:'gf-copy', attrs:{'data-nrl-finals-over': result.semi ? 'semi' : result.won ? 'champion' : 'final'}});
   main.className = 'nrl-title-main gf-entry';
   main.replaceChildren(el('style',{text:ENTRY_CSS}), nightPoster(), copy);
   const score = `Redcliffe ${result.scored}–${result.conceded} ${result.opponent}`;
-  const links = el('div', {class:'gf-links'}, titleButton('‹ Careers', 'data-nrl-back', page.leave));
   if (!result.semi) {
     copy.append(el('div', {class:'gf-kicker', text:'Grand Final  /  Full time'}), el('h2', {text:score}),
       el('p', {class:'gf-pitch', text:'The board would like a word.'}), error,
@@ -200,9 +196,9 @@ function showFullTime(page: ProloguePage, run: Prologue, result: GrandFinalResul
     verdict();
     return;
   }
-  links.append(titleButton(run.replay ? 'Finish here' : 'Leave it there', 'data-nrl-finals-verdict', verdict));
   copy.append(el('div', {class:'gf-kicker', text:'Semi-final  /  Knocked out'}), el('h2', {text:score}),
-    el('p', {class:'gf-pitch', text:'Season over. The result stands, and so does the bloke at the servo who saw it coming.'}),
-    el('p', {class:'gf-small', text:'Play the semi again for free with the same club and a fresh match. Your careers aren’t touched.'}),
-    error, titleButton('Replay the semi ▸', 'data-nrl-finals-again', again, true), links);
+    el('p', {class:'gf-pitch', text:run.replay ? 'Season over. Your saved club is right where you left it.'
+      : 'Season over. Your coaching career isn’t.'}),
+    ...(!run.replay ? [el('p', {class:'gf-small', text:'Mick’s got a Local League licence for you.'})] : []),
+    error, titleButton(run.replay ? 'Finish here ▸' : 'Start My Own Club ▸', 'data-nrl-finals-verdict', verdict, true));
 }

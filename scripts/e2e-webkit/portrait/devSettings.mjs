@@ -1,13 +1,13 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { advanceToMatch, confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, toGrounds, openNav, skipFromPill, setMatchSpeed, setupStep, unlockDevSettings } from '../common.mjs';
+import { advanceToMatch, confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, toGrounds, openNav, skipFromPill, setMatchSpeed, waitForClubForm, unlockDevSettings } from '../common.mjs';
 
 /**
  * Developer settings (#519), the real route on an iPhone, in landscape:
  *   - Settings shows Developer settings with no `?labs=1` (the build switch is on, and the
  *     title-logo unlock is set before load: unlockDevSettings). Nothing
  *     on the page is on, and opening it does not change the career. `?labs=1` still shows it.
- *     The page has its Screens, Playtest career, Short Roguelite run, Experiments (Match controls, off) and
+ *     The page has its Screens, New club, Playtest career, Short Roguelite run, Experiments (Match controls, off) and
  *     Reset parts, 44px targets, and fits at 844×390, 667×375 and 568×320;
  *   - the screen override opens Staff & Board on the dock's CLUB with a DEV tag and
  *     writes no career key; off locks it again;
@@ -54,7 +54,7 @@ export async function runDevSettings(browser) {
       const panel = document.querySelector('.nrl-labs-panel');
       const problems = [];
       const heads = [...panel.querySelectorAll('h2, h3')].map((h) => h.textContent);
-      if (heads.join('|') !== 'Developer settings|Screens|Playtest career|Short Roguelite run|Experiments|Reset|Hide') problems.push(`headings ${heads.join('|')}`);
+      if (heads.join('|') !== 'Developer settings|Screens|New club|Playtest career|Short Roguelite run|Experiments|Reset|Hide') problems.push(`headings ${heads.join('|')}`);
       for (const t of panel.querySelectorAll('button, label, select')) {
         const r = t.getBoundingClientRect();
         if (r.height < 44 - 0.5) problems.push(`"${t.textContent.slice(0, 24)}" is ${r.height.toFixed(1)}px tall`);
@@ -76,7 +76,7 @@ export async function runDevSettings(browser) {
     // 1. Settings shows Developer settings with no ?labs=1. Nothing is on, so no tag,
     //    and the career just started is unchanged.
     await page.goto(BASE);
-    await setupStep(page);
+    await waitForClubForm(page);
     await page.locator('[data-nrl-start]').tap();
     await confirmStartingLeague(page);
     await page.locator('[data-expansion-work]').tap();

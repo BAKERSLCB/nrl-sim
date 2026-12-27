@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, toGrounds, openNav, setupStep } from '../common.mjs';
+import { confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, toGrounds, openNav, openAllForQA, waitForClubForm } from '../common.mjs';
 
 /**
  * Set plays on the club side (#326, phase 2), at phone landscape (667×375 and
@@ -111,9 +111,9 @@ export async function runPlaybook(browser, sizes = [[667, 375], [844, 390]]) {
     };
     try {
       begin('new club');
+      await page.addInitScript(openAllForQA);
       await page.goto(BASE);
-      await setupStep(page);
-      await page.locator('[data-nrl-open-all]').check();
+      await waitForClubForm(page);
       await page.locator('[data-nrl-start]').tap();
       await confirmStartingLeague(page);
       await page.locator('[data-expansion-work]').tap();

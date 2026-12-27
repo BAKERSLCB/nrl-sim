@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import { BASE, IPHONE_UA, OUT_ROOT, confirmStartingLeague, openNav, openLeaguePanel, setupStep, toGrounds } from '../common.mjs';
+import { BASE, IPHONE_UA, OUT_ROOT, confirmStartingLeague, openNav, openLeaguePanel, waitForClubForm, toGrounds } from '../common.mjs';
 
 const PACK = '[data-opening-pack-card]';
 
@@ -65,7 +65,7 @@ export async function runRoguelite(browser) {
   });
   await context.addInitScript(() => {
     if (location.protocol === 'about:') return;
-    localStorage.setItem('nrl-sim-labs', JSON.stringify({ visible: true, on: { 'card-week': true }, hintsSeen: [] }));
+    localStorage.setItem('nrl-sim-labs', JSON.stringify({ visible: true, on: { 'card-week': true }, hintsSeen: [], overrides: { 'show-roguelite': true } }));
     localStorage.setItem('nrlsim.iosInstallHintShown', '1');
     for (const id of ['assistantCoach', 'analyst', 'welfareManager', 'directAttackCoach', 'cashInjection',
       'playmaker', 'finisher', 'lastLine', 'wreckingBall', 'capBoost', 'training:strength', 'training:stamina'])
@@ -77,7 +77,7 @@ export async function runRoguelite(browser) {
   page.on('pageerror', error => problems.push(error.message));
   try {
     await page.goto(BASE);
-    await setupStep(page);
+    await waitForClubForm(page);
     await page.locator('[data-nrl-roguelite]').check();
     const academy = page.locator('[data-starting-academy]');
     assert.equal(await academy.isDisabled(), true);
@@ -174,7 +174,7 @@ export async function runRoguelite(browser) {
 
     await page.reload();
     await page.locator('[data-nrl-new-2]').tap();
-    await setupStep(page);
+    await waitForClubForm(page);
     await page.locator('[data-nrl-roguelite]').check();
     assert.equal(await academy.isEnabled(), true);
     await page.locator('[data-nrl-mick-preset="thin"]').tap();

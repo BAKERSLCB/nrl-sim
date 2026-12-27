@@ -57,7 +57,7 @@ describe('knobs by name', () => {
   });
   it('lists every group and applies overrides with an exact way back', () => {
     const paths = listKnobs().map((k) => k.path);
-    for (const p of ['live.carrySpeed', 'contest.broken', 'fatigue.runCost', 'fatigue.contactCost.carrier', 'wrestle.gripBase', 'wrestle.gang.1', 'traits.hitman', 'edge.hothead', 'presets.defence.rush.lineSpeed', 'presets.attackDefault.earlyKick', 'race.on', 'race.perPoint', 'race.cap', 'race.fendShare', 'race.wide', 'race.backsOnly', 'race.single', 'contest.stepSlope', 'counters.slide.expansiveSigned', 'counters.slide.expansiveByDefence', 'counters.compressed.expansiveRelative', 'plays.on', 'plays.failBase', 'plays.counterFail.against', 'plays.auto.cooldownSets', 'plays.aiPlays.hard']) {
+    for (const p of ['live.carrySpeed', 'contest.broken', 'fatigue.runCost', 'fatigue.contactCost.carrier', 'wrestle.gripBase', 'wrestle.gang.1', 'traits.hitman', 'edge.hothead', 'presets.defence.rush.lineSpeed', 'presets.attackDefault.earlyKick', 'race.on', 'race.perPoint', 'race.cap', 'race.fendShare', 'race.wide', 'race.backsOnly', 'race.single', 'contest.stepSlope', 'counters.slide.expansiveSigned', 'counters.slide.expansiveByDefence', 'counters.compressed.expansiveRelative', 'plays.on', 'plays.failBase', 'plays.counterFail.against', 'plays.auto.cooldownSets', 'plays.aiPlays.normal']) {
       expect(paths).toContain(p);
     }
     const before = JSON.stringify(PRESET_TABLES);
@@ -212,19 +212,25 @@ describe('plans', () => {
     expect(scenarioSides({ squad: 'rival', style: plain.tactics!.attack }, { rating: 60 }, 4).home.roster).toEqual(plain.roster);
     expect(checkPlan(plan({ scenarios: [{ name: 's', home: { rating: 60, style: 'expansive' }, away: { squad: 'rival', style: 'yolo' as never } }] })).join('\n')).toMatch(/style needs squad rival[\s\S]*unknown style "yolo"/);
   });
+  it('keeps legacy starts and their overrides out of balance runs', () => {
+    expect(checkPlan(plan({ scenarios: [{ name: 'legacy', home: { difficulty: 'easy' }, away: { rivalOf: 'hard' } }] })))
+      .toEqual(expect.arrayContaining([expect.stringContaining('difficulty must be normal'), expect.stringContaining('rivalOf must be normal')]));
+    expect(listKnobs().filter(k => k.path.startsWith('plays.aiPlays.')).map(k => k.path)).toEqual(['plays.aiPlays.normal']);
+    expect(() => applyTuning({ 'plays.aiPlays.hard': 0 })).toThrow(/only Normal/);
+  });
+
   it('plays a rival with the difficulty’s edge (N12.2), swept by name as difficulty.<d>.rivalEdge', () => {
-    expect(listKnobs().map((k) => k.path)).toEqual(expect.arrayContaining(['difficulty.easy.rivalEdge', 'difficulty.normal.rivalEdge', 'difficulty.hard.rivalEdge']));
-    expect(listKnobs().some((k) => k.path.startsWith('difficulty.') && !k.path.endsWith('.rivalEdge'))).toBe(false); // money and wages are not match knobs
-    const was = DIFFICULTY.hard.rivalEdge;
-    const restore = applyTuning({ 'difficulty.hard.rivalEdge': 7 });
-    expect(DIFFICULTY.hard.rivalEdge).toBe(7);
-    expect(scenarioEdge({ rating: 60 }, { rating: 60, rivalOf: 'hard' })).toEqual({ side: 'away', points: 7 });
+    expect(listKnobs().map(k => k.path).filter(path => path.startsWith('difficulty.'))).toEqual(['difficulty.normal.rivalEdge']);
+    const was = DIFFICULTY.normal.rivalEdge;
+    const restore = applyTuning({ 'difficulty.normal.rivalEdge': 7 });
+    expect(DIFFICULTY.normal.rivalEdge).toBe(7);
+    expect(scenarioEdge({ rating: 60 }, { rating: 60, rivalOf: 'normal' })).toEqual({ side: 'away', points: 7 });
     restore();
-    expect(DIFFICULTY.hard.rivalEdge).toBe(was);
-    const p = plan({ scenarios: [{ name: 'hard', home: { rating: 60 }, away: { rating: 60, rivalOf: 'hard' } }], variants: [{ name: 'big', tuning: { 'difficulty.hard.rivalEdge': 10 } }, { name: 'none', tuning: { 'difficulty.hard.rivalEdge': 0 } }] });
+    expect(DIFFICULTY.normal.rivalEdge).toBe(was);
+    const p = plan({ scenarios: [{ name: 'normal', home: { rating: 60 }, away: { rating: 60, rivalOf: 'normal' } }], variants: [{ name: 'big', tuning: { 'difficulty.normal.rivalEdge': 10 } }, { name: 'none', tuning: { 'difficulty.normal.rivalEdge': 0 } }] });
     const [, big, none] = cellsOf(p).map((c) => measureCell(c, 2, 2));
     expect(big!.counts).not.toEqual(none!.counts);
-    expect(DIFFICULTY.hard.rivalEdge).toBe(was);
+    expect(DIFFICULTY.normal.rivalEdge).toBe(was);
   }, 30_000);
 });
 
@@ -390,7 +396,8 @@ describe('measuring and reporting', () => {
     // The historical replays below keep the hooker at dummy-half (dhCover.on 0), so each is still its old match.
     // Revision 51 (kick-off and drop-out chase) re-pins both; were 16-4:151:3689f45e9d449702 and 10-11:151:0f86cc14af354f9f.
     // Revision 57 (meet the pass near the line, #1629) re-pins both; were 10-0:120:a35815980a099432 and 8-14:154:da5e6d0baebc6f57.
-    { attack: 'balanced' as const, expected: '16-6:160:1d81c2bc8a768ab6', beforeLines: '0-10:153:a4efdb3ca7139c00', beforeScrums: '4-10:145:da79afca49c41633', beforeAdvantage: '4-10:146:b6c1457d86b5b895', clockOff: '13-10:155:57426901f7cbc31f', impactOff: '13-10:145:79abb32eab53a59a', standsOff: '13-10:145:79abb32eab53a59a' },
+    // Revision 61 (a clear runner near the line keeps the ball) re-pins balanced; was 16-6:160:1d81c2bc8a768ab6. Expansive holds.
+    { attack: 'balanced' as const, expected: '16-4:149:0529314a00d20ecd', beforeLines: '0-10:153:a4efdb3ca7139c00', beforeScrums: '4-10:145:da79afca49c41633', beforeAdvantage: '4-10:146:b6c1457d86b5b895', clockOff: '13-10:155:57426901f7cbc31f', impactOff: '13-10:145:79abb32eab53a59a', standsOff: '13-10:145:79abb32eab53a59a' },
     // Revision 33 changes the late short kick-off's chase. Expansive was 0-4:143:8b7e15d034df2eb7.
     { attack: 'expansive' as const, expected: '12-14:154:8abcd9b65f0def42', beforeLines: '0-0:156:fab8cc4dfa3c7303', beforeScrums: '0-0:133:f6c0f4ed50ae2dbe', beforeAdvantage: '4-0:132:7601123495de3fb2', clockOff: '0-1:138:b982bd41ff05e4eb', impactOff: '0-1:138:b982bd41ff05e4eb', standsOff: '0-1:138:b982bd41ff05e4eb', beforeReturns: '0-6:147:52d52acd0272a5fe' },
   ])('pins an even $attack / Slide match (seed 1)', async ({ attack, expected, beforeLines, beforeScrums, beforeAdvantage, clockOff, impactOff, standsOff, beforeReturns }) => {

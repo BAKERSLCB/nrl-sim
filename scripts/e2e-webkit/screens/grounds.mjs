@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { advanceOnce, BASE, closeWeekSummary, confirmStartingLeague, IPHONE_UA, leaveFullTimeForClub, OUT_ROOT, setupStep } from '../common.mjs';
+import { advanceOnce, BASE, closeWeekSummary, confirmStartingLeague, IPHONE_UA, leaveFullTimeForClub, OUT_ROOT, waitForClubForm } from '../common.mjs';
 
 /** What the opening view shows clear of the side navigation and the top strip. */
 function openingView(page) {
@@ -52,7 +52,7 @@ async function openingAt(browser, out, [width, height]) {
   page.setDefaultTimeout(15000);
   try {
     await page.goto(BASE);
-    await setupStep(page, 2);
+    await waitForClubForm(page);
     await page.locator('[data-nrl-start]').tap();
     await confirmStartingLeague(page);
     const fresh = await openingView(page);
@@ -114,7 +114,7 @@ async function afterMatch(browser, out) {
   await page.addInitScript(closeWeekSummary);
   try {
     await page.goto(BASE);
-    await setupStep(page, 2);
+    await waitForClubForm(page);
     await page.locator('[data-nrl-start]').tap();
     await confirmStartingLeague(page);
     await page.locator('[data-expansion-work]').tap();
@@ -146,7 +146,7 @@ export async function runGrounds(browser) {
   page.setDefaultTimeout(15000);
   try {
     await page.goto(BASE);
-    await setupStep(page, 2);
+    await waitForClubForm(page);
     await page.locator('[data-nrl-start]').tap();
     await confirmStartingLeague(page);
     await page.locator('[data-expansion-work]').tap();

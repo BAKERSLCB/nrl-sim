@@ -39,7 +39,8 @@ function started(difficulty: 'easy' | 'normal' | 'hard' = 'normal', seed = 7): G
 }
 
 describe('fresh careers', () => {
-  it.each(['easy', 'normal', 'hard'] as const)('starts %s cash from the finance profile and a legal premier squad', difficulty => {
+  it('starts Normal cash from the finance profile and a legal premier squad', () => {
+    const difficulty = 'normal';
     const state = started(difficulty, 3);
     expect(state.version).toBe(SAVE_VERSION);
     expect(state.money).toBe(FINANCE_STARTING_CASH[difficulty]);

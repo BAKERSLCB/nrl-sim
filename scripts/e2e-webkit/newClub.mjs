@@ -1,30 +1,20 @@
-// scripts/e2e-webkit/newClub.mjs — the title's new-club setup in two steps (Club and Start) and each save slot's ⋯, walked the way a player does. Nothing runs on
-// import, so the Chromium scripts (e2e-season, e2e-perf, e2e-analytics, e2e-live-art) share it.
-// common.mjs re-exports it for the WebKit sections.
-
-/** The step the new club's setup shows: 1 Club, 2 Start; 0 when no setup is up. */
-export function setupStepNow(page) {
-  return page.evaluate(() => Number(document.querySelector('[data-nrl-setup-step]')?.getAttribute('data-nrl-setup-step') ?? 0));
+// Shared by Chromium and WebKit. A new club has just one form, also used for Mick’s licence.
+export async function waitForClubForm(page) {
+  await page.locator('[data-nrl-clubname]').waitFor({ state: 'attached' });
+  await page.locator('[data-nrl-start]').waitFor({ state: 'attached' });
 }
 
-/**
- * Walk the new club's setup to step `n` (default 2, the step with Start) with its own Next and
- * ◂ Back; 0 backs out to the save slots. Waits for the setup first, so it can follow a goto.
- * `dom: true` clicks in the page instead of through Playwright (a title under the rotate card).
- * Next on Club holds while a name won't do, as it does for a player: that times out here.
- */
-export async function setupStep(page, n = 2, { dom = false } = {}) {
-  await page.waitForSelector('[data-nrl-setup-step]', { state: 'attached' });
-  for (let i = 0; i < 4; i++) {
-    const at = await setupStepNow(page);
-    if (at === n) return;
-    const sel = at < n ? '[data-nrl-next]' : '[data-nrl-back]';
-    if (dom) await page.evaluate((s) => document.querySelector(s).click(), sel);
-    else await page.locator(sel).click();
-    await page.waitForFunction((want) => Number(document.querySelector('[data-nrl-setup-step]')?.getAttribute('data-nrl-setup-step') ?? 0) === want,
-      at < n ? at + 1 : at - 1);
+/** Retired and developer controls must be absent from the DOM, including when the keyboard is used. */
+export async function checkPublicClubForm(page) {
+  await waitForClubForm(page);
+  const forbidden = [
+    '[data-nrl-next]', '[data-nrl-stepchip]', '[data-nrl-open-all]', '[data-nrl-management]', '[data-nrl-roguelite]',
+    '[data-nrl-card-week]', '[data-starting-local]', '[data-starting-academy]', '[data-nrl-mick-preset]',
+    '[data-nrl-difficulty-easy]', '[data-nrl-difficulty-normal]', '[data-nrl-difficulty-hard]',
+  ];
+  for (const selector of forbidden) {
+    if (await page.locator(selector).count()) throw new Error('Public New club contains ' + selector);
   }
-  throw new Error(`the new club's setup did not reach step ${n}`);
 }
 
 /**
