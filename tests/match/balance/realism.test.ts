@@ -4,12 +4,13 @@ import { measureCell } from '../../../src/match/balance/measure';
 import { checkPlan } from '../../../src/match/balance/plan';
 import { cellsOf } from '../../../src/match/balance/sweep';
 
-it('shows repeat sets and a mix of finishes in the first 24 games of the default-field audit', () => {
+it('shows repeat sets and a mix of finishes in the first 48 games of the default-field audit', () => {
   expect(checkPlan(plan)).toEqual([]);
   const even = cellsOf(plan).find(c => c.scenario.name === 'even')!;
   expect(even.scenario.seeds).toBeGreaterThanOrEqual(500);
   // A smoke check for vanishing events. Use the full plan, both venues and matching seeds for tuning.
-  const games = 24;
+  // 40/20s come about one match in six, so 24 games can miss them all; 48 leaves room.
+  const games = 48;
   const { counts, goalLine, watch } = measureCell(even, games, undefined, plan.seedStart);
   expect(goalLine!.minSets).toBe(2);
   expect(goalLine!.matches / games).toBeGreaterThanOrEqual(0.125);
