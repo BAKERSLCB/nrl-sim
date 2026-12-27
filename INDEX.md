@@ -698,3 +698,4 @@ Every balance run, newest last. Each folder has the plan, the raw results and `r
 | 20261227-052947-finish-the-try | finish-the-try | 11597fd | claude/project-thread-555cnv | [report](runs/20261227-052947-finish-the-try/report.md) |
 | 20261227-070811-standard | standard | 02cafba | main | [report](runs/20261227-070811-standard/report.md) |
 | 20261227-072100-standard | standard | 85e7240 | main | [report](runs/20261227-072100-standard/report.md) |
+| 20261227-074152-run-on | run-on | 3547f67 | claude/project-thread-555cnv | [report](runs/20261227-074152-run-on/report.md) |
