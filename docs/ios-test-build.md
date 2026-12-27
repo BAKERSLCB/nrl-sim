@@ -135,9 +135,8 @@ Phase 2 of the spec ([commercial-saves.md, "Native mirror"](specs/commercial-sav
 5. **Import through the file picker.** Settings > Import save, pick that file from
    Files: the career loads into the slot.
 
-**For a later phase:** the Filesystem plugin reads and writes files, so Apple's privacy
-declarations file (`PrivacyInfo.xcprivacy`) will need an entry for it before App Store
-submission (spec Phase 6).
+The app declares private file access in `PrivacyInfo.xcprivacy`.
+[Check the packaged declarations](#check-the-iphone-privacy-manifests) before App Store submission.
 
 ## What the iPhone build does differently
 
@@ -339,3 +338,28 @@ The Simulator cannot check these. They are Leon's to try on the phone:
 - The captain icon's crispness at real size, the fade between poses, and the circle in
   the squeezed island (see Captain icon).
 - The Saves on iPhone checks, if the Simulator is still unavailable.
+
+## Check the iPhone privacy manifests
+
+Both targets compile `Shared/ClubSnapshot.swift`. Only members of the same App Group
+read or write its defaults, so each target declares UserDefaults reason `1C8F.1`.
+Only the app links Capacitor Filesystem. It inspects the game's own save and export
+files inside the app container, so its manifest also declares FileTimestamp reason
+`C617.1`. Revisit these choices if the data or locations change.
+See [Apple's required reasons](https://developer.apple.com/documentation/bundleresources/describing-use-of-required-reason-api)
+and [Capacitor Filesystem](https://capacitorjs.com/docs/apis/filesystem).
+
+The App target copies its file in Resources. BigCoachWidgets includes its own
+file through Xcode's synchronized folder. Check both before distribution.
+
+```sh
+python3 scripts/ios/check-privacy.py
+python3 scripts/ios/check-privacy.py "/path/to/Big Coach.xcarchive"
+```
+
+The first command reads the source files. The second checks the packaged app and
+embedded widget and lists additional manifests. Keep its output with the archive's
+build number. In Organizer generate the Privacy Report, check SDK manifests and
+[required binary SDK signatures](https://developer.apple.com/support/third-party-SDK-requirements/),
+then reconcile actual data collection and App Privacy answers. These two reason
+files alone cannot validate third-party SDKs, consent, tracking or the store labels.

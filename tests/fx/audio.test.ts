@@ -28,6 +28,7 @@ import {
   introCue,
 } from '../../src/fx/audio';
 import { createNewGame, getState } from '../../src/core/state';
+import * as trial from '../../src/labs/callerTrial';
 import { bus } from '../../src/core/events';
 
 // Vitest runs in Node. Tests inject fake audio contexts and event targets where
@@ -274,6 +275,24 @@ describe('AudioEngine (fake context)', () => {
     bus.clear();
     vi.unstubAllGlobals();
     vi.useRealTimers();
+  });
+
+  it('decodes private dev clips twice without detaching the original or fetching missing names', async () => {
+    const url = '/audio/caller-c/try.m4a';
+    const original = new ArrayBuffer(8);
+    const session = vi.spyOn(trial, 'currentTrial').mockReturnValue({ mode: 'caller-c', clips: new Map([[url, original]]) });
+    try {
+      const decode = vi.spyOn(fake, 'decodeAudioData');
+      await engine.loadCommentaryClip(url);
+      await engine.loadCommentaryClip(url);
+      expect(decode).toHaveBeenCalledTimes(2);
+      expect(decode.mock.calls[0][0]).not.toBe(original);
+      expect(decode.mock.calls[0][0]).not.toBe(decode.mock.calls[1][0]);
+      expect(await engine.loadCommentaryClip('/audio/caller-c/missing.m4a')).toBeNull();
+      expect(fetch).not.toHaveBeenCalled();
+      await engine.loadCommentaryClip('/audio/commentary/try.m4a');
+      expect(fetch).toHaveBeenCalledOnce();
+    } finally { session.mockRestore(); }
   });
 
   it('bounds private pilot decodes across effects, music and voice and skips stale speech', async () => {
