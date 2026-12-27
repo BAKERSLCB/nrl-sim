@@ -50,6 +50,7 @@ describe('the pure parts', () => {
     expect(wordmarkParts('BIG COACH')).toEqual(['BIG ', 'COACH']);
     expect(wordmarkParts('THE FOOTY MANAGER')).toEqual(['THE FOOTY ', 'MANAGER']);
     expect(wordmarkParts('COACH')).toEqual(['', 'COACH']);
+    expect(parentBrandParts('Straight Cooked')).toEqual(['Straight ', 'Cooked']);
     expect(parentBrandParts('SuperCOOKED')).toEqual(['Super', 'COOKED']);
     expect(parentBrandParts('Studio')).toEqual(['Studio', '']);
     expect(parentBrandParts('ACME')).toEqual(['ACME', '']);

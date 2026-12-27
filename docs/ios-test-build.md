@@ -12,12 +12,11 @@ The app is wrapped with [Capacitor](https://capacitorjs.com/), the same as the
 inside a thin native shell. The web/PWA build, the GitHub Pages deploy and the Android
 APK are unchanged.
 
-> **Identity.** The app is **Big Coach**, bundle id `au.com.supercooked.bigrugbycoach.dev`
-> while on the free Apple ID (§6 Q1 of the spec). The real id,
-> `au.com.supercooked.bigrugbycoach`, waits for the paid account. Changing the id later
-> makes a *different* app on the phone, so saves won't carry over. Both are set in the
-> Xcode project (`ios/App/App.xcodeproj`, `ios/App/App/Info.plist`), not in
-> `capacitor.config.ts`, whose `appId` and `appName` belong to the Android test build.
+> **Identity.** Keep the test ID `au.com.supercooked.bigrugbycoach.dev` while testing.
+> Xcode supplies the iPhone identity and shared group. The App plugin reads the
+> installed ID and marketing version for update checks. The `.dev` ID skips
+> the lookup. Changing IDs gives the new install its own save container.
+> See the [release checklist](ios-release.md) before changing either target.
 
 ## Build it
 

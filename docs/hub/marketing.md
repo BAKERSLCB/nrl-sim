@@ -16,8 +16,8 @@ games, made by the studio **Straight Cooked**. The logo is the app icon plus wor
 A (the type wordmark), chosen by Leon on 20 Dec 2026. The brand book, design system,
 social and video guides are in [docs/design/big-coach](../design/big-coach/README.md).
 
-- **Parent line.** "A STRAIGHT COOKED GAME", COOKED in the accent. The title screen
-  moves to it from SuperCOOKED in its own PR (`parentBrand` in `src/brand.ts`).
+- **Parent line.** "A STRAIGHT COOKED GAME", COOKED in the accent. The title and loading screens
+  use the studio name (`parentBrand` in `src/brand.ts`).
 - Renaming is a change to `src/brand.ts` and a rebuild; storage keys never change, so
   no career is lost. Stores often reject "NRL" and real club names (source:
   [issue #335](https://github.com/ch-leon/nrl-sim/issues/335)). Players and clubs in

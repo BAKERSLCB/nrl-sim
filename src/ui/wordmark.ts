@@ -1,6 +1,6 @@
 // src/ui/wordmark.ts — the game's wordmark and its parent-brand line (docs/specs/ui-supercooked.md
 // §2): text, not a logo. The title text in Archivo Black with its last word in the accent (BIG
-// white, COACH orange), and "A SUPERCOOKED GAME" with COOKED in the accent. No imports but a
+// white, COACH orange), and "A STRAIGHT COOKED GAME" with COOKED in the accent. No imports but a
 // type: the title and the rotate card build it before the rest of the UI is loaded. The colour
 // and the type are each caller's stylesheet's (.nrl-wordmark-accent).
 
@@ -16,10 +16,11 @@ export function wordmarkParts(titleText: string): [string, string] {
 }
 
 /**
- * The parent brand split for its line: the lead and the trailing capitals in the accent.
- * "SuperCOOKED" → ["Super", "COOKED"]. A name with no trailing capitals is all lead. Pure.
+ * The parent brand split for its line: accent the last word or a single name’s trailing capitals.
+ * "SuperCOOKED" → ["Super", "COOKED"]. A single word with no trailing capitals is all lead. Pure.
  */
 export function parentBrandParts(name: string): [string, string] {
+  if (name.trimEnd().includes(' ')) return wordmarkParts(name);
   const m = /^(.*?)([A-Z]{2,})$/.exec(name);
   return m && m[1] ? [m[1], m[2]!] : [name, ''];
 }
@@ -43,7 +44,7 @@ export function fillWordmark(into: HTMLElement, brand: Pick<Brand, 'titleText'>)
   return into;
 }
 
-/** Fill `into` with the parent line, "A SUPERCOOKED GAME": SUPER bold, COOKED in the accent. */
+/** Fill `into` with the parent line, "A STRAIGHT COOKED GAME": STRAIGHT bold, COOKED in the accent. */
 export function fillParentLine(into: HTMLElement, brand: Pick<Brand, 'parentBrand'>): HTMLElement {
   const [lead, accent] = parentBrandParts(brand.parentBrand.name);
   into.appendChild(part('span', 'nrl-parent-a', 'a '));
