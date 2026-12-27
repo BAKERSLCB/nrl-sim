@@ -5,7 +5,7 @@
 
 [Web save rehearsal and integration checklist](../status/web-saves-1679.md) covers
 the disconnected adapter for [#1679](https://github.com/ch-leon/nrl-sim/issues/1679).
-The [loopback title panel](../status/web-save-integration-1679.md) exercises the adapter with the account pilot. The launch scope is paid web careers only. The original cross-platform proposal
+The [loopback title panel](../status/web-save-integration-1679.md) exercises the adapter and private Continue with the account pilot. Gameplay pins the selected account store and slot writer for one document while keeping the ordinary League purchase check. The launch scope is paid web careers only. The original cross-platform proposal
 and v21 size estimate below are historical. The shipped game still uses local
 saves and the existing iOS mirror.
 

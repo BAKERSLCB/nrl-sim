@@ -137,7 +137,10 @@ try {
     // A synthetic grant in the disposable database, never through a payment service.
     sql("insert into coach_private.web_grants(owner_id,verified_order) select id, id::text from auth.users where email='" + alice + "'");
     await page.reload();
-    await by('back').tap();
+    // With --saves a returning member lands directly on Careers, including
+    // on a browser that has never created a guest club.
+    await page.locator('[data-nrl-back],[data-nrl-web-saves]').first().waitFor();
+    if (!await by('web-saves').count()) await by('back').tap();
     await tap('login');
     await page.getByText('Web purchase verified').waitFor();
     await expectWebAccess(true);

@@ -1,5 +1,6 @@
-// Opt-in loopback title only. Never change the game namespace or unlock play.
-// Private careers are managed here while ordinary Continue stays on the device.
+// Opt-in loopback title only. Select an account slot before entering play.
+import { openPrivateCareer, type PrivateCareer } from './play';
+import { slotWriterLocksSupported } from '../core/storage/writerSession';
 import { webAccount } from '../commercial/webAccount';
 import type { SlotInspection } from '../core/save';
 import { browserStorage, LocalSaveStore, prefixedStorage } from '../core/storage/local';
@@ -34,7 +35,7 @@ async function request(args: Record<string, unknown>, current: () => boolean): P
 // accounts have the same masked address. Never persist a login binding.
 const partitions = new WeakMap<object, string>();
 
-export function openWebSaves(guest: SlotInspection): void {
+export function openWebSaves(guest: SlotInspection, titleCurrent: () => boolean, enter: (slot: number, career: PrivateCareer) => void): void {
   const panel = el('div', { attrs: { 'data-web-saves': '' } });
   const status = el('p', { attrs: { role: 'status' } });
   const content = el('div');
@@ -62,7 +63,7 @@ export function openWebSaves(guest: SlotInspection): void {
     reset();
     const turn = generation;
     const account = webAccount.current();
-    const current = () => turn === generation && panel.isConnected &&
+    const current = () => turn === generation && panel.isConnected && titleCurrent() &&
       webAccount.current() === account && !webAccount.pendingLogout();
     if (!navigator.onLine || webAccount.needsCheck() || !account?.owned || webAccount.pendingLogout()) {
       status.textContent = !navigator.onLine ? 'Offline. Private saves are hidden until you reconnect.'
@@ -71,6 +72,10 @@ export function openWebSaves(guest: SlotInspection): void {
       content.append(action('Back to Careers', 'back', closeModal));
       if (navigator.onLine && webAccount.needsCheck())
         content.append(action('Retry', 'retry', () => { void webAccount.run({ action: 'status' }); }));
+      return;
+    }
+    if (!slotWriterLocksSupported()) {
+      status.textContent = 'This browser cannot lock private careers. Try another browser.';
       return;
     }
     const storage = browserStorage();
@@ -140,11 +145,24 @@ export function openWebSaves(guest: SlotInspection): void {
       content.append(retry());
     }
 
+    async function resume(slot: number, checksum: string, parked: boolean) {
+      if (!current() || !storage) return;
+      pause('Checking your career…');
+      const result = await openPrivateCareer(storage, remote, slot, checksum, parked, request, current);
+      if (typeof result !== 'string') {
+        closeModal();
+        enter(slot, result);
+      } else if (current()) {
+        status.textContent = result;
+        content.append(retry());
+      }
+    }
+
     function show(states: SyncState[] | 'checking') {
       if (!current()) return;
       content.replaceChildren();
       if (states === 'checking') { status.textContent = syncMessage.checking; return; }
-      status.textContent = `${hint} · Continue still opens the guest career on this browser.`;
+      status.textContent = `${hint} · Choose an account career. Guest careers stay on this browser.`;
       const free = states.findIndex(s => s.kind === 'empty') + 1;
       let slots;
       try { slots = local.list(); }
@@ -153,6 +171,11 @@ export function openWebSaves(guest: SlotInspection): void {
         const state = states[slot - 1];
         const section = el('section', { attrs: { 'data-save-slot': String(slot), 'data-sync-state': state.kind } });
         section.append(el('strong', { text: `Slot ${slot}${meta ? ' · ' + label(meta) : ''}` }), note(syncMessage[state.kind]));
+        if (meta && (state.kind === 'synced' || state.kind === 'parked-match')) {
+          section.append(action(state.kind === 'synced' ? 'Continue ▸' : 'Resume match ▸', 'continue', () => {
+            void resume(slot, meta.checksum, state.kind === 'parked-match');
+          }));
+        }
         const source = guest.listings.find(row => row.slot === slot)?.meta;
         const summary = guest.summaries.find(row => row.slot === slot);
         if (state.kind === 'empty' && source && summary?.status === 'ok' && !summary.classic) {

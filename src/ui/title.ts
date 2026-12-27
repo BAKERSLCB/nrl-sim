@@ -78,7 +78,7 @@ export type TitleChoice = {
   seed?: number;
   groundName?: string;
 } & (
-  | { mode: 'continue' }
+  | { mode: 'continue'; privateCareer?: import('../webSaves/play').PrivateCareer }
   | { mode: 'new'; careerMode: 'league'; destination: LeagueCareerDestination }
   /** The launch demo's club weeks (#1321), in their own namespace. */
   | { mode: 'finals'; prologue: Prologue }
@@ -623,6 +623,8 @@ export function showTitleFlow(root: HTMLElement, error?: string | { retrySlot: n
       return settings;
     };
 
+    const webSaves = import.meta.env.DEV && WEB_ACCOUNTS && import.meta.env.VITE_WEB_SAVES === '1'
+      && location.origin === 'http://127.0.0.1:5179' && careerNamespace() === null && commercialEnabled();
     let settled = false;
     let slotScreenGeneration = 0;
     let opening = false;
@@ -650,6 +652,10 @@ export function showTitleFlow(root: HTMLElement, error?: string | { retrySlot: n
             : 'Couldn’t open the Reapers. Check your storage and try again.');
         }
       }
+      enter(slot, choice, namespace);
+    };
+
+    const enter = (slot: number, choice: TitleChoice, namespace: string | null) => {
       settled = true;
       unsubscribe?.();
       slotScreenGeneration++;
@@ -740,7 +746,7 @@ export function showTitleFlow(root: HTMLElement, error?: string | { retrySlot: n
       // (a retired Classic career sharing its slot with League data is never continued, #819).
       if (s.status === 'ok' && !s.classic) {
         const retry = s.pack === 'uk' && typeof error === 'object' && error.retrySlot === s.slot ? error : undefined;
-        const label = retry ? 'Reload to retry' : isPrimary ? 'Continue ▸' : 'Continue';
+        const label = retry ? 'Reload to retry' : webSaves ? 'Play guest' : isPrimary ? 'Continue ▸' : 'Continue';
         const cont = mkButton(label, `data-nrl-continue-${s.slot}`, lead);
         cont.addEventListener('click', () => {
           if (renderedGeneration !== slotScreenGeneration) return;
@@ -926,12 +932,13 @@ export function showTitleFlow(root: HTMLElement, error?: string | { retrySlot: n
         login.addEventListener('click', () => void openLoginDialog());
         if (APP_PLATFORM === 'web') buy.appendChild(login);
         foot.appendChild(buy);
-        if (import.meta.env.DEV && WEB_ACCOUNTS && import.meta.env.VITE_WEB_SAVES === '1'
-          && location.origin === 'http://127.0.0.1:5179' && careerNamespace() === null) {
+        if (import.meta.env.DEV && webSaves) {
           const cloud = mkButton('Cloud saves', 'data-nrl-web-saves', 'nrl-title-btn-row');
           cloud.addEventListener('click', () => {
             void import('../webSaves/panel').then(({ openWebSaves }) => {
-              if (cloud.isConnected && !settled) openWebSaves(inspection);
+              const current = () => cloud.isConnected && !opening && !settled && currentCareerMode() && careerNamespace() === null;
+              if (current()) openWebSaves(inspection, current, (slot, privateCareer) =>
+                enter(slot, { mode: 'continue', privateCareer }, null));
             });
           });
           brand.appendChild(cloud);
@@ -1498,6 +1505,7 @@ export function showTitleFlow(root: HTMLElement, error?: string | { retrySlot: n
       }
       // Back from the finals club at full time: straight to how it ended (#1321).
       else if (commercialEnabled() && finalsJustEnded()) showPrologue(summaries);
+      else if (webSaves && !needsDemo()) showSlots(undefined, 'danger', inspection);
       else if (summaries.every(x => x.status === 'empty')) prepareSetup(summaries[0]!, summaries);
       else showSlots(undefined, 'danger', inspection);
     };

@@ -76,7 +76,7 @@ What's in the game, with the PR that added each.
 
 - **iPhone updates.** The Australian App Store check uses the installed iOS bundle ID and marketing version. Development builds skip it ([#1678](https://github.com/ch-leon/nrl-sim/issues/1678)).
 
-- **[Cloud saves on loopback](../status/web-save-integration-1679.md).** A private Careers panel can copy one selected guest club, keep both conflicting careers and recover a previous version. Released builds remain local-only.
+- **[Cloud saves on loopback](../status/web-save-integration-1679.md).** A private Careers panel can copy one selected guest club, continue it under an account writer lock, keep both conflicting careers and recover a previous version. Released builds remain local-only.
 
 - **Play a full dev match with Caller C (private trial).** Launch from the private listening page and watch a League Career match with your usual dev saves. The voice selection lasts for that tab until you reload. An ordinary visit keeps your saved sound settings.
 

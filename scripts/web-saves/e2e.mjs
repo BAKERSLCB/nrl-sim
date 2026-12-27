@@ -1,5 +1,7 @@
 // node scripts/web-account-stack.mjs --saves in a separate shell first.
 // Real #1971 OTP and cookie, local synthetic grant, real game Careers panel.
+import { playFinalsTrial } from '../e2e-webkit/match/finalsTrial.mjs';
+import { closeWeekSummary, playPhoneWeek } from '../e2e-webkit/common.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
@@ -27,7 +29,9 @@ async function codeFor(address) {
   throw Error('Local mail not delivered');
 }
 
-const source = readFileSync(process.argv[2] ?? 'tests/fixtures/saves/league-career/v32-au-week-19.json', 'utf8');
+const journey = process.argv.includes('--continue');
+const stress = process.argv.includes('--stress');
+const source = readFileSync((journey || stress ? undefined : process.argv[2]) ?? 'tests/fixtures/saves/league-career/v32-au-week-19.json', 'utf8');
 const fixture = JSON.parse(source);
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
 const pages = [];
@@ -43,12 +47,13 @@ const status = (page, args) => page.evaluate(async args => (await fetch('/api/we
 })).status, args);
 
 async function device(width) {
-  const page = await browser.newPage({ viewport: { width, height: width === 844 ? 390 : 320 }, hasTouch: true, isMobile: true });
+  const context = await browser.newContext({ viewport: { width, height: width === 844 ? 390 : 320 }, hasTouch: true, isMobile: true });
+  const page = await context.newPage();
   pages.push(page);
   page.setDefaultTimeout(25000);
   page.on('pageerror', e => errors.push(e.name));
-  await page.route('**/*', route => new URL(route.request().url()).origin === site ? route.continue() : route.abort());
-  await page.goto(site);
+  await context.route('**/*', route => new URL(route.request().url()).origin === site ? route.continue() : route.abort());
+  await page.goto(site + (journey || stress ? '/?e2e' : ''));
   return page;
 }
 async function signIn(page, address, first) {
@@ -66,7 +71,7 @@ async function careers(page) {
   if (!await by(page, 'web-saves').count()) await by(page, 'back').tap();
   await panel(page);
 }
-// Private Continue isn't wired. Simulate two independent gameplay writes
+// Simulate two independent gameplay writes for the short conflict regression
 // using the real local adapter. All reconciliation and recovery use the UI.
 async function change(page, name) {
   await page.evaluate(async name => {
@@ -80,7 +85,191 @@ async function change(page, name) {
   }, name);
 }
 
+async function continueGame(page, slot = 1) {
+  await page.locator(`[data-save-slot="${slot}"] [data-save-action="continue"]`).tap();
+  await page.locator('.nrl-dock').waitFor();
+  return page.evaluate(() => {
+    const s = window.__nrlState();
+    return [s.clubName, s.season, s.week, s.prologue?.firstSigning, s.prologue?.firstFacility];
+  });
+}
+
+async function paidClub(a) {
+  await by(a, 'clubname').fill('Toowoomba Bandits');
+  await by(a, 'groundname').fill('The Patch');
+  for (const step of ['next', 'start']) await by(a, step).tap();
+  for (const step of ['build', 'sign']) {
+    await by(a, 'local-' + step).tap();
+    await a.locator('.gf-local-choice').first().tap();
+  }
+  await by(a, 'local-play-on').tap();
+  const address = randomUUID() + '@example.invalid';
+  await by(a, 'web-unlock').tap();
+  await by(a, 'email').fill(address);
+  await by(a, 'send-code').tap();
+  await by(a, 'otp').fill(await codeFor(address));
+  await by(a, 'verify').tap();
+  await by(a, 'logout').waitFor();
+  sql(`insert into coach_private.web_grants(owner_id,verified_order) select id,id::text from auth.users where email='${address}'`);
+  await careers(a);
+  const before = await guest(a);
+  const s = JSON.parse(before);
+  const first = [s.clubName, s.season, s.week, s.prologue.firstSigning, s.prologue.firstFacility];
+  assert.ok(first[0] === 'Toowoomba Bandits' && first[2] === 1 && first[3] && first[4]);
+  await state(a, 1, 'empty');
+  await action(a, 'attach');
+  await action(a, 'confirm');
+  await state(a, 1, 'synced');
+  assert.deepEqual(await continueGame(a), first);
+  console.log('PASS finals, Local club, build, sign, unlock OTP, synthetic paid grant, consent and private Continue');
+  await a.evaluate(closeWeekSummary);
+  await a.locator('.nrl-tutorial-skip').first().tap({ timeout: 4000 }).catch(() => {});
+  let denied = false;
+  await a.route('**/api/web-saves', route => {
+    const op = route.request().postDataJSON();
+    if (!denied && op.p_op === 'write' && op.p_meta.week === 2) {
+      denied = true;
+      return route.fulfill({ status: 503, body: 'null' });
+    }
+    return route.fallback();
+  });
+  await playPhoneWeek(a);
+  await a.waitForFunction(() => Object.keys(localStorage).some(k => k.startsWith('nrl-sim-web:') &&
+    k.endsWith('nrl-sim-save-slot-1') && JSON.parse(localStorage[k]).week === 2));
+  await a.locator('[data-playing-save]').filter({ hasText: /^Synced$/ }).waitFor();
+  assert.ok(denied, 'the week 2 upload must withstand a 503 and retry');
+  assert.equal(await guest(a), before);
+  const b = await device(844);
+  await signIn(b, address, false);
+  await careers(b);
+  await state(b, 1, 'synced');
+  const second = [...first];
+  second[2] = 2;
+  assert.deepEqual(await continueGame(b), second);
+  assert.equal(await guest(b), null);
+  console.log('PASS actual PLAY WEEK, automatic retry after HTTP 503 and returning Continue on another browser at week 2');
+  await careers(b);
+  await state(b, 1, 'synced');
+  assert.deepEqual(await continueGame(b), second);
+  assert.equal(await guest(b), null);
+  console.log('PASS reload and private Continue without a guest career');
+  await b.close();
+  journeys++;
+}
+
+async function safeguards() {
+  const a = await device(844);
+  await signIn(a, email, true);
+  sql(`insert into coach_private.web_grants(owner_id,verified_order) select id,id::text from auth.users where email='${email}'`);
+  await a.evaluate(raw => localStorage.setItem('nrl-sim-save-slot-1', raw), source);
+  await careers(a);
+  await action(a, 'attach');
+  await action(a, 'confirm');
+  await state(a, 1, 'synced');
+
+  const b = await device(568);
+  await signIn(b, email, false);
+  await b.evaluate(() => {
+    // Exercise Chromium's real per-origin Web Storage quota.
+    for (const size of [262144, 4096]) {
+      for (let i = 0; i < 100; i++) {
+        try { localStorage.setItem('pressure-' + size + '-' + i, 'x'.repeat(size)); }
+        catch (err) { if (err.name !== 'QuotaExceededError') throw err; break; }
+      }
+    }
+  });
+  await careers(b);
+  await state(b, 1, 'failed');
+  assert.equal(await b.locator('[data-save-action="continue"]').count(), 0);
+  assert.equal(await guest(b), null);
+  await b.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('pressure-')).forEach(k => localStorage.removeItem(k)));
+  await action(b, 'retry');
+  await state(b, 1, 'synced');
+  console.log('PASS actual storage quota, failed restore, free space and retry');
+
+  const peer = await a.context().newPage();
+  await peer.goto(site + '/?e2e');
+  await panel(peer);
+  await state(peer, 1, 'synced');
+  const other = JSON.stringify({ ...fixture, clubName: 'Different guest' });
+  await a.evaluate(raw => localStorage.setItem('nrl-sim-save-slot-1', raw), other);
+  assert.deepEqual((await continueGame(a)).slice(0, 3), [fixture.clubName, fixture.season, fixture.week]);
+  await action(peer, 'continue');
+  await peer.getByText('This career is open.', { exact: false }).waitFor();
+  await action(peer, 'retry');
+  await state(peer, 1, 'busy');
+  assert.equal(await guest(a), other);
+  console.log('PASS account slot instead of different guest, second tab refused before and after refresh');
+
+  await a.context().setOffline(true);
+  await a.locator('[data-private-locked][open]').waitFor();
+  await a.context().setOffline(false);
+  await a.locator('[data-private-locked][open]').waitFor({ state: 'hidden' });
+  await a.locator("[data-expansion-work]").tap();
+  await a.locator(".nrl-tutorial-skip").first().tap({ timeout: 4000 }).catch(() => {});
+  // A private save fails during play. Logout must not offer an unsafe reload.
+  await a.evaluate(() => {
+    const set = Storage.prototype.setItem;
+    Storage.prototype.setItem = function(key, value) {
+      if (key.startsWith('nrl-sim-web:') && key.endsWith('nrl-sim-save-slot-1'))
+        throw new DOMException('Full', 'QuotaExceededError');
+      set.call(this, key, value);
+    };
+    window.clearPressure = () => { Storage.prototype.setItem = set; };
+  });
+  await a.locator('[data-nav-gear]').tap();
+  await a.locator('.nrl-gear-menu [data-screen="settings"]').tap();
+  await a.locator('.nrl-settings-textsize [data-seg="larger"]').tap();
+  await a.locator('[data-playing-save]').filter({ hasText: 'Storage full' }).waitFor();
+  await action(peer, 'back');
+  await by(peer, 'login').tap();
+  await by(peer, 'logout').tap();
+  await a.locator('[data-private-locked][open]').waitFor();
+  await a.getByText('Return to Careers', { exact: true }).tap();
+  await a.locator('[data-private-locked][open]').filter({ hasText: 'Couldn’t save your changes' }).waitFor();
+  await a.evaluate(() => window.clearPressure());
+  const stranger = randomUUID() + '@example.invalid';
+  await peer.reload();
+  await signIn(peer, stranger, true);
+  sql(`insert into coach_private.web_grants(owner_id,verified_order) select id,id::text from auth.users where email='${stranger}'`);
+  const scope = a.waitForResponse(r => r.url().endsWith('/api/web-saves') && r.request().postDataJSON().p_op === 'scope');
+  await a.getByText('Verify account', { exact: true }).tap();
+  await scope;
+  await a.locator('[data-private-locked][open]').waitFor();
+  await careers(peer);
+  await state(peer, 1, 'empty');
+  assert.equal(await peer.locator('[data-save-action="continue"]').count(), 0);
+  assert.equal(await guest(a), other);
+  assert.equal(await guest(b), null);
+  assert.equal(sqlRows(), '1');
+  console.log('PASS offline lock, same account resume, logout, second paid account stays isolated');
+  const returned = a.waitForEvent('load');
+  await a.getByText('Return to Careers', { exact: true }).tap();
+  await returned;
+  assert.equal(await a.evaluate(() => {
+    const key = Object.keys(localStorage).find(k => k.startsWith('nrl-sim-web:') && k.endsWith('nrl-sim-save-slot-1'));
+    return JSON.parse(localStorage[key]).settings.textSize;
+  }), 'larger');
+  assert.equal(await guest(a), other);
+  console.log('PASS locked quit retained unsaved settings across quota error, account switch and retry');
+  assert.deepEqual(errors, []);
+}
+
+let journeys = 0;
 try {
+  if (stress) await safeguards();
+  else if (journey) {
+    assert.equal(await playFinalsTrial(browser, site + '/?e2e', paidClub), 0);
+    assert.ok(journeys > 0);
+    assert.deepEqual(errors, []);
+  } else await recovery();
+} catch (error) {
+  for (const page of pages.filter(p => !p.isClosed())) console.error(await page.evaluate(() =>
+    [...document.querySelectorAll('[data-web-saves], .nrl-title-brand')].map(n => n.textContent?.slice(0, 350))));
+  throw error;
+} finally { await browser.close(); }
+
+async function recovery() {
   const a = await device(844);
   assert.equal(await status(a, { p_op: 'scope' }), 401);
   await signIn(a, email, true);
@@ -173,8 +362,4 @@ try {
   assert.equal(await guest(a), source);
   assert.deepEqual(errors, []);
   console.log('PASS logout, original guest unchanged');
-} catch (error) {
-  for (const page of pages) console.error(await page.evaluate(() =>
-    [...document.querySelectorAll('[data-nrl-login-panel], [data-web-saves], .nrl-title-brand')].map(n => n.textContent?.slice(0, 350))));
-  throw error;
-} finally { await browser.close(); }
+}

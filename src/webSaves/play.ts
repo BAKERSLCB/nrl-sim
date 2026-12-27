@@ -1,0 +1,184 @@
+// Loaded only by the opt-in loopback Careers panel.
+import { webAccount } from '../commercial/webAccount';
+import { flushSaveMeta, saveForQuit, SLOT_COUNT } from '../core/save';
+import { prefixedStorage, type StorageLike } from '../core/storage/local';
+import { bindPlayingStorage } from '../core/storage/playing';
+import { checksumOf } from '../core/storage/meta';
+import { acquireSlotWriterSession, canWriteSlot, releaseSlotWriterSession, slotWriterLocksSupported } from '../core/storage/writerSession';
+import { liveMatchKey, recoveryKey, saveMetaKey, slotKey, webOwnerPrefix } from '../core/storageKeys';
+import { button, el } from '../ui/dom';
+import { WebRemote } from './remote';
+import { WebCareerSync } from './sync';
+import { syncMessage } from './title';
+
+export interface PrivateCareer {
+  ready(): boolean;
+  abort(): void;
+}
+
+type Request = (args: Record<string, unknown>, current: () => boolean) => Promise<unknown>;
+
+let opening = false;
+
+export async function openPrivateCareer(storage: StorageLike, remote: WebRemote, slot: number, expected: string,
+  parked: boolean, request: Request, current: () => boolean): Promise<PrivateCareer | string> {
+  if (!slotWriterLocksSupported()) return 'This browser cannot lock a private career. Try another browser.';
+  const prefix = webOwnerPrefix(remote.owner);
+  if (opening) return syncMessage.busy;
+  opening = true;
+  const result = await acquireSlotWriterSession(slot, prefix);
+  if (result !== 'acquired') { opening = false; return syncMessage.busy; }
+  const view = prefixedStorage(storage, prefix);
+  const owns = () => slotWriterLocksSupported() && canWriteSlot(slot, prefix);
+  let bound = false;
+  try {
+    // Recheck the exact copy after the lock grant. The scoped list also
+    // rechecks the session, partition and paid grant against the server.
+    const cloud = (await remote.list())[slot - 1].meta;
+    const raw = view.getItem(slotKey(slot));
+    if (!current() || !owns() || !raw || checksumOf(raw) !== expected ||
+      (view.getItem(liveMatchKey(slot)) !== null) !== parked ||
+      (!parked && cloud?.checksum !== expected)) return syncMessage.changed;
+    const career = play(storage, view, remote.owner, slot, expected, request, owns, parked);
+    bound = true;
+    return career;
+  } catch { return 'Couldn’t verify this career. Check your connection and storage, then try again.'; }
+  finally { opening = false; if (!bound && owns()) releaseSlotWriterSession(); }
+}
+
+function play(storage: StorageLike, view: StorageLike, owner: string, slot: number, expected: string,
+  request: Request, owns: () => boolean, parked: boolean): PrivateCareer {
+  let generation = 0;
+  let verified = webAccount.current();
+  let ended = false;
+  let running = false;
+  let again = false;
+  let attempts = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let storageError = false;
+  const live = () => !ended && owns() && !!verified?.owned && webAccount.current() === verified &&
+    !webAccount.pendingLogout() && navigator.onLine && !document.hidden;
+
+  const indicator = button('', () => { attempts = 0; void publish(); });
+  indicator.setAttribute('data-playing-save', '');
+  indicator.style.cssText = 'position:fixed;z-index:10000;top:env(safe-area-inset-top,0);left:50%;transform:translateX(-50%);max-width:72vw;white-space:normal;min-height:0;padding:4px 10px;font-size:12px';
+  const report = (text: string) => {
+    indicator.style.pointerEvents = text.includes('Tap to retry') ? 'auto' : 'none';
+    indicator.textContent = storageError ? 'Storage full. Free space and retry saving before leaving.' : text;
+  };
+  const message = el('p');
+  const retry = button('Verify account', () => { void webAccount.run({ action: 'status' }); });
+  const cover = document.createElement('dialog');
+  cover.setAttribute('data-private-locked', '');
+  cover.style.cssText = 'color:white;background:#15242b;border:none;border-radius:12px;padding:20px;max-width:min(90vw,420px)';
+  cover.append(message, retry, button('Return to Careers', () => {
+    // Pagehide is best effort. Keep the cover and the open writer if the
+    // checkpoint cannot land. A failed boot has no installed career to save.
+    if (!ended && saveForQuit().kind !== 'saved') {
+      message.textContent = 'Couldn’t save your changes. Check storage or verify the same account, then retry.';
+      return;
+    }
+    location.reload();
+  }));
+  cover.oncancel = event => event.preventDefault();
+  const style = el('style', { text: '[data-private-locked]::backdrop { background:#101b21 }' });
+  document.body.append(indicator, style, cover);
+
+  function lock(text: string) {
+    verified = null;
+    generation++;
+    clearTimeout(timer);
+    message.textContent = text;
+    if (!cover.open) cover.showModal();
+  }
+
+  async function recheck() {
+    if (ended) return;
+    lock('Private career locked. Reconnect and verify the same account, or return to Careers.');
+    const member = webAccount.current();
+    if (!member?.owned || webAccount.pendingLogout() || document.hidden || !owns()) return;
+    const turn = generation;
+    const current = () => turn === generation && webAccount.current() === member && !webAccount.pendingLogout() && owns();
+    try {
+      const scope = await request({ p_op: 'scope' }, current);
+      if (!current() || !scope || typeof scope !== 'object' || !('scope' in scope) || scope.scope !== owner) return;
+      verified = member;
+      if (!live()) return;
+      cover.close();
+      attempts = 0;
+      void publish();
+    } catch { /* Stay covered. A later verified session can retry. */ }
+  }
+
+  async function publish() {
+    if (!live()) return;
+    clearTimeout(timer);
+    if (running) { again = true; return; }
+    running = true;
+    const turn = generation;
+    const current = () => turn === generation && live();
+    const remote = new WebRemote({ owner, current, rpc: async (_, args) => ({
+      data: await request(args, current), error: null,
+    }) });
+    report('Checking cloud save…');
+    flushSaveMeta();
+    const result = await new WebCareerSync(storage, remote).publish(slot, current);
+    running = false;
+    if (again) { again = false; schedule(); return; }
+    if (!current()) return;
+    if (result.kind === 'queued') { schedule(); return; }
+    if (result.kind === 'synced') attempts = 0;
+    report(result.kind === 'conflict' ? 'Two copies. Save & quit, then open Cloud saves to keep both.'
+      : result.kind === 'failed' ? 'Cloud sync failed. Tap to retry.' : syncMessage[result.kind]);
+    if ((result.kind === 'failed' || result.kind === 'changed') && attempts < 3)
+      timer = setTimeout(publish, [2000, 8000, 30000][attempts++]);
+  }
+
+  function schedule() {
+    clearTimeout(timer);
+    report('Cloud sync pending');
+    timer = setTimeout(publish, 600);
+  }
+
+  // All game writes, including match checkpoints and pagehide, go to this
+  // one view. Never fall back to the guest store after logout or lease loss.
+  const otherSlots = new Set<string>();
+  for (let n = 1; n <= SLOT_COUNT; n++) {
+    if (n !== slot) for (const key of [slotKey, liveMatchKey, saveMetaKey, recoveryKey]) otherSlots.add(key(n));
+  }
+  function write(key: string, value: string | null) {
+    if (otherSlots.has(key) || (key === slotKey(slot) && value === null)) throw new Error('Outside the selected career');
+    if (!owns()) throw new Error('Private writer lost');
+    try {
+      if (value === null) view.removeItem(key);
+      else view.setItem(key, value);
+    } catch (error) {
+      storageError = true;
+      report('');
+      throw error;
+    }
+    if (key === slotKey(slot) || key === liveMatchKey(slot)) {
+      if (key === slotKey(slot)) storageError = false;
+      schedule();
+    }
+  }
+  bindPlayingStorage(webOwnerPrefix(owner), {
+    getItem: key => otherSlots.has(key) ? null : view.getItem(key),
+    setItem: (key, value) => write(key, value),
+    removeItem: key => write(key, null),
+  });
+  webAccount.watch(() => { void recheck(); });
+  report(parked ? syncMessage['parked-match'] : syncMessage.synced);
+  return {
+    ready: () => {
+      try { return live() && checksumOf(view.getItem(slotKey(slot)) ?? '') === expected; }
+      catch { return false; }
+    },
+    abort() {
+      ended = true;
+      lock('Couldn’t open the selected private career. Return to Careers and check Cloud saves.');
+      retry.hidden = true;
+      releaseSlotWriterSession();
+    },
+  };
+}
