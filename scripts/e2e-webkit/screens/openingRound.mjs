@@ -1,14 +1,14 @@
 // #487: new-game Round 1 without trials; screenshots live only in CI artifacts.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { advanceOnce, confirmStartingLeague, BASE, OUT_ROOT, closeWeekSummary, openNav, reachProblems, waitForClubForm } from '../common.mjs';
+import { advanceOnce, confirmStartingLeague, BASE, OUT_ROOT, IPHONE_UA, closeWeekSummary, openNav, reachProblems, waitForClubForm } from '../common.mjs';
 
 export async function runOpeningRound(browser) {
   const out = join(OUT_ROOT, 'webkit', 'opening-round');
   mkdirSync(out, { recursive: true });
   const results = [];
   for (const [width, height] of [[667, 375], [844, 390]]) {
-    const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: true, serviceWorkers: 'block' });
+    const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: true, userAgent: IPHONE_UA, isMobile: true, serviceWorkers: 'block' });
     await ctx.addInitScript(closeWeekSummary);
     const page = await ctx.newPage();
     const tag = `${width}x${height}`;
@@ -44,6 +44,12 @@ export async function runOpeningRound(browser) {
       if (state.week !== 2 || state.league.ladder.some(r => r.played !== 1)) throw new Error('Round 1 did not count exactly once');
       await openNav(page, 'club');
       await shot('club-after-round1');
+      // The first iOS install prompt belongs on a later visit, never over the opening week.
+      await page.reload();
+      await page.locator('[data-nrl-continue-1]').tap();
+      const hint = page.locator('.nrl-toast-lane[data-lane="dock"] .nrl-toast').filter({ hasText: 'Add to Home Screen' });
+      await hint.waitFor({ timeout: 15000 });
+      await shot('week-2-install');
       rec.played = state.competitions.instances.flatMap(i => i.fixtures).filter(f => f.result && (f.homeId === 'player' || f.awayId === 'player')).map(f => f.round);
       if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)) throw new Error('Horizontal page overflow');
     } catch (e) {

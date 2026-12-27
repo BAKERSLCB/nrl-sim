@@ -393,19 +393,18 @@ export async function runScreens(browser, { w: W, h: H, safe }) {
     rec.notes.push(c.note);
     return c.problems;
   });
-  // The toast lane (#339): the install hint goes through it, clear of the screen's header;
+  // Keep the install hint out of Week 1. openingRound.mjs checks it on Continue in Week 2.
   // a burst shows one toast at a time with a counter, each in its colour, a tap takes the
   // next, and none touches the nav, the bar's buttons or the open screen and its ✕.
   await step('toast-lane', async (rec) => {
     const out = [];
-    await page.waitForSelector('.nrl-toast', { timeout: 5000 }).catch(() => {});
     await openNav(page, 'news');
     await page.waitForSelector('.nrl-screen-region .nrl-modal');
     await page.waitForTimeout(250);
-    const hint = await toastReport(page, CLUB_AVOID, safe);
-    if (!/Add to Home Screen/.test(hint.text)) out.push(`the install hint is not in the lane (it shows "${hint.text}")`);
-    else if (hint.lane !== 'dock') out.push(`the install hint is in the ${hint.lane} lane, not the dock's`);
-    out.push(...hint.problems.map((p) => `install hint: ${p}`));
+    if (await page.locator('.nrl-toast').filter({ hasText: 'Add to Home Screen' }).count()
+        || await page.evaluate(() => localStorage.getItem('nrlsim.iosInstallHintShown'))) {
+      out.push('the install reminder interrupted opening week');
+    }
     // Clear whatever is queued, then the burst.
     for (let i = 0; i < 10 && (await page.locator('.nrl-toast').count()); i++) await page.locator('.nrl-toast').first().tap();
     await page.evaluate((burst) => { for (const n of burst) window.__nrlNotify(n); }, TOAST_BURST);

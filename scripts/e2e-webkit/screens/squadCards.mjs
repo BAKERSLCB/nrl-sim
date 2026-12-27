@@ -87,6 +87,10 @@ async function checkWeekRecovery(context, reduced) {
   const page = await context.newPage();
   page.setDefaultTimeout(15000);
   await startClub(page, true);
+  // Card Week offers its first pick as soon as the welcome closes.
+  const pick = page.locator('[data-card-pick]');
+  await pick.locator('.nrl-screen-x').tap();
+  await pick.waitFor({ state: 'detached' });
   const id = await page.evaluate(() => {
     const state = window.__nrlState();
     const id = state.lineup.starters[0];
