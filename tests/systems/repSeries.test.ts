@@ -12,7 +12,10 @@ import { REP_FOOTY_SAVE_VERSION, TITLE_SQUAD_SAVE_VERSION } from '../../src/core
 import { getState, loadState, type GameState } from '../../src/core/state';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { advanceWeek, advanceWeeks, clearHeldWeek, failedIntervalProblem, weekHeld } from '../../src/core/time';
-import type { RepBooking, RepCall, RepReceipt } from '../../src/data/repFooty';
+import { INITIAL_REGULAR_SLOTS } from '../../src/content/career/calendar';
+import { CHALLENGE_EDITIONS } from '../../src/data/individualChallengeRules';
+import { CAMP_RULES } from '../../src/data/playerAssignmentRules';
+import { REP_RULES, type RepBooking, type RepCall, type RepReceipt } from '../../src/data/repFooty';
 import * as labs from '../../src/labs/flags';
 import { asOldSave } from '../../src/qa/soak';
 import { postMissionOffer } from '../../src/systems/missionOffers';
@@ -75,6 +78,7 @@ describe('annual entry and the saved call', () => {
     vi.spyOn(labs, 'experimentOn').mockImplementation(id => id === 'rep-footy');
     const on = repStart();
     expect(currentRepSeries(on)).toMatchObject({ season: 2, games: [] });
+    expect(REP_FOOTY_SAVE_VERSION).toBe(67);
     expect(MIGRATIONS.find(m => m.to === REP_FOOTY_SAVE_VERSION)?.from).toBe(TITLE_SQUAD_SAVE_VERSION);
     expect(migrateState({ ...on, version: TITLE_SQUAD_SAVE_VERSION })).toMatchObject({ ok: false });
     const old = migrateState(asOldSave(on, TITLE_SQUAD_SAVE_VERSION));
@@ -86,6 +90,44 @@ describe('annual entry and the saved call', () => {
     expect(openRepSeries({ ...off, season: 1 }).competitions?.repFooty).toBeUndefined();
     expect(openRepSeries({ ...off, cardWeek: {} as never }).competitions?.repFooty).toBeUndefined();
     expect(openRepSeries({ ...off, roguelite: {} as never }).competitions?.repFooty).toBeUndefined();
+  });
+
+  it('only schedules rep duty on verified League weeks and prices it by division, even with a higher cap', () => {
+    const off = repStart();
+    const noLeague = clone(off);
+    delete noLeague.competitions!.leagueCareer;
+    const noCup = clone(off);
+    delete noCup.competitions!.openCupEntry;
+    expect(openRepSeries(noLeague)).toBe(noLeague);
+    expect(openRepSeries(noCup)).toBe(noCup);
+    const otherTrips = [CAMP_RULES.departureWeek, ...Object.values(CHALLENGE_EDITIONS).map(e => e.eventWeek)];
+    for (const week of REP_RULES.weeks) {
+      expect(INITIAL_REGULAR_SLOTS).toContain(week);
+      expect(otherTrips).not.toContain(week);
+      expect(off.competitions!.openCupEntry!.current.dates).not.toContain(week);
+    }
+    const higherCap = { ...off, capAccount: { ...off.capAccount, tier: 'premier' as const } };
+    expect(currentRepSeries(openRepSeries(higherCap))!.tier).toBe('local');
+    const forged = openRepSeries(off);
+    currentRepSeries(forged)!.tier = 'premier';
+    expect(migrateState({ ...forged }).ok).toBe(false);
+  });
+
+  it.each([false, true])('keeps earned XP at every stat ceiling with manual spending %s', spendPointsMyself => {
+    const { state, ours } = call();
+    const player = state.squad.find(p => p.id === ours[0]!.playerId)!;
+    // A veteran would lose speed before the award and have room to spend again.
+    const capped = { ...player, age: 26, traits: [], xp: PROGRESSION.XP_PER_LEVEL - 5, ceilings: { ...player.stats } };
+    loadState(answer({ ...state, settings: { ...state.settings, spendPointsMyself },
+      squad: state.squad.map(p => p.id === player.id ? capped : p) }));
+    const settled = reload(play());
+    const game = currentRepSeries(settled)!.games[0] as RepReceipt;
+    expect(game.players.find(p => p.playerId === player.id)!.xp).toBe(REP_RULES.baseXp);
+    const returned = settled.squad.find(p => p.id === player.id)!;
+    expect(returned.xp).toBe(REP_RULES.baseXp - 5);
+    expect(returned.level).toBe((player.level ?? 1) + 1);
+    expect(returned.unspentPoints).toBe((player.unspentPoints ?? 0) + PROGRESSION.POINTS_PER_LEVEL);
+    expect(returned.stats).toEqual(player.stats);
   });
 
   it('blocks ordinary and multi-week advances and sales until a single final answer is saved', async () => {

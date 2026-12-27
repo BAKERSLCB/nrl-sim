@@ -208,6 +208,10 @@ A starting point from main at `5c621de`, not a required structure.
 - Old saves load with no series, and no backdated results or payments.
 - Reject the new field in a save that claims an older version. Validate IDs, dates, the club limit,
   duplicate players, status order and one receipt per match.
+- Check the rep travellers first. The individual challenge and Skills Camp checks
+  must see the revised teams or cancellation. Apply the combined departures once.
+  Keep the original checkpoint for recovery. The dates are separate, so the
+  [overlap test](../../tests/systems/repInterval.test.ts) moves the first call to Week 5.
 - A failed save must not pay the club while leaving the player away, or the reverse. Follow the
   existing interval checkpoint and recovery path.
 - Keep names in old records, so a retired or transferred player still reads correctly.

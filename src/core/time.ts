@@ -520,15 +520,13 @@ export function advanceWeek(scheduleTask?: TickTaskScheduler): void {
     if (interval?.kind === 'league' && verifiedCupInterval(interval)) {
       const trip = departForReps(checkpoint.source);
       if (trip.result) interval.repResult = trip.result;
-      if (trip.state !== checkpoint.source) {
-        setState(trip.state);
-        if (!ownsInterval(interval)) return;
-      }
-      const contest = dueIndividualChallenge(checkpoint.source);
-      if (contest?.status==='ready-for-interval') interval.runningChallenge = structuredClone(contest);
-      const departed = departForCamp(checkpoint.source);
+      // Later departures must preserve late withdrawals and cancellations.
+      // Keep the original checkpoint intact for recovery.
+      const contest = dueIndividualChallenge(trip.state);
+      if (contest?.status === 'ready-for-interval') interval.runningChallenge = structuredClone(contest);
+      const departed = departForCamp(trip.state);
+      if (departed !== trip.state) interval.runningCamp = { record: structuredClone(currentSkillsCamp(departed)!) };
       if (departed !== checkpoint.source) {
-        interval.runningCamp = {record:structuredClone(currentSkillsCamp(departed)!)};
         setState(departed);
         if (!ownsInterval(interval)) return;
       }
