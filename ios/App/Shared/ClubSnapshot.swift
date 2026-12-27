@@ -58,7 +58,6 @@ struct ClubSnapshot: Codable, Equatable {
 /// Where the snapshot lives: the App Group both targets share. Writes are the app's,
 /// reads the extension's. Without the group (it was not provisioned) both do nothing.
 enum ClubSnapshotStore {
-    static let group = "group.au.com.supercooked.bigrugbycoach.dev"
     static let key = "clubSnapshot"
     /// The widget kind, for reloads (ClubWidget in the extension).
     static let widgetKind = "BigCoachClub"
@@ -68,7 +67,9 @@ enum ClubSnapshotStore {
 
     /// The group's defaults, or nil when the container is unavailable.
     private static var defaults: UserDefaults? {
-        guard FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) != nil else { return nil }
+        guard let group = Bundle.main.object(forInfoDictionaryKey: "BigCoachAppGroup") as? String,
+              group.hasPrefix("group."),
+              FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) != nil else { return nil }
         return UserDefaults(suiteName: group)
     }
 
