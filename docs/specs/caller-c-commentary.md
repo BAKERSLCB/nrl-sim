@@ -8,7 +8,9 @@
 
 Open [dev](https://nrl-sim-dev.pages.dev/) and play the semi at 1×. No prompt or extra tab is required. Keep the opening finals anonymous and use the existing Australian League Career rules for named and milestone calls.
 
-**27 December 2026 · Approved [#1995](https://github.com/ch-leon/nrl-sim/issues/1995).** Leon chose **Match commentary**, on by default. Use that name in title and in-game Settings and identify the AI voice in the hint. Changes apply from the next match. Respect master sound and saved voice preferences. Earlier builds stored no value for Off, so those devices start with the default. Off and Reset all now persist the opt-out. The normal caller alone never marks a developer session or changes analytics consent.
+**27 December 2026 · Approved [#1995](https://github.com/ch-leon/nrl-sim/issues/1995).** Leon chose **Match commentary**, on by default. Use that name in title and in-game Settings. Respect master sound and saved voice preferences. Earlier builds stored no value for Off, so those devices start with the default. Off and Reset all now persist the opt-out. The normal caller alone never marks a developer session or changes analytics consent.
+
+**27 December 2026 · Approved [#1998](https://github.com/ch-leon/nrl-sim/issues/1998).** Leon asked to remove the AI voice note from Settings. The hint only explains when changes take effect. Compact layouts hide it like the other hints. The [audio credits](../audio-credits.md#caller-c--27-december-2026) document the recordings.
 
 See [deployment](../deployment.md#dev-commentary) for staging and rollback. Keep the authenticated player for private comparisons.
 

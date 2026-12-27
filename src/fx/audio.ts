@@ -1136,11 +1136,11 @@ const toggle = (name: string, hint: string, get: () => boolean, set: (on: boolea
 
 function callerSwitch() {
   if (!devCommentaryOn()) return;
-  return toggle('Match commentary', 'AI voice from next match',
+  return toggle('Match commentary', 'Changes apply from the next match',
     () => commentaryMode() === 'caller-c', on => {
       setCommentaryMode(on ? 'caller-c' : 'off');
       syncDevMarker();
-    }, 'nrl-commentary-toggle');
+    });
 }
 
 /**
@@ -1503,7 +1503,7 @@ function ensureAudioStyles(): void {
 .nrl-retired-save > [role="status"]:empty { display: none; }
 @media (max-width: 560px) { .nrl-settings-disclaimer { margin-left: 0; } }
 /* 956x330, 844x390, 667x375: columns of three rows, so every switch and the Import question sit on screen unscrolled.
-   Keep only the short AI voice disclosure. Each column one group, read down: sound and text size, the
+   Hide the hints to fit the switches. Each column one group, read down: sound and text size, the
    match switches, the in-match looks and the weekly summary, the save tools. */
 @media (max-height: 400px) {
   .nrl-dialog-region .nrl-settings-modal { width: min(100%, 940px); }
@@ -1511,7 +1511,6 @@ function ensureAudioStyles(): void {
   .nrl-audio-row { min-height: 44px; padding: 0; }
   .nrl-settings-ask { padding-top: 0; font-size: 0.6875rem; }
   .nrl-settings-text small { display: none; }
-  .nrl-commentary-toggle small { display: block; }
   .nrl-audio-row { gap: 6px; }
   .nrl-audio-row > b, .nrl-settings-text b { font-size: 0.8125rem; line-height: 1.15; }
   .nrl-audio-volume > b { min-width: 0; }
