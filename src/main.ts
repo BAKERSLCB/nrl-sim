@@ -106,7 +106,7 @@ import { openPaywall } from './ui/screens/paywall';
 import { announcePlaytest, applyPlaytestPreset, bootCareerNamespace, freshPlaytestLeagueStart, markPlaytestBuilt, setMatchSceneProbe } from './labs/devCareer';
 import { currentCareerMode } from './labs/coordinateSwitch';
 import { syncDevMarker } from './labs/marker';
-import { callerCEnabled, devBootTarget, e2eHooksOn } from './labs/flags';
+import { callerCEnabled, devSettingsBuildOn, devBootTarget, e2eHooksOn } from './labs/flags';
 import { loadPlayerArt, loadPortraitArt } from './labs/playerArt';
 import { askToShareStats } from './ui/shareStats';
 import { canAskToShare, reportHandledFailure, startAnalytics, startErrorReporting, track } from './analytics';
@@ -151,6 +151,11 @@ async function boot(): Promise<void> {
   // its native copy, and mirror every write from here on, before anything reads a save.
   // Not awaited on the web or Android, where boot runs exactly as before.
   if (isIosNative()) await bootNativeMirror();
+  if (import.meta.env.VITE_APP_ENV === 'dev' && devSettingsBuildOn()
+    && location.origin === 'https://nrl-sim-dev.pages.dev' && new URLSearchParams(location.search).get('callerTrial') === '1') {
+    const { launchCallerTrial } = await import('./labs/callerTrialLaunch');
+    await launchCallerTrial();
+  }
   // A release build (VITE_RELEASE) boots neither: the normal game boots instead.
   const devTool = devBootTarget(location.hash, isLabHash);
   // Isolated visual rehearsal: boot before any career reads or autosave hooks.
