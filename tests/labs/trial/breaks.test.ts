@@ -65,7 +65,7 @@ describe('the breaks use the club game’s players', () => {
   });
 
   it('a man held up over the line, once the ball is on its restart mark', () => {
-    const found = ticks(6, s => s.contact?.outcome === 'held-up' && s.ball.holder?.slot !== s.contact.carrier.slot);
+    const found = ticks(10, s => s.contact?.outcome === 'held-up' && s.ball.holder?.slot !== s.contact.carrier.slot);
     expect(found.length).toBeGreaterThan(0);
     const draw = drawer();
     for (const [prev, s] of found) expect(draw(prev, s)).toBe('trial');
