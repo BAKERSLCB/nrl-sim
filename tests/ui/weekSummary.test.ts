@@ -2,7 +2,8 @@ vi.mock('../../src/art/coachFace', () => ({ coachFaceDataUrl: () => 'data:image/
 import { vi, afterEach } from 'vitest';
 import { coachDocument } from './coachDom';
 import type { StubNode } from './stubDom';
-import { closeModal } from '../../src/ui/dom';
+import { closeModal, el, openModal } from '../../src/ui/dom';
+import { openRewardMoments } from '../../src/ui/rewardMoment';
 import { fatigueCrossingLines, initWeekSummary, openWeekSummary } from '../../src/ui/weekSummary';
 import { coachSays } from '../../src/ui/coachSays';
 import { summaryRemark, SUMMARY_REMARKS } from '../../src/ui/coachVoice';
@@ -429,15 +430,16 @@ describe('Week Start notice hold', () => {
 
   function setup() {
     const root = coachDocument();
-    Object.assign(document, { documentElement: root });
+    Object.assign(document, { documentElement: root, addEventListener() {}, removeEventListener() {} });
     vi.useFakeTimers();
     createNewGame('Notice FC', 977);
     setState({ competitions: { ...competitions(1, false), leagueCareer: progress() } });
     const holdClubNotices = vi.fn();
     const onClubWeek = vi.fn<(week: WeekStart) => void>();
-    const summary = initWeekSummary({ onAdvance: () => {}, runwayWeeks: () => null, onClubWeek, holdClubNotices });
+    const onClubWeekDeferred = vi.fn();
+    const summary = initWeekSummary({ onAdvance: () => {}, runwayWeeks: () => null, onClubWeek, onClubWeekDeferred, holdClubNotices });
     return {
-      summary, onClubWeek, holdClubNotices,
+      summary, onClubWeek, onClubWeekDeferred, holdClubNotices,
       clean: () => {
         summary.destroy();
         vi.useRealTimers();
@@ -489,5 +491,28 @@ describe('Week Start notice hold', () => {
       expect(holdClubNotices).toHaveBeenLastCalledWith(false);
       expect(onClubWeek).not.toHaveBeenCalled();
     } finally { clean(); }
+  });
+
+  it('waits for a win or miss card without showing the credit early, but shows it behind a sheet the coach can spend on', () => {
+    const { onClubWeek, onClubWeekDeferred, clean } = setup();
+    try {
+      const paid = (week: number): void => {
+        bus.emit('clubLoop:paid', payment);
+        bus.emit('week:advanced', { week, season: 1 });
+        vi.advanceTimersByTime(500);
+      };
+      openRewardMoments([{ id: 'boot', outcome: 'won', kicker: 'Kit bag', title: 'New gear!', why: 'A long injury.', prizes: [] }]);
+      paid(2);
+      expect(onClubWeek).not.toHaveBeenCalled();
+      expect(onClubWeekDeferred).not.toHaveBeenCalled();
+      closeModal();
+      vi.advanceTimersByTime(400);
+      expect(onClubWeek).toHaveBeenCalledOnce();
+
+      openModal(el('div'));
+      paid(3);
+      expect(onClubWeek).toHaveBeenCalledOnce();
+      expect(onClubWeekDeferred).toHaveBeenCalled();
+    } finally { closeModal(); clean(); }
   });
 });

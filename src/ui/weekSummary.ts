@@ -35,7 +35,7 @@ import { boardChip, fmtMoney, fmtMoneyShort } from './hud';
 import { infoPill, type Tone } from './parts';
 import { MATCH_ACTIVE_CLASS } from './screens/matchOverlay';
 import { FINANCE_LINE_LABELS } from './screens/finance';
-import { rewardMomentsWaiting } from './rewardMoment';
+import { rewardMomentsOpen, rewardMomentsWaiting } from './rewardMoment';
 import { isTutorialActive } from './tutorial';
 import { leagueFinalsRound, leagueSeasonView } from '../systems/leagueSeasonView';
 import { miniMissionWeekLine, miniMissionWeekUpdate, type MiniMissionUpdate } from './miniMissionReceipt';
@@ -457,20 +457,23 @@ export function initWeekSummary(opts: {
     const clubLoop = clubLoopOn(s);
     if (clubLoop && document.documentElement.classList.contains(ROTATE_ON_CLASS)) return;
     const matchOnScreen = typeof document !== 'undefined' && !!document.body?.classList.contains(MATCH_ACTIVE_CLASS);
-    const can = summaryCanShow({
+    const cards = rewardMomentsOpen() || rewardMomentsWaiting();
+    const gate = {
       due,
       enabled: true,
       sacked: !!s.sacked,
       advancing: advanceInProgress(),
       held: weekHeld(),
       matchOnScreen,
-      dialog: dialogOpen() || rewardMomentsWaiting(),
+      dialog: dialogOpen() && !rewardMomentsOpen(),
       screen: activeScreen() !== null || (clubLoop && !!document.querySelector('.nrl-placebar:not([hidden]), .nrl-hud-menu:not([hidden]), [data-nav-more][aria-expanded="true"]')),
       tutorial: isTutorialActive(),
-    });
-    if (!can) {
-      // Keep the balances current if the visible grounds have to wait for the receipt.
-      if (clubLoop && !matchOnScreen) opts.onClubWeekDeferred?.();
+    };
+    const clear = summaryCanShow(gate);
+    if (!clear || cards) {
+      // Keep the balances current if the visible grounds have to wait for the receipt. Behind only
+      // a win or miss card the receipt plays next, so the strip holds the credit for its coins.
+      if (!clear && clubLoop && !matchOnScreen) opts.onClubWeekDeferred?.();
       return;
     }
     const after = snap();

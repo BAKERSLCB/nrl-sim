@@ -405,6 +405,9 @@ describe('essential routes bypass Office locks (#482)', () => {
 
 import { earnMoney } from '../../src/data/club';
 import { MATCH_ACTIVE_CLASS } from '../../src/ui/screens/matchOverlay';
+import { closeModal, el, openModal } from '../../src/ui/dom';
+import { openRewardMoments } from '../../src/ui/rewardMoment';
+import { competitions, progress } from '../data/leagueCareerFixtures';
 
 describe('the balance flashes the way the week went (#599)', () => {
   // The body class is how the HUD knows the match view has gone; the stub DOM has no observers.
@@ -445,6 +448,26 @@ describe('the balance flashes the way the week went (#599)', () => {
     resources.add('cash', 5_000);
     expect(protein.textContent).toBe('0');
     expect(cash.textContent).toBe('$200,000');
+    hud.destroy();
+  });
+
+  it('holds the credit behind a win or miss card, so the coins still count it up, but shows it behind any other dialog', () => {
+    setState({ competitions: { ...competitions(1, false), leagueCareer: progress() } });
+    const hud = createHud();
+    const protein = (): string => body().querySelector('[data-resource="electrolytes"]')!.querySelector('.nrl-resource-number')!.textContent;
+    const shown = protein();
+    const have = getState().clubLoop.electrolytes;
+    bus.emit('clubLoop:paid', { facilities: [], other: { electrolytes: 4, smarts: 0, snags: 0 }, total: { electrolytes: 4, smarts: 0, snags: 0 },
+      sources: { supporterSnags: 0, sponsors: { electrolytes: 0, smarts: 0, snags: 0 }, scarfSnags: 0 } });
+    openRewardMoments([{ id: 'boot', outcome: 'won', kicker: 'Kit bag', title: 'New gear!', why: 'A long injury.', prizes: [] }]);
+    setState({ clubLoop: { ...getState().clubLoop, electrolytes: have + 4 } });
+    expect(protein()).toBe(shown);
+
+    openModal(el('div'));
+    setState({ money: getState().money });
+    vi.advanceTimersByTime(1000);
+    expect(protein()).toBe(String(have + 4));
+    closeModal();
     hud.destroy();
   });
 

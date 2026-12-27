@@ -67,6 +67,7 @@ export function revealReward(node: HTMLElement): void {
 const LOOK_AGAIN_MS = 400;
 let waiting: RewardMoment[] = [];
 let owner: string | undefined;
+let card: HTMLElement | undefined;
 let timer: ReturnType<typeof setTimeout> | undefined;
 
 /** Whose cards are waiting. Choosing next season's league and other saved choices install
@@ -79,6 +80,11 @@ function careerOf(s: GameState): string {
 /** A card is about to open: the week's payout lets it go first. */
 export function rewardMomentsWaiting(): boolean {
   return waiting.length > 0 && owner === careerOf(getState());
+}
+
+/** A card is on screen. Nothing is bought on it, so the top strip can hold the week's credit behind it. */
+export function rewardMomentsOpen(): boolean {
+  return dialogOpen() && !!card?.isConnected;
 }
 
 function look(): void {
@@ -103,6 +109,7 @@ export function openRewardMoments(moments: readonly RewardMoment[]): HTMLElement
   const modal = openModal(el('div', { class: 'nrl-reward-card', attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-label': moments.map(m => m.title).join(', ') } },
     el('div', { class: 'nrl-reward-list' }, ...cards),
     el('div', { class: 'nrl-reward-actions' }, ...(more ? [more] : []), back)), { class: 'nrl-reward-modal', initialFocus: back, closeOnEscape: true });
+  card = modal;
   cards.forEach(revealReward);
   return modal;
 }
