@@ -2,13 +2,14 @@
 //
 // The model (a tier, the platforms it was bought on, where the answer came from),
 // the one rule that reads it (hasFullGame), the provider seam a store plugs into,
-// and the service the game asks. For now the service always uses the local stub:
-// no account, SDK or keys exist yet. RevenueCat's seam is in ./revenuecat.ts.
+// and the service the game asks. The web provider reads only a verified session.
+// The local stub remains for rehearsals. RevenueCat's seam is in ./revenuecat.ts.
 // docs/specs/commercial-entitlements.md has the model and every DECISION (Leon).
 //
 // Nothing here runs with the commercial flag off: the demo gate checks the flag
 // before it asks for the service, so no key below is ever written.
 
+import { WEB_BOUNDARY, webAccount } from './webAccount';
 import { commercialEnabled } from './flags';
 import { browserStorage, type StorageLike } from '../core/storage/local';
 import { ENTITLEMENTS_CACHE_KEY, ENTITLEMENTS_STUB_KEY } from '../core/storageKeys';
@@ -22,7 +23,7 @@ export interface Entitlements {
   tier: Tier;
   /** Where the full game was bought (standard); every platform for allPlatforms; none for demo. */
   platforms: Platform[];
-  source: 'stub' | 'revenuecat' | 'steam' | 'grandfathered';
+  source: 'web' | 'stub' | 'revenuecat' | 'steam' | 'grandfathered';
   /** When the answer was got (ms since epoch). */
   checkedAt: number;
 }
@@ -174,7 +175,7 @@ export class EntitlementService {
 
   /** `initial`: the provider's own answer when it has one at once (the stub); else the cache, else demo. */
   constructor(private readonly provider: EntitlementProvider, initial?: Entitlements) {
-    this.last = initial ?? readCache() ?? entitlementsFor('demo', 'stub', 0);
+    this.last = provider instanceof WebEntitlementProvider ? provider.read() : initial ?? readCache() ?? entitlementsFor('demo', 'stub', 0);
     provider.onChange((ent) => this.keep(ent));
   }
 
@@ -227,17 +228,37 @@ export class EntitlementService {
   }
 
   private keep(ent: Entitlements): void {
+    if (this.provider instanceof WebEntitlementProvider) ent = this.provider.read();
     this.last = ent;
-    writeKey(CACHE_KEY, JSON.stringify(ent));
+    if (ent.source !== 'web') writeKey(CACHE_KEY, JSON.stringify(ent));
     for (const cb of [...this.listeners]) cb(ent);
   }
 }
 
+// Never use a device cache or accept a purchase result to grant web access.
+export class WebEntitlementProvider implements EntitlementProvider {
+  read(): Entitlements {
+    return entitlementsFor(webAccount.current()?.owned ? 'standard' : 'demo', 'web');
+  }
+  async current() { return this.read(); }
+  async refresh() {
+    await webAccount.run({action:'status'});
+    return this.read();
+  }
+  restore() { return this.refresh(); }
+  async purchase(): Promise<StorePurchase> { return {entitlements:this.read(), disposition:'failed'}; }
+  onChange(cb: (ent: Entitlements) => void) { return webAccount.watch(() => cb(this.read())); }
+}
+
 let service: EntitlementService | null = null;
 
-/** The game's entitlement service: the local stub for now. Only ever asked with the flag on. */
+/** The game's entitlement service. Only ever asked with the flag on. */
 export function getEntitlementService(): EntitlementService {
   if (service) return service;
+  if (WEB_BOUNDARY) {
+    const provider = new WebEntitlementProvider();
+    return service = new EntitlementService(provider, provider.read());
+  }
   const stub = new LocalStubProvider();
   service = new EntitlementService(stub, stub.read());
   // `window.__nrlEntitlements.set('standard')` in the dev build's console; play goes on at once.

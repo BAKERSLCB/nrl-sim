@@ -12,6 +12,8 @@
 // is never added. Styled with the SuperCOOKED tokens (--nrl-*) and dom.ts's buttons and
 // dialog frame only (SuperCOOKED 64: a reskin; the layout is as it was).
 
+import { WEB_BOUNDARY } from '../../commercial/webAccount';
+import { webPanel } from './webAccount';
 import { track } from '../../analytics';
 import { button, closeModal, el, openModal } from '../dom';
 import { bus } from '../../core/events';
@@ -157,6 +159,7 @@ export function buildLogin(opts: {
  * full game is owned (bought, restored, or found on the account logged in to).
  */
 export function buildPaywall(opts: PaywallOptions, close: () => void): HTMLElement {
+  if (WEB_BOUNDARY) return webPanel(true, opts.club);
   const storefront = opts.storefront ?? getStorefront();
   const country = opts.country ?? getStorefrontCountry();
   const rules = opts.rules ?? rulesFor(storefront, country);
@@ -172,7 +175,7 @@ export function buildPaywall(opts: PaywallOptions, close: () => void): HTMLEleme
   // Web wording only where the rules allow it, and never on the web, where everything is.
   const testClub = !!opts.club && prices === PLACEHOLDER_PRICES && service.snapshot().source === 'stub';
   // A test club with no checkout URL has no second web price or shop to visit.
-  const webExtras = storefront !== 'web' && rules.webCheckout && (!testClub || !!opts.webCheckoutUrl);
+  const webExtras = PLATFORM === 'web' && storefront !== 'web' && rules.webCheckout && (!testClub || !!opts.webCheckoutUrl);
 
   const root = el('div', {
     class: 'nrl-paywall',
@@ -181,7 +184,9 @@ export function buildPaywall(opts: PaywallOptions, close: () => void): HTMLEleme
 
   const showOffer = (): void => {
     const status = statusLine();
-    const cards = tierCards(crossBuy).map((t, i) => {
+    // Only the legacy web rehearsal has a shared-account tier.
+    const tiers = PLATFORM === 'web' ? tierCards(crossBuy) : tierCards(false).filter(t => t.tier === 'standard');
+    const cards = tiers.map((t, i) => {
       const card = el('div', { class: 'nrl-paywall-tier', attrs: { 'data-nrl-paywall-tier': t.tier } },
         el('div', { class: 'nrl-paywall-tier-name', text: t.name }),
         el('div', { class: 'nrl-paywall-tier-line', text: t.line }),
@@ -217,10 +222,12 @@ export function buildPaywall(opts: PaywallOptions, close: () => void): HTMLEleme
     }));
     restore.setAttribute('data-nrl-paywall-restore', '');
     foot.append(restore);
-    const login = button(opts.club ? PAYWALL_TEXT.loginHead : PAYWALL_TEXT.login, showLogin);
-    login.setAttribute('aria-label', PAYWALL_TEXT.login);
-    login.setAttribute('data-nrl-paywall-login', '');
-    foot.append(login);
+    if (PLATFORM === 'web') {
+      const login = button(opts.club ? PAYWALL_TEXT.loginHead : PAYWALL_TEXT.login, showLogin);
+      login.setAttribute('aria-label', PAYWALL_TEXT.login);
+      login.setAttribute('data-nrl-paywall-login', '');
+      foot.append(login);
+    }
     if (webExtras && rules.externalLink !== 'none') {
       const web = button(PAYWALL_TEXT.buyWeb, () => {
         const props = { entry: opts.reason, route: 'web_link' } as const;
@@ -301,6 +308,7 @@ export function openPaywall(opts: PaywallOptions): HTMLElement {
 
 /** "Already bought? Log in" on its own (the title screen's entry). */
 export function openLoginDialog(): HTMLElement {
+  if (WEB_BOUNDARY) return openDialog(webPanel(false));
   const { devLogin } = pageOptions();
   return openDialog(buildLogin({
     devLogin,

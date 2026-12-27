@@ -1,0 +1,59 @@
+name: big-coach-otp
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_PASSWORD: ${LOCAL_PASSWORD:?}
+    tmpfs: [/var/lib/postgresql/data]
+    volumes:
+      - ./roles.sql:/docker-entrypoint-initdb.d/01.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -h 127.0.0.1"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+  mail:
+    image: axllent/mailpit:v1.24.1
+    ports: ["127.0.0.1:55424:8025"]
+  auth:
+    image: supabase/gotrue:v2.177.0
+    depends_on:
+      db: {condition: service_healthy}
+      mail: {condition: service_started}
+    ports: ["127.0.0.1:55421:9999"]
+    environment:
+      GOTRUE_API_HOST: 0.0.0.0
+      GOTRUE_API_PORT: 9999
+      API_EXTERNAL_URL: http://127.0.0.1:55421
+      GOTRUE_DB_DRIVER: postgres
+      GOTRUE_DB_DATABASE_URL: postgres://postgres:${LOCAL_PASSWORD}@db:5432/postgres?search_path=auth&sslmode=disable
+      GOTRUE_SITE_URL: http://127.0.0.1:5179
+      GOTRUE_JWT_SECRET: ${LOCAL_JWT:?}
+      GOTRUE_JWT_AUD: authenticated
+      GOTRUE_JWT_DEFAULT_GROUP_NAME: authenticated
+      GOTRUE_EXTERNAL_EMAIL_ENABLED: "true"
+      GOTRUE_MAILER_AUTOCONFIRM: "false"
+      GOTRUE_MAILER_OTP_EXP: 600
+      GOTRUE_MAILER_OTP_LENGTH: 6
+      GOTRUE_SMTP_HOST: mail
+      GOTRUE_SMTP_PORT: 1025
+      GOTRUE_SMTP_MAX_FREQUENCY: 1s
+      GOTRUE_SMTP_ADMIN_EMAIL: login@example.invalid
+      GOTRUE_SMTP_SENDER_NAME: Big Coach Local
+      GOTRUE_MAILER_TEMPLATES_CONFIRMATION: http://templates/otp.html
+      GOTRUE_MAILER_TEMPLATES_MAGIC_LINK: http://templates/otp.html
+      GOTRUE_RATE_LIMIT_EMAIL_SENT: 100
+  templates:
+    image: nginx:alpine
+    volumes:
+      - ./otp.html:/usr/share/nginx/html/otp.html:ro
+  rest:
+    image: postgrest/postgrest:v12.2.12
+    depends_on:
+      db: {condition: service_healthy}
+    ports: ["127.0.0.1:55422:3000"]
+    environment:
+      PGRST_DB_URI: postgres://postgres:${LOCAL_PASSWORD}@db:5432/postgres
+      PGRST_DB_SCHEMAS: public
+      PGRST_DB_ANON_ROLE: anon
+      PGRST_JWT_SECRET: ${LOCAL_JWT}

@@ -1,4 +1,6 @@
 // A title page, before any career is opened or autosave is enabled.
+import { APP_PLATFORM } from '../../platform';
+import { WEB_BOUNDARY } from '../../commercial/webAccount';
 import { BRAND } from '../../brand';
 import { encodeCanvas } from '../../art/portrait';
 import { FINALS_DAYS, finishFinal, readPrologue, retryFinals, startPrologue, type GrandFinalResult, type Prologue } from '../../prologue/session';
@@ -107,8 +109,8 @@ export function showPrologueEntry(page: ProloguePage, previous: Prologue | null,
   const error = el('p', {class:'gf-error', attrs:{role:'alert'}});
   const links = el('div', {class:'gf-links'},
     titleButton('‹ Careers', 'data-nrl-back', leave),
-    titleButton('Full game', 'data-nrl-full-game', () => openPaywall({reason:'title'})),
-    titleButton('Log in', 'data-nrl-login', () => openLoginDialog()));
+    titleButton('Full game', 'data-nrl-full-game', () => openPaywall({reason:'title'})));
+  if (APP_PLATFORM === 'web') links.append(titleButton(WEB_BOUNDARY ? 'Web sign in' : 'Log in', 'data-nrl-login', () => openLoginDialog()));
   const name = el('input', {class:'nrl-title-input',attrs:{
     type:'text', maxlength:String(NAME_MAX), placeholder:'Coach', 'data-nrl-prologue-name':'',
     autocapitalize:'words', autocomplete:'off', enterkeyhint:'go',
