@@ -79,7 +79,7 @@ Anyone with an account can download those, save them under the same names and ru
 
 The music is separate: Leon's anthem, [decision log](project/records/decision-log/anthem-music-plays-only-at-the-big-moments.md).
 
-## Caller C · 28 December 2026
+## Caller C
 
 The [dev playtest](specs/caller-c-commentary.md#ordinary-dev-visits) makes 130 AI-generated game clips available on the normal dev site. The production and offline packages exclude them.
 
