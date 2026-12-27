@@ -13,7 +13,7 @@
 // and forth, and Start reads them all.
 
 import { APP_PLATFORM } from '../platform';
-import { WEB_BOUNDARY } from '../commercial/webAccount';
+import { WEB_ACCOUNTS, WEB_BOUNDARY } from '../commercial/webAccount';
 import { initReleaseNotes } from './whatsNew';
 import { CLASSIC_RETIRED_TEXT, isClassicSave } from '../core/classicSave';
 import {
@@ -926,6 +926,16 @@ export function showTitleFlow(root: HTMLElement, error?: string | { retrySlot: n
         login.addEventListener('click', () => void openLoginDialog());
         if (APP_PLATFORM === 'web') buy.appendChild(login);
         foot.appendChild(buy);
+        if (import.meta.env.DEV && WEB_ACCOUNTS && import.meta.env.VITE_WEB_SAVES === '1'
+          && location.origin === 'http://127.0.0.1:5179' && careerNamespace() === null) {
+          const cloud = mkButton('Cloud saves', 'data-nrl-web-saves', 'nrl-title-btn-row');
+          cloud.addEventListener('click', () => {
+            void import('../webSaves/panel').then(({ openWebSaves }) => {
+              if (cloud.isConnected && !settled) openWebSaves(inspection);
+            });
+          });
+          brand.appendChild(cloud);
+        }
       }
       side.appendChild(foot);
       main.appendChild(side);
