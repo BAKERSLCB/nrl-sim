@@ -1,6 +1,6 @@
 # Close-range tries · backing himself
 
-27 December 2026 · Engine revision 61 · Awaiting an OK before it merges
+27 December 2026 · Engine revision 61 · Approved and merged (#1986)
 
 Reported from watched matches: a player 5 m or less from the line, with a gap in front of him,
 often passes or offloads when he would most likely have scored.

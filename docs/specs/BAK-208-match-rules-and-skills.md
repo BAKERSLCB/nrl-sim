@@ -169,7 +169,7 @@ Completion by passer Skill and pressure (defender inside 2 m when thrown): base 
 within 1.5 m of the pass line has 6% (+trait) to pick it off — shown and often a try.
 Cut-out passes (Playmaker) skip a receiver: higher reward, 2× intercept exposure.
 
-**Back himself** (`live.finishFromM` 10, engine revision 61 — *awaiting Leon's look*).
+**Back himself** (`live.finishFromM` 10, engine revision 61).
 Within 10 m of the try line a carrier about to pass first checks whether anyone can
 stop him. If no defender can reach him before he is over, he keeps it and runs. Before
 this he decided on how near a defender was, so a man chasing from behind or sliding
