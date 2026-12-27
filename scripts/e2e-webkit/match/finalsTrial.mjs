@@ -107,9 +107,12 @@ export async function playFinalsTrial(browser, url) {
         const biff = page.locator('.biff');
         const verdict = () => page.evaluate(k => JSON.parse(localStorage.getItem(k)).scuffles, LIVE);
         // The match waits for the coach at a drop-out or a kick-off, so answer any that comes before the fight.
+        // The fight can also come after half-time, so start the second half when its card is up.
+        const secondHalf = page.locator('.nrl-mo-plan-go');
         const reachBiff = async () => {
-          for (const end = Date.now() + 90000; Date.now() < end && !await biff.isVisible(); await page.waitForTimeout(250)) {
+          for (const end = Date.now() + 180000; Date.now() < end && !await biff.isVisible(); await page.waitForTimeout(250)) {
             if (await lane.isVisible()) await lane.tap({ timeout: 2000 }).catch(() => {});
+            if (await secondHalf.isVisible()) await secondHalf.tap({ timeout: 2000 }).catch(() => {});
           }
           await biff.waitFor({ timeout: 1000 });
         };
