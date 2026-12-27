@@ -56,7 +56,7 @@ export function awardCaption(key: string, actor?: Side, coach?: Side): string | 
 
 export const devCalls = ['shape', 'running'] as const;
 export type CallerRoutine = Opener | AwardClip | typeof devCalls[number] | 'two' | 'twenty' | 'last' | 'short' | 'bomb' | 'intercept' | 'held' | 'scrum-joke';
-export type CallerLine = CallerCue & { opener?: Opener; scrumJoke?: string; award?: string };
+export type CallerLine = CallerCue & { opener?: Opener; conversionJoke?: true; scrumJoke?: string; award?: string };
 const scrumCaptions = [
   'That’s going straight in the group chat.',
   'Someone’s buttered the footy.',
@@ -112,11 +112,11 @@ function defendersAhead(event: Pick<SimEvent, 'side' | 'slot'>, { clock, players
 
 /** The joke budget follows match events, even on a silent seek. Only the audio layer reads real time. */
 export class CallerCGeneral {
-  private readonly used = new Set<'payoff' | 'scrum'>();
+  private readonly used = new Set<'payoff' | 'scrum' | 'conversion'>();
   private kickoffHalf = 0;
   private lastHalf = 0;
 
-  constructor(private readonly seed: number, private readonly halfMinutes: number) {}
+  constructor(private readonly seed: number, private readonly halfMinutes: number, private readonly conversionEvent?: string) {}
 
   private fromKickoff = false;
   private handling: { side: Side; cause: 'knock-on' | 'forward-pass' } | undefined;
@@ -182,15 +182,18 @@ export class CallerCGeneral {
       return { opener: 'shelf' };
     }
     const scrum = key === 'scrum:knock-on';
-    if (!scrum && (!cue?.payoff || cue.milestone || cue.story)) return cue;
+    const conversion = key === this.conversionEvent;
+    if (conversion && (trial === 'straight' || picture.clock?.siren || picture.clock?.finished)) return;
+    if (!conversion && !scrum && (!cue?.payoff || cue.milestone || cue.story)) return cue;
     const { clock, score, tick, events } = picture;
-    const joke = scrum ? 'scrum' : 'payoff';
+    const joke = conversion ? 'conversion' : scrum ? 'scrum' : 'payoff';
     if (!clock || !score || clock.half > 2 || clock.half === this.lastHalf || this.used.has(joke)
       || (2 * this.halfMinutes - clock.minute <= CLOSE_LATE_MINUTES && Math.abs(score.home - score.away) <= CLOSE_MARGIN)
       || events.some(e => callerInterruption(e.kind))) return;
     if (scrum && (trial === 'straight' || (!trial && variantIndex(3, this.seed, key, tick, 0) !== 0))) return;
     this.lastHalf = clock.half;
     this.used.add(joke);
+    if (conversion) return { conversionJoke: true };
     if (!scrum) return cue;
     const index = variantIndex(scrumCaptions.length, this.seed, 'scrum-caption', tick, 0);
     return { scrumJoke: scrumCaptions[index]! };

@@ -21,7 +21,7 @@ import { clubLoopOn } from '../systems/clubLoop';
 
 import { spendsPointsMyself, setSpendPointsMyself } from '../systems/training';
 import { openers, surnames } from './callerFinals';
-import { playClips } from './callerCPlay';
+import { conversionClips, playClips } from './callerCPlay';
 import { devCalls } from './callerCGeneral';
 import { currentTrial } from '../labs/callerTrial';
 import { syncDevMarker } from '../labs/marker';
@@ -47,7 +47,7 @@ import { careerNamespace } from '../core/storage/local';
 import { currentCareerMode } from '../labs/coordinateSwitch';
 import { withSlotWriter } from '../core/storage/writerSession';
 
-const devSupplementPaths = new Set([...devCalls, ...openers, ...surnames, ...playClips].map(key => key + '.m4a'));
+const devSupplementPaths = new Set([...devCalls, ...openers, ...surnames, ...playClips, ...conversionClips].map(key => key + '.m4a'));
 
 // ── Public sfx names (BAK-200) ─────────────────────────────────────────────
 

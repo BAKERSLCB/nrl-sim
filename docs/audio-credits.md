@@ -81,7 +81,9 @@ The music is separate: Leon's anthem, [decision log](project/records/decision-lo
 
 ## Caller C
 
-The [dev playtest](specs/caller-c-commentary.md#ordinary-dev-visits) makes 130 AI-generated game clips available on the normal dev site. The production and offline packages exclude them.
+The [dev playtest](specs/caller-c-commentary.md#ordinary-dev-visits) makes 139 AI-generated game clips available on the normal dev site. The production and offline packages exclude them.
+
+The [conversion banter session](specs/caller-c-commentary.md#conversion-banter) continues the selected OpenAI Sound Caller C audition. Nine readings were trimmed, high-pass filtered at 80 Hz, faded, level matched and encoded as mono 32 kHz AAC targeting 32 kb/s. A tenth reading about the warm-up was left out after listening. The original session stays private.
 
 The [general play session](specs/caller-c-commentary.md#general-play) continues the same OpenAI Sound Caller C audition. All 40 calls were trimmed, high-pass filtered at 80 Hz, faded, level matched and encoded as mono 32 kHz AAC targeting 32 kb/s. The full session stays private.
 

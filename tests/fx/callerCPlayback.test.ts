@@ -3,12 +3,12 @@ import { bus } from '../../src/core/events';
 import { createNewGame } from '../../src/core/state';
 import { VoiceCommentary } from '../../src/fx/voiceCommentary';
 
-import { matchCalls, playClips } from '../../src/fx/callerCPlay';
+import { conversionBanter, conversionClips, matchCalls, playClips, regularEvents } from '../../src/fx/callerCPlay';
 import { openers, surnames } from '../../src/fx/callerFinals';
 import manifest from '../../scripts/caller-c-lines.json';
 import recorded from '../../src/data/recordedCommentaryNames.json';
 
-const cuts = [...manifest.lines, ...manifest.devLines, ...manifest.openers, ...manifest.surnames, ...manifest.general];
+const cuts = [...manifest.lines, ...manifest.devLines, ...manifest.openers, ...manifest.surnames, ...manifest.general, ...manifest.banter];
 const lengths: Record<string, number> = Object.fromEntries(cuts.map(({ key, seconds }) => [key, seconds]));
 function buffer(id: string) {
   const duration = lengths[id] ?? 1.1;
@@ -308,9 +308,11 @@ it.each([1, 2])('plays general calls without names at ×%i and protects breaks, 
     return { ...clip, length: Math.ceil(32000 * clip.duration) } as AudioBuffer;
   }) };
   voice = new VoiceCommentary('caller-c', loader, [], false, undefined, undefined, 7);
-  await vi.waitFor(() => expect(loader.loadCommentaryClip).toHaveBeenCalledTimes(25 + calls.size));
+  await vi.waitFor(() => expect(loader.loadCommentaryClip).toHaveBeenCalledTimes(26 + calls.size));
   const ids = loader.loadCommentaryClip.mock.calls.map(([url]) => url.split('/').pop()!.slice(0, -4));
-  expect(ids.slice(25)).toEqual([...calls.values()]);
+  const expected: string[] = [...calls.values()];
+  expected.splice(regularEvents.size, 0, conversionBanter(7).clip);
+  expect(ids.slice(25)).toEqual(expected);
   expect(cuts.filter(c => ids.includes(c.key)).reduce((n, c) => n + c.bytes, 0)).toBeLessThanOrEqual(500_000);
   expect(ids.reduce((n, id) => n + Math.ceil(32000 * lengths[id]!) * 4, 0)).toBeLessThanOrEqual(12_000_000);
   const spoken = () => audio.playCommentaryClip.mock.calls.map(([c]) => (c as AudioBuffer & { id: string }).id);
@@ -325,4 +327,51 @@ it.each([1, 2])('plays general calls without names at ×%i and protects breaks, 
   voice.offer('scrum-win:steal', ''); voice.flush();
   voice.offer('try', ''); voice.offer('fend', ''); voice.flush();
   expect(spoken()).toEqual(['break', 'reset', 'tighthead', 'try']);
+});
+
+it('selects only a matching result and can reach every recorded conversion joke', () => {
+  expect(manifest.banter.map(c => c.key)).toEqual([...conversionClips]);
+  const made = new Set<string>(), missed = new Set<string>();
+  for (let seed = 0; seed < 128; seed++) {
+    const pick = conversionBanter(seed);
+    expect(conversionBanter(seed)).toEqual(pick);
+    (pick.event === 'conversion:good' ? made : missed).add(pick.clip);
+  }
+  expect(made).toEqual(new Set(['boot-bus', 'fridge', 'contract', 'pie', 'neighbours']));
+  expect(missed).toEqual(new Set(['ute', 'wind', 'booth', 'posts']));
+});
+
+it.each([7, 106619827])('uses one matched conversion alternative and protects scores for seed %i', async seed => {
+  vi.stubEnv('VITE_APP_ENV', 'dev');
+  vi.stubEnv('VITE_DEV_COMMENTARY', '1');
+  const { event, clip } = conversionBanter(seed);
+  voice = new VoiceCommentary('caller-c', audio, [], false, undefined, undefined, seed);
+  await vi.waitFor(() => expect(load.mock.calls.some(([url]) => url.endsWith('/' + clip + '.m4a'))).toBe(true));
+  expect(voice.conversionEvent).toBe(event);
+  const cue = { conversionJoke: true } as const;
+  for (const speed of [4, 8]) {
+    voice.setSpeed(speed);
+    voice.offer(event, '', cue); voice.flush();
+  }
+  voice.setSpeed(seed === 7 ? 1 : 2);
+  voice.offer(event, '', cue, 1); voice.flush(2);
+  audio.commentaryVolume = 0;
+  voice.offer(event, '', cue); voice.flush();
+  audio.commentaryVolume = 1;
+  expect(audio.playCommentaryClip).not.toHaveBeenCalled();
+  voice.offer(event, '', cue); voice.flush();
+  voice.offer('try', '', { milestone: 'first' }); voice.flush();
+  expect(cancel).toHaveBeenCalledOnce();
+  expect(audio.playCommentaryClip.mock.calls.map(([b]) => b)).toEqual([buffer(clip), buffer('first')]);
+});
+
+it('falls back to the straight conversion when the selected joke cannot load', async () => {
+  vi.stubEnv('VITE_APP_ENV', 'dev');
+  vi.stubEnv('VITE_DEV_COMMENTARY', '1');
+  const { clip, event } = conversionBanter(7);
+  const loader = vi.fn(async (url: string) => url.endsWith('/' + clip + '.m4a') ? null : load(url));
+  voice = new VoiceCommentary('caller-c', { ...audio, loadCommentaryClip: loader }, [], false, undefined, undefined, 7);
+  await vi.waitFor(() => expect(loader.mock.calls.some(([url]) => url.endsWith('/' + clip + '.m4a'))).toBe(true));
+  voice.offer(event, '', { conversionJoke: true }); voice.flush();
+  expect(audio.playCommentaryClip.mock.calls[0]?.[0]).toEqual(buffer(matchCalls(7).get(event)!));
 });

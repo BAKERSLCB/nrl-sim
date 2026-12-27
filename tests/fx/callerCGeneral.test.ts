@@ -298,3 +298,37 @@ it('leaves kick-off returns and the last defenders clear for a line break', () =
     expect(trial.eventKey({ ...event, kind }, kind, picture)).toBe(kind);
   }
 });
+
+it('shares the half allowance with the scrum, coaching payoff and shelf joke', () => {
+  const good = 'conversion:good';
+  const trial = new CallerCGeneral(7, 9, good);
+  expect(trial.choose('conversion:missed', early)).toBeUndefined();
+  expect(trial.choose(good, early)).toEqual({ conversionJoke: true });
+  expect(trial.choose(scrum, early, undefined, 'cheeky')).toBeUndefined();
+  expect(trial.choose('try', early, paid)).toBeUndefined();
+  expect(trial.choose(good, second)).toBeUndefined();
+  expect(trial.choose('try', second, paid)).toBe(paid);
+  const finals = { side: 'home', opening: 'semi' } as const;
+  const other = new CallerCGeneral(8, 9, good);
+  expect(other.choose(scrum, early, undefined, 'cheeky')).toHaveProperty('scrumJoke');
+  expect(other.choose(good, early)).toBeUndefined();
+  expect(other.choose('kickoff', second, { finals })).toEqual({ opener: 'shelf' });
+  expect(other.choose(good, second)).toBeUndefined();
+});
+
+it('uses the confirmed conversion once, including silent reconstruction, and reads the room', () => {
+  const missed = 'conversion:missed';
+  const trial = new CallerCGeneral(5, 9, missed);
+  expect(new CallerCGeneral(5, 9).choose(missed, early)).toBeUndefined();
+  expect(trial.choose(missed, early, undefined, 'straight')).toBeUndefined();
+  for (const kind of ['injury', 'penalty', 'sin-bin', 'scuffle', 'coach-call']) {
+    expect(trial.choose(missed, frame(1, 2, 0, [{ kind, tick: 200, text: '' }]))).toBeUndefined();
+  }
+  for (const picture of [frame(2, 14, -6), frame(3, 19, 10),
+    { ...early, clock: { ...early.clock, siren: true } },
+    { ...early, clock: { ...early.clock, finished: true } }]) {
+    expect(trial.choose(missed, picture)).toBeUndefined();
+  }
+  expect(trial.choose(missed, early)).toEqual({ conversionJoke: true });
+  expect(trial.choose(missed, frame(2, 14, -7))).toBeUndefined();
+});

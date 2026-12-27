@@ -133,6 +133,10 @@ export class VoiceCommentary {
     if (this.active && this.active.call.seconds > durationLimit(this.active.call.priority, speed)) this.stop();
   }
 
+  get conversionEvent(): string | undefined {
+    return this.caller?.banter?.event;
+  }
+
   private offerCaller(cache: CallerCCache, key: string, cue: CallerLine, phaseStart?: number): void {
     if (key.startsWith('half-time:') || key.startsWith('full-time:') || key === 'golden-point') {
       this.stop();
@@ -172,9 +176,12 @@ export class VoiceCommentary {
     // without inventing a defender when there's no cover.
     const line = brief ? (cue.front ? { front: true } : {})
       : isBreak && cue.one && this.lastBreakWasOne ? { ...cue, one: false } : cue;
-    const selection: ReturnType<CallerCCache['select']> = routine
+    // A cold, missing or over-budget joke falls back to the actual kick result.
+    const banter = cue.conversionJoke && cache.banter?.event === key
+      ? cache.selectRoutine(cache.banter.clip, limit) : undefined;
+    const selection: ReturnType<CallerCCache['select']> = banter ?? (routine
       ? cache.selectRoutine(routine, limit)
-      : cache.select(isBreak, line, limit);
+      : cache.select(isBreak, line, limit));
     if (!selection) return;
     let aside = cue.award;
     if (routine === 'scrum-joke' && cue.scrumJoke) aside = aside ? aside + '\n' + cue.scrumJoke : cue.scrumJoke;
@@ -185,7 +192,7 @@ export class VoiceCommentary {
       priority, seconds: selection.seconds,
       ...(routine === 'shape' ? { choice: 'kick' as const } : routine === 'running' ? { choice: 'run' as const } : {}),
       ...(award ? { award: key.startsWith('penalty') ? 'penalty' as const : 'turnover' as const } : {}),
-      joke: routine === 'shelf' || routine === 'scrum-joke' || (!!payoff && this.speed < 4),
+      joke: !!banter || routine === 'shelf' || routine === 'scrum-joke' || (!!payoff && this.speed < 4),
       ...(aside ? { aside } : {}),
       ...(!score && phaseStart !== undefined ? { phaseStart } : {}),
       play: end => {

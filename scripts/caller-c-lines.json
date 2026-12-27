@@ -921,5 +921,70 @@
       "bytes": 7082,
       "sha256": "3187483d6c10d83b3ef7979c431c86474a58c0b085331464aac6addc897ce9a8"
     }
+  ],
+  "banter": [
+    {
+      "key": "boot-bus",
+      "text": "Two more! That boot gets its own seat on the bus.",
+      "seconds": 3.316,
+      "bytes": 14914,
+      "sha256": "671868577446e1e5127f00e80d112250783d28f85f9becc94aebc2c3042cf6c9"
+    },
+    {
+      "key": "fridge",
+      "text": "Over it goes! Stick that one on the fridge.",
+      "seconds": 2.928,
+      "bytes": 13212,
+      "sha256": "3c0aa32082608eab9d0e6186e8ef6f8a3e7744bcc6a4c4397bdb3db3ac1bc0b4"
+    },
+    {
+      "key": "contract",
+      "text": "Adds two. I'd sign the boot separately.",
+      "seconds": 2.819,
+      "bytes": 12851,
+      "sha256": "887b17ce0998201af3f492d64b29c566b07b2eb61e85cc2a2e7ae43f0a269974"
+    },
+    {
+      "key": "pie",
+      "text": "Two more! Didn't even have to put my pie down.",
+      "seconds": 3.101,
+      "bytes": 14142,
+      "sha256": "c066fa3517994a7441d8d7256a781cfad28860bcd956873c1756744cb0bc93fa"
+    },
+    {
+      "key": "neighbours",
+      "text": "He's converted! I reckon the neighbours clapped.",
+      "seconds": 3.155,
+      "bytes": 14514,
+      "sha256": "7c8c94274865f9be8f4dc0b28fbb6f86de17543493458f4860faf18c74070e26"
+    },
+    {
+      "key": "ute",
+      "text": "No extras. I might move the ute.",
+      "seconds": 2.747,
+      "bytes": 12686,
+      "sha256": "9356d3de939d74008972da5e63f19c3a59077cc30857950bfeaad96a68b06927"
+    },
+    {
+      "key": "wind",
+      "text": "Missed it. Blame the wind. Is there any?",
+      "seconds": 3.03,
+      "bytes": 14916,
+      "sha256": "0e7019ca054e1a0f8b40ede827585a33aad4b0cbfd219474e88153cfff27dc5c"
+    },
+    {
+      "key": "booth",
+      "text": "No goal. That's why I sit up here.",
+      "seconds": 2.656,
+      "bytes": 12151,
+      "sha256": "4abab027734dd6cd050811fb633e0be022e53050567ae70a48b543745ed8be3a"
+    },
+    {
+      "key": "posts",
+      "text": "Can't convert. Did those posts just move?",
+      "seconds": 2.962,
+      "bytes": 13345,
+      "sha256": "4e1f2ef796191764103685a2036aa1b6ceb473b8437d2548f180e79ffe056900"
+    }
   ]
 }

@@ -1,4 +1,4 @@
-import { matchCalls, type PlayClip } from './callerCPlay';
+import { conversionBanter, matchCalls, regularEvents, type ConversionClip, type PlayClip } from './callerCPlay';
 import type { AudioEngine } from './audio';
 import type { CallerCue, CallerName } from './callerC';
 import { surnames, type FinalsCalls } from './callerFinals';
@@ -10,7 +10,7 @@ import { callerClipLimit, hasCallerClip } from './callerCAssets';
 declare const __NRL_CALLER_BYTES__: Readonly<Record<string, number>>;
 const routines: readonly CallerRoutine[] = ['last', 'short', 'two', 'twenty', 'bomb', 'intercept', 'held', ...awardClips, 'scrum-joke'];
 const shared = ['try', 'first', 'hundred', 'hat', 'break', 'payoff', 'front', 'one'] as const;
-type Clip = typeof shared[number] | CallerName | CallerRoutine | PlayClip | CallerTitle | 'former';
+type Clip = typeof shared[number] | CallerName | CallerRoutine | PlayClip | ConversionClip | CallerTitle | 'former';
 type Loader = Pick<AudioEngine, 'loadCommentaryClip' | 'commentarySampleRate'>;
 const gapSeconds = { first: .13, hundred: .19, hat: .22, former: .16, front: .14, try: .12 };
 const sampleLimit = 12_000_000;
@@ -39,10 +39,14 @@ export class CallerCCache {
   private readonly buffers = new Map<Clip, AudioBuffer>();
   private readonly controller = new AbortController();
   private started = false;
+  readonly banter?: ReturnType<typeof conversionBanter>;
   readonly play?: ReadonlyMap<string, PlayClip>;
 
   constructor(private readonly audio: Loader, private readonly names: readonly CallerName[], private readonly former = false, private readonly finals = false, private readonly intro?: FinalsCalls, seed?: number) {
-    if (seed !== undefined && devCommentaryOn()) this.play = matchCalls(seed);
+    if (seed !== undefined && devCommentaryOn()) {
+      this.play = matchCalls(seed);
+      this.banter = conversionBanter(seed);
+    }
     this.pool = pools.get(audio) ?? new Pool();
     pools.set(audio, this.pool);
   }
@@ -68,7 +72,12 @@ export class CallerCCache {
     if (dev && this.intro) clips.add('shelf');
     if (dev) for (const key of devCalls) clips.add(key);
     for (const key of this.names) clips.add(key);
-    if (dev && this.play) for (const key of this.play.values()) clips.add(key);
+    if (dev && this.play) {
+      // Keep both straight outcomes and every regular call ahead of the joke.
+      for (const [event, key] of this.play) if (regularEvents.has(event)) clips.add(key);
+      if (this.banter) clips.add(this.banter.clip);
+      for (const key of this.play.values()) clips.add(key);
+    }
     // Count encoded requests separately from the decoded Web Audio pool.
     let remaining = 500_000;
     for (const key of clips) {
@@ -95,7 +104,7 @@ export class CallerCCache {
     return this.select(false, name ? { milestone: 'hat', name } : { milestone: 'hat' }, 4);
   }
 
-  selectRoutine(key: CallerRoutine | PlayClip | CallerTitle, limit: number) {
+  selectRoutine(key: CallerRoutine | PlayClip | ConversionClip | CallerTitle, limit: number) {
     const phrase = this.buffers.get(key);
     return phrase && phrase.duration <= limit ? { phrase, seconds: phrase.duration } : undefined;
   }

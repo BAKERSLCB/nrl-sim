@@ -14,6 +14,15 @@ Open [dev](https://nrl-sim-dev.pages.dev/) and play the semi at 1×. No prompt o
 
 See [deployment](../deployment.md#dev-commentary) for staging and rollback. Keep the authenticated player for private comparisons.
 
+## Conversion banter
+
+**28 December 2026 · Dev playtest [#2022](https://github.com/ch-leon/nrl-sim/issues/2022).** Leon asked for cheeky banter after the general calls. This new session covers the result of a conversion. Try it on normal dev or in the invited live game. The private listening reel stays unchanged.
+
+- Pick one of nine readings with the match seed. Five start with a successful kick and four with a miss. Only offer it for the matching confirmed conversion at 1× or 2×. Use one result call with a punchline in place of the straight reading. No extra captions or player names.
+- Use the first eligible opportunity, at most once per fixture. Share the one-joke-per-half allowance with the scrum, coach and shelf lines. Follow the ordinary timing limits. Skip jokes at the siren, in golden point, during interruptions and with six or fewer points in it in the last four minutes. Rebuild decisions silently on catch-up. A skipped or interrupted opportunity never queues a joke.
+- The cache tries one extra clip after names, rulings and all eight regular events, before the six rotating options. If space is tight, fewer optional calls fit. Keep a straight result if the selected joke is unavailable and that result is ready. The [same match budget](#general-play) applies. The nine files add 122,731 bytes on dev for a total of 139 files and 1,200,252 bytes.
+- Test the spacing and the balance of straight and cheeky calls across multiple fixtures on a phone. Production clearance is still open.
+
 ## General play
 
 **28 December 2026 · Dev playtest [#2018](https://github.com/ch-leon/nrl-sim/issues/2018).** Leon asked for general commentary next. The new session adds 40 voice-only cuts across 34 events for the opening finals and eligible Australian League Career matches. Use the same live game for normal dev visits and the older invitation.
@@ -21,7 +30,7 @@ See [deployment](../deployment.md#dev-commentary) for staging and rollback. Keep
 - At 1× and 2× use the actual event and outcome. A chip and a regather are separate opportunities. A defence that stays square gets a different call from one that buys the dummy. Only a successful kick earns points. No name is required.
 - Leave routine kick-off catches quiet. For steps and fends, leave space for a break unless at least four active defenders are more than three metres ahead. Keep four seconds between ordinary starts, eight between breaks and forty before repeating an ordinary line. Six again and a scrum won against the feed explain possession immediately. Tries take priority. No backlog after a pause, interruption or silent seek.
 - Choose one reading each for a catch, dummy-half run, step, fend, conversion made or missed, six again and a scrum steal. Draw six other events without replacement using the fixture seed. No gameplay random numbers are consumed. Load up to 14 cuts after existing calls and names, subject to the same 500,000 byte request budget, two concurrent loads and 12 MB decoded or reserved per engine.
-- The new files add 287,894 bytes to the hosted library (130 cuts, 1,077,521 bytes total). Decode game speech at its native 32 kHz on higher-rate devices that support a separate decoder. Fall back to budgeting at the live rate when unavailable. Effects and music stay on the live context. The older invitation still carries its original 56 files separately.
+- This session brought the hosted library to 130 cuts and 1,077,521 bytes before conversion banter. Decode game speech at its native 32 kHz on higher-rate devices that support a separate decoder. Fall back to budgeting at the live rate when unavailable. Effects and music stay on the live context. The older invitation still carries its original 56 files separately.
 - Verify in mobile WebKit and listen on iPhone for timing, especially a named break just after a step. Additional banter and clearance for production remain open.
 
 ## Redcliffe finals

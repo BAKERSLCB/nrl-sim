@@ -13,6 +13,8 @@ const regular = {
   fend: ['palm'],
 } as const;
 
+export const regularEvents: ReadonlySet<string> = new Set(Object.keys(regular));
+
 const rotation = {
   'quick-ptb': ['quick-ruck'],
   'slow-ptb': ['slow-ruck'],
@@ -58,4 +60,15 @@ export function matchCalls(seed: number): ReadonlyMap<string, PlayClip> {
     calls.set(event, clip);
   }
   return calls;
+}
+
+const made = ['boot-bus', 'fridge', 'contract', 'pie', 'neighbours'] as const;
+const missed = ['ute', 'wind', 'booth', 'posts'] as const;
+export const conversionClips = [...made, ...missed] as const;
+export type ConversionClip = typeof conversionClips[number];
+
+/** Pick just one result and reading per fixture. The other result stays straight. */
+export function conversionBanter(seed: number) {
+  const index = variantIndex(conversionClips.length, seed, 'conversion-banter', 0, 0);
+  return { event: index < made.length ? 'conversion:good' : 'conversion:missed', clip: conversionClips[index]! };
 }
