@@ -112,6 +112,20 @@ export async function runSignBuildReload(browser) {
     assert.equal(signed.cash - before.cash, price, 'the building charges the price on Build here');
     await cashShown(page, before.cash, 'after the building');
 
+    // #2062: the visible weekly row and its breakdown must follow the same career as the cash.
+    const ledger = async () => {
+      await toGrounds(page);
+      await openNav(page, 'finance');
+      await page.locator('[data-screen-key="finance"] [data-seg="ledger"]').tap();
+      const rows = page.locator('.nrl-finance-ledger tbody tr');
+      assert.ok(await rows.count(), 'the signing and building appear in the ledger');
+      const lines = await rows.allTextContents();
+      await toGrounds(page);
+      return lines;
+    };
+    step = 'read the ledger';
+    const original = await ledger();
+
     step = 'reload and Continue';
     await page.reload();
     await page.locator('[data-nrl-continue-1]').tap();
@@ -129,6 +143,15 @@ export async function runSignBuildReload(browser) {
     assert.equal(await row.count(), 1, 'one row for him in Squad');
     await row.scrollIntoViewIfNeeded();
     await shot('4-squad-after-reload');
+    step = 'check the ledger after reload';
+    assert.deepEqual(await ledger(), original, 'Continue keeps the ledger');
+    step = 'Save & quit, Continue and read the ledger offline';
+    await openNav(page, 'quit');
+    await page.locator('[data-nrl-continue-1]').tap();
+    await page.locator('.nrl-dock').waitFor();
+    await ctx.setOffline(true);
+    assert.deepEqual(await ledger(), original, 'Save & quit keeps the same ledger');
+    assert.deepEqual(await holdings(page, playerId), before, 'reading the ledger never replays costs');
     assert.deepEqual(errors, [], 'no page errors');
     console.log(`ok sign, build, reload 844x390: $${fee} fee and $${price} building charged as shown; player, building and $${after.cash} kept`);
     return 0;
