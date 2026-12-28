@@ -1,9 +1,14 @@
 import { afterEach, expect, it } from 'vitest';
 import { bus } from '../../src/core/events';
+import { __setStorage, __unlockSaves, saveIfChanged, setActiveSlot } from '../../src/core/save';
 import { createNewGame, getState, loadState, setState } from '../../src/core/state';
 import { initNewsInbox, NewsInbox } from '../../src/ui/inbox';
 
-afterEach(() => bus.clear());
+afterEach(() => {
+  bus.clear();
+  __setStorage(null);
+  setActiveSlot(1);
+});
 
 it('keeps session news across ordinary changes but clears it even for an identical replacement', () => {
   const original = createNewGame('Local', 91);
@@ -37,4 +42,29 @@ it('retains a new club notice sent during the replacement without showing the pr
   stop();
   loadState(first);
   expect(inbox.size).toBe(1);
+});
+
+it('retains news across a verified in-career action, then clears it on a slot change', () => {
+  const bytes = new Map<string, string>();
+  __setStorage({
+    getItem: key => bytes.get(key) ?? null,
+    setItem: (key, value) => { bytes.set(key, value); },
+    removeItem: key => { bytes.delete(key); },
+  });
+  __unlockSaves();
+  const club = createNewGame('Club', 123);
+  const inbox = new NewsInbox();
+  const off = initNewsInbox(inbox);
+  bus.emit('ui:notify', { text: 'Team news', kind: 'info' });
+  // The same save-then-install sequence used by drills and League choices.
+  const candidate = { ...club, settings: { ...club.settings, muted: true } };
+  expect(saveIfChanged(candidate, true)).toBe(true);
+  loadState(candidate);
+  expect(inbox.items().map(n => n.text)).toEqual(['Team news']);
+  expect(inbox.unreadCount).toBe(1);
+  setActiveSlot(2);
+  loadState(structuredClone(candidate));
+  expect(inbox.items()).toEqual([]);
+  expect(inbox.unreadCount).toBe(0);
+  off();
 });

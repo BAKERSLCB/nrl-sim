@@ -13,6 +13,8 @@ import { currentRound } from '../core/season';
 
 import { coachLine, newsMood } from './coachVoice';
 import { bus, type Events } from '../core/events';
+import { getActiveSlot, savedFromInstallation } from '../core/save';
+import { careerNamespace } from '../core/storage/local';
 import { getState, stateInstallation } from '../core/state';
 import { MISSIONS } from '../data/missions';
 import { openMissionOffers } from '../systems/missionOffers';
@@ -150,10 +152,16 @@ export function initNewsInbox(inbox: NewsInbox = newsInbox): () => void {
   // Replacing the career can also happen without a page reload. An earlier
   // state listener may announce the new club before our state listener runs.
   let installation = stateInstallation();
+  let slot = getActiveSlot();
+  let namespace = careerNamespace();
   const checkCareer = (): void => {
     if (installation === stateInstallation()) return;
+    const sameCareer = slot === getActiveSlot() && namespace === careerNamespace()
+      && savedFromInstallation(getState(), installation);
     installation = stateInstallation();
-    inbox.clear();
+    slot = getActiveSlot();
+    namespace = careerNamespace();
+    if (!sameCareer) inbox.clear();
   };
   const offState = bus.on('state:changed', checkCareer);
   const offNews = bus.on('ui:notify', ({ text, kind, from, mood, action, missionOffer, miniMissionKey }) => {

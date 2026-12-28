@@ -111,12 +111,16 @@ export async function runCoachVoice(browser) {
       rec.week = await page.evaluate(() => window.__nrlState().week);
       phase = 'Continue and check session news';
       const pending = () => page.evaluate(() => window.__nrlState().eventDeck.pending.map(e => e.id));
+      // Give Needs you a known pending item even when both weeks drew nothing.
+      await page.evaluate(() => window.__nrlShowCard('fanDay'));
       const before = await pending();
+      if (!before.includes('fanDay-show')) throw new Error('Missing pending Fan Day');
       await home();
       await openNav(page, 'quit');
       await page.locator('[data-nrl-continue-1]').tap();
       await page.locator('.nrl-dock').waitFor();
       await openNav(page, 'news');
+      await page.locator('[data-news-needs] [data-decisions-open]').waitFor();
       const restored = await page.locator('.nrl-news').textContent();
       if (!restored.includes('this session') || restored.includes('what the board wants'))
         rec.problems.push('Continue lost the session explanation or replayed the welcome');
