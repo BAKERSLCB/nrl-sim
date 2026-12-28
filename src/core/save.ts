@@ -81,7 +81,13 @@ const replacedCareers = new Map<string | null, Map<number, number>>();
 // Boundary approvals are scoped to the actual namespaced store and exact bytes.
 // Autosave never validates nested input during a tick. An externally changed
 // occupied slot must be reopened through load/import before it can be written.
-type SlotApproval = { raw: string; preserve: boolean; classic: boolean; history?: SaveMeta[] };
+type ActionReceipt = { meta: SaveMeta | null; checksum: string };
+type SlotApproval = {
+  raw: string;
+  preserve: boolean;
+  classic: boolean;
+  history?: { meta: SaveMeta; previous: ActionReceipt[] };
+};
 // Only a native playing page needs to recognize intervening ordinary saves
 // when a WebView rolls back more than one foreground edit.
 const trackActionHistory = new WeakSet<LocalSaveStore>();
@@ -1007,11 +1013,14 @@ function persistSlot(store: LocalSaveStore | null, slot: number, state: GameStat
     // failed. Prefer the receipt we issued for these exact approved bytes.
     // Without one, a read error must refuse the edit before writing anything.
     const tracking = trackActionHistory.has(store) && options.verifyPayload && !replacing && matching;
-    const previous = tracking ? tracking.history?.[0] ?? store.readMeta(slot) : store.storedMeta(slot);
+    const previous = tracking ? tracking.history?.meta ?? store.readMeta(slot) : store.storedMeta(slot);
     const meta = nextMeta(previous, payload, facts, store.deviceId(), Date.now());
     const approval: SlotApproval = { raw: payload, preserve: false, classic: isClassicSave(state) };
-    if (tracking && previous?.deviceId === meta.deviceId && previous.checksum === checksumOf(tracking.raw)) {
-      approval.history = [meta, previous, ...(tracking.history?.slice(1, 64) ?? [])];
+    if (tracking) {
+      // The approved payload and sidecar can differ after an interrupted
+      // flush. Capture both, including an explicitly absent legacy sidecar.
+      const receipt = { meta: previous, checksum: checksumOf(tracking.raw) };
+      approval.history = { meta, previous: [receipt, ...(tracking.history?.previous.slice(0, 63) ?? [])] };
     }
     if (options.current && !options.current()) return false;
     store.write(slot, payload, meta, options.parkedMatch, options.verifyPayload, options.current, original);
@@ -2183,7 +2192,7 @@ export interface ActionCheckpoint {
   slot: number;
   payload: string;
   meta: SaveMeta;
-  previous: readonly SaveMeta[];
+  previous: readonly ActionReceipt[];
   current(): boolean;
 }
 
@@ -2232,7 +2241,7 @@ export function enableAutosave(page: PageEvents = {
       if (payload && meta) {
         const checkpoint: ActionCheckpoint = {
           slot, payload, meta,
-          previous: accepted.history?.slice(1) ?? [],
+          previous: accepted.history?.previous ?? [],
           current: () => !releasedForPagehide && owner === stateInstallation() && activeSlot === slot
             && careerNamespace() === namespace && canWriteSlot(slot, namespace) && getStore() === store
             && !careerReplacedInSlot() && store.read(slot) === payload,

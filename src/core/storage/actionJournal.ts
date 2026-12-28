@@ -2,7 +2,7 @@
 // strict, device-only copy of the last confirmed action, never a command log.
 // Boot can repair a known predecessor, never choose a winner by wall clock.
 import { importSave, needsOriginalPreservation, SLOT_COUNT, type ActionCheckpoint } from '../save';
-import { ACTION_CHECKPOINT_DB, DEVICE_ID_KEY, liveMatchKey, slotKey } from '../storageKeys';
+import { ACTION_CHECKPOINT_DB, DEVICE_ID_KEY, liveMatchKey, saveMetaKey, slotKey } from '../storageKeys';
 import { browserStorage, LocalSaveStore } from './local';
 import { checksumOf, parseMeta } from './meta';
 import type { SaveMeta } from './types';
@@ -12,18 +12,20 @@ interface ActionRecord {
   slot: number;
   payload: string;
   meta: SaveMeta;
-  ancestors: Array<{ slot: number; meta: SaveMeta }>;
+  ancestors: Array<{ slot: number; meta: SaveMeta | null; checksum: string }>;
 }
-const sameReceipt = (a: SaveMeta, b: SaveMeta) => a.deviceId === b.deviceId && a.revision === b.revision
-  && a.updatedAt === b.updatedAt && a.checksum === b.checksum;
+function sameReceipt(a: SaveMeta | null, b: SaveMeta | null): boolean {
+  if (!a || !b) return a === b;
+  return a.deviceId === b.deviceId && a.revision === b.revision && a.updatedAt === b.updatedAt && a.checksum === b.checksum;
+}
 
 /** Several taps can reach disk together. Keep a bounded chain of prior receipts,
  * never following an import, replacement or unrelated save. */
 export function actionRecord(saved: ActionCheckpoint, last?: ActionRecord): ActionRecord {
   const { slot, payload, meta, previous } = saved;
-  const ancestors = previous.map(meta => ({ slot, meta }));
+  const ancestors = previous.map(receipt => ({ slot, ...receipt }));
   const oldest = previous[previous.length - 1];
-  if (last?.slot === slot && oldest && sameReceipt(oldest, last.meta)) {
+  if (last?.slot === slot && oldest?.checksum === last.meta.checksum && sameReceipt(oldest.meta, last.meta)) {
     ancestors.push(...last.ancestors.slice(0, 64 - ancestors.length));
   }
   return { slot, payload, meta, ancestors };
@@ -39,25 +41,29 @@ export function restoreAction(store: LocalSaveStore, record: ActionRecord, owns:
   // blocked storage cannot be mistaken for a missing or superseded save.
   const current = store.readMeta(slot);
   const original = store.storage.getItem(slotKey(slot));
-  if (!meta || !current || !original || original === payload || !Array.isArray(ancestors) || ancestors.length > 64
-    || current.deviceId !== meta.deviceId || current.revision >= meta.revision
+  if (!meta || !original || !Array.isArray(ancestors) || ancestors.length > 64
+    || (current && (current.deviceId !== meta.deviceId || current.revision >= meta.revision))
     || store.storage.getItem(DEVICE_ID_KEY) !== meta.deviceId || typeof payload !== 'string'
     || meta.checksum !== checksumOf(payload) || !importSave(payload).ok) return false;
   // The WebView may have flushed a slot before its separate metadata. Both
   // must be known receipts, and the payload must be at least as recent.
-  const index = ancestors.findIndex(a => a?.slot === slot && a.meta && sameReceipt(a.meta, current));
+  const index = ancestors.findIndex(a => a?.slot === slot && sameReceipt(a.meta, current));
   if (index < 0) return false;
   const checksum = checksumOf(original);
-  if (!ancestors.slice(0, index + 1).some(a => a?.slot === slot && a.meta?.deviceId === meta.deviceId
-    && a.meta.revision >= current.revision && a.meta.revision < meta.revision && a.meta.checksum === checksum)) return false;
-  const safe = () => {
-    const receipt = store.readMeta(slot);
-    return owns() && store.storage.getItem(liveMatchKey(slot)) === null && !!receipt && sameReceipt(receipt, current);
-  };
+  if (original !== payload && !ancestors.slice(0, index + 1).some(a => a?.slot === slot && a.checksum === checksum)) return false;
+  const safe = () => owns() && store.storage.getItem(liveMatchKey(slot)) === null && sameReceipt(store.readMeta(slot), current);
   if (!safe()) return false;
-  if (needsOriginalPreservation(original)) store.keepCorrupt(original, slot);
-  store.write(slot, payload, meta, undefined, true, safe, original);
-  store.flush();
+  if (original === payload) {
+    // A crash can leave only the metadata behind. Repair it before booting
+    // a new writer, or the next confirmed spend can reuse the old revision.
+    if (store.read(slot) !== payload) return false;
+    store.storage.setItem(saveMetaKey(slot), JSON.stringify(meta));
+  } else {
+    if (needsOriginalPreservation(original)) store.keepCorrupt(original, slot);
+    store.write(slot, payload, meta, undefined, true, safe, original);
+    store.flush();
+  }
+  if (!owns() || store.read(slot) !== payload || !sameReceipt(store.readMeta(slot), meta)) throw new RecoveryBlocked();
   return true;
 }
 

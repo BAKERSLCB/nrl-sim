@@ -4,7 +4,7 @@ import {
   enableAutosave, flushSaveMeta, loadCareer, pendingLeagueSaveProblem, retryPendingLeagueSave, save, saveIfChanged, setActiveSlot, writeSlot,
 } from '../../src/core/save';
 import { getState, loadState, setState, stateInstallation, type GameState } from '../../src/core/state';
-import { actionRecord, restoreAction } from '../../src/core/storage/actionJournal';
+import { actionRecord, RecoveryBlocked, restoreAction } from '../../src/core/storage/actionJournal';
 import { checksumOf } from '../../src/core/storage/meta';
 import { LocalSaveStore, setCareerNamespace } from '../../src/core/storage/local';
 import { DEV_TEST_PREFIX, liveMatchKey, saveMetaKey, slotKey } from '../../src/core/storageKeys';
@@ -365,4 +365,47 @@ it('repairs a first spend after migration while preserving the original again be
   expect(store.recovery(1)).toEqual([legacy]);
   resume();
   expect(player().unspentPoints).toBe(2);
+});
+
+it.each(['missing', 'dropped', 'repair'] as const)('retains a second spend across a cold boot with %s metadata', fault => {
+  flushSaveMeta();
+  if (fault === 'missing') bytes.delete(saveMetaKey(1));
+  const initial = new Map(bytes);
+  let record!: ReturnType<typeof actionRecord>;
+  const restart = () => {
+    off!();
+    resume();
+    off = enableAutosave({}, saved => { record = actionRecord(saved, record); });
+  };
+  const boot = () => restoreAction(new LocalSaveStore(localStorage, 3), record, () => true);
+  const rewind = (snapshot: Map<string, string>) => {
+    bytes.clear();
+    for (const [k, v] of snapshot) bytes.set(k, v);
+  };
+  restart();
+  const dropMeta = () => vi.spyOn(localStorage, 'setItem').mockImplementation((k, v) => {
+    if (k !== saveMetaKey(1)) bytes.set(k, v);
+  });
+  const first = fault === 'dropped' ? dropMeta() : undefined;
+  expect(spend()).toBe(true);
+  flushSaveMeta();
+  first?.mockRestore();
+  if (fault !== 'dropped') rewind(initial);
+  if (fault === 'repair') {
+    const broken = dropMeta();
+    expect(boot).toThrow(RecoveryBlocked);
+    expect(bytes.get(key)).toBe(record.payload);
+    broken.mockRestore();
+  }
+  expect(boot()).toBe(true);
+  expect(JSON.parse(bytes.get(saveMetaKey(1))!)).toEqual(record.meta);
+  const afterFirst = new Map(bytes);
+  restart();
+  expect(player().unspentPoints).toBe(2);
+  expect(spend()).toBe(true);
+  flushSaveMeta();
+  rewind(afterFirst);
+  expect(boot()).toBe(true);
+  restart();
+  expect(player().unspentPoints).toBe(1);
 });

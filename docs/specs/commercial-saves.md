@@ -105,8 +105,10 @@ match a known predecessor in the last 64 verified writes. This includes
 intervening ordinary saves and settlements, and stops at a replacement,
 import or deletion. Failed repairs keep the device copy and block Continue
 until retry succeeds. A lagging sidecar is acceptable only when its exact
-receipt and the slot payload both belong to the same history. Recovery
-preserves the original bytes of migrated and repaired saves again before
+receipt and the slot payload both belong to the same history. Older slots
+can have an explicitly absent sidecar. Recovery checks that the payload and
+metadata both landed before Continue, even if only the metadata needed
+repair. Recovery preserves the original bytes of migrated and repaired saves again before
 replacement. The candidate must pass the save reader. Deleted slots, unrelated or newer saves and parked
 matches are left alone. Repair writes the snapshot without replaying commands
 or awarding anything. There is no new field in exported saves.
