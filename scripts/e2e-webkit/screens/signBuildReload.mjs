@@ -147,9 +147,10 @@ export async function runSignBuildReload(browser) {
     assert.deepEqual(await ledger(), original, 'Continue keeps the ledger');
     step = 'Save & quit, Continue and read the ledger offline';
     await openNav(page, 'quit');
+    await page.locator('[data-nrl-continue-1]').waitFor();
+    await ctx.setOffline(true);
     await page.locator('[data-nrl-continue-1]').tap();
     await page.locator('.nrl-dock').waitFor();
-    await ctx.setOffline(true);
     assert.deepEqual(await ledger(), original, 'Save & quit keeps the same ledger');
     assert.deepEqual(await holdings(page, playerId), before, 'reading the ledger never replays costs');
     assert.deepEqual(errors, [], 'no page errors');

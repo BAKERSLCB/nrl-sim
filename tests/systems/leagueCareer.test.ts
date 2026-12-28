@@ -605,6 +605,7 @@ describe('League interval gate', () => {
     expect(loadSlot(1).status).toBe('corrupt'); expect(exportOriginalSave(1)).toBe(frozen);
     expect(installImportedSave(frozen,1).ok).toBe(false); expect(bytes.get(DEV_TEST_PREFIX + slotKey(1))).toBe(frozen);
     loadState(JSON.parse(frozen)); advanceWeek(); expect(JSON.stringify(getState())).toBe(frozen); expect(ended).toHaveBeenCalledTimes(1);
+    expect(getState().financeWeeks).toMatchObject([{ season: 1, week: 5, lines: { prize: 40_000 } }]);
   });
   it('refuses malformed promises and historical debt before hooks, preserving live bytes', async () => {
     for (const fault of ['missing fixture', 'debt'] as const) {

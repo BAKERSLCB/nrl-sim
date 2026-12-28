@@ -3,6 +3,7 @@ import { bus } from '../../src/core/events';
 import { recordWeek, type FinanceWeek } from '../../src/core/financeWeeks';
 import { __setStorage, loadCareer, migrateState, setActiveSlot, writeSlot } from '../../src/core/save';
 import { createNewGame, getState, loadState, SAVE_VERSION, setState } from '../../src/core/state';
+import { bookDecision, publishDecision } from '../../src/systems/events';
 import { registerFinanceSystem } from '../../src/systems/economy';
 import { ledgerRows } from '../../src/ui/screens/finance';
 import { leagueSlotState } from '../helpers/leagueSlot';
@@ -52,6 +53,18 @@ it('keeps each League ledger with its slot and neither pays nor announces it on 
   bus.emit('money:changed', { reason: 'build:test', delta: -500, balance: getState().money });
   expect(ledgerRows(getState().financeWeeks)).toMatchObject([{ net: 8500, otherLines: { facilities: -500 } }]);
   expect(ledgerRows(before.financeWeeks)[0].net).toBe(9000);
+});
+
+it('includes decision money before publishing the notice and never rebooks it', async () => {
+  const state = await leagueSlotState();
+  const booked = bookDecision({ state, money: [{ amount: 100, reason: 'event: Example' }], news: [] });
+  expect(writeSlot(1, booked.state)).toBe(true);
+  resume(1);
+  const saved = getState();
+  expect(ledgerRows(saved.financeWeeks)).toMatchObject([{ otherLines: { events: 100 }, net: 100 }]);
+  publishDecision(booked);
+  expect(getState()).toBe(saved);
+  expect(saved.money).toBe(state.money + 100);
 });
 
 it('records pre-booked receipts once, including a notice sent after the verified save', () => {
