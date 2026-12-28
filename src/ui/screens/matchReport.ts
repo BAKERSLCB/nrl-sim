@@ -15,6 +15,7 @@ import { inFinalsTrial, SEMI_WEEK } from '../../prologue/finalsTrial';
 import { cardWeekPlayLine, showCardWeekPlay } from '../../match/league/cardWeekPlay';
 import { bus } from '../../core/events';
 import { getState, type Fixture, type GameState } from '../../core/state';
+import { foldEvents } from '../../systems/matchEventStats';
 import { lessonReport } from '../../systems/miniMissions/evidence';
 import { leagueIntervalInProgress, leagueIntervalStart, matchLessonUses } from '../../core/time';
 import type { MatchCashQuote } from '../../data/financeRules';
@@ -727,7 +728,9 @@ export function fiveEighthRemark(sheet: Pick<TeamSheet, 'clubId' | 'roster'>, ev
   if (plays.some(e => e.kind === 'try')) return `${who} crossed for a try from five-eighth.`;
   if (plays.some(e => e.kind === 'break')) return `${who} split their line. That’s what I like to see from a five-eighth.`;
   if (plays.some(e => e.kind === 'break-tackle')) return `${who} shook off a tackle at five-eighth.`;
-  const tackles = plays.filter(e => e.kind === 'tackle').length;
+  // Match the season tally, which includes big hits as tackles.
+  const tackles = foldEvents(plays, sheet).get(starter.id)?.tackles ?? 0;
+  if (tackles === 1 && plays.some(e => e.kind === 'big-hit')) return `I felt ${who}’s big hit from up here in the box.`;
   if (tackles) return `${who} made ${tackles} ${tackles === 1 ? 'tackle' : 'tackles'} at five-eighth.`;
   if (plays.some(e => e.kind === 'kick')) return `${who} got a kick away at five-eighth.`;
   return undefined;

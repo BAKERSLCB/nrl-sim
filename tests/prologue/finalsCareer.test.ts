@@ -172,6 +172,9 @@ describe('the finals club (#1321)', () => {
     const others = [{ ...play, playerId: 'b' }, { ...play, teamId: 'theirs' }];
     expect(fiveEighthRemark(sheet, others)).toBeUndefined();
     expect(fiveEighthRemark(sheet, [...others, { ...play, kind: 'tackle' }])).toContain('Tama made 1 tackle');
+    const hit = { ...play, kind: 'big-hit' as const };
+    expect(fiveEighthRemark(sheet, [hit])).toContain('Tama’s big hit');
+    expect(fiveEighthRemark(sheet, [{ ...play, kind: 'tackle' }, hit])).toContain('Tama made 2 tackles');
     expect(fiveEighthRemark(sheet, [{ ...play, kind: 'kick' }, play])).toContain('Tama crossed');
   });
 
