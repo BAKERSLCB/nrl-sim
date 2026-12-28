@@ -113,8 +113,12 @@ receipt and the slot payload both belong to the same history. Older slots
 can have an explicitly absent sidecar. Recovery checks that the payload and
 metadata both landed before Continue, even if only the metadata needed
 repair. Recovery preserves the original bytes of migrated and repaired saves again before
-replacement. The candidate must pass the save reader. Deleted slots, unrelated or newer saves and parked
-matches are left alone. Repair writes the snapshot without replaying commands
+replacement. The candidate must pass the save reader. A finals restore can
+recreate a missing device key only if the same attempt and exact predecessor
+recorded its absence. Deleted slots, unrelated or newer saves and genuinely
+parked matches are left alone. A stale match can be retired with its settled
+snapshot only when the original kickoff receipt, fixture and seed match.
+Repair writes the snapshot without replaying commands
 or awarding anything. There is no new field in exported saves.
 
 `tests/core/clubActionCheckpoint.test.ts` covers failures and exact-once

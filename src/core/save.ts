@@ -9,7 +9,7 @@ import { prepareDivisionFinals } from '../systems/divisionCareer';
 import { hasExecutableCupRewards, reconcileMatchEffects, reconcileMatchIncome } from '../systems/matchIncome';
 import { currentRound } from './season';
 import { careerNamespace, playerCareer } from './storage/local';
-import { DEV_TEST_PREFIX, FINALS_PREFIX, FINALS_RUN_KEY } from './storageKeys';
+import { DEV_TEST_PREFIX, DEVICE_ID_KEY, FINALS_PREFIX, FINALS_RUN_KEY } from './storageKeys';
 import { currentCalendarFixtures, fixtureBridge, hasStructuralCalendar, recoverUnfinishableCompetitions, sameFixtureIdentity, structuralPolicyProblem } from '../systems/competitionCalendar';
 // src/core/save.ts — persistence, migration, slots + title flow
 // (BAK-174, WU-4; migration/export/import/slots: GitHub #34; storage seam: #360).
@@ -44,7 +44,7 @@ import { autoPick } from '../systems/lineup';
 import { DEFAULT_TACTICS } from '../match/league/presets';
 import { bus } from './events';
 import { registerTickHook, TICK_ORDER, unregisterTickHook, weekHeld, leagueIntervalInProgress, activePaidCupCheckpoint, leagueIntervalSaveHeld, failedIntervalProblem, failedIntervalCheckpoint, type IntervalCheckpoint } from './time';
-import { clearLiveMatch, isLiveMatchRecord, savedCardsBelong, parseLiveMatch, LIVE_MATCH_EXPORT_FIELD, peelLiveMatchExport, readLiveMatch, writeLiveMatch } from '../systems/liveMatchRecord';
+import { clearLiveMatch, isLiveMatchRecord, savedCardsBelong, parseLiveMatch, LIVE_MATCH_EXPORT_FIELD, peelLiveMatchExport, readLiveMatch, writeLiveMatch, type LiveMatchRecord } from '../systems/liveMatchRecord';
 import { CLASSIC_RETIRED_TEXT, isClassicSave } from './classicSave';
 import { CORRUPT_SAVE_KEY, LEGACY_SAVE_KEY, coachMilestonesKey, liveMatchKey, retiredNoticeKey, retiredSaveKey, saveMetaKey, slotKey } from './storageKeys';
 import { saveJson } from './storage/saveJson';
@@ -81,7 +81,19 @@ const replacedCareers = new Map<string | null, Map<number, number>>();
 // Boundary approvals are scoped to the actual namespaced store and exact bytes.
 // Autosave never validates nested input during a tick. An externally changed
 // occupied slot must be reopened through load/import before it can be written.
-type ActionReceipt = { meta: SaveMeta | null; checksum: string };
+type ActionReceipt = {
+  meta: SaveMeta | null;
+  checksum: string;
+  missingFinalsDevice?: true;
+  settledFixture?: string;
+};
+
+/** A parked match can have several snapshots. Bind its fixture and seed to
+ * the verified kick-off receipt, never to the mutable inputs or clock. */
+export function fixtureIdentity(match: LiveMatchRecord): string {
+  const { season, week, competitionId, fixtureId, slot, round, homeId, awayId, seed } = match;
+  return JSON.stringify([season, week, competitionId, fixtureId, slot, round, homeId, awayId, seed]);
+}
 type SlotApproval = {
   raw: string;
   preserve: boolean;
@@ -1019,7 +1031,14 @@ function persistSlot(store: LocalSaveStore | null, slot: number, state: GameStat
     if (tracking) {
       // The approved payload and sidecar can differ after an interrupted
       // flush. Capture both, including an explicitly absent legacy sidecar.
-      const receipt = { meta: previous, checksum: checksumOf(tracking.raw) };
+      const receipt: ActionReceipt = { meta: previous, checksum: checksumOf(tracking.raw) };
+      if (careerNamespace() === FINALS_PREFIX && store.storage.getItem(DEVICE_ID_KEY) === null)
+        receipt.missingFinalsDevice = true;
+      const settlement = currentPendingSave();
+      if (settlement?.state === state) {
+        const match = parseLiveMatch(store.storage.getItem(liveMatchKey(slot)));
+        if (match && parkedLeagueFixture(settlement.source, match)) receipt.settledFixture = fixtureIdentity(match);
+      }
       approval.history = { meta, previous: [receipt, ...(tracking.history?.previous.slice(0, 63) ?? [])] };
     }
     if (options.current && !options.current()) return false;
@@ -2214,7 +2233,7 @@ const WEEK_START_HOOK = 'autosave-week-start';
 export function enableAutosave(page: PageEvents = {
   ...(typeof document !== 'undefined' ? { doc: document } : {}),
   ...(typeof window !== 'undefined' ? { win: window } : {}),
-}, confirmDevice?: (saved: ActionCheckpoint) => void): () => void {
+}, confirmDevice?: (saved: ActionCheckpoint) => void, attemptId?: string): () => void {
   // A protected settlement may already have saved the week. Phones can also send
   // both hidden and pagehide. Check ownership before skipping identical bytes.
   const saveIfDifferent = (): void => saveActiveSlot(getState(), true);
@@ -2222,13 +2241,20 @@ export function enableAutosave(page: PageEvents = {
   let releasedForPagehide = false;
   const slot = activeSlot, namespace = careerNamespace();
   const historyStore = confirmDevice && playerCareer() ? getStore() : null;
-  const readAttempt = () => {
-    try { return (injectedStorage ?? browserStorage())?.getItem(FINALS_RUN_KEY) || undefined; }
-    catch { return undefined; }
-  };
   const finals = historyStore && namespace === FINALS_PREFIX;
-  const finalsRun = finals ? readAttempt() : undefined;
+  const readAttempt = () => {
+    const storage = injectedStorage ?? browserStorage();
+    if (!storage) throw Error('Cannot verify the finals attempt');
+    return storage.getItem(FINALS_RUN_KEY);
+  };
+  // Production supplies the ID the title actually opened. A read exception
+  // during confirmation must reach Retry, never look like a changed owner.
+  const finalsRun = finals ? attemptId : undefined;
   const sameAttempt = () => !finals || (!!finalsRun && readAttempt() === finalsRun);
+  const canCheckpoint = () => {
+    try { return sameAttempt() && (!historyStore || historyStore.storage.getItem(liveMatchKey(slot)) === null); }
+    catch { return false; }
+  };
   if (historyStore) trackActionHistory.add(historyStore);
   const offAction = bindActionCheckpoint(next => {
     // A pending settlement owns both the start snapshot and its parked match.
@@ -2238,7 +2264,7 @@ export function enableAutosave(page: PageEvents = {
       ?? (releasedForPagehide || slot !== activeSlot || namespace !== careerNamespace() || !canWriteSlot(slot, namespace)
         ? 'Reopen the career before trying again.' : null);
     const store = getStore();
-    if (problem || !store || !sameAttempt() || (historyStore && store !== historyStore) || !saveIfChanged(next, true)) {
+    if (problem || !store || !canCheckpoint() || (historyStore && store !== historyStore) || !saveIfChanged(next, true)) {
       bus.emit('ui:notify', { kind: 'danger', text: problem ?? 'Couldn’t save that change. Check storage and try again.' });
       return false;
     }

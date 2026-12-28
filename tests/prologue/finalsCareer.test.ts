@@ -13,7 +13,7 @@ import { getState, loadState, setState } from '../../src/core/state';
 import { actionRecord, restoreAction } from '../../src/core/storage/actionJournal';
 import { spendSquadPoint } from '../../src/systems/training';
 import { LocalSaveStore, setCareerNamespace } from '../../src/core/storage/local';
-import { FINALS_PREFIX, FINALS_RUN_KEY, liveMatchKey, PROLOGUE_KEY, slotKey } from '../../src/core/storageKeys';
+import { DEVICE_ID_KEY, FINALS_PREFIX, FINALS_RUN_KEY, liveMatchKey, PROLOGUE_KEY, saveMetaKey, slotKey } from '../../src/core/storageKeys';
 import { advanceWeek, clearHeldWeek } from '../../src/core/time';
 import {
   clearFinals, FINAL_WEEK, FINALS_EVENT, FINALS_KEYS, finalsStage, openFinalsCareer, readFinals, SEMI_WEEK, TRIAL_SEASON, trialOver,
@@ -75,9 +75,16 @@ describe('the finals club (#1321)', () => {
     const off = enableAutosave({ win: {
       addEventListener: (type, fn) => { if (type === 'pagehide') hide = () => fn({ isTrusted: true }); },
       removeEventListener: () => {},
-    } }, confirm);
+    } }, confirm, run.id);
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     try {
+      const blockAttemptRead = () => vi.spyOn(storage, 'getItem').mockImplementation(k => {
+        if (k === FINALS_RUN_KEY) throw Error('unavailable');
+        return storage.map.get(k) ?? null;
+      });
+      const blocked = blockAttemptRead();
+      expect(choose()).toBe(false);
+      blocked.mockRestore();
       storage.map.set(FINALS_RUN_KEY, 'replacement');
       expect(choose()).toBe(false);
       storage.map.set(FINALS_RUN_KEY, run.id);
@@ -88,6 +95,9 @@ describe('the finals club (#1321)', () => {
       expect(confirm).not.toHaveBeenCalled();
       expect(choose()).toBe(true);
       const checkpoint = confirm.mock.calls[0]![0];
+      const read = blockAttemptRead();
+      expect(() => checkpoint.current()).toThrow('unavailable'); // reaches the Retry device save dialog
+      read.mockRestore();
       expect(checkpoint.current()).toBe(true);
       hide();
       expect(checkpoint.current()).toBe(false);
@@ -96,6 +106,34 @@ describe('the finals club (#1321)', () => {
       expect(getState().reputation).toBe(before.reputation + 2);
       expect(choose()).toBe(false);
     } finally { off(); warn.mockRestore(); }
+  });
+
+  it.each([true, false])('repairs a first answer after a mirror restore without a device key (metadata %s)', async meta => {
+    const run = start();
+    await open(run);
+    flushSaveMeta();
+    const device = FINALS_PREFIX + DEVICE_ID_KEY;
+    storage.map.delete(device);
+    if (!meta) storage.map.delete(FINALS_PREFIX + saveMetaKey(1));
+    const snapshot = new Map(storage.map);
+    storage = localStore(); // a fresh WebView, with just the files the mirror keeps
+    for (const [k, v] of snapshot) storage.map.set(k, v);
+    const before = await open(run);
+    let record!: ReturnType<typeof actionRecord>;
+    const off = enableAutosave({}, saved => { record = actionRecord(saved); }, run.id);
+    try { expect(chooseEvent(before.eventDeck.pending[0]!.id, 0)).toBe(true); }
+    finally { off(); }
+    flushSaveMeta();
+    storage.map.clear();
+    for (const [k, v] of snapshot) storage.map.set(k, v);
+    setCareerNamespace(null);
+    const restore = () => restoreAction(new LocalSaveStore(storage, 3), record, () => true);
+    storage.map.set(device, 'unrelated');
+    expect(restore()).toBe(false);
+    storage.map.delete(device);
+    expect(restore()).toBe(true);
+    expect(storage.getItem(device)).toBe(record.meta.deviceId);
+    expect((await open(run)).eventDeck.pending).toEqual([]);
   });
 
   it('recovers the finals checkpoint for this attempt only, without replaying a decision or settlement', async () => {
@@ -112,7 +150,7 @@ describe('the finals club (#1321)', () => {
     flushSaveMeta();
     const semi = new Map(storage.map);
     let last!: ReturnType<typeof actionRecord>;
-    const track = () => enableAutosave({}, saved => { last = actionRecord(saved, last); });
+    const track = () => enableAutosave({}, saved => { last = actionRecord(saved, last); }, run.id);
     let off = track();
     try {
       expect(chooseEvent(id, 0)).toBe(true);
@@ -123,7 +161,16 @@ describe('the finals club (#1321)', () => {
       await open(run);
       expect(chooseEvent(id, 0)).toBe(false);
       expect(getState().reputation).toBe(before.reputation + 2);
+      off = track();
+      const matchKey = FINALS_PREFIX + liveMatchKey(1);
+      let kickoff!: Map<string, string>;
+      bus.on('match:started', () => {
+        flushSaveMeta();
+        kickoff = new Map(storage.map);
+      });
       controlledSportingInterval(true);
+      expect(kickoff.get(matchKey)).toBeTruthy();
+      expect(storage.getItem(matchKey)).toBeNull();
       const name = 'Jarrah Ironbark';
       setState({ squad: getState().squad.map(p => p.name === name ? { ...p, unspentPoints: 1 } : p) });
       save(getState());
@@ -131,7 +178,6 @@ describe('the finals club (#1321)', () => {
       const final = new Map(storage.map), paid = getState();
       const player = () => getState().squad.find(p => p.name === name)!;
       const { stats, id: playerId } = player();
-      off = track();
       expect(spendSquadPoint(playerId, 'speed')).toBe(true);
       expect(last.payload).toBe(storage.getItem(key));
       off();
@@ -147,6 +193,17 @@ describe('the finals club (#1321)', () => {
       storage.map.delete(FINALS_PREFIX + liveMatchKey(1));
       expect(restore()).toBe(true);
       expect(restore()).toBe(false);
+      rewind(kickoff);
+      const old = kickoff.get(matchKey)!;
+      storage.map.set(matchKey, JSON.stringify({ ...JSON.parse(old), seed: 123 }));
+      expect(restore()).toBe(false);
+      storage.map.set(matchKey, old);
+      vi.mocked(storage.setItem).mockImplementationOnce(() => { throw Error('quota'); });
+      expect(restore).toThrow('quota');
+      expect(storage.getItem(matchKey)).toBe(old);
+      expect(storage.getItem(key)).toBe(kickoff.get(key));
+      expect(restore()).toBe(true);
+      expect(storage.getItem(matchKey)).toBeNull();
       await open(run);
       expect(player()).toMatchObject({ unspentPoints: 0, stats: { speed: stats.speed + 1 } });
       expect(getState()).toMatchObject({ week: FINAL_WEEK, money: paid.money, matchIncome: paid.matchIncome });

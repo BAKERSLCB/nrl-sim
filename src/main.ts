@@ -382,7 +382,7 @@ async function boot(): Promise<void> {
   wireHaptics(bus, getState().settings);
   window.removeEventListener('pagehide', leaveTitle);
   window.removeEventListener('pageshow', restoreTitle);
-  enableAutosave(undefined, confirmAction);
+  enableAutosave(undefined, confirmAction, choice.mode === 'finals' ? choice.prologue.id : undefined);
 
   // Finish installing the career and its save handlers as one operation. Let
   // the new loading stage paint before Phaser, the dock and the league picker

@@ -1,7 +1,8 @@
 // A WebView can acknowledge localStorage before it reaches disk. Keep one
 // strict copy per player namespace of the last confirmed action, never a command log.
 // Boot can repair a known predecessor, never choose a winner by wall clock.
-import { importSave, needsOriginalPreservation, SLOT_COUNT, type ActionCheckpoint } from '../save';
+import { parseLiveMatch } from '../../systems/liveMatchRecord';
+import { fixtureIdentity, importSave, needsOriginalPreservation, SLOT_COUNT, type ActionCheckpoint } from '../save';
 import { ACTION_CHECKPOINT_DB, DEVICE_ID_KEY, FINALS_PREFIX, FINALS_RUN_KEY, liveMatchKey, saveMetaKey, slotKey } from '../storageKeys';
 import { browserStorage, LocalSaveStore, prefixedStorage } from './local';
 import { checksumOf, parseMeta } from './meta';
@@ -13,7 +14,7 @@ interface ActionRecord {
   slot: number;
   payload: string;
   meta: SaveMeta;
-  ancestors: Array<{ slot: number; meta: SaveMeta | null; checksum: string }>;
+  ancestors: Array<ActionCheckpoint['previous'][number] & { slot: number }>;
 }
 function sameReceipt(a: SaveMeta | null, b: SaveMeta | null): boolean {
   if (!a || !b) return a === b;
@@ -47,25 +48,46 @@ export function restoreAction(root: LocalSaveStore, record: ActionRecord, owns: 
   const current = store.readMeta(slot);
   const original = store.storage.getItem(slotKey(slot));
   if (!meta || !original || !Array.isArray(ancestors) || ancestors.length > 64
-    || (current && (current.deviceId !== meta.deviceId || current.revision >= meta.revision))
-    || store.storage.getItem(DEVICE_ID_KEY) !== meta.deviceId || typeof payload !== 'string'
+    || (current && current.revision >= meta.revision) || typeof payload !== 'string'
     || meta.checksum !== checksumOf(payload) || !importSave(payload).ok) return false;
   // The WebView may have flushed a slot before its separate metadata. Both
   // must be known receipts, and the payload must be at least as recent.
   const index = ancestors.findIndex(a => a?.slot === slot && sameReceipt(a.meta, current));
   if (index < 0) return false;
   const checksum = checksumOf(original);
-  if (original !== payload && !ancestors.slice(0, index + 1).some(a => a?.slot === slot && a.checksum === checksum)) return false;
-  const safe = () => owns() && sameAttempt() && store.storage.getItem(liveMatchKey(slot)) === null && sameReceipt(store.readMeta(slot), current);
-  if (!safe()) return false;
-  if (original === payload) {
+  const known = ancestors.slice(0, index + 1);
+  if (original !== payload && !known.some(a => a?.slot === slot && a.checksum === checksum)) return false;
+  // An iOS restore can include the finals slot and metadata without its
+  // device key. Repair only an explicitly witnessed absence in this run.
+  const missing = finalsRun !== undefined && ancestors[index]?.missingFinalsDevice === true;
+  const device = store.storage.getItem(DEVICE_ID_KEY);
+  if ((device !== meta.deviceId && !(missing && device === null))
+    || (current && current.deviceId !== meta.deviceId && !missing)) return false;
+  const parked = store.storage.getItem(liveMatchKey(slot));
+  if (parked !== null) {
+    const match = parseLiveMatch(parked);
+    if (!match || !known.some(a => a?.slot === slot && a.checksum === checksum
+      && a.settledFixture === fixtureIdentity(match))) return false;
+  }
+  const safe = (expectedMatch: string | null, expectedDevice: string | null) => owns() && sameAttempt()
+    && store.storage.getItem(liveMatchKey(slot)) === expectedMatch && store.storage.getItem(DEVICE_ID_KEY) === expectedDevice
+    && sameReceipt(store.readMeta(slot), current);
+  if (!safe(parked, device)) return false;
+  if (device === null) {
+    store.storage.setItem(DEVICE_ID_KEY, meta.deviceId);
+    if (!safe(parked, meta.deviceId)) throw new RecoveryBlocked();
+  }
+  if (original === payload && parked === null) {
     // A crash can leave only the metadata behind. Repair it before booting
     // a new writer, or the next confirmed spend can reuse the old revision.
     if (store.read(slot) !== payload) return false;
     store.storage.setItem(saveMetaKey(slot), JSON.stringify(meta));
   } else {
     if (needsOriginalPreservation(original)) store.keepCorrupt(original, slot);
-    store.write(slot, payload, meta, undefined, true, safe, original);
+    // The verified pair writer rolls the retired match back if the payload
+    // fails. A different match or a changed owner never authorizes removal.
+    if (!safe(parked, meta.deviceId)) throw new RecoveryBlocked();
+    store.write(slot, payload, meta, parked === null ? undefined : null, true, () => safe(null, meta.deviceId), original);
     store.flush();
   }
   if (!owns() || !sameAttempt() || store.read(slot) !== payload || !sameReceipt(store.readMeta(slot), meta)) throw new RecoveryBlocked();
@@ -101,6 +123,7 @@ function journal(key: JournalKey, write?: ActionRecord | null): Promise<ActionRe
       try {
         if (done) return;
         tx = db.transaction(STORE, write === undefined ? 'readonly' : 'readwrite', { durability: 'strict' });
+        if (write && tx.durability !== 'strict') return finish(false);
         const store = tx.objectStore(STORE);
         if (write === null) store.delete(key);
         else if (write) store.put(write, key);
@@ -132,7 +155,9 @@ export async function recoverDeviceAction(key: JournalKey): Promise<ActionRecord
     }
     // A known replacement, deletion or already applied checkpoint ends the
     // chain. A read exception above never authorizes discarding the record.
-    await journal(key, null);
+    // A parked match we could not prove retired retains its own authority.
+    // Keep the strict record too until the match or slot is resolved.
+    if (storage.getItem((namespace ?? '') + liveMatchKey(record.slot)) === null) await journal(key, null);
     return undefined;
   });
   if (!('value' in result)) throw new RecoveryBlocked();

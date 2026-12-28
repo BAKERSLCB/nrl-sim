@@ -169,24 +169,44 @@ async function finals() {
   await guide.getByRole('button', { name: 'Keep Nash' }).tap();
   await guide.getByRole('button', { name: /Answer/ }).tap();
 
-  // Give a disposable story player two points. Fail the decision's device
-  // copy once, then retry the same bytes before making the two rapid spends.
+  // Give a disposable story player two points. Fail the first attempt read
+  // after local acceptance, then simulate an engine ignoring strict mode.
   const before = await page.evaluate(() => {
     const s = window.__nrlState();
     const p = s.squad.find(p => p.name === 'Jarrah Ironbark');
     p.unspentPoints = 2;
+    const read = Storage.prototype.getItem, write = Storage.prototype.setItem;
+    let committed = false;
+    Storage.prototype.setItem = function (...args) {
+      write.apply(this, args);
+      if (args[0] === 'nrl-sim-finals:nrl-sim-save-slot-1') committed = true;
+    };
+    Storage.prototype.getItem = function (...args) {
+      if (committed && args[0] === 'nrl-sim-finals:run') {
+        Storage.prototype.getItem = read;
+        Storage.prototype.setItem = write;
+        throw Error('attempt temporarily unavailable');
+      }
+      return read.apply(this, args);
+    };
     const original = IDBDatabase.prototype.transaction;
     IDBDatabase.prototype.transaction = function (...args) {
       if (args[0] === 'actions' && args[1] === 'readwrite') {
         IDBDatabase.prototype.transaction = original;
-        throw Error('device unavailable');
+        return original.call(this, args[0], args[1], { durability: 'relaxed' });
       }
       return original.apply(this, args);
     };
     return { id: p.id, speed: p.stats.speed, reputation: s.reputation };
   });
   await page.locator('[data-event-choice="0"]').tap();
-  await page.getByRole('button', { name: 'Retry device save' }).tap();
+  const retry = page.getByRole('button', { name: 'Retry device save' });
+  await retry.tap();
+  await retry.waitFor();
+  const unconfirmed = await context.storageState({ indexedDB: true });
+  assert.equal(unconfirmed.origins[0].indexedDB.find(db => db.name === 'nrl-sim-action-checkpoint')
+    .stores.find(store => store.name === 'actions').records.length, 0);
+  await retry.tap();
   await saving.waitFor({ state: 'detached' });
   const baseline = await context.storageState();
   await openNav(page, 'squad');
