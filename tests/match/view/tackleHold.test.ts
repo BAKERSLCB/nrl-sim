@@ -242,8 +242,35 @@ describe('a highlight in the watched match', () => {
     return { pb, offerReplay, lineHeld, setReplaying, caughtUp, setTackle };
   }
 
+  it('shows the same side as Coach at both kick-offs, through release and after a reset (#2067)', () => {
+    const { pb, setTackle } = watch(1, 0);
+    const { runner } = pb as unknown as { runner: Runner };
+    try {
+      const check = () => {
+        pb.update(0);
+        expect(setTackle.mock.lastCall?.[1], `tick ${pb.tick}`).toBe(pb.inPossession);
+      };
+      const kickers = new Set<string>();
+      for (const half of [1, 2]) {
+        if (half === 2) runner.skipUntil(() => pb.controlPicture.clock?.half === 2 && pb.controlPhase === 'restart');
+        expect(pb.controlPhase).toBe('restart');
+        const kicker = pb.controlPicture.ball.holder!.side;
+        kickers.add(kicker);
+        check();
+        while (pb.controlPhase === 'restart' && !runner.finished) runner.step();
+        check();
+        while (!pb.controlPicture.ball.holder && !runner.finished) runner.step();
+        expect(pb.controlPicture.ball.holder).toBeTruthy();
+        check();
+      }
+      expect(kickers).toEqual(new Set(['home', 'away']));
+      runner.seek(0);
+      check();
+    } finally { pb.destroy(); }
+  }, 30000);
+
   it('waits for the return, then offers the steal once and comes back to the live score (#2008)', () => {
-    const { pb, offerReplay, setReplaying } = watch(1, 0);
+    const { pb, offerReplay, setReplaying, setTackle } = watch(1, 0);
     try {
       const { runner } = pb as unknown as { runner: Runner };
       const won = () => runner.cur.events.find(e => e.kind === 'strip' || e.kind === 'intercept');
@@ -263,9 +290,11 @@ describe('a highlight in the watched match', () => {
       const live = () => [pb.tick, pb.score, pb.recordedEvents.length];
       const at = live();
       tap();
+      expect(setTackle.mock.lastCall?.[0]).toBeNull();
       for (let i = 0; i <= REPLAY_TICKS + 1 && pb.replayFraming(); i++) pb.update(TICK_MS);
       expect(setReplaying.mock.calls).toEqual([[true], [false]]);
       expect(live()).toEqual(at);
+      expect(setTackle.mock.lastCall?.[0]).toEqual(expect.any(Number));
       expect(offerReplay).toHaveBeenCalledOnce();
       expect(pb.controlsAvailable).toBe(true);
       const resumed = watch(1, pb.tick);
