@@ -57,8 +57,19 @@ async function checkFacilityUndo(page, out, name) {
     return [canvas.left + ((p.x - cam.midPoint.x) * cam.zoom + cam.width / 2) * canvas.width / cam.width,
       canvas.top + ((p.y - cam.midPoint.y) * cam.zoom + cam.height / 2) * canvas.height / cam.height];
   });
+  // Record the initial placement too. The next timer tick can mask a jump from
+  // underneath the popup to beside it once its backdrop class is in place.
+  const firstLane = page.evaluate(() => new Promise(resolve => {
+    const observer = new MutationObserver(() => {
+      if (!document.querySelector('[data-facility-popup]')) return;
+      observer.disconnect();
+      resolve(document.querySelector('.nrl-toast-lane')?.dataset.lane);
+    });
+    observer.observe(document.getElementById('ui-root'), { childList: true });
+  }));
   await page.touchscreen.tap(x, y);
   await page.locator('[data-facility-popup]').waitFor();
+  assert.equal(await firstLane, 'beside');
   await page.waitForTimeout(300);
   await page.screenshot({ path: join(out, `facility-undo-${name}.png`) });
   const output = page.locator('[data-facility-production]');

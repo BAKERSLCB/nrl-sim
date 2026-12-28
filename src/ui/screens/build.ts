@@ -771,7 +771,9 @@ export const BUILD_CSS = `
 /* SuperCOOKED 21: the facility card, on the right so the building stays in view. No dim and
    no catch-all behind it: taps beside it reach the grounds. */
 .nrl-modal-backdrop.nrl-facility-backdrop { pointer-events: none; background: transparent; }
-.nrl-facility-backdrop .nrl-modal.nrl-facility-modal {
+/* openModal measures the space for Undo before the caller adds nrl-facility-backdrop.
+   Size the card from the first layout so the buttons do not move on the next tick. */
+.nrl-modal-backdrop .nrl-modal.nrl-facility-modal {
   pointer-events: auto;
   position: fixed;
   top: calc(12px + var(--nrl-safe-t));
