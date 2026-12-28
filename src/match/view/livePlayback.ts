@@ -1231,8 +1231,11 @@ export class LivePlayback {
     if (!shown) return;
     const picture = this.runner.cur;
     const shot = this.controlPhase === 'conversion' ? picture.conversion ? 'Conversion' : 'Penalty goal' : undefined;
-    this.opts.overlay?.setTackle?.(this.finished || this.replay ? null : shown.count, shown.side,
-      this.controlPhase === 'scrum', finishCall(picture, shown.side), shot);
+    // At a restart the sim has already given the set to the receivers. Follow Coach
+    // while the kicker holds it, without carrying the kicker into the set held through flight.
+    const side = this.controlPhase === 'restart' ? this.inPossession : shown.side;
+    this.opts.overlay?.setTackle?.(this.finished || this.replay ? null : shown.count, side,
+      this.controlPhase === 'scrum', finishCall(picture, side), shot);
   }
 
   /** The overlay's clock off the sim's: match seconds and the half. */

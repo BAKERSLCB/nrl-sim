@@ -74,6 +74,8 @@ What's in the game, with the PR that added each.
 
 - **See the runner on a small phone.** The collapsed Match Lab controls leave the middle of the screen clear. Tap **+** for the stats at the paused tick, team settings and Flags. [Viewing guide](../plans/watched-nines/README.md) ([#2047](https://github.com/ch-leon/nrl-sim/issues/2047)).
 
+- **Whose ball?** At kick-off, the scoreboard and Coach both follow the kicker until the ball leaves the boot. [#2067](https://github.com/ch-leon/nrl-sim/issues/2067)
+
 - **Open a kick in mid-air.** A Match Lab link or Flag now shows the flight from the boot and gives the ball room on screen, even when the page opens a split second before the catch. [Kicking](../plans/watched-nines/07-kicking.md) ([#2044](https://github.com/ch-leon/nrl-sim/issues/2044)).
 
 - **Who put rockets in his boots?** A rare leap for a high ball can leave two little puffs on the grass. The old wings still get more outings. [Find both jumps](../plans/watched-nines/16-cheek.md).
