@@ -93,7 +93,14 @@ describe('decisionViews (#345, #346)', () => {
     const bring = decisionViews(getState())[0]!.choices[0]!;
     expect(bring.price).toEqual({ kind: 'cash', amount: -pending.fee! });
     expect(bring.sure).toContain(`${fmtMoney(deal.salary)}/season through S${deal.endSeason}`);
-    expect(bring.sure).toMatch(/Starts:|Depth:|Grows to|Wouldn't start:/);
+    expect(bring.sure).toContain('Projected bench');
+    expect(bring.conditional).toBe(true);
+    expect(getState().squad).toEqual(state.squad);
+    expect(getState().lineup).toEqual(state.lineup);
+
+    // A real vacancy, unlike an upgrade on paper, can put him in the nine.
+    setState({ lineup: { ...state.lineup, starters: state.lineup.starters.map(() => null) } });
+    expect(decisionViews(getState())[0]!.choices[0]!.sure).toContain('Projected starter');
   });
 });
 
