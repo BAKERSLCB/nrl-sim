@@ -1,4 +1,5 @@
 import { halfTimeNumbers } from '../ui/matchupRead';
+import { matchFrameRate } from './matchFrameRate';
 import { HALF_INTRO_MS, introMs, introsOn, showHalfIntro, showMatchIntro, type IntroHandle } from '../ui/matchIntro';
 import { halfLine, matchIntroView, type IntroView } from '../ui/matchIntroView';
 import { RUN_OUT_MS } from '../match/view/runOn';
@@ -1384,12 +1385,14 @@ export class MatchScene extends Phaser.Scene {
 
   /** The sheet over the field (the pause menu): the match holds while it is up. */
   private sheet: PlanCardHandle | null = null;
+  private restoreFrameRate?: (() => void) | undefined;
 
   private openSheet(make: (onDone: () => void) => PlanCardHandle): void {
     const pb = this.playback;
     if (!(pb instanceof LivePlayback) || this.finished || this.sheet || this.planCard) return;
     this.toggleTray(false);
     pb.hold();
+    this.restoreFrameRate ??= matchFrameRate(this.game, () => !!this.sheet || !!this.settingsWatch);
     this.sheet = make(() => {
       this.sheet = null;
       pb.release();
@@ -2290,6 +2293,8 @@ export class MatchScene extends Phaser.Scene {
   };
 
   private teardown(): void {
+    this.restoreFrameRate?.();
+    this.restoreFrameRate = undefined;
     this.buildToken++;
     bus.off('match:save-progress', this.saveProgress);
     this.scale.off('resize', this.onResize);

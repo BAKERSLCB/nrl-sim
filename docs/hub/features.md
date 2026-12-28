@@ -72,6 +72,8 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Leave a match and pick it up again.** Switching apps stops the game clock, drawing and sound while the page is hidden. The pitch redraws twice a second behind Pause and its Settings. Returning to a paused match leaves it paused.
+
 - **See the runner on a small phone.** The collapsed Match Lab controls leave the middle of the screen clear. Tap **+** for the stats at the paused tick, team settings and Flags. [Viewing guide](../plans/watched-nines/README.md) ([#2047](https://github.com/ch-leon/nrl-sim/issues/2047)).
 
 - **Open a kick in mid-air.** A Match Lab link or Flag now shows the flight from the boot and gives the ball room on screen, even when the page opens a split second before the catch. [Kicking](../plans/watched-nines/07-kicking.md) ([#2044](https://github.com/ch-leon/nrl-sim/issues/2044)).

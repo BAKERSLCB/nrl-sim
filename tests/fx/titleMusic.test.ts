@@ -126,6 +126,31 @@ describe('startTitleMusic / stopTitleMusic', () => {
     expect(FakeAudio.made).toHaveLength(2);
   });
 
+  it('pauses off-screen and retries a blocked return on the next tap, never after leaving', async () => {
+    const doc = Object.assign(new EventTarget(), { visibilityState: 'visible' });
+    vi.stubGlobal('document', doc);
+    FakeAudio.allow = true;
+    startTitleMusic();
+    const el = FakeAudio.made[0]!;
+    await vi.advanceTimersByTimeAsync(0);
+    doc.visibilityState = 'hidden';
+    doc.dispatchEvent(new Event('visibilitychange'));
+    expect(el.paused).toBe(true);
+    FakeAudio.allow = false;
+    doc.visibilityState = 'visible';
+    doc.dispatchEvent(new Event('visibilitychange'));
+    await vi.advanceTimersByTimeAsync(0);
+    FakeAudio.allow = true;
+    listeners.get('touchend')?.();
+    expect(el.paused).toBe(false);
+    stopTitleMusic();
+    listeners.get('pagehide')?.();
+    expect(el.paused).toBe(true);
+    listeners.get('pageshow')?.();
+    expect(el.paused).toBe(true);
+    expect(listeners.size).toBe(0);
+  });
+
   it('a player who muted the game gets no title song', () => {
     writeSoundPrefs({ muted: true, volume: 0.8 });
     startTitleMusic();

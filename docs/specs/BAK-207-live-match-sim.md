@@ -6,6 +6,15 @@
 > pre-rolled event log that playback acts out. Everything else in the game (club, squad,
 > season, art, overlay, pop-ups) stays. This spec is the brief for that rebuild.
 
+### Leaving the game and pausing play
+
+Implemented locally on 28 December 2026. A hidden page or a page leaving the
+screen puts the Phaser loop to sleep. The existing save checkpoint still runs.
+The clock resets its frame timing before waking once the page is visible and
+the rotation prompt has cleared. A user pause survives the switch. Only the
+field behind Pause and its Settings drops to two draws per second. The DOM
+buttons stay responsive and the first live frame gets no time spent paused.
+
 ## 1. Why the current match can't get there
 
 `simulateMatch` (BAK-191) rolls the whole match up front into ~130 events, like a

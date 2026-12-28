@@ -255,6 +255,9 @@ class FakeAudioContext {
   async resume() {
     if (!this.stubborn) this.state = 'running';
   }
+  async suspend() {
+    this.setState('suspended');
+  }
   async close() {
     this.state = 'closed';
   }
@@ -1057,6 +1060,38 @@ describe('audio unlock and re-arm (#636)', () => {
     await flush();
     expect(engine.running).toBe(true);
     expect(win.count('click')).toBe(0);
+  });
+
+  it('suspends game sound off-screen and never retries an interruption until visible', async () => {
+    win.fire('touchend');
+    await flush();
+    const resume = vi.spyOn(fake, 'resume');
+    doc.visibilityState = 'hidden';
+    doc.fire('visibilitychange');
+    expect(fake.state).toBe('suspended');
+    fake.setState('interrupted');
+    win.fire('pointerdown');
+    await flush();
+    expect(resume).not.toHaveBeenCalled();
+    doc.visibilityState = 'visible';
+    doc.fire('visibilitychange');
+    await flush();
+    expect(resume).toHaveBeenCalledOnce();
+    expect(engine.running).toBe(true);
+  });
+
+  it('keeps a late audio start quiet across pagehide and a hidden pageshow', async () => {
+    win.fire('pagehide');
+    fake.setState('running');
+    await flush();
+    expect(fake.state).toBe('suspended');
+    doc.visibilityState = 'hidden';
+    win.fire('pageshow');
+    expect(engine.running).toBe(false);
+    doc.visibilityState = 'visible';
+    doc.fire('visibilitychange');
+    await flush();
+    expect(engine.running).toBe(true);
   });
 
   it('puts a limiter between the master gain and the destination', () => {

@@ -96,7 +96,7 @@ reads `getState().settings`. Toggling either calls the store `setState` so save 
   `pointerdown`/`keydown` listener that calls `resume()` then removes itself.
 - Muted at boot: master gain 0, but scheduler still runs so unmute is instant.
 - `AudioContext` unavailable (old browser / test env): guard construction; all methods no-op.
-- Tab backgrounded: `setInterval` may throttle → schedule far enough ahead (100ms) to tolerate.
+- Switching apps suspends the game audio context and pauses the title song.
 - Do not leak: `dispose()` clears interval, `bus.off`s every handler, closes context.
 - Volume must be clamped to `[0,1]`; slider is `[0,100]` → divide.
 
@@ -125,8 +125,11 @@ Pure mapping: `sfxForTry(ours)`.
 ### Resume and limiter (#636)
 The unlock is `installAudioUnlock(engine, window, document, onUnlocked)`: pointerdown, keydown, touchend and
 click, kept armed until `ctx.state === 'running'` (a gesture that leaves it suspended does not stand it down).
-A `statechange` to `suspended` / `interrupted` (Safari's call and lock-screen state), or `visibilitychange`
-back to visible with the context not running, calls `resume()` and re-arms the listeners. `playSfx` now
+In the foreground a `statechange` to `suspended` or `interrupted` retries `resume()` and re-arms the listeners.
+On 28 December 2026 the game began explicitly suspending its context on hide or pagehide. The
+recovery path stays off until the page returns and is visible, even if a previous start completes
+late. A refused return waits for a gesture. The title song follows the same visibility rule and
+ends immediately if the page goes away during its fade. `playSfx` now
 returns unless the context is `running`. The master gain feeds a `DynamicsCompressor` (threshold -10 dB,
 knee 8, ratio 12, attack 3 ms, release 250 ms) that feeds the destination, so the crowd + tackle + cheer do not clip.
 Reported from reading the code; not reproduced on an iPhone. The re-arm logic is covered by a unit test with

@@ -34,6 +34,7 @@ import { applyMomentumEvent, decayMomentum } from '../sim/weather';
 import { getState, setState, setMatchSettings, type GameState } from '../core/state';
 import { el, button, openModal, screenKey, segmented } from '../ui/dom';
 import { TEXT_SIZES, textSizeOf } from '../ui/textSize';
+import { watchPageVisibility, type ListenTarget } from '../ui/pageVisibility';
 import { haptic, hapticsAvailable } from '../ui/haptics';
 import { applyNamesFile, deleteRetiredClassicSave, downloadNames, downloadRetiredClassicSave, downloadSave, getActiveSlot, importIntoSlotForPlayer, listRetiredClassicSaves, pickSaveFile, save } from '../core/save';
 import { CLASSIC_RETIRED_TEXT, isClassicSave } from '../core/classicSave';
@@ -447,13 +448,24 @@ export class AudioEngine {
     this.loadSamples();
   }
 
-  /** Call `fn` whenever the context drops to suspended or interrupted. Returns the unsubscribe. */
-  onStalled(fn: () => void): () => void {
+  /** Leave looping sources in place so they can continue from the same sample. */
+  async suspend(): Promise<void> {
+    if (this.ctx?.state !== 'running') return;
+    try {
+      await this.ctx.suspend();
+    } catch {
+      /* The browser may already have taken the audio device away. */
+    }
+  }
+
+  /** A delayed start can also complete after the player switched apps. */
+  onStalled(fn: () => void, onRunning?: () => void): () => void {
     const ctx = this.ctx;
     if (!ctx || typeof ctx.addEventListener !== 'function') return () => {};
     const h = (): void => {
       const state = ctx.state as string;
       if (state === 'suspended' || state === 'interrupted') fn();
+      if (state === 'running') onRunning?.();
     };
     ctx.addEventListener('statechange', h);
     return () => ctx.removeEventListener('statechange', h);
@@ -1060,16 +1072,11 @@ let removeUnlockListeners: (() => void) | undefined;
 /** The gestures that can unlock audio. touchend and click are the ones iOS accepts; pointerdown alone is not enough there. */
 export const UNLOCK_EVENTS = ['pointerdown', 'keydown', 'touchend', 'click'] as const;
 
-interface ListenTarget {
-  addEventListener(type: string, fn: () => void, opts?: unknown): void;
-  removeEventListener(type: string, fn: () => void): void;
-}
-
 /**
  * Keep audio unlocked (#636). Listens for a gesture until the context is actually running (a gesture
  * that leaves it suspended keeps the listeners), then stands down. If the context is later suspended or
- * interrupted (a call, the lock screen, switching apps), or the page comes back to the foreground and it
- * is not running, it tries `resume()` and arms the listeners again. `onUnlocked` runs each time it gets going.
+ * interrupted, retry only in the foreground. Deliberately suspending on app switch
+ * must not trigger our own recovery. `onUnlocked` runs each time it gets going.
  * Returns a remover. `win` and `doc` are injectable for the unit test.
  */
 export function installAudioUnlock(
@@ -1079,6 +1086,8 @@ export function installAudioUnlock(
   onUnlocked: () => void = () => {},
 ): () => void {
   let armed = false;
+  let hidden = false;
+  let removed = false;
   const disarm = (): void => {
     if (!armed) return;
     armed = false;
@@ -1090,31 +1099,33 @@ export function installAudioUnlock(
     for (const t of UNLOCK_EVENTS) win.addEventListener(t, onGesture);
   };
   function onGesture(): void {
+    if (hidden || removed) return;
     void eng.resume().then(() => {
-      if (!eng.running) return; // still asleep: stay armed for the next tap
+      if (hidden || removed || !eng.running) return;
       disarm();
       onUnlocked();
     });
   }
   const retry = (): void => {
-    if (eng.running) return;
+    if (hidden || removed || eng.running) return;
     arm();
-    void eng.resume().then(() => {
-      if (eng.running) {
-        disarm();
-        onUnlocked();
-      }
-    });
-  };
-  const onVisible = (): void => {
-    if (doc.visibilityState === 'visible') retry();
+    onGesture();
   };
   arm();
-  doc.addEventListener('visibilitychange', onVisible);
-  const offStalled = eng.onStalled(retry);
+  const offStalled = eng.onStalled(retry, () => {
+    if (hidden) void eng.suspend();
+  });
+  const offPage = watchPageVisibility(away => {
+    hidden = away;
+    if (hidden) {
+      disarm();
+      void eng.suspend();
+    } else retry();
+  }, win, doc);
   return () => {
+    removed = true;
     disarm();
-    doc.removeEventListener('visibilitychange', onVisible);
+    offPage();
     offStalled();
   };
 }
