@@ -119,5 +119,8 @@ export function retiredNoticeKey(slot: number): string {
   return `${RETIRED_NOTICE_PREFIX}${slot}`;
 }
 
+/** Last native review request attempt on this installation. No review outcome is stored. */
+export const REVIEW_ATTEMPT_KEY = 'nrlsim.reviewAttemptAt';
+
 /** Latest release seen on this device, shared across careers. */
 export const LAST_SEEN_VERSION_KEY = 'nrlsim.lastSeenVersion';
