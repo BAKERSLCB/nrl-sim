@@ -226,7 +226,8 @@ and the same save, as the slot.
   drawn in code (`src/ui/clubLoop.ts`): an energy drink can and a light bulb. Snags
   never show in Stage 1.
 - **The Drills screen** (`src/ui/screens/drills.ts`) has the bank in its header,
-  the seven drills on the left, and the squad for the drill picked on the right.
+  with the seven drills and the squad for the chosen drill in one scrolling list.
+  Picking a drill or player keeps the list in place and focus on that choice.
   - A drill shows its effect and its price. A locked one says which building it
     needs; one the bank can't pay says what it is short ("Need 4 more Electrolytes").
   - Each player who can train shows his stat before and after to one decimal and

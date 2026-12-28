@@ -20,6 +20,26 @@ const FACILITY_DRILLS = [
   ['iceBaths', 'physioCentre', 'ice-baths'],
 ];
 
+// Tap deep in the shared scroller. A locator action after the tap would
+// scroll the replacement back into view and hide the jump.
+async function pickInPlace(page, selector) {
+  const choice = page.locator(selector);
+  const before = await choice.evaluate(el => {
+    el.scrollIntoView({ block: 'center' });
+    const r = el.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2, scroll: el.closest('.nrl-drills-body').scrollTop };
+  });
+  assert.ok(before.scroll > 0, selector);
+  await page.touchscreen.tap(before.x, before.y);
+  const after = await choice.evaluate(async (el, { x, y }) => {
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    return { scroll: el.closest('.nrl-drills-body').scrollTop, focused: document.activeElement === el,
+      underFinger: el.contains(document.elementFromPoint(x, y)) };
+  }, before);
+  assert.ok(Math.abs(before.scroll - after.scroll) <= 1 && after.focused && after.underFinger,
+    `${selector} moved on tap: ${JSON.stringify({ before, after })}`);
+}
+
 async function readAnimationFrame(page, selector, before) {
   const frame = await page.waitForFunction(([selector, before]) => {
     const scene = document.querySelector(selector);
@@ -298,6 +318,13 @@ export async function runDrills(browser) {
       }, FACILITY_DRILLS);
       await openNav(page, 'training');
       await page.locator(SCREEN).waitFor();
+      step('keep focus and scroll when choosing another drill and a player');
+      await pickInPlace(page, '[data-drill="iceBaths"]');
+      await pickInPlace(page, '[data-drill="pauseItThereGaz"]');
+      assert.equal(await page.locator('[data-drill][aria-pressed="true"]').getAttribute('data-drill'), 'pauseItThereGaz');
+      const player = await page.locator('[data-drill-player]:not([data-drill-block])').last().getAttribute('data-drill-player');
+      await pickInPlace(page, `[data-drill-player="${player}"]`);
+      assert.equal(await page.locator('[data-drill-player][aria-checked="true"]').count(), 1);
       step('Hot Potato: select drill and run solo');
       await page.locator('[data-drill="hotPotato"]').tap();
       async function runPickedDrill(count) {

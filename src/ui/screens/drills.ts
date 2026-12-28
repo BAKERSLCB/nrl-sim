@@ -21,7 +21,7 @@ import { focusLabel } from '../../systems/training';
 import { cardFace, ensureCardPartStyles, priceBadge, type CardCurrencyAmount } from '../cards';
 import { drillPicture } from '../cards/clubPictures';
 import { balanceRow, SHOWN_CURRENCIES } from '../clubLoop';
-import { backButton, button, closeModal, el, openModal, openScreen, screenHead } from '../dom';
+import { backButton, button, closeModal, el, keepScroll, openModal, openScreen, screenHead } from '../dom';
 import { trainingTabs } from '../dockTabs';
 import { trainingFocusStrip } from '../trainingFocus';
 import { confirmDialog } from '../parts';
@@ -170,7 +170,13 @@ export function openDrillsScreen(back?: () => void, first?: DrillId, backLabel =
     return row;
   }
 
+  // The cards and players share one scroller. Replacing either grid can move
+  // the browser's scroll anchor before focus returns to the tapped button.
   function render(): void {
+    keepScroll(body, redraw);
+  }
+
+  function redraw(): void {
     const s = getState();
     if (!clubLoopOn(s)) return;
     sub.replaceChildren(el('span', { class: 'nrl-drills-bank-label', text: 'Bank ' }), balanceRow(s.clubLoop));
@@ -263,12 +269,12 @@ export function openDrillsScreen(back?: () => void, first?: DrillId, backLabel =
 
   const lead = [...(back ? [backButton(backLabel, back)] : []), trainingTabs('training')];
   const focus = trainingFocusStrip();
+  const body = el('div', { class: 'nrl-drills-body' },
+    focus.el,
+    el('div', { class: 'nrl-drills-status', text: `Drill prices rise in the Championship (x${DRILL_PRICE_MULTIPLIER.championship}) and Premier League (x${DRILL_PRICE_MULTIPLIER.premier}).` }),
+    drillsCol, playersCol);
   const screen = el('div', { class: 'nrl-screen nrl-drills', attrs: { 'data-drills-screen': '', 'data-screen-action-bar': '' } },
-    screenHead('', { lead, controls: [sub] }),
-    el('div', { class: 'nrl-drills-body' },
-      focus.el,
-      el('div', { class: 'nrl-drills-status', text: `Drill prices rise in the Championship (x${DRILL_PRICE_MULTIPLIER.championship}) and Premier League (x${DRILL_PRICE_MULTIPLIER.premier}).` }),
-      drillsCol, playersCol), bar);
+    screenHead('', { lead, controls: [sub] }), body, bar);
   const off = bus.on('state:changed', () => { if (screen.isConnected) render(); });
   openScreen(screen, () => {
     off();
@@ -341,7 +347,7 @@ export const DRILLS_CSS = `
 [data-drills-screen] .nrl-screen-tools { overflow: visible; }
 [data-drills-screen] .nrl-drills-bank { display: grid; grid-template-columns: auto minmax(0, 1fr); flex: 0 1 auto; overflow: visible; }
 [data-drills-screen] .nrl-drills-bank .nrl-loop-balance, [data-drills-screen] .nrl-drills-bar .nrl-loop-balance { flex-wrap: wrap; }
-[data-drills-screen] .nrl-drills-body { display: block; overflow: auto; overscroll-behavior: contain; }
+[data-drills-screen] .nrl-drills-body { display: block; overflow: auto; overflow-anchor: none; overscroll-behavior: contain; }
 [data-drills-screen] .nrl-drills-list {
   --nrl-drill-card-width: 148px;
   display: grid; grid-template-columns: repeat(auto-fit, var(--nrl-drill-card-width)); gap: 14px 10px;
