@@ -81,7 +81,10 @@ const replacedCareers = new Map<string | null, Map<number, number>>();
 // Boundary approvals are scoped to the actual namespaced store and exact bytes.
 // Autosave never validates nested input during a tick. An externally changed
 // occupied slot must be reopened through load/import before it can be written.
-type SlotApproval = { raw: string; preserve: boolean; classic: boolean };
+type SlotApproval = { raw: string; preserve: boolean; classic: boolean; history?: SaveMeta[] };
+// Only a native playing page needs to recognize intervening ordinary saves
+// when a WebView rolls back more than one foreground edit.
+const trackActionHistory = new WeakSet<LocalSaveStore>();
 let approvedOriginals = new WeakMap<LocalSaveStore, Map<number, SlotApproval | null>>();
 // An absent entry allows the first save in an empty slot. A local deletion
 // records null so a late lifecycle save cannot bring the deleted career back.
@@ -1000,10 +1003,19 @@ function persistSlot(store: LocalSaveStore | null, slot: number, state: GameStat
       if (replacing) retireClassicSlot(store.storage, slot);
     }
     const facts = { saveVersion: state.version, club: String(state.clubName), season: state.season, week: state.week };
-    const meta = nextMeta(store.storedMeta(slot), payload, facts, store.deviceId(), Date.now());
+    const previous = store.storedMeta(slot);
+    const meta = nextMeta(previous, payload, facts, store.deviceId(), Date.now());
+    const approval: SlotApproval = { raw: payload, preserve: false, classic: isClassicSave(state) };
+    if (trackActionHistory.has(store) && options.verifyPayload && !replacing && matching && !matching.preserve
+      && previous?.deviceId === meta.deviceId && previous.checksum === checksumOf(matching.raw)) {
+      const [prior, ...older] = matching.history ?? [];
+      const same = prior && prior.revision === previous.revision && prior.deviceId === previous.deviceId
+        && prior.updatedAt === previous.updatedAt && prior.checksum === previous.checksum;
+      approval.history = [meta, previous, ...(same ? older.slice(0, 63) : [])];
+    }
     if (options.current && !options.current()) return false;
     store.write(slot, payload, meta, options.parkedMatch, options.verifyPayload, options.current, original);
-    setApproval(store, slot, {raw: payload, preserve: false, classic: isClassicSave(state)});
+    setApproval(store, slot, approval);
     if (state.roguelite && store.read(slot) === payload) reconcileRogueliteProfile(state, store.storage);
   } catch (err) {
     console.warn('nrl-sim: save failed', err);
@@ -2171,7 +2183,7 @@ export interface ActionCheckpoint {
   slot: number;
   payload: string;
   meta: SaveMeta;
-  previous: SaveMeta | null;
+  previous: readonly SaveMeta[];
   current(): boolean;
 }
 
@@ -2198,6 +2210,8 @@ export function enableAutosave(page: PageEvents = {
   const offWeek = bus.on('week:advanced', saveIfDifferent);
   let releasedForPagehide = false;
   const slot = activeSlot, namespace = careerNamespace();
+  const historyStore = confirmDevice && namespace === null ? getStore() : null;
+  if (historyStore) trackActionHistory.add(historyStore);
   const offAction = bindActionCheckpoint(next => {
     // A pending settlement owns both the start snapshot and its parked match.
     // Never retire it, re-run a week, or save part of a tick for a club edit.
@@ -2206,20 +2220,19 @@ export function enableAutosave(page: PageEvents = {
       ?? (releasedForPagehide || slot !== activeSlot || namespace !== careerNamespace() || !canWriteSlot(slot, namespace)
         ? 'Reopen the career before trying again.' : null);
     const store = getStore();
-    const before = store && approvedOriginals.get(store)?.get(slot);
-    const previous = confirmDevice && store && before && !before.preserve ? store.storedMeta(slot) : null;
-    if (problem || !store || !saveIfChanged(next, true)) {
+    if (problem || !store || (historyStore && store !== historyStore) || !saveIfChanged(next, true)) {
       bus.emit('ui:notify', { kind: 'danger', text: problem ?? 'Couldn’t save that change. Check storage and try again.' });
       return false;
     }
     if (confirmDevice && namespace === null) {
-      const payload = approvedOriginals.get(store)?.get(slot)?.raw;
+      const accepted = approvedOriginals.get(store)?.get(slot);
+      const payload = accepted?.raw;
       const meta = store.storedMeta(slot);
       const owner = stateInstallation();
       if (payload && meta) {
         const checkpoint: ActionCheckpoint = {
           slot, payload, meta,
-          previous: previous && before && previous.checksum === checksumOf(before.raw) ? previous : null,
+          previous: accepted.history?.slice(1) ?? [],
           current: () => !releasedForPagehide && owner === stateInstallation() && activeSlot === slot
             && careerNamespace() === namespace && canWriteSlot(slot, namespace) && getStore() === store
             && !careerReplacedInSlot() && store.read(slot) === payload,
@@ -2261,6 +2274,7 @@ export function enableAutosave(page: PageEvents = {
   page.win?.addEventListener('pagehide', onPagehide);
   page.win?.addEventListener('pageshow', onPageshow);
   return () => {
+    if (historyStore) trackActionHistory.delete(historyStore);
     offAction();
     offWeek();
     unregisterTickHook(WEEK_START_HOOK);

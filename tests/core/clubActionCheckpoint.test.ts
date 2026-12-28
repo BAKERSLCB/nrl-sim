@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { bus } from '../../src/core/events';
 import {
-  enableAutosave, flushSaveMeta, loadCareer, pendingLeagueSaveProblem, retryPendingLeagueSave, saveIfChanged, setActiveSlot,
+  enableAutosave, flushSaveMeta, loadCareer, pendingLeagueSaveProblem, retryPendingLeagueSave, save, saveIfChanged, setActiveSlot, writeSlot,
 } from '../../src/core/save';
 import { getState, loadState, setState, stateInstallation, type GameState } from '../../src/core/state';
 import { actionRecord, restoreAction } from '../../src/core/storage/actionJournal';
@@ -10,7 +10,7 @@ import { DEV_TEST_PREFIX, liveMatchKey, saveMetaKey, slotKey } from '../../src/c
 import { advanceWeek, weekHeld } from '../../src/core/time';
 import { shownStats } from '../../src/data/player';
 import { chooseEvent, plantPending } from '../../src/systems/events';
-import { spendSquadByFocus, spendSquadPoint, undoSquadSpend } from '../../src/systems/training';
+import { setTrainingFocus, spendSquadByFocus, spendSquadPoint, undoSquadSpend } from '../../src/systems/training';
 import { commitUndo, demolishWithUndo, undoNow } from '../../src/systems/undo';
 import { buildFacility, moveFacility, upgradeFacility, validCells } from '../../src/world/placement';
 import { finishMatch, leagueCareer, playSlot } from '../helpers/clubLoopCareer';
@@ -210,11 +210,14 @@ it('repairs an exact stale WebView copy after several taps without replaying the
     last = actionRecord(saved, last);
   });
   expect(upgradeFacility(id)).toBe(true);
+  // A separate, ordinary verified save can also still be buffered.
+  setTrainingFocus('speed');
+  save(getState());
   expect([spend(), spend(), spend()]).toEqual([true, true, true]);
   expect(chooseEvent('twinTrial-show', 0)).toBe(true);
   flushSaveMeta();
   const record = last!;
-  expect(record.ancestors).toHaveLength(5);
+  expect(record.ancestors).toHaveLength(6);
   expect(record.payload).toBe(bytes.get(key));
   const receipts = vi.fn();
   bus.on('money:changed', receipts);
@@ -226,7 +229,7 @@ it('repairs an exact stale WebView copy after several taps without replaying the
   expect(bytes.get(key)).toBe(record.payload);
   expect(restore()).toBe(false);
   resume();
-  expect(getState()).toMatchObject({ money: 15100, facilities: [{ level: 2, constructionSpend: 24000 }] });
+  expect(getState()).toMatchObject({ money: 15100, training: { focus: 'speed' }, facilities: [{ level: 2, constructionSpend: 24000 }] });
   expect(player().unspentPoints).toBe(0);
   expect(chooseEvent('twinTrial-show', 0)).toBe(false);
   expect(receipts).not.toHaveBeenCalled();
@@ -263,4 +266,36 @@ it('ignores damaged, parked, unowned, removed and superseded checkpoints and pre
   writer.mockRestore();
   expect(restore()).toBe(true);
   expect(bytes.get(key)).toBe(record.payload);
+});
+
+it('recovers across a paid League interval without replaying its settlement and breaks the chain on replacement', () => {
+  flushSaveMeta();
+  const baseline = new Map(bytes);
+  off!();
+  let record!: ReturnType<typeof actionRecord>;
+  off = enableAutosave({}, saved => { record = actionRecord(saved, record); });
+  const paid = vi.fn(), advanced = vi.fn();
+  bus.on('clubLoop:paid', paid);
+  bus.on('week:advanced', advanced);
+  expect(build()).toBeTruthy();
+  playSlot();
+  expect(spend()).toBe(true);
+  flushSaveMeta();
+  const expected = getState();
+  const store = new LocalSaveStore(localStorage, 3);
+  for (const [k, v] of baseline) bytes.set(k, v);
+  expect(restoreAction(store, record, () => true)).toBe(true);
+  resume();
+  expect(getState().money).toBe(expected.money);
+  expect(getState().matchIncome).toEqual(expected.matchIncome);
+  expect(getState().clubLoop).toEqual(expected.clubLoop);
+  expect(paid).toHaveBeenCalledTimes(1);
+  expect(advanced).toHaveBeenCalledTimes(1);
+  expect(writeSlot(1, { ...getState(), clubName: 'Other club' }, bytes.get(key)!, true)).toBe(true);
+  resume();
+  expect(spend()).toBe(true);
+  expect(record.ancestors).toHaveLength(1);
+  flushSaveMeta();
+  for (const [k, v] of baseline) bytes.set(k, v);
+  expect(restoreAction(store, record, () => true)).toBe(false);
 });

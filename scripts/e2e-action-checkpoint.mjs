@@ -34,10 +34,29 @@ function read(s) {
   };
 }
 
-async function reopen(bytes, expected) {
+async function reopen(bytes, expected, failure) {
   const cold = await offline(bytes);
   const page = await cold.newPage();
+  if (failure) await page.addInitScript(({ slot, failure }) => {
+    const method = failure === 'quota' ? 'setItem' : 'getItem';
+    const target = failure === 'quota' ? slot : 'nrl-sim-save-meta-1';
+    const original = Storage.prototype[method];
+    Storage.prototype[method] = function (...args) {
+      if (args[0] === target) {
+        Storage.prototype[method] = original;
+        throw Error(failure);
+      }
+      return original.apply(this, args);
+    };
+  }, { slot, failure });
   await page.goto(BASE);
+  if (failure) {
+    const retry = page.getByRole('button', { name: 'Retry recovery' });
+    await retry.waitFor();
+    assert.equal(await page.locator('[data-nrl-continue-1]').count(), 0);
+    assert.equal(await page.getByRole('button', { name: 'Use local save' }).count(), 0);
+    await retry.tap();
+  }
   await page.locator('[data-nrl-continue-1]').tap();
   await page.locator('.nrl-dock').waitFor();
   assert.deepEqual(read(await page.evaluate(() => window.__nrlState())), expected);
@@ -131,6 +150,8 @@ try {
   if (android) {
     capture.origins[0].localStorage = baseline.origins[0].localStorage;
     await reopen(capture, after);
+    await reopen(capture, after, 'quota');
+    await reopen(capture, after, 'metadata');
   }
   console.log('Offline Continue passed', { android, after });
 } finally {

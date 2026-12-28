@@ -1,6 +1,6 @@
 import type { ActionCheckpoint } from '../core/save';
 import { slotKey } from '../core/storageKeys';
-import { actionRecord, recoverDeviceAction, writeDeviceAction } from '../core/storage/actionJournal';
+import { actionRecord, recoverDeviceAction, RecoveryBlocked, writeDeviceAction } from '../core/storage/actionJournal';
 import { acknowledgeNativeCheckpoint } from '../core/storage/nativeCheckpoint';
 import { setBackLayer } from './back';
 import { button, el } from './dom';
@@ -10,10 +10,7 @@ import { showLandscapeDialog } from './orientation';
  * readback. Keep the controls covered until the device copy finishes too.
  * A retry confirms the same bytes and never calls the club command again. */
 export async function prepareDeviceCheckpoint(): Promise<(saved: ActionCheckpoint) => void> {
-  let last = await recoverDeviceAction().catch(() => {
-    console.warn('nrl-sim: could not check the last device checkpoint');
-    return undefined;
-  });
+  let last = await recoverBeforeContinue();
   return saved => {
     const record = actionRecord(saved, last);
     last = record;
@@ -52,4 +49,35 @@ export async function prepareDeviceCheckpoint(): Promise<(saved: ActionCheckpoin
     }
     void confirm();
   };
+}
+
+// A known newer record must not be superseded by playing the stale slot.
+// If the database itself is unavailable (including unsupported WebViews),
+// explain the uncertainty and let the player opt into the local copy.
+async function recoverBeforeContinue() {
+  for (;;) {
+    try { return await recoverDeviceAction(); }
+    catch (error) {
+      const blocked = error instanceof RecoveryBlocked;
+      const retry = await new Promise<boolean>(resolve => {
+        const message = blocked
+          ? 'We couldn’t restore your latest club change. Check free space and close any other open game, then retry.'
+          : 'We couldn’t check the device copy. Your local save may be older.';
+        const dialog = el('dialog', { attrs: { 'aria-label': 'Recover device save' } },
+          el('p', { text: message }), button('Retry recovery', () => finish(true), { class: 'nrl-btn-primary' }));
+        if (!blocked) dialog.append(button('Use local save', () => finish(false), { class: 'nrl-btn-outline' }));
+        dialog.oncancel = e => e.preventDefault();
+        document.body.append(dialog);
+        const release = setBackLayer(dialog, () => {});
+        const hide = showLandscapeDialog(dialog);
+        function finish(again: boolean) {
+          release();
+          hide();
+          dialog.remove();
+          resolve(again);
+        }
+      });
+      if (!retry) return undefined;
+    }
+  }
 }

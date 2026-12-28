@@ -2,7 +2,7 @@
 // strict, device-only copy of the last confirmed action, never a command log.
 // Boot can repair a known predecessor, never choose a winner by wall clock.
 import { importSave, SLOT_COUNT, type ActionCheckpoint } from '../save';
-import { ACTION_CHECKPOINT_DB, DEVICE_ID_KEY, liveMatchKey, slotKey } from '../storageKeys';
+import { ACTION_CHECKPOINT_DB, DEVICE_ID_KEY, liveMatchKey, saveMetaKey, slotKey } from '../storageKeys';
 import { browserStorage, LocalSaveStore } from './local';
 import { checksumOf, parseMeta } from './meta';
 import type { SaveMeta } from './types';
@@ -20,10 +20,9 @@ const identity = (slot: number, m: SaveMeta) => JSON.stringify([slot, m.deviceId
  * never following an import, replacement or unrelated save. */
 export function actionRecord(saved: ActionCheckpoint, last?: ActionRecord): ActionRecord {
   const { slot, payload, meta, previous } = saved;
-  const ancestors: string[] = [];
-  if (previous && previous.deviceId === meta.deviceId && previous.revision + 1 === meta.revision) {
-    ancestors.push(identity(slot, previous));
-    if (last?.slot === slot && identity(slot, last.meta) === ancestors[0]) ancestors.push(...last.ancestors.slice(0, 63));
+  const ancestors = previous.map(m => identity(slot, m));
+  if (last?.slot === slot && ancestors[ancestors.length - 1] === identity(slot, last.meta)) {
+    ancestors.push(...last.ancestors.slice(0, 64 - ancestors.length));
   }
   return { slot, payload, meta, ancestors };
 }
@@ -34,14 +33,17 @@ export function restoreAction(store: LocalSaveStore, record: ActionRecord, owns:
   const { slot, payload, ancestors } = record;
   if (!Number.isInteger(slot) || slot < 1 || slot > SLOT_COUNT) return false;
   const meta = parseMeta(JSON.stringify(record.meta));
-  const current = store.storedMeta(slot);
+  // At boot there are no queued receipts. Read the sidecar directly so that
+  // blocked storage cannot be mistaken for a missing or superseded save.
+  const readMeta = () => parseMeta(store.storage.getItem(saveMetaKey(slot)));
+  const current = readMeta();
   const original = store.storage.getItem(slotKey(slot));
   if (!meta || !current || !original || !Array.isArray(ancestors) || !ancestors.includes(identity(slot, current))
     || current.deviceId !== meta.deviceId || current.revision >= meta.revision
     || store.storage.getItem(DEVICE_ID_KEY) !== meta.deviceId || current.checksum !== checksumOf(original)
     || typeof payload !== 'string' || meta.checksum !== checksumOf(payload) || !importSave(payload).ok) return false;
   const safe = () => {
-    const receipt = store.storedMeta(slot);
+    const receipt = readMeta();
     return owns() && store.storage.getItem(liveMatchKey(slot)) === null
       && !!receipt && identity(slot, receipt) === identity(slot, current);
   };
@@ -89,19 +91,28 @@ function journal(write?: ActionRecord | null): Promise<ActionRecord | undefined>
   });
 }
 
+export class RecoveryBlocked extends Error {}
+
 export async function recoverDeviceAction(): Promise<ActionRecord | undefined> {
   const record = await journal();
   if (!record || !Number.isInteger(record.slot) || record.slot < 1 || record.slot > SLOT_COUNT) return;
   const storage = browserStorage();
-  if (!storage) return;
+  if (!storage) throw new RecoveryBlocked();
   const store = new LocalSaveStore(storage, SLOT_COUNT);
   const result = await withSlotWriter(record.slot, null, async owns => {
-    if (restoreAction(store, record, owns)) return record; // keep until seen on a later boot
-    // Already applied, absent, parked, or superseded. Do not replay it later.
+    try {
+      if (restoreAction(store, record, owns)) return record; // keep until seen on a later boot
+    } catch {
+      // Keep the only confirmed copy and retry before showing a stale Continue.
+      throw new RecoveryBlocked();
+    }
+    // A known replacement, deletion or already applied checkpoint ends the
+    // chain. A read exception above never authorizes discarding the record.
     await journal(null);
     return undefined;
   });
-  return 'value' in result ? result.value : undefined;
+  if (!('value' in result)) throw new RecoveryBlocked();
+  return result.value;
 }
 
 export async function writeDeviceAction(record: ActionRecord): Promise<void> {
