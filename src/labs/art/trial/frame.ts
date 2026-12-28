@@ -71,7 +71,7 @@ export function frameKey(person: Uniform, p: PitchPicture, half: number, size: S
   const left = p.left && (p.facing === 'back' || !!p.release);
   return person.tag + JSON.stringify([size, p.who, p.action, p.frame, p.strideFrame, p.facing, left,
     p.possession, p.movement, p.tired, p.lookUp, p.teeFlip, half, p.turn, p.release?.x, p.release?.y,
-    p.blink, p.breathe, p.stand, p.jump, p.stop, p.jink, p.lowEscape, p.followThrough, p.restartKick, p.kickLanding, p.runUp, p.scoreAge, p.scoreEntry, p.reducedDive, p.cheer, p.showBall, p.sole?.[0], p.sole?.[1]]);
+    p.blink, p.breathe, p.stand, p.ruck, p.jump, p.stop, p.jink, p.lowEscape, p.followThrough, p.restartKick, p.kickLanding, p.runUp, p.scoreAge, p.scoreEntry, p.reducedDive, p.cheer, p.showBall, p.sole?.[0], p.sole?.[1]]);
 }
 
 export function hand(person: Uniform, p: PitchPicture, half: number) {

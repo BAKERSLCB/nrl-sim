@@ -22,3 +22,9 @@ Add the hooker checking each side, a marker organising the line, a big runner as
 **Done when** on a side-on phone view a viewer can pick the quicker recovery. Seek across the release one tick at a time. A single ball moves from turf to boot to the real dummy half, each defender gets out of the way on time and no imported picture needs a guessed result. Recheck [#1411](https://github.com/ch-leon/nrl-sim/issues/1411) with the current main revision before reusing its historic tick numbers.
 
 [All 16 plans](README.md) · [First ten changes](README.md#first-ten-changes)
+
+## Implementation · 27 December 2026
+
+[First pass #2004](https://github.com/ch-leon/nrl-sim/issues/2004) uses the existing quick and slow designations. The shared fall keeps the same landing and last frame. The knee comes underneath earlier on a quick ruck and later on a slow one. At full detail a settled dummy half crouches before the heel, the markers spread their hands and the pickup accelerates or waits inside its existing window. The hooker can be a stand-in. Use the actual cover and marker assignments. The markers and hooker can also set for an ordinary tackled restart. A handover or standalone play-the-ball keeps its own poses.
+
+The snapshot exposes these temporary facts only to the picture. The pose key separates pace and role. Reduced motion omits the new hand and stance variations. [Ruck tests](../../../tests/labs/trial/ruckContest.test.ts) check the support boot, ball, deadline, legal participants and a replay from a single snapshot.

@@ -14,6 +14,7 @@ import { ruckPose } from './ruck';
 import { standPose, type Stand } from './standing';
 
 export interface PitchPicture extends PlayerPicture {
+  ruck?: 'quick' | 'slow' | 'scoop' | 'marker';
   jump?: 'receive' | 'chase';
   sole?: P;
   stop?: 'near' | 'far';

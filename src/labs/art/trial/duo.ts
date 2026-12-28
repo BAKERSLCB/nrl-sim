@@ -38,14 +38,33 @@ export function pairPose(layout: TrialContactPose, wearer: Wearer, size: Size): 
   }
   const brace = layout.brace ?? 0;
   const joined = layout.joinedBrace;
-  if (!brace && !joined) return pose;
-  return { ...pose, carrier: crouch(pose.carrier, brace, -1.25, 3), defenders: pose.defenders.map((d, i) => {
-    if (i === 0) return crouch(d, brace, -.5, 3.75);
-    const load = joined?.[i] ?? 0;
+  const push = layout.push ?? 0;
+  if (!brace && !joined && !push) return pose;
+  const load = Math.abs(push);
+  let carrier = crouch(pose.carrier, brace, -1.25, 3);
+  if (push) {
+    // Fold one leg underneath while the other sole stays down. The first
+    // tackler yields at the hips, keeping his grip on the runner.
+    carrier = crouch(carrier, load, 1.6, 1, .65);
+    const p = carrier.pose;
+    const near = push > 0;
+    const hip = add(p.hip, near ? 2 : -2, 0);
+    const knee = add(near ? p.knee : p.farKnee, load * 5, -3 * load);
+    const boot = add(near ? p.foot : p.farFoot, -1.5 * load, -3.5 * load);
+    const step = contactLeg(hip, knee, boot);
+    carrier.pose = near ? { ...p, ...step } : { ...p, farKnee: step.knee, farFoot: step.foot };
+    carrier.tilt += 9 * load;
+  }
+  return { ...pose, carrier, defenders: pose.defenders.map((d, i) => {
+    if (i === 0) {
+      const held = crouch(d, brace, -.5, 3.75);
+      return crouch(held, load * d.grip, 2, 1.75, 1);
+    }
+    const join = joined?.[i] ?? 0;
     // Open a lane for each head while the hands keep the authored grip on the runner.
-    if (d.role === 'low') return crouch(d, load, 3, 4.5, 2);
-    if (d.role === 'far') return crouch(d, load, -3, 1.25, -2.5);
-    return crouch(d, load, 2, 1, 2);
+    if (d.role === 'low') return crouch(d, join, 3, 4.5, 2);
+    if (d.role === 'far') return crouch(d, join, -3, 1.25, -2.5);
+    return crouch(d, join, 2, 1, 2);
   }) };
 }
 

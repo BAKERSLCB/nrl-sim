@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { chromium } from 'playwright-core';
 import { webkit } from 'playwright-core-webkit';
-import { waitForClubForm } from './e2e-webkit/newClub.mjs';
+import { closeWeekSummary, holdDate, waitForClubForm } from './e2e-webkit/common.mjs';
 const out = process.env.E2E_OUT ?? 'e2e-output/live-art';
 await mkdir(out, {recursive:true});
 const browser = process.env.E2E_BROWSER === 'webkit' ? await webkit.launch() : await chromium.launch({executablePath:process.env.CHROMIUM_PATH ?? '/opt/pw-browsers/chromium', args:['--no-sandbox']});
@@ -105,9 +105,14 @@ try {
   const restarted=await inspect();
   assert.equal(restarted.textures,first.textures,'scene restart frees previous fixture textures');
 
+  await page.close();
+
   // Career uses LivePlayback, while the lab above drives LiveView directly.
   const career=await browser.newPage({viewport:{width:844,height:390}});
   career.on('pageerror',e=>errors.push(e.message));
+  // A fresh career can start on our kick. Select the usual middle restart.
+  await holdDate(career,1797154911325); // Same draw as e2e-league-art.
+  await career.addInitScript(closeWeekSummary);
   await career.addInitScript(()=>localStorage.setItem('nrlsim.iosInstallHintShown','1'));
   await career.goto(`${process.env.E2E_URL ?? 'http://localhost:5173/'}?e2e`);
   await waitForClubForm(career);
@@ -122,16 +127,27 @@ try {
     if(await ask.count()) await ask.first().click();
   }
   await career.locator('.nrl-mo-controls').waitFor({timeout:30000});
+  await career.evaluate(()=>document.querySelector('[data-intro-skip]')?.click());
   // One speed button (SuperCOOKED 40): click until it reads ×1.
   for (let i = 0; i < 4 && (await career.locator('.nrl-mo-speed').getAttribute('data-speed')) !== '1'; i++) await career.locator('.nrl-mo-speed').click();
-  await career.waitForFunction(()=>window.__nrlGame?.scene.getScene('Match').contact?.sprite.visible,null,{timeout:30000});
-  const actual=await career.evaluate(()=>{
-    const s=window.__nrlGame.scene.getScene('Match');s.playback.runner.pause();
-    return {players:Object.values(s.players).flat().map(a=>a.sprite.texture.key),hidden:Object.values(s.players).flat().filter(a=>!a.sprite.visible).length,
-      contact:s.contact.sprite.visible, ball:s.ball.sprite.visible};
-  });
-  assert.equal(actual.contact,true);assert.ok(actual.hidden>=2);assert.equal(actual.ball,false);
-  assert.ok(actual.players.every(k=>k.startsWith('live-player-')));
+  // Take the sample on the same frame as the hold. On a bust the falling
+  // tackler already has a separate sprite and only the carrier stays hidden.
+  const actual=await (await career.waitForFunction(()=>{
+    const s=window.__nrlGame?.scene.getScene('Match'), state=s?.playback?.view?.contactState;
+    if(!state || state.kind==='break' || !state.joined.length || !s.playback.runner.cur.ball.holder) return false;
+    s.playback.runner.pause();
+    const actors=Object.entries(s.players).flatMap(([side,team])=>team.map((a,slot)=>({id:side+'-'+slot,sprite:a.sprite})));
+    return {players:actors.filter(a=>a.sprite.visible).map(a=>a.sprite.texture.key),pair:s.contact.sprite.texture.key,
+      hidden:actors.filter(a=>!a.sprite.visible).map(a=>a.id).sort(),
+      expected:[state.contact.carrier,...state.joined.map(j=>j.player)].map(p=>p.side+'-'+p.slot).sort(),
+      contact:s.contact.sprite.visible,ball:s.ball.sprite.visible};
+  },null,{timeout:60000})).jsonValue();
+  assert.equal(actual.contact,true);assert.deepEqual(actual.hidden,actual.expected);assert.equal(actual.ball,false);
+  // The default career uses a shared chibi canvas. Hidden participants can
+  // retain their previous texture while the pair is on screen.
+  assert.match(actual.pair, /^lab-chibi-pair~/);
+  assert.ok(actual.players.length > 0);
+  assert.ok(actual.players.every(k=>/^lab-chibi-(home|away|miss)-\d+~/.test(k)),actual.players.join(', '));
   await career.screenshot({path:`${out}/career-mobile.png`});
   await career.close();
   assert.deepEqual(errors,[]);

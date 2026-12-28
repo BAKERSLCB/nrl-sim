@@ -1,4 +1,4 @@
-import { CONTACT_BEATS, CONTACT_FOOT, CONTACT_X, type ContactBody, type ContactPose } from '../../../art/prototype/contact';
+import { CONTACT_BEATS, CONTACT_FOOT, CONTACT_X, recoveryTime, type ContactBody, type ContactPose } from '../../../art/prototype/contact';
 import { blend, standTall, type Point } from '../../../art/prototype/tackle';
 import type { ContactPlayer, PlayerSnap } from '../../../match/core/snapshot';
 import { clamp } from '../../../match/core/vec';
@@ -17,6 +17,8 @@ type ContactFinish =
 
 export interface TrialContactPose extends ContactPose {
   brace?: number;
+  /** Positive on a near knee lift, negative on a far one. */
+  push?: number;
   joinedBrace?: readonly number[];
   finish?: ContactFinish;
   collision?: CollisionFinish;
@@ -127,12 +129,17 @@ export function hold(layout: ContactLayout, state: ContactAnimation, member: (p:
   } else if (state.contact.releaseTick !== undefined && state.resolvedTick !== null &&
       state.contact.outcome !== 'held-up') {
     const last = Math.max(1, state.contact.releaseTick - state.resolvedTick - 1);
-    const rise = clamp((since / last - .38) / .62, 0, 1);
+    const rise = clamp((recoveryTime(since / last * 1.05, state.pace) / 1.05 - .38) / .62, 0, 1);
     centre = blend(centre, endpoint(carrier, entry, 'ptb'), rise);
   }
   // ContactPose stores a top-left corner before standContact applies stature.
   const brace = braceWeight(state);
   const joins = joinedBrace(state);
+  // A stride follows real ground gained. Extra hands slow the legs and the
+  // final fraction of fight settles both feet before the fall.
+  const w = state.drive;
+  const push = !reduced && w?.metres && state.variant === 'square'
+    ? Math.sin(w.metres * Math.PI / .36) * clamp(w.fight * 2, 0, 1) * pressure : 0;
   return { ...layout, pose: { ...pose, ball: [centre[0] - 4, centre[1] - 3], ...(brace > 0 && { brace }),
-    ...(joins && { joinedBrace: joins }), ...(finish && { finish }), ...(collision && { collision }) } };
+    ...(push && { push }), ...(joins && { joinedBrace: joins }), ...(finish && { finish }), ...(collision && { collision }) } };
 }

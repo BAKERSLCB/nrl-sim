@@ -104,6 +104,13 @@ export function offloadBallCentre(state: ContactAnimation, pose: ContactPose, lo
   return add(pose.offloadRelease, 0, standTall(brace, look.stature).shoulder[1] - brace.shoulder[1]);
 }
 
+/** Only retime the palm and knee between landing and the last shared frame. */
+export function recoveryTime(after: number, pace: ContactAnimation['pace']): number {
+  if (!pace || after <= .32 || after >= 1) return after;
+  const u = (after - .32) / .68;
+  return after + (pace === 'quick' ? .43 : -.42) * u * (1 - u);
+}
+
 /** Only the supplied participants are painted. Joins and outcomes come from snapshots. */
 export function contactPoseAt(state: ContactAnimation, throwAt?: { aim: Point; gather: number; carrierLeft: boolean }): ContactPose {
   const age = Math.max(0, (state.tick - state.contact.startedTick) / 20);
@@ -159,9 +166,12 @@ export function contactPoseAt(state: ContactAnimation, throwAt?: { aim: Point; g
   }
   if (stolen) c = shift(BRACE, -4 * ease(after / .18));
   const beats = CONTACT_BEATS;
-  const support = completed ? ease((after - beats.supportAt) / (beats.supportEnd - beats.supportAt)) : 0;
-  const kneel = completed ? ease((after - beats.supportEnd) / (beats.kneeEnd - beats.supportEnd)) : 0;
-  const recovery = completed ? ease((after - beats.kneeEnd) / (beats.readyAt - beats.kneeEnd)) : 0;
+  // A quick ruck rolls to the palm early. In a slow one the runner has to work
+  // off his back while the tacklers already peel away. Both reach the same mark.
+  const rise = recoveryTime(after, state.pace);
+  const support = completed ? ease((rise - beats.supportAt) / (beats.supportEnd - beats.supportAt)) : 0;
+  const kneel = completed ? ease((rise - beats.supportEnd) / (beats.kneeEnd - beats.supportEnd)) : 0;
+  const recovery = completed ? ease((rise - beats.kneeEnd) / (beats.readyAt - beats.kneeEnd)) : 0;
   // The last fast part of the fall lands, compresses once, then rests before the palm/knee rise.
   const landingAge = after - fallTime - (stop ? .08 : 0);
   const settle = completed && landingAge > 0 && landingAge < .12 ? Math.sin(landingAge / .12 * Math.PI) : 0;
@@ -174,7 +184,7 @@ export function contactPoseAt(state: ContactAnimation, throwAt?: { aim: Point; g
   if (ptb) c = recoveryTarget;
   c = fitLegs(c);
   const palm = add(c.shoulder, -3, Math.min(8, CONTACT_FOOT - c.shoulder[1]));
-  const freeHand = completed && after > beats.supportAt && !ptb
+  const freeHand = completed && rise > beats.supportAt && !ptb
     ? bentContactArm(add(c.shoulder, -2, 1), blend(palm, add(c.shoulder, -4, 7), kneel)) : undefined;
   const aim = throwAt?.aim ?? [-20, 0];
   const tuckSide = throwAt?.carrierLeft ? -1 : 1;

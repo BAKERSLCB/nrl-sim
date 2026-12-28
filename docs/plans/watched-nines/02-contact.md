@@ -22,3 +22,7 @@ Add a shirt grab from behind, a small defender hanging on like a backpack, grass
 **Done when** a normal wrap, dominant hit, low stop and multi-man drive read differently. Review the frame before contact, first plant, each arrival, fall and final grip. No sliding support foot, double player, extra ball, teleport or premature restart. Check three-man congestion and a replay opening halfway through a hold. See [#1410](https://github.com/ch-leon/nrl-sim/issues/1410).
 
 [All 16 plans](README.md) · [First ten changes](README.md#first-ten-changes)
+
+## Implementation · 27 December 2026
+
+[First pass #2004](https://github.com/ch-leon/nrl-sim/issues/2004) gives the square wrestle a step for ground actually gained. The near and far knees alternate as the runner drives, then settle as his fight goes. The tackler yields at the shoulders without losing his grip. The side drag, low fall, dominant hit, ankle tap, strip and held-up decision keep their own actions. No new travel, contact chance or injury effect. [Contact checks](../../../tests/labs/trial/hold.test.ts) compare both directions with the same oval and supporting sole.

@@ -278,6 +278,10 @@ export class LiveSim extends LivePositioning implements MatchSim {
     // this play inherits the restart direction after the pending kick clears.
     const restartKicker = ph.kind === 'play' && this.kickoffUp && b.kind === 'flight'
       && b.via === 'kick' && b.t0 === this.phaseSince ? this.players[this.lastKicker] : undefined;
+    // Use the current cover and the actual onside markers. A handover or a tap has no pace.
+    const pace = ph.kind === 'ruck' && !ph.handover ? ph.pace : null;
+    const waiting = ph.kind === 'ruck' && !ph.handover && ph.stage === 'ptb' && ph.contactStartedTick !== undefined;
+    const scoop = waiting && this.dummyHalf(this.attacking);
     const players: PlayerSnap[] = this.players.map((p) => {
       const pending = this.pendingKick && this.players[this.pendingKick.kicker] === p ? this.pendingKick : null;
       const goal = this.pendingGoal && this.players[this.pendingGoal.kicker] === p ? this.pendingGoal : null;
@@ -304,6 +308,8 @@ export class LiveSim extends LivePositioning implements MatchSim {
         x: p.body.pos.x,
         y: p.body.pos.y,
         pose: p.pose,
+        ...(waiting && (scoop === p || this.retreat?.markers.get(p) === p.key)
+          ? { ruckRole: scoop === p ? 'scoop' as const : 'marker' as const } : {}),
         headX: p.body.heading.x,
         headY: p.body.heading.y,
         lookX: p.look.x,
@@ -413,6 +419,7 @@ export class LiveSim extends LivePositioning implements MatchSim {
           ? [{ ...cue.players[0] }, { ...cue.players[1] }] : [{ ...cue.players[0] }] };
       }
     }
+    if (pace) snap.ruckPace = pace;
     const w = ph.kind === 'tackle' ? ph.wrestle : null;
     if (ph.kind === 'ruck' && ph.decision && this.tick < ph.decision.until && this.ruckReceiver(ph)) {
       const d = ph.decision;
@@ -455,7 +462,7 @@ export class LiveSim extends LivePositioning implements MatchSim {
     }
     if (w && ph.kind === 'tackle') {
       const c = this.players[ph.carrier]!;
-      snap.wrestle = { side: c.side, slot: c.slot, fight: w.fight0 > 0 ? w.fight / w.fight0 : 0, men: w.men.length };
+      snap.wrestle = { metres: w.metres, side: c.side, slot: c.slot, fight: w.fight0 > 0 ? w.fight / w.fight0 : 0, men: w.men.length };
     }
     return snap;
   }

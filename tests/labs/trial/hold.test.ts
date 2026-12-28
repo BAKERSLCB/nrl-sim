@@ -86,6 +86,26 @@ describe('trial tackle handoffs', () => {
     }
   });
 
+  it('alternates the driving knee with actual metres, leaving the supporting sole and both grips down', () => {
+    for (const left of [false, true]) {
+      const state = action(25);
+      const free = { ...state, resolvedTick: null, contact: { carrier, defenders: [defender], startedTick: 20 } };
+      const drive = (metres: number, fight = .85) => pairPose(stage({ ...free,
+        drive: { side: 'home', slot: 0, men: 1, fight, metres },
+      }, left).pose, wear, 88);
+      const plant = drive(0), near = drive(.18), far = drive(.54);
+      expect(near.carrier.pose.foot[1]).toBeLessThan(plant.carrier.pose.foot[1]);
+      expect(near.carrier.pose.farFoot).toEqual(plant.carrier.pose.farFoot);
+      expect(far.carrier.pose.farFoot[1]).toBeLessThan(plant.carrier.pose.farFoot[1]);
+      expect(far.carrier.pose.foot).toEqual(plant.carrier.pose.foot);
+      expect(near.carrier.pose.knee).not.toEqual(plant.carrier.pose.knee);
+      expect(near.ball).toEqual(plant.ball);
+      expect(near.defenders[0]!.pose.shoulder).not.toEqual(plant.defenders[0]!.pose.shoulder);
+      expect(near.defenders[0]!.arms.map(a => a.hand)).toEqual(plant.defenders[0]!.arms.map(a => a.hand));
+      expect(drive(.18, 0)).toEqual(plant);
+    }
+  });
+
   it('rebuilds the same 88 px wrap from a mid-hold snapshot as from playing through', () => {
     let live: ContactAnimation | null = null;
     for (let tick = 12; tick <= 26; tick++) {

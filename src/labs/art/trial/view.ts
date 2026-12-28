@@ -4,6 +4,7 @@ import { emptyTackle, fallenTackler, lowEscape, missFrame, type MissFrame } from
 import { MISS_FOOT } from './missEffects';
 import Phaser from 'phaser';
 import { rollSource, turfRoll } from './heel';
+import { ruckPicture } from './ruck';
 import { BALL_CENTRE_Y } from '../../../match/view/aerialBall';
 import { defaultHighCatchLift } from '../../../match/view/bombContest';
 import { highlight } from './highlights';
@@ -264,6 +265,9 @@ class Drawing {
       const watching = watchKick(handling, player, this.snapshot, this.screenDir, !this.reduced);
       r.picture = movement(watching, player, this.snapshot.tick,
         { x: r.actor.sprite.x, y: r.actor.groundY }, (fx, fy) => this.scene.fieldToWorld(fx, fy));
+      if ((player.ruckRole || this.snapshot.ruckPace) && !this.reduced && tiles.size === 88) {
+        r.picture = ruckPicture(r.picture, player, this.snapshot);
+      }
       r.picture = standing(r.picture, player, this.earlier(player), this.snapshot, this.screenDir, this.reduced);
       r.picture = finishPicture(kickBeat(r.picture, player, this.snapshot.tick, this.screenDir), player, this.snapshot, this.screenDir, this.reduced, this.visualTime);
       r.hidden = !!layout?.feet.some(f => f.player.side === player.side && f.player.slot === player.slot);

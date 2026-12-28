@@ -72,11 +72,12 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
-- **Your call at five-eighth.** Keep Nash, compare him with Tama or go straight to the radio decision. The Reapers already have nine picked. Mick can pick out a play from the starter at full time. Squad and player screens show injury risk in words and count who’s available. [Decision #2027](https://github.com/ch-leon/nrl-sim/issues/2027)
-
+- **Watch the drive through the tackle.** See the runner's knees work against the first defender. Watch the hooker get low and the markers set before the heel. On a quick or slow ruck the runner's recovery and the pickup change pace. [What to look for](../plans/watched-nines/03-ruck.md) · [#2004](https://github.com/ch-leon/nrl-sim/issues/2004)
 - **Play Round 1 with the squad you’ve got.** Mick suggests a Training Paddock and a signing. Spend in either order, do just one or keep the cash. Play Week is ready straight away. There’s no guided tour or weekly fee. [Opening rules](../specs/demo-prologue.md#local-opening) · [#2021](https://github.com/ch-leon/nrl-sim/issues/2021)
 
 - **Round 1 starts in Week 1.** Every new Management club plays for ladder points straight away. A standard season takes 21 weeks. The first league match includes a half-base grant, and buildings pay double in Weeks 4, 9, 14 and 19. [Calendar and balance](../specs/career-competitions.md#round-1-in-week-1) · [#1997](https://github.com/ch-leon/nrl-sim/issues/1997)
+
+- **Your call at five-eighth.** Keep Nash, compare him with Tama or go straight to the radio decision. The Reapers already have nine picked. Mick can pick out a play from the starter at full time. Squad and player screens show injury risk in words and count who’s available. [Decision #2027](https://github.com/ch-leon/nrl-sim/issues/2027)
 
 - **Your first week is free.** Lose the semi and **Start My Own Club** takes you to Kev and Mick. Play Round 1 for free with your own club. The [demo](../specs/demo-prologue.md) saves the result before offering the full game on your next Play Week.
 - **One screen to start a club.** Name your club, coach and ground, choose your colours and tap **Start career**. New clubs use Normal Management. Buildings and Club tiles open through play. [Developer Settings](../specs/1313-roguelite-start.md) holds the optional Roguelite switch, unlock shortcuts and legacy difficulties.
