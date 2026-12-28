@@ -44,6 +44,34 @@ function checkOpening(view, name) {
   assert.ok(view.scale >= 0.6, `${name}: art pixels cover ${view.scale} CSS px`);
 }
 
+// Tap the new Paddock while the build can still be undone (#2064).
+async function checkFacilityUndo(page, out, name) {
+  await page.locator('.nrl-placebar [data-place-go]').tap();
+  await page.locator('.nrl-toast-action').waitFor();
+  const [x, y] = await page.evaluate(() => {
+    const scene = window.__nrlGame.scene.getScene('Grounds');
+    const cam = scene.cameras.main;
+    const canvas = window.__nrlGame.canvas.getBoundingClientRect();
+    const f = window.__nrlState().facilities[0];
+    const p = scene.cellToWorld(f.x + 1, f.y + 1);
+    return [canvas.left + ((p.x - cam.midPoint.x) * cam.zoom + cam.width / 2) * canvas.width / cam.width,
+      canvas.top + ((p.y - cam.midPoint.y) * cam.zoom + cam.height / 2) * canvas.height / cam.height];
+  });
+  await page.touchscreen.tap(x, y);
+  await page.locator('[data-facility-popup]').waitFor();
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: join(out, `facility-undo-${name}.png`) });
+  const output = page.locator('[data-facility-production]');
+  assert.equal(await output.count(), 2);
+  assert.ok(await output.evaluateAll(nodes => nodes.every(n =>
+    n.scrollWidth <= n.parentElement.clientWidth + 1)), 'both levels fit their boxes');
+  assert.ok(await page.locator('.nrl-toast-action .nrl-toast-text').evaluate(n =>
+    n.clientWidth >= 100 && n.scrollHeight <= n.clientHeight + 1), 'readable Undo message');
+  await page.locator('.nrl-toast-btn').tap();
+  await page.locator('[data-facility-popup]').waitFor({ state: 'detached' });
+  assert.equal(await page.evaluate(() => window.__nrlState().facilities.length), 0);
+}
+
 async function openingAt(browser, out, [width, height]) {
   const name = `${width}x${height}`;
   const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2,
@@ -76,7 +104,8 @@ async function openingAt(browser, out, [width, height]) {
     await page.waitForFunction(() => !window.__nrlGame.scene.getScene('Grounds').cameras.main.panEffect.isRunning);
     assert.equal((await openingView(page)).ghost, true, `${name}: the paddock is off screen`);
     await page.screenshot({ path: join(out, `paddock-${name}.png`) });
-    await page.locator('.nrl-placebar-cancel').tap();
+    if (width === 667) await checkFacilityUndo(page, out, name);
+    else await page.locator('.nrl-placebar-cancel').tap();
     await page.addStyleTag({ content: '.nrl-nav-sheet, .nrl-screen-region { visibility: hidden !important; }' });
     const reopen = async (facilities) => {
       await page.evaluate((list) => {
