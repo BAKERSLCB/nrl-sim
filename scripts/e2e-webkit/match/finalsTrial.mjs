@@ -1,5 +1,5 @@
-// The launch demo's two club weeks (#1321) in a real browser: poster, grounds, Squad,
-// Matchday, the semi and, when it is won, the grand final. The seeds fix each attempt,
+// The launch demo's two club weeks (#1321) in a real browser: poster, optional selection,
+// the radio call, the semi and, when it is won, the grand final. The seeds fix each attempt,
 // not its results, so either branch is a pass and the log says which one was played.
 // The two watched semis check BIFF. A third uses Skip and exercises the loss route on the current engine.
 import assert from 'node:assert/strict';
@@ -13,10 +13,10 @@ const LIVE = 'nrl-sim-finals:nrl-live-match-1';
 
 export async function playFinalsTrial(browser, url) {
   let failures = 0;
-  for (const { width, height, seed, answer, fight } of [
-    { width: 844, height: 390, seed: '11111111', answer: 1, fight: 'skip' },
-    { width: 568, height: 320, seed: '22222222', answer: 0, fight: 'whistle' },
-    { width: 667, height: 375, seed: '44444444', answer: 0, fight: null },
+  for (const { width, height, seed, answer, fight, selection } of [
+    { width: 844, height: 390, seed: '11111111', answer: 1, fight: 'skip', selection: 'keep' },
+    { width: 568, height: 320, seed: '22222222', answer: 0, fight: 'whistle', selection: 'swap' },
+    { width: 667, height: 375, seed: '44444444', answer: 0, fight: null, selection: 'ignore' },
   ]) {
     const dir = join(OUT_ROOT, 'webkit', 'finals-trial', `${width}x${height}`);
     mkdirSync(dir, { recursive: true });
@@ -52,7 +52,7 @@ export async function playFinalsTrial(browser, url) {
       await nrl('prologue-start').tap();
       await guide.waitFor();
       await snap('02-grounds');
-      // A club message sits above the prompt, never over it: the prompt is the way on.
+      // A club message sits above the prompt, never over it: both choices stay accessible.
       await page.evaluate(() => window.__nrlNotify({ text: 'The Wandering Dim Sim will take a sit-down now, coach. Club ▸ Sponsors, and bring a tray of snags.', kind: 'info' }));
       const toast = page.locator('.nrl-toast').first();
       await toast.waitFor();
@@ -61,35 +61,55 @@ export async function playFinalsTrial(browser, url) {
       assert.ok(message.y + message.height <= prompt.y, 'a message covers the prompt');
       await toast.tap();
       await toast.waitFor({ state: 'detached' });
-      for (const [screen, heading] of [['squad', 'Squad'], ['lineup', 'Matchday']]) {
-        const open = guide.locator('button');
-        assert.match(await open.innerText(), new RegExp(heading, 'i'));
-        const box = await open.boundingBox();
-        assert.ok(box.height >= 44 && box.x >= 0 && box.x + box.width <= width && box.y + box.height <= height, 'the prompt leaves the screen');
-        await open.tap();
-        await page.locator(`[data-screen-key="${screen}"]`).waitFor();
-        await snap(`03-${screen}`);
-        await page.locator(`.nrl-nav .nrl-btn[data-screen="${screen}"]`).tap();
+      const nine = () => page.evaluate(() => {
+        const s = window.__nrlState();
+        return s.lineup.starters.map(id => s.squad.find(p => p.id === id).name);
+      });
+      const initial = await nine();
+      assert.equal(initial[4], 'Nash Wingfield');
+      const reachable = async () => {
+        for (const control of [...await guide.locator('button').all(), page.locator('.nrl-dock [data-hud="advance"]')]) {
+          const box = await control.boundingBox();
+          assert.ok(box.height >= 44 && box.x >= 0 && box.x + box.width <= width && box.y + box.height <= height, 'control leaves the screen');
+          await control.tap({ trial: true });
+        }
+      };
+      await reachable();
+      if (selection !== 'ignore') {
+        if (selection === 'swap') {
+          await guide.getByRole('button', { name: 'Compare players' }).tap();
+          await reachable();
+          await snap('03-compare');
+          assert.match(await guide.innerText(), /75 OVR · moderate injury risk/i);
+          assert.match(await guide.innerText(), /70 OVR · low injury risk/i);
+          assert.deepEqual(await nine(), initial);
+        }
+        await guide.getByRole('button', { name: selection === 'swap' ? 'Start Tama' : 'Keep Nash' }).tap();
+        await resume();
         await guide.waitFor();
-      }
-      // The one club event: answered once, and still answered after a reload.
-      const event = () => page.evaluate(() => { const s = window.__nrlState(); return [s.reputation, s.boardPatience, s.squad.map(p => p.morale), s.eventDeck.pending.length]; });
-      const before = await event();
-      assert.equal(before[3], 1);
-      await guide.locator('button').tap();
-      await page.locator('[data-event-id] .nrl-event-choice').first().waitFor();
-      await snap('04-radio');
-      await page.locator(`[data-event-choice="${answer}"]`).tap();
-      await page.waitForFunction(() => window.__nrlState().eventDeck.pending.length === 0);
-      const after = await event();
-      if (answer === 0) assert.equal(after[0], before[0] + 2);
-      else assert.deepEqual(after[2], before[2].map(m => m + 7));
-      await page.waitForTimeout(600); // The debounced save.
-      await resume();
-      await guide.waitFor();
-      assert.deepEqual(await event(), after);
-      assert.equal(await guide.locator('button').count(), 0);
+        assert.match(await guide.innerText(), /breakfast radio/i);
+        // The one club event: answered once, and still answered after a reload.
+        const event = () => page.evaluate(() => { const s = window.__nrlState(); return [s.reputation, s.boardPatience, s.squad.map(p => p.morale), s.eventDeck.pending.length]; });
+        const before = await event();
+        assert.equal(before[3], 1);
+        await guide.locator('button').tap();
+        await page.locator('[data-event-id] .nrl-event-choice').first().waitFor();
+        await snap('04-radio');
+        await page.locator(`[data-event-choice="${answer}"]`).tap();
+        await page.waitForFunction(() => window.__nrlState().eventDeck.pending.length === 0);
+        const after = await event();
+        if (answer === 0) assert.equal(after[0], before[0] + 2);
+        else assert.deepEqual(after[2], before[2].map(m => m + 7));
+        await page.waitForTimeout(600); // The debounced save.
+        await resume();
+        await guide.waitFor();
+        assert.deepEqual(await event(), after);
+        assert.equal(await guide.locator('button').count(), 0);
 
+      }
+      const expected = [...initial];
+      if (selection === 'swap') expected[4] = 'Tama Whakarua';
+      assert.deepEqual(await nine(), expected);
       assert.equal(await advanceOnce(page), 'match');
       if (fight) {
         const lane = page.locator('.nrl-mo-restart [data-restart-lane="middle"]');
@@ -143,6 +163,8 @@ export async function playFinalsTrial(browser, url) {
       await skipFromPill(page);
       await page.locator('.nrl-mo-ft [data-back-to-club]').waitFor({ timeout: 90000 });
       await snap('06-semi-report');
+      const remark = page.locator('.nrl-mo-ft [data-five-eighth]');
+      assert.ok((await remark.innerText({ timeout: 3000 })).includes(expected[4]), 'Mick credited the wrong starter');
       // Read the settled result before dismissing the report. A loss now leaves
       // the Reapers directly, so the dock won't come back on that path.
       await page.waitForFunction(() => window.__nrlState().week === 25);

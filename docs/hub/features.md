@@ -72,6 +72,8 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Your call at five-eighth.** Keep Nash, compare him with Tama or go straight to the radio decision. The Reapers already have nine picked. Mick can pick out a play from the starter at full time. Squad and player screens show injury risk in words and count who’s available. [Decision #2027](https://github.com/ch-leon/nrl-sim/issues/2027)
+
 - **Play Round 1 with the squad you’ve got.** Mick suggests a Training Paddock and a signing. Spend in either order, do just one or keep the cash. Play Week is ready straight away. There’s no guided tour or weekly fee. [Opening rules](../specs/demo-prologue.md#local-opening) · [#2021](https://github.com/ch-leon/nrl-sim/issues/2021)
 
 - **Round 1 starts in Week 1.** Every new Management club plays for ladder points straight away. A standard season takes 21 weeks. The first league match includes a half-base grant, and buildings pay double in Weeks 4, 9, 14 and 19. [Calendar and balance](../specs/career-competitions.md#round-1-in-week-1) · [#1997](https://github.com/ch-leon/nrl-sim/issues/1997)
@@ -629,7 +631,7 @@ What's in the game, with the PR that added each.
 - **Sponsor Board shortcuts.** In a League career with Card Week off, the grounds card opens Sponsors. If the board is missing, Sponsors opens the Club category in Build. Select **Manage sign** on a signed sponsor to reach **Take sign down**. [PR #1086](https://github.com/ch-leon/nrl-sim/pull/1086)
 - **Club grounds and stadium.** The squad trains on the pitch and visits facilities around it. Build or move a facility to one of sixteen plots, with room for future additions. Tap the home stadium to preview its next tier and buy it. Existing careers keep their best copy of each facility, including the Grandstand level. The club gets back the recorded build and upgrade spend on duplicate facilities.
 - **Build Cards.** Build opens in Cards, with List one tap away, and remembers your pick on this device. Cards show what each facility makes and which drills it opens. Pick a card, then tap **Place it** to choose a plot. [PR #1134](https://github.com/ch-leon/nrl-sim/pull/1134), Cards by default in [PR #1142](https://github.com/ch-leon/nrl-sim/pull/1142)
-- **Squad Cards.** Squad opens in Cards and remembers your choice of Pitch, Cards or List on this device. Cards show each player's fitness, place in the side and weekly fatigue in Card Week. Tap a card to open his player page. [PR #1143](https://github.com/ch-leon/nrl-sim/pull/1143)
+- **Squad Cards.** Squad opens in Cards and remembers your choice of Pitch, Cards or List on this device. Cards show each player's injury risk, place in the side and weekly fatigue in Card Week. Tap a card to open his player page. [PR #1143](https://github.com/ch-leon/nrl-sim/pull/1143)
 - **Last match after full time.** When a Card Week pick is waiting, **Pick cards** opens the last match's player stats, current fatigue, cards in play and season strikes. Open the pick from there or choose **Later** to return to the club. [PR #1132](https://github.com/ch-leon/nrl-sim/pull/1132)
 
 - **Card Week opening.** Turn the founding pack one card at a time or skip to the priced pack list. Bring up to three discoveries from your library and check the club’s salary cap before confirming. [PR #1131](https://github.com/ch-leon/nrl-sim/pull/1131)

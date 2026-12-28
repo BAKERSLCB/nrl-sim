@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { StubNode, stubDocument } from './stubDom';
 import {
-  PARTS_CSS, barPct, confirmDialog, disableWithReason, emptyState, fitnessTone, lockedTile, playerCard,
+  PARTS_CSS, barPct, confirmDialog, disableWithReason, emptyState, injuryRiskTone, lockedTile, playerCard,
   starFills, starsEl, starsLabel, statTile, statusDot, statusPill, whyLine,
 } from '../../src/ui/parts';
 import { parentBrandParts, wordmarkParts } from '../../src/ui/wordmark';
@@ -31,13 +31,8 @@ describe('the pure parts', () => {
     expect(starsLabel(5)).toBe('5 stars');
   });
 
-  it('fitness tones follow the Squad table: 85+ good, 65+ watch, else bad', () => {
-    expect(fitnessTone(100)).toBe('pos');
-    expect(fitnessTone(85)).toBe('pos');
-    expect(fitnessTone(84)).toBe('neg');
-    expect(fitnessTone(65)).toBe('neg');
-    expect(fitnessTone(64)).toBe('alert');
-    expect(fitnessTone(0)).toBe('alert');
+  it('colours injury risk using the same bands as the player page', () => {
+    expect([1, 33, 34, 66, 67, 100].map(injuryRiskTone)).toEqual(['pos', 'pos', 'neg', 'neg', 'alert', 'alert']);
   });
 
   it('bars are out of the stat maximum', () => {
@@ -66,9 +61,9 @@ describe('the parts on the page', () => {
   });
 
   it('a status pill is a dot and a word, with its tone; a dot alone is named', () => {
-    const pill = node(statusPill('Fit 88%', 'pos'));
+    const pill = node(statusPill('Injury risk: low', 'pos'));
     expect(pill.attrs['data-tone']).toBe('pos');
-    expect(pill.textContent).toBe('Fit 88%');
+    expect(pill.textContent).toBe('Injury risk: low');
     expect(byClass(pill, 'nrl-pill-dot')).toHaveLength(1);
     const dot = node(statusDot('alert', 'Injured'));
     expect(dot.attrs['aria-label']).toBe('Injured');
@@ -103,7 +98,7 @@ describe('the parts on the page', () => {
     const open = vi.fn();
     const card = node(playerCard({
       portrait: 'data:image/png;base64,x', name: 'J. Mere', stars: 4, position: 'FB',
-      fitness: { tone: 'pos', word: 'Fit 92%' }, captain: true, onClick: open,
+      fitness: { tone: 'pos', word: 'Injury risk: low' }, captain: true, onClick: open,
     }));
     expect(card.tagName).toBe('BUTTON');
     expect(byClass(card, 'nrl-pcard-name')[0]!.textContent).toBe('J. Mere');
@@ -112,13 +107,13 @@ describe('the parts on the page', () => {
     expect(card.querySelector('[data-skill-icon="captain"]')?.attrs['aria-hidden']).toBe('true');
     expect(byClass(card, 'nrl-pcard-fit')[0]!.attrs['data-tone']).toBe('pos');
     expect(byClass(card, 'nrl-stars')[0]!.attrs['aria-label']).toBe('4 stars');
-    expect(card.attrs['aria-label']).toBe('J. Mere, FB, 4 stars, Fit 92%, captain');
+    expect(card.attrs['aria-label']).toBe('J. Mere, FB, 4 stars, Injury risk: low, captain');
     card.click();
     expect(open).toHaveBeenCalledOnce();
     const both = node(playerCard({ portrait: '', name: 'Kai', stars: 2.5, position: 'HB', fitness: { tone: 'alert', word: 'Injured' }, captain: true, kicker: true }));
     expect(byClass(both, 'nrl-pcard-tag')[0]!.textContent).toBe('C K');
     expect(byClass(both, 'nrl-pcard-face')[0]!.children).toHaveLength(0);
-    const none = node(playerCard({ portrait: '', name: 'Lui', stars: 3, position: 'PR', fitness: { tone: 'neg', word: 'Fit 70%' } }));
+    const none = node(playerCard({ portrait: '', name: 'Lui', stars: 3, position: 'PR', fitness: { tone: 'neg', word: 'Injury risk: moderate' } }));
     expect(byClass(none, 'nrl-pcard-tag')).toHaveLength(0);
     expect(none.querySelector('[data-skill-icon]')).toBeNull();
   });

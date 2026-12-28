@@ -1232,7 +1232,7 @@ export async function runLongNames(browser) {
         const picked = new Set([...s.lineup.starters, ...s.lineup.bench]);
         const startersAndBench = s.squad.filter((p) => picked.has(p.id));
         s.squad = [...startersAndBench, ...s.squad.filter((p) => !picked.has(p.id)).slice(0, 16 - startersAndBench.length)];
-        // A 10-player start has no spare reserves: clone up to 16 so the summary still reads 16/16 fit.
+        // A 10-player start has no spare reserves: clone up to 16 so the summary still reads 16 available.
         while (s.squad.length < 16) {
           const src = startersAndBench[s.squad.length % startersAndBench.length];
           s.squad.push({ ...src, id: `long-reserve-${s.squad.length}`, name: `Reserve ${s.squad.length}`, deal: src.deal ? { ...src.deal } : src.deal });
@@ -1285,7 +1285,7 @@ export async function runLongNames(browser) {
             });
             return { count: document.querySelectorAll('.nrl-pitch-cards > .nrl-pcard').length,
               tag: tag?.textContent === 'Fit by kickoff' && tag.scrollWidth <= tag.clientWidth + 1,
-              fit: summary.textContent === '9/9 picked · rated 56 · 16/16 fit' && r.right <= sub.right + 1 && r.bottom <= sub.bottom + 1, names };
+              fit: summary.textContent === '9/9 picked · rated 56 · 16 available' && r.right <= sub.right + 1 && r.bottom <= sub.bottom + 1, names };
           });
           return [...pitch.problems,
             ...(labels.tag ? [] : ['the Fit by kickoff tag is clipped or missing']),

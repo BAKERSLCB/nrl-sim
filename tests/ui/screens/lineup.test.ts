@@ -160,7 +160,7 @@ describe('a short bench with a free reserve', () => {
     const summary = body.querySelector('.nrl-lineup-summary');
     expect(summary).not.toBeNull();
     expect(summary!.textContent).toMatch(/9\/9 picked/);
-    expect(summary!.textContent).toMatch(/fit/);
+    expect(summary!.textContent).toMatch(/available/);
   });
 });
 
@@ -175,7 +175,7 @@ describe('Fit by kickoff', () => {
     expect(card.textContent).toContain('Fit by kickoff');
     expect(card.attrs['data-out']).toBeUndefined();
     const summary = body.querySelector('.nrl-squad-summary-copy')!;
-    expect(summary.textContent).toContain(`${s.squad.length}/${s.squad.length} fit`);
+    expect(summary.textContent).toContain(`${s.squad.length} available`);
     expect(summary.textContent).not.toContain('on the day');
     body.querySelector('[data-auto-pick]')!.click();
     expect(getState().lineup.starters).toContain(id);

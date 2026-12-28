@@ -49,7 +49,7 @@ import { PLAYS } from '../../match/league/plays';
 import { ownedPlays, takePlay, validPlays } from '../../systems/playbook';
 import { playFitLine, playFitShort, playWhenLine, todaysNine } from '../playbookText';
 import { openPlaybookScreen } from './playbook';
-import { fitnessPct, openPlayerPage } from './player';
+import { openPlayerPage } from './player';
 import { DEFAULT_PLAYER_COLORS } from '../../config';
 import { kitFromColors, type Kit } from '../../art/match/kit';
 import { portraitDataUrl } from '../../art/portrait';
@@ -58,7 +58,7 @@ import { gearDef } from '../../data/gear';
 import { TWIN_BOOST, twinBond } from '../../systems/miniMissions/twinBond';
 import { ROMAN, TRAITS, playerTraitTier } from '../../data/traits';
 import { gearIcon } from '../clubLoop';
-import { ensurePartsStyles, fitnessTone, playerCard, skillIcon, starsEl, statusPill } from '../parts';
+import { ensurePartsStyles, injuryRiskTone, riskLabel, playerCard, skillIcon, starsEl, statusPill } from '../parts';
 import { awayDescription, clubReservations, curfewOmitted, lineupAbsences } from '../../systems/playerAvailability';
 import { lineupBoosterLabels } from '../../systems/matchBoosters';
 import { previewWeeklyFatigue, type WeeklyFatiguePreview } from '../../systems/fatiguePreview';
@@ -560,11 +560,10 @@ export function openLineupScreen(missionEdit?: { runKey: string; from?: MiniMiss
     const returning = returnsForKickoff(p);
     const injured = p.injuredWeeks > 0 && !returning;
     const banned = (p.suspendedWeeks ?? 0) > 0;
-    const pct = fitnessPct(p);
     const away = clubReservations(getState()).find(t=>t.away && t.playerId===p.id);
     const omitted = curfewOmitted(getState()) === p.id;
     const word = omitted ? `left out this game${cover ? `, ${cover.name} covers` : ''}`
-      : away ? `${awayDescription(away.title, false)}, back Week ${away.lastWeek + 1}${cover ? `, ${cover.name} covers` : ''}` : injured ? `injured, out ${p.injuredWeeks} weeks` : banned ? `banned ${p.suspendedWeeks} weeks` : `fit ${pct}%`;
+      : away ? `${awayDescription(away.title, false)}, back Week ${away.lastWeek + 1}${cover ? `, ${cover.name} covers` : ''}` : injured ? `injured, out ${p.injuredWeeks} weeks` : banned ? `banned ${p.suspendedWeeks} weeks` : riskLabel(p.injuryRisk);
     // The traits his match sheet will carry, lent gear included: his card wears their tier's frame (#1584).
     const sheetTraits = traitsWithGear(getState(), p);
     const tier = playerTraitTier(sheetTraits.map(t => t.trait));
@@ -573,7 +572,7 @@ export function openLineupScreen(missionEdit?: { runKey: string; from?: MiniMiss
       name: tileName ?? shortName(p.name),
       stars: playerStars(p),
       position: slotPos ? POSITION_SHORT[slotPos] : POSITION_SHORT[p.position],
-      fitness: { tone: omitted || away || injured || banned ? 'alert' : fitnessTone(pct), word: returning ? 'Fit by kickoff' : word },
+      fitness: { tone: omitted || away || injured || banned ? 'alert' : injuryRiskTone(p.injuryRisk), word: returning ? 'Fit by kickoff' : word },
       captain: spot?.kind === 'starter' && roles.captain === p.id,
       kicker: spot?.kind === 'starter' && roles.kicker === p.id,
       ...(tier ? { tier } : {}),
@@ -868,8 +867,8 @@ export function openLineupScreen(missionEdit?: { runKey: string; from?: MiniMiss
     } else {
       summary.replaceChildren(el('span', { class: 'nrl-lineup-summary' },
         el('span', { text: `${pickedN}/${LINEUP_SLOTS.length} picked · rated ${avg} ·` }), ' ',
-        el('span', { text: `${fitCount}/${s.squad.length} fit` })), notes);
-      sub.title = `${pickedN}/${LINEUP_SLOTS.length} picked · nine rated ${avg} as they play · ${fitCount} fit of ${s.squad.length}${notes}`;
+        el('span', { text: `${fitCount} available` })), notes);
+      sub.title = `${pickedN}/${LINEUP_SLOTS.length} picked · nine rated ${avg} as they play · ${fitCount} available of ${s.squad.length}${notes}`;
     }
     swapBtn.setAttribute('aria-pressed', String(choosing || swapping !== null));
   };

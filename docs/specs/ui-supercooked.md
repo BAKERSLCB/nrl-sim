@@ -169,10 +169,10 @@ Build these once in Phase 0 (in `dom.ts` or a new `src/ui/parts.ts`) and use the
 |---|---|---|
 | Buttons | primary (accent), secondary (raised), outline (1px white 30%), destructive (raised + amber text), disabled + reason line | |
 | Segmented control | `panel` track, radius 10, padding 2–3; selected white (in a sheet) or accent (screen switch) | existing `segmented()` |
-| Status pill | dot + word, tinted (§2) | fitness, morale, injury |
+| Status pill | dot + word, tinted (§2) | injury risk, morale, availability |
 | Stars | five ★, half steps; filled white, empty `#3a4566` | `starsForOverall`, `potentialStars` |
 | Stat tile | label, big Archivo number, 6px bar: fill = current, faint = ceiling; accent border + label when it's the training focus | `p.stats`, `p.ceilings`, `state.training.focus` |
-| Player card | portrait slot (34px), surname, stars, position code, fitness dot, C/K tag | `portraitDataUrl`, `fitnessPct`, roles from `sideRoles` |
+| Player card | portrait slot (34px), surname, stars, position code, injury risk or absence dot, C/K tag | `portraitDataUrl`, `riskWord`, roles from `sideRoles` |
 | Screen header | ◂ back (where you came from), Archivo title, one line of context, controls right | existing `screenHead()`, `backButton()` |
 | Toast | bar colour = kind, optional Undo with countdown (a 2px accent bar along the foot that runs down with the offer; the label stays "Undo"); coach lines with a "Coach" tag in italics | `toasts.ts` |
 | Confirm dialog | title, one line, two buttons, primary on the right | decisions-before-advance, start over, delete, release, open everything, long advance |
@@ -195,14 +195,15 @@ Each row: mockup → current source → what changes. Anything not listed keeps 
 
 - **`30-squad-pitch`** → `screens/squad.ts`, `screens/lineup.ts`
   - Squad opens on a **pitch view**: the starting nine in four lanes (Forwards, Halves, Outside backs, Fullback; follow `LINEUP_SLOTS`) as player cards, the bench (4) on the right.
-  - Header: Squad / Recruit switch (accent), "9/9 picked · n fit · n carrying knocks", **Pitch / List** toggle, **Auto pick**.
+  - Header: Squad / Recruit switch (accent), "9/9 picked · rated n · n available", **Pitch / List** toggle, **Auto pick**.
   - The **Lineup segment goes away**: the pitch *is* the lineup. Tap a card to open his page; long-press or a "Swap" affordance starts a swap (see `32`). The plan (game plan) moves to the pre-match plan sheet (§6).
-- **`31-squad-list`** → `screens/squad.ts`: grouped by position group, each group with its own four stat columns (`shownStats` order); portrait, name + trait chips, position, stars, the four stats (focus stat in accent, 80+ green, his lowest grey), fitness dot + %, IN SIDE (shirt number, BENCH, —). Sort stays.
+- **Injury risk** ([#2027](https://github.com/ch-leon/nrl-sim/issues/2027), 28 December 2026). Show low (1–33), moderate (34–66) or high (67–100). The narrow list abbreviates moderate to Mod. These bands describe susceptibility. They do not measure energy or predict a percentage chance of injury. Sort lowest risk first within each group, with injured and banned players last. Keep match energy and weekly fatigue separate.
+- **`31-squad-list`** → `screens/squad.ts`: grouped by position group, each group with its own four stat columns (`shownStats` order); portrait, name + trait chips, position, stars, the four stats (focus stat in accent, 80+ green, his lowest grey), injury risk dot + word (or OUT), IN SIDE (shirt number, BENCH, —). Sort stays.
 - **`32-squad-swap`** → `screens/lineup.ts`: the picked card gets an accent ring, the rest dim to 50%. The bench panel becomes "Swap {slot}": candidates best fit first, each tagged **fits** (green) / **plays it** / **out of position** (amber) and where he comes from (RESERVE / BENCH / NOW 5/8). Tap to swap, ✕ to cancel.
 - **`33-squad-reserves`**: the right panel has **Bench n / Reserves n** tabs; reserves scroll as the same cards.
 - **`34-recruit`** → `screens/recruit.ts`: header has the window, cash and cap room; filter by position group with counts; rows show portrait, name, age + headline trait or "Grows to ★★★★" (green, from `potentialStars`, juniors/young), position, stars, fee, cap per season, and an outline **Sign** button; if he can't be signed, the button turns amber and says why ("Need $18k").
 - **`35/36/37-player-*`** → `screens/player.ts`. One sheet, three tabs:
-  - **Header (always):** ◂ back, name, "Position · age · #n", fitness pill and morale pill (colour from §3.7), rating as five stars.
+  - **Header (always):** ◂ back, name, "Position · age · #n", injury risk or absence pill and morale pill (colour from §3.7), rating as five stars.
   - **Stats:** his four stats as big stat tiles (focus stat in accent); the faint bar is the ceiling (`p.ceilings`). Footer: where he plays ("Starting halfback") and **Spend n point(s)** as the one primary, shown only when `unspentPoints > 0`. Manual spending is decided: see §7 #1 for how it works.
   - **Traits:** a card per trait: name, level as three pips (I–III), what it does, "On the pitch: …" (`traitTip`).
   - **Deal:** goal-kicker and captain switches (starters only, as today); contract card ("Ends season n", "$X a season on the cap"), **Renew** (disabled with the reason until his last season) and **Release** (destructive, priced). On short sheets with Larger text and several action explanations, the whole page scrolls so the contract, reasons and buttons can each be brought into view.

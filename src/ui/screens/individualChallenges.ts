@@ -24,11 +24,10 @@ import { setBackLayer } from '../back';
 import { button, closeModal, closeScreen, el, openModal } from '../dom';
 import { gearIcon } from '../clubLoop';
 import { gearPrizeText } from '../gearCopy';
-import { fitnessTone, playerCard } from '../parts';
+import { injuryRiskTone, riskLabel, playerCard } from '../parts';
 import { markHintSeen } from '../hints';
 import { fatigueBookingNote } from '../weeklyFatigue';
 import { abilities, decided, duelVerdict, outcomeName, paragraph, playGuide, report } from './individualChallengeCopy';
-import { fitnessPct } from './player';
 import './individualChallenges.css';
 
 const editions = Object.values(CHALLENGE_EDITIONS);
@@ -337,11 +336,10 @@ export function openIndividualChallenge(editionId: ChallengeEditionId, findOpene
     const summary = el('div',{class:'duel-entry-summary',attrs:{'data-challenge-preview':'','aria-live':'polite'}});
     const confirm = control(derbyOffer ? 'Send Finn to camp' : 'Confirm','confirm',()=>run({kind:'book',participantId:playerId}),true);
     const cards = eligible.map(p => {
-      const pct = fitnessPct(p);
       const unavailable = p.injuredWeeks > 0 ? 'Injured' : (p.suspendedWeeks ?? 0) > 0 ? 'Suspended' : null;
       const card = playerCard({
         portrait: portraitDataUrl(p,kit), name: p.name, stars: playerStars(p), position: POSITION_SHORT[p.position],
-        fitness: {tone:unavailable ? 'alert' : fitnessTone(pct),word:unavailable ?? `Fit ${pct}%`},
+        fitness: {tone:unavailable ? 'alert' : injuryRiskTone(p.injuryRisk),word:unavailable ?? riskLabel(p.injuryRisk)},
         onClick: () => {
           if (!owns() || busy) return;
           playerId = p.id;

@@ -1,7 +1,7 @@
 // src/ui/parts.ts — the SuperCOOKED shared parts (docs/specs/ui-supercooked.md §4; mockups
 // docs/design/supercooked/00-shared-parts.html and 01-more-shared-parts.html), built once and
 // used by every screen as it is reworked. Each takes the values to show, never game state:
-// the caller works out the stars (starsForOverall, potentialStars), the fitness (fitnessPct),
+// the caller works out the stars (starsForOverall, potentialStars), the injury risk,
 // the portrait (portraitDataUrl) and the roles (sideRoles), as the screens do today.
 //
 // The buttons, segmented control, screen header, toasts, placement bar, rotate card and dock
@@ -45,9 +45,17 @@ export function statusDot(tone: Tone, label: string): HTMLElement {
   return el('span', { class: 'nrl-dot', attrs: { 'data-tone': tone, role: 'img', 'aria-label': label, title: label } });
 }
 
-/** Fitness tone for the Squad list: 85+ good, 65+ watch, otherwise low. */
-export function fitnessTone(pct: number): Tone {
-  return pct >= 85 ? 'pos' : pct >= 65 ? 'neg' : 'alert';
+// Susceptibility to injury, not stamina or the probability of an injury in a match.
+export function riskWord(risk: number) {
+  return risk < 34 ? 'low' : risk < 67 ? 'moderate' : 'high';
+}
+
+export function injuryRiskTone(risk: number): Tone {
+  return ({ low: 'pos', moderate: 'neg', high: 'alert' } as const)[riskWord(risk)];
+}
+
+export function riskLabel(risk: number): string {
+  return `Injury risk: ${riskWord(risk)}`;
 }
 
 // ── Stars: five, in half steps, no number (§3.5) ───────────────────────────────────────

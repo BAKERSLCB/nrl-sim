@@ -24,6 +24,8 @@ import { chooseEvent } from '../../src/systems/events';
 import { getCurrentFixture } from '../../src/systems/fixtures';
 import { leagueCareerStateProblem } from '../../src/systems/leagueEntryValidation';
 import { settledMoments } from '../../src/systems/rewardMoments';
+import { sortSquad } from '../../src/ui/screens/squad';
+import { fiveEighthRemark } from '../../src/ui/screens/matchReport';
 import { finalsPrompt, openTrialOver } from '../../src/ui/prologue/finalsGuide';
 import type { MemStorage } from '../commercial/memStorage';
 import { localStore } from './local';
@@ -150,10 +152,33 @@ describe('the finals club (#1321)', () => {
     expect(second.rngSeed).not.toBe(first.rngSeed);
   });
 
+  it('offers a live comparison only while both five-eighths are available and the radio is pending', async () => {
+    const state = await open(start());
+    const { starter, reserve } = finalsPrompt(state)!.pair!;
+    expect([starter.name, reserve.name]).toEqual(['Nash Wingfield', 'Tama Whakarua']);
+    expect(state.lineup.starters).toContain(starter.id);
+    expect(state.lineup.starters).not.toContain(reserve.id);
+    const squad = state.squad.map(p => p === reserve ? { ...p, suspendedWeeks: 1 } : p);
+    expect(finalsPrompt({ ...state, squad })?.decision).toBe(true);
+    expect(sortSquad([starter, reserve], 'risk')).toEqual([reserve, starter]);
+    expect(sortSquad(squad, 'risk')[squad.length - 1]?.id).toBe(reserve.id);
+    expect(chooseEvent(state.eventDeck.pending[0]!.id, 0)).toBe(true);
+    expect(finalsPrompt(getState())?.pair).toBeUndefined();
+  });
+
+  it('only credits the five-eighth on the kick-off sheet for his own plays', () => {
+    const sheet = { clubId: 'ours', roster: [{ id: 'a', name: 'Tama', position: 'five-eighth' as const }] };
+    const play = { teamId: 'ours', playerId: 'a', player: 'Tama', kind: 'try' as const, t: 3 };
+    const others = [{ ...play, playerId: 'b' }, { ...play, teamId: 'theirs' }];
+    expect(fiveEighthRemark(sheet, others)).toBeUndefined();
+    expect(fiveEighthRemark(sheet, [...others, { ...play, kind: 'tackle' }])).toContain('Tama made 1 tackle');
+    expect(fiveEighthRemark(sheet, [{ ...play, kind: 'kick' }, play])).toContain('Tama crossed');
+  });
+
   it('wins through to a grand final, surviving a reload at each step, and pays each week once', async () => {
     const run = start();
     await open(run);
-    expect(finalsPrompt(getState())!.screen).toBe('squad');
+    expect(finalsPrompt(getState())!.pair?.starter.name).toBe('Nash Wingfield');
     expect(await reload(run)).toBe('semi');
     const semi = getState();
     controlledSportingInterval(true);

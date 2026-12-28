@@ -18,7 +18,7 @@ import { openRivalSquad, rivalSquadRows } from '../../src/ui/screens/rivalSquad'
 
 const node = (n: unknown): StubNode => n as StubNode;
 const card = (tier?: 'common' | 'rare' | 'gold') => node(playerCard({
-  portrait: '', name: 'J. Mere', stars: 4, position: 'FB', fitness: { tone: 'pos', word: 'Fit 92%' }, ...(tier ? { tier } : {}),
+  portrait: '', name: 'J. Mere', stars: 4, position: 'FB', fitness: { tone: 'pos', word: 'Injury risk: low' }, ...(tier ? { tier } : {}),
 }));
 
 beforeEach(() => {
@@ -45,11 +45,11 @@ describe("a player card's tier", () => {
   it('wears the frame and says the tier, after the stars', () => {
     const gold = card('gold');
     expect(gold.attrs['data-tier']).toBe('gold');
-    expect(gold.attrs['aria-label']).toBe('J. Mere, FB, 4 stars, Gold traits, Fit 92%');
+    expect(gold.attrs['aria-label']).toBe('J. Mere, FB, 4 stars, Gold traits, Injury risk: low');
     expect(card('rare').attrs['data-tier']).toBe('rare');
     const plain = card();
     expect(plain.attrs['data-tier']).toBeUndefined();
-    expect(plain.attrs['aria-label']).toBe('J. Mere, FB, 4 stars, Fit 92%');
+    expect(plain.attrs['aria-label']).toBe('J. Mere, FB, 4 stars, Injury risk: low');
   });
 
   it("draws each tier with the card design's own frame, over the edge so a screen's ring still shows", () => {

@@ -63,8 +63,19 @@ paddock, nine blokes and one working floodlight, and says what is free. After a 
 leads back to the story. Taking the call and the licence are saved. A replay
 ends at Careers, with no licence.
 
-**Prompts.** One line at a time above the dock points at Squad, then Matchday, then
-Play Week. It never blocks a screen.
+**Optional selection.** Approved 28 December 2026 in the [release review decision
+#2027](https://github.com/ch-leon/nrl-sim/issues/2027). The nine are ready. Mick
+offers **Keep Nash** or **Compare players** on the grounds. Both players come
+from the actual side. The comparison shows each five-eighth’s overall rating
+and injury risk. Only **Start Tama** changes the team. Keep or swap saves the
+choice and points to the radio call. Coaches can ignore the strip, take the
+radio decision through the dock or inbox, or pick a side in Matchday. Opening
+Squad and Matchday is never required. The grand final uses normal selection.
+
+At semi-final full time Mick can name a real play by the five-eighth on the
+kick-off sheet. Match the club and player IDs even after a mid-match reload.
+Omit the line when there’s no matching play. The offer and remark change no
+odds, energy, progression or match rules.
 
 **The club event.** The rival coach's go at the captain (`pressSpray`, "A fight over
 the tongs") is waiting in the inbox when the coach walks in. It is the ordinary

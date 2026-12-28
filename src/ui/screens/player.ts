@@ -44,7 +44,7 @@ import { kitFromColors, type Kit } from '../../art/match/kit';
 import { PORTRAIT_H, PORTRAIT_W, TRAINING_KIT, portraitDataUrl } from '../../art/portrait';
 import { RAIL_QUERY, ARMED_CLASS, activeScreen, armGuard, armedTap, backButton, button, closeModal, dialogOpen, el, onScreenChange, openModal, segmented, type SegItem } from '../dom';
 import { cardFace, ensureCardPartStyles } from '../cards';
-import { ensurePartsStyles, fitnessTone, skillIcon, starsEl, statTile, statusPill, type Tone } from '../parts';
+import { ensurePartsStyles, injuryRiskTone, riskLabel, riskWord, skillIcon, starsEl, statTile, statusPill, type Tone } from '../parts';
 import { ensurePlayerTableStyles } from '../playerTable';
 import { statHelp } from '../statHelp';
 import { fmtMoney } from './finance';
@@ -121,8 +121,6 @@ export interface PlayerPageModel {
   morale: { value: number; word: string; reasons: string[]; match: string | null };
   /** "Fit" or "Out 3 weeks". */
   fitness: string;
-  /** Fitness as a %, as the Squad table shows it ({@link fitnessPct}). */
-  fitnessPct: number;
   /** The number he wears this week (squad only, {@link squadNumbers}), or null. */
   number: number | null;
   /** His jobs in the nine (squad only, N11): null for anyone else. */
@@ -159,10 +157,7 @@ export function moraleMatchText(p: Pick<Player, 'morale' | 'stats' | 'position'>
   return parts.length ? `${parts.join(', ')} in matches` : null;
 }
 
-/** Injury risk in a word, by thirds of the 1–100 range. */
-export function riskWord(risk: number): string {
-  return risk < 34 ? 'low' : risk < 67 ? 'moderate' : 'high';
-}
+export { riskWord } from '../parts';
 
 export { positionLabel } from '../../data/player';
 
@@ -263,15 +258,6 @@ export function lineupSlotText(state: GameState, playerId: string): string {
 }
 
 /**
- * Fitness, for the Squad table and the player page: 100 less his injury risk
- * (how much his body can take), 0 while he is injured. A ban does not touch it.
- */
-export function fitnessPct(p: Pick<Player, 'injuredWeeks' | 'injuryRisk'>): number {
-  if (p.injuredWeeks > 0) return 0;
-  return Math.max(0, Math.min(100, Math.round(100 - p.injuryRisk)));
-}
-
-/**
  * The number each man wears this week, by id: 1–9 the nine by slot
  * (LINEUP_SLOTS order), 10–13 the bench, as the side runs out (injured men
  * covered). Men not in the side have none. Pure.
@@ -351,7 +337,6 @@ export function playerPageModel(p: Player, ctx: PlayerContext, state: GameState)
     morale: { value: p.morale, word: moraleWord(p.morale), reasons: squad ? moraleReasons(p) : [], match: squad && !state.cardWeek ? moraleMatchText(p) : null },
     fitness: p.injuredWeeks > 0 ? `Out ${weeksText(p.injuredWeeks)}` : (p.suspendedWeeks ?? 0) > 0 ? `Banned ${weeksText(p.suspendedWeeks ?? 0)}` : 'Fit',
     injured: p.injuredWeeks > 0 || (p.suspendedWeeks ?? 0) > 0,
-    fitnessPct: fitnessPct(p),
     number: squad ? squadNumbers(state).get(p.id) ?? null : null,
     roles: squad ? rolesOf(sideRoles(state), p.id) : null,
     injuryRisk: riskWord(p.injuryRisk),
@@ -666,11 +651,10 @@ export function moraleTone(m: number): Tone {
   return m >= 70 ? 'pos' : m >= 50 ? 'muted' : m >= 30 ? 'neg' : 'alert';
 }
 
-/** The fitness pill: "Fit 88%" in its tone, or "Out 3 wk" / "Banned 2 wk" in red. */
-function fitnessPill(p: Player, pct: number): HTMLElement {
+function availabilityPill(p: Player): HTMLElement {
   if (p.injuredWeeks > 0) return statusPill(`Out ${p.injuredWeeks} wk`, 'alert');
   if ((p.suspendedWeeks ?? 0) > 0) return statusPill(`Banned ${p.suspendedWeeks} wk`, 'alert');
-  return statusPill(`Fit ${pct}%`, fitnessTone(pct));
+  return statusPill(riskLabel(p.injuryRisk), injuryRiskTone(p.injuryRisk));
 }
 
 /**
@@ -857,7 +841,7 @@ export function openPlayerPage(player: Player, opened: PlayerContext, opts: {
         ...(rename ? [rename] : [el('div', { class: 'nrl-player-name', text: m.name })]),
         el('div', { class: 'nrl-player-meta', text: meta })),
       el('div', { class: 'nrl-player-pills' },
-        fitnessPill(p, m.fitnessPct),
+        availabilityPill(p),
         statusPill(m.morale.word, moraleTone(m.morale.value))),
       starsEl(m.stars ?? 0));
 
@@ -1101,7 +1085,7 @@ export function openPlayerPage(player: Player, opened: PlayerContext, opts: {
         el('div', { class: 'nrl-player-line', attrs: { 'data-potential': '' }, text: m.potential }),
         ...(m.trainingFocus ? [line("This week's training", m.trainingFocus)] : []),
         line('Morale', moraleText),
-        line('Injury risk', m.injuryRisk),
+        ...(m.injured ? [line('Injury risk', m.injuryRisk)] : []),
         ...(m.season ? [line('This season', fmtTally(m.season))] : []),
         ...(m.career ? [line('Career', fmtTally(m.career))] : []),
         ...(m.tenure ? [el('div', { class: 'nrl-player-line', text: m.tenure })] : []),

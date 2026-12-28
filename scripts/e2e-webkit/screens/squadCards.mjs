@@ -212,6 +212,10 @@ export async function runSquadCards(browser) {
         if (size !== 'large') await page.screenshot({ path: join(out, `${width}x${height}-${size}.png`), animations: 'disabled' });
       }
       await tap('[data-sort-menu]');
+      await tap('[data-sort="risk"]');
+      const cards = page.locator(`${squad} [data-squad-card]`);
+      assert.match(await cards.first().innerText(), /Injury risk: (low|moderate|high)/i);
+      await tap('[data-sort-menu]');
       await tap('[data-sort="age"]');
       const rosterOrder = (attr) => page.locator(`${squad} .nrl-grid-body`).evaluate((list, attr) =>
         [...list.querySelectorAll(`[data-group], [${attr}]`)].map(node => node.getAttribute('data-group') ?? node.getAttribute(attr)), attr);
@@ -220,9 +224,11 @@ export async function runSquadCards(browser) {
       const id = await card.getAttribute('data-squad-card');
       await card.tap();
       await page.locator(`[data-player-page="${id}"]`).waitFor();
+      assert.match(await page.locator('.nrl-player-pills').innerText(), /Injury risk: (low|moderate|high)/i);
       await tap('.nrl-player-modal .nrl-back');
       await tap(view('list'));
       assert.deepEqual(await rosterOrder('data-row-player'), cardOrder);
+      assert.match(await page.locator(`${squad} .nrl-squad-fit`).first().getAttribute('title'), /Injury risk: (low|moderate|high)/i);
       assert.equal(await page.locator(view('list')).getAttribute('aria-pressed'), 'true');
       assert.deepEqual(await reachProblems(page, squad, controls), []);
       await toGrounds(page);
