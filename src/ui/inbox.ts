@@ -147,7 +147,17 @@ function currentStamp(): NewsStamp {
  * season/week. Call once from main.ts. Returns the unsubscribe.
  */
 export function initNewsInbox(inbox: NewsInbox = newsInbox): () => void {
-  return bus.on('ui:notify', ({ text, kind, from, mood, action, missionOffer, miniMissionKey }) => {
+  // Replacing the career can also happen without a page reload. An earlier
+  // state listener may announce the new club before our state listener runs.
+  let installation = stateInstallation();
+  const checkCareer = (): void => {
+    if (installation === stateInstallation()) return;
+    installation = stateInstallation();
+    inbox.clear();
+  };
+  const offState = bus.on('state:changed', checkCareer);
+  const offNews = bus.on('ui:notify', ({ text, kind, from, mood, action, missionOffer, miniMissionKey }) => {
+    checkCareer();
     inbox.push({
       text, kind, ...(from ? { from } : {}), ...(mood ? { mood } : {}), ...(action?.screen ? { screen: action.screen } : {}),
       ...(missionOffer ? { missionOffer: { ...missionOffer, installation: stateInstallation() } } : {}),
@@ -155,6 +165,7 @@ export function initNewsInbox(inbox: NewsInbox = newsInbox): () => void {
       ...currentStamp(),
     });
   });
+  return () => { offState(); offNews(); };
 }
 
 // ── View-model ─────────────────────────────────────────────────────────────────
@@ -286,7 +297,10 @@ export function openInboxScreen(inbox: NewsInbox = newsInbox): HTMLElement {
     renderList();
   };
 
-  body.append(list);
+  body.append(el('div', {
+    class: 'nrl-news-retention',
+    text: 'News is only here for this session. Pending decisions stay with your save.',
+  }), list);
   // Title and filters share the header row.
   content.append(el('div', { class: 'nrl-news-head' }, el('h2', { text: 'Inbox' }), filters.el), decisions, body);
   setFilter('all');
