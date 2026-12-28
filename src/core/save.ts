@@ -944,7 +944,7 @@ function preserveRogueliteRewards(store: LocalSaveStore, raw: string | null): bo
   return !loaded.ok || reconcileRogueliteProfile(loaded.state, store.storage);
 }
 
-function needsOriginalPreservation(raw: string): boolean {
+export function needsOriginalPreservation(raw: string): boolean {
   const parsed = parseSave(raw);
   if (!parsed.ok) return false;
   const original = JSON.parse(raw) as { version?: number };
@@ -1003,15 +1003,15 @@ function persistSlot(store: LocalSaveStore | null, slot: number, state: GameStat
       if (replacing) retireClassicSlot(store.storage, slot);
     }
     const facts = { saveVersion: state.version, club: String(state.clubName), season: state.season, week: state.week };
-    const previous = store.storedMeta(slot);
+    // The payload was verified even when its best-effort metadata flush
+    // failed. Prefer the receipt we issued for these exact approved bytes.
+    // Without one, a read error must refuse the edit before writing anything.
+    const tracking = trackActionHistory.has(store) && options.verifyPayload && !replacing && matching;
+    const previous = tracking ? tracking.history?.[0] ?? store.readMeta(slot) : store.storedMeta(slot);
     const meta = nextMeta(previous, payload, facts, store.deviceId(), Date.now());
     const approval: SlotApproval = { raw: payload, preserve: false, classic: isClassicSave(state) };
-    if (trackActionHistory.has(store) && options.verifyPayload && !replacing && matching && !matching.preserve
-      && previous?.deviceId === meta.deviceId && previous.checksum === checksumOf(matching.raw)) {
-      const [prior, ...older] = matching.history ?? [];
-      const same = prior && prior.revision === previous.revision && prior.deviceId === previous.deviceId
-        && prior.updatedAt === previous.updatedAt && prior.checksum === previous.checksum;
-      approval.history = [meta, previous, ...(same ? older.slice(0, 63) : [])];
+    if (tracking && previous?.deviceId === meta.deviceId && previous.checksum === checksumOf(tracking.raw)) {
+      approval.history = [meta, previous, ...(tracking.history?.slice(1, 64) ?? [])];
     }
     if (options.current && !options.current()) return false;
     store.write(slot, payload, meta, options.parkedMatch, options.verifyPayload, options.current, original);

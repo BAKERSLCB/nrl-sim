@@ -5,6 +5,7 @@ import {
 } from '../../src/core/save';
 import { getState, loadState, setState, stateInstallation, type GameState } from '../../src/core/state';
 import { actionRecord, restoreAction } from '../../src/core/storage/actionJournal';
+import { checksumOf } from '../../src/core/storage/meta';
 import { LocalSaveStore, setCareerNamespace } from '../../src/core/storage/local';
 import { DEV_TEST_PREFIX, liveMatchKey, saveMetaKey, slotKey } from '../../src/core/storageKeys';
 import { advanceWeek, weekHeld } from '../../src/core/time';
@@ -298,4 +299,70 @@ it('recovers across a paid League interval without replaying its settlement and 
   flushSaveMeta();
   for (const [k, v] of baseline) bytes.set(k, v);
   expect(restoreAction(store, record, () => true)).toBe(false);
+});
+
+it.each(['baseline', 'partial flush'])('retains both point spends after a lost metadata flush and a %s rollback', cause => {
+  flushSaveMeta();
+  const baseline = new Map(bytes);
+  off!();
+  let record!: ReturnType<typeof actionRecord>;
+  off = enableAutosave({}, saved => { record = actionRecord(saved, record); });
+  const drop = vi.spyOn(localStorage, 'setItem').mockImplementation((k, v) => {
+    if (k !== saveMetaKey(1)) bytes.set(k, v);
+  });
+  expect(spend()).toBe(true);
+  flushSaveMeta();
+  drop.mockRestore();
+  const first = bytes.get(key)!;
+  expect(spend()).toBe(true);
+  flushSaveMeta();
+  expect(record.ancestors).toHaveLength(2);
+  for (const [k, v] of baseline) bytes.set(k, v);
+  if (cause === 'partial flush') bytes.set(key, first);
+  expect(restoreAction(new LocalSaveStore(localStorage, 3), record, () => true)).toBe(true);
+  resume();
+  expect(player().unspentPoints).toBe(1);
+});
+
+it('refuses a transient initial metadata read error before confirming a spend, then retries once', () => {
+  flushSaveMeta();
+  const before = bytes.get(key)!;
+  off!();
+  const confirm = vi.fn();
+  off = enableAutosave({}, confirm);
+  const fail = vi.spyOn(localStorage, 'getItem').mockImplementation(k => {
+    if (k === saveMetaKey(1)) throw Error('blocked');
+    return bytes.get(k) ?? null;
+  });
+  expect(spend()).toBe(false);
+  expect(confirm).not.toHaveBeenCalled();
+  expect(player().unspentPoints).toBe(3);
+  expect(bytes.get(key)).toBe(before);
+  fail.mockRestore();
+  expect(spend()).toBe(true);
+  expect(player().unspentPoints).toBe(2);
+  expect(confirm).toHaveBeenCalledTimes(1);
+});
+
+it('repairs a first spend after migration while preserving the original again before replacement', () => {
+  flushSaveMeta();
+  const legacy = JSON.stringify({ ...stored(), version: 65 });
+  const meta = JSON.parse(bytes.get(saveMetaKey(1))!);
+  bytes.set(key, legacy);
+  bytes.set(saveMetaKey(1), JSON.stringify({ ...meta, saveVersion: 65, checksum: checksumOf(legacy) }));
+  const baseline = new Map(bytes);
+  resume();
+  off!();
+  let record!: ReturnType<typeof actionRecord>;
+  off = enableAutosave({}, saved => { record = actionRecord(saved); });
+  expect(spend()).toBe(true);
+  flushSaveMeta();
+  bytes.clear();
+  for (const [k, v] of baseline) bytes.set(k, v);
+  const store = new LocalSaveStore(localStorage, 3);
+  expect(store.recovery(1)).toEqual([]);
+  expect(restoreAction(store, record, () => true)).toBe(true);
+  expect(store.recovery(1)).toEqual([legacy]);
+  resume();
+  expect(player().unspentPoints).toBe(2);
 });

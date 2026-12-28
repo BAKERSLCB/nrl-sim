@@ -271,14 +271,14 @@ export class LocalSaveStore implements SyncSaveStore {
     return out;
   }
 
+  /** Crash recovery must distinguish an unreadable sidecar from an absent one. */
+  readMeta(slot: number): SaveMeta | null {
+    return this.pending.get(slot) ?? parseMeta(this.storage.getItem(saveMetaKey(slot)));
+  }
+
   storedMeta(slot: number): SaveMeta | null {
-    const queued = this.pending.get(slot);
-    if (queued) return queued;
-    try {
-      return parseMeta(this.storage.getItem(saveMetaKey(slot)));
-    } catch {
-      return null;
-    }
+    try { return this.readMeta(slot); }
+    catch { return null; }
   }
 
   deviceId(): string {
