@@ -416,17 +416,17 @@ function ensureLabStyles(): void {
 @media (max-height: ${SHORT_SCREEN_PX}px) {
   .nrl-lab { width: min(19rem, calc(100vw - 1rem)); padding: 0.3rem 0.4rem; gap: 0.2rem; font-size: 0.66rem; }
   .nrl-lab-log { max-height: 3.8em; }
-  /* The game's 44px tap targets don't fit the lab on a short screen; 30px still taps. */
+  /* Expanded tools and field previews have extra rows. The collapsed Lab uses full targets below. */
   .nrl-lab .nrl-btn { min-height: 30px; padding: 0.1rem 0.35rem; font-size: 0.66rem; }
   .nrl-lab .nrl-lab-mini { padding: 0.1rem 0.3rem; }
   .nrl-lab-select, .nrl-lab-seed, .nrl-lab-code { padding: 0.05rem 0.2rem; }
   .nrl-lab-title { font-size: 0.7rem; }
-  ${compact} { max-width: min(22rem, calc(50vw - 2.5rem - env(safe-area-inset-left, 0px))); }
-}
-/* Allow for the ball travelling left of centre before the camera catches up.
-   Keep the timer in its own row so the buttons don't move at tick 10000. */
-@media (max-height: ${SHORT_SCREEN_PX}px) and (max-width: 800px) {
-  ${compact} { width: clamp(10rem, calc(50vw - 6.5rem - env(safe-area-inset-left, 0px)), 16rem); }
+  /* Even a wide phone can have a left inset. Leave room for the ball to
+     run ahead of the camera. The timer gets its own row through tick 10000. */
+  ${compact} {
+    width: clamp(10rem, calc(50vw - 6.5rem - env(safe-area-inset-left, 0px)), 16rem);
+    max-width: calc(50vw - 2.5rem - env(safe-area-inset-left, 0px));
+  }
   ${compact} .nrl-lab-head { flex-wrap: nowrap; }
   ${compact} .nrl-btn { min-height: 44px; font-size: 0.8rem; }
   ${compact} .nrl-lab-playback { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 3px; }

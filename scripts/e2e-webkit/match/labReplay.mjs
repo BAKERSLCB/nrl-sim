@@ -110,22 +110,29 @@ async function checkPhoneTools(page, out) {
 }
 
 /** Check the loose ball and the actual call, not just a centred runner (#2088). */
-async function checkPhoneSpill(page, out) {
-  await page.setViewportSize({ width: 568, height: 320 });
+async function checkPhoneSpill(page, out, viewport, { inset = 0, speed = 1, hz = 60 } = {}) {
+  await page.setViewportSize(viewport);
   await page.goto('about:blank');
   await page.goto(new URL('?artTrial=88#lab?seed=1&tick=7972', BASE).href);
   await page.waitForFunction(() => window.__lab?.ctrl.tick === 7972);
-  const spill = await page.evaluate(async () => {
+  const spill = await page.evaluate(async ({ inset, speed, hz }) => {
     await document.fonts.ready;
+    if (inset) {
+      // WebKit's test viewport has no physical notch. Supply the inset to
+      // both the panel position and its available-width calculation.
+      const style = document.getElementById('nrl-lab-styles');
+      style.textContent = style.textContent.replaceAll(/env\(safe-area-inset-left,\s*0px\)/g, inset + 'px');
+    }
     const { game, ctrl } = window.__lab;
     const scene = game.scene.getScene('Lab'), cam = scene.cameras.main;
     const tools = document.querySelector('.nrl-lab');
     const canvas = game.canvas.getBoundingClientRect();
     game.loop.sleep();
     let now = game.loop.time;
-    const step = () => game.step(now += 1000 / 60, 1000 / 60);
+    const step = () => game.step(now += 1000 / hz, 1000 / hz);
     // Settle the camera while paused, then follow the last knock-on to the whistle.
     for (let i = 0; i < 36; i++) step();
+    ctrl.setSpeed(speed);
     ctrl.play();
     let balls = 0, calls = 0;
     const hidden = [];
@@ -143,12 +150,17 @@ async function checkPhoneSpill(page, out) {
         if (bounds.left < edge.x && bounds.top < edge.y) hidden.push([ctrl.tick, item.text || 'ball']);
       }
     }
-    return { balls, calls, hidden, tick: ctrl.tick };
-  });
-  await page.screenshot({ path: join(out, 'phone-whistle.png') });
+    const buttons = [...tools.querySelectorAll('button')].filter(b => b.getClientRects().length);
+    return { balls, calls, hidden, tick: ctrl.tick, left: tools.getBoundingClientRect().left,
+      targets: buttons.map(b => Math.min(b.offsetWidth, b.offsetHeight)) };
+  }, { inset, speed, hz });
+  await page.screenshot({ path: join(out, 'phone-whistle-' + viewport.width + '.png') });
   assert.equal(spill.tick, 7992);
+  assert.ok(spill.left >= inset);
   assert.ok(spill.balls && spill.calls, 'saw the loose ball and knock-on');
   assert.deepEqual(spill.hidden, [], 'the tools must leave both the ball and the call clear');
+  assert.equal(spill.targets.length, 9);
+  assert.ok(spill.targets.every(size => size >= 44), 'all nine compact controls have a full phone target');
 }
 
 /** At ×4 a 30 Hz screen can skip the very tick the sides change ends (#2088). */
@@ -335,8 +347,10 @@ export async function runLabReplay(browser) {
     assert.equal(calls.stale, 0, 'rewind clears event words and skill lines');
     await checkPlayerArt(page, open, byTick, out);
     await checkPhoneTools(page, out);
-    await checkPhoneSpill(page, out);
+    await checkPhoneSpill(page, out, { width: 568, height: 320 });
     await checkPhoneRestart(page, out);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await checkPhoneSpill(page, out, { width: 844, height: 390 }, { inset: 47, speed: 4, hz: 30 });
     assert.deepEqual(errors, []);
     await writeFile(join(out, 'frames.json'), JSON.stringify({ hash: bookmark(470), cues, frames, views }, null, 2));
     log('ok  lab replay — seed 1, ticks 470–574, one ball, exact actors, pause, rewind and cold wrap');
