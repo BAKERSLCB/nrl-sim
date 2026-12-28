@@ -273,7 +273,15 @@ export class LabScene extends MatchScene {
       r.update(delta);
       r.setSpeed(chosen);
       this.previewTick = r.tick;
-    } else r.update(delta);
+    } else {
+      const atBreak = r.cur.phase?.kind === 'half-time';
+      r.update(delta);
+      // At ×4 a frame can step past the placement tick. LiveView only sees
+      // the last two snapshots, so carry over its usual change-of-ends cut.
+      if (atBreak && r.prev.phase?.kind === 'restart' && r.cur.phase?.kind === 'restart' && !this.controller.params.scrum) {
+        this.cutIfFollowing();
+      }
+    }
     if (r.tick === 0) this.kicks.clear();
     // Step and seek select a whole snapshot. A pause between ticks keeps its fractional frame.
     const alpha = !r.playing && r.alpha === 0 ? 1 : r.alpha;

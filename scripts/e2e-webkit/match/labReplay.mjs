@@ -151,6 +151,51 @@ async function checkPhoneSpill(page, out) {
   assert.deepEqual(spill.hidden, [], 'the tools must leave both the ball and the call clear');
 }
 
+/** At ×4 a 30 Hz screen can skip the very tick the sides change ends (#2088). */
+async function checkPhoneRestart(page, out) {
+  await page.setViewportSize({ width: 568, height: 320 });
+  await page.goto('about:blank');
+  await page.goto(new URL('?artTrial=88#lab?seed=1&tick=3945&wx=rain', BASE).href);
+  await page.waitForFunction(() => window.__lab?.ctrl.tick === 3945 &&
+    window.__lab.game.scene.getScene('Lab')?.view?.drawing?.renderReason === 'trial');
+  const restart = await page.evaluate(async () => {
+    await document.fonts.ready;
+    const { game, ctrl } = window.__lab;
+    const scene = game.scene.getScene('Lab'), cam = scene.cameras.main;
+    const drawing = scene.view.drawing;
+    const tools = document.querySelector('.nrl-lab');
+    const canvas = game.canvas.getBoundingClientRect();
+    game.loop.sleep();
+    let now = game.loop.time, ball;
+    const step = () => game.step(now += 1000 / 30, 1000 / 30);
+    for (let i = 0; i < 36; i++) step();
+    // The trial protects the actual ball in his hands as the kicker fades in.
+    const protect = drawing.tiles.protect;
+    drawing.tiles.protect = function (slot, sprite, point, clear) {
+      ball = point;
+      return protect.call(this, slot, sprite, point, clear);
+    };
+    const seen = [], hidden = [];
+    ctrl.setSpeed(4);
+    ctrl.play();
+    for (let i = 0; i < 12 && ctrl.tick < 3960; i++) {
+      ball = null;
+      step();
+      const holder = drawing.order.find(r => r.picture?.possession)?.actor.sprite;
+      if (ctrl.runner.cur.phase.kind !== 'restart' || !holder?.visible || !holder.alpha) continue;
+      const panel = tools.getBoundingClientRect();
+      const edge = cam.getWorldPoint((panel.right + 5 - canvas.left) * game.canvas.width / canvas.width,
+        (panel.bottom + 5 - canvas.top) * game.canvas.height / canvas.height);
+      seen.push(ctrl.tick);
+      if (!ball || (ball.x < edge.x && ball.y < edge.y)) hidden.push(ctrl.tick);
+    }
+    return { seen, hidden };
+  });
+  await page.screenshot({ path: join(out, 'phone-restart.png') });
+  assert.ok(restart.seen.includes(3955), 'saw the first visible kick-off frames at ×4');
+  assert.deepEqual(restart.hidden, [], 'keep the ball in his hands clear of the tools at the restart');
+}
+
 export async function runLabReplay(browser) {
   const out = join(OUT_ROOT, 'webkit', 'lab-replay');
   await mkdir(out, { recursive: true });
@@ -291,6 +336,7 @@ export async function runLabReplay(browser) {
     await checkPlayerArt(page, open, byTick, out);
     await checkPhoneTools(page, out);
     await checkPhoneSpill(page, out);
+    await checkPhoneRestart(page, out);
     assert.deepEqual(errors, []);
     await writeFile(join(out, 'frames.json'), JSON.stringify({ hash: bookmark(470), cues, frames, views }, null, 2));
     log('ok  lab replay — seed 1, ticks 470–574, one ball, exact actors, pause, rewind and cold wrap');

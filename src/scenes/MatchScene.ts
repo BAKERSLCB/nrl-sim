@@ -947,6 +947,11 @@ export class MatchScene extends Phaser.Scene {
     this.cutPending ||= 'position';
   }
 
+  /** A missed restart can catch up on the next draw unless the viewer is dragging. */
+  protected cutIfFollowing(): void {
+    if (!this.camController?.isPanning()) this.cut();
+  }
+
   /** A paused bookmark already has a chosen shot. Fit it before applying the ball's safe margins. */
   protected cutToFrame(): void {
     this.cutPending = 'frame';
