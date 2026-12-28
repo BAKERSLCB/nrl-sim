@@ -1,6 +1,7 @@
 import { CAMP_WEEK } from '../data/economySinks';
 import { CHALLENGE_EDITIONS } from '../data/individualChallengeRules';
 import { careerActionClock } from './season';
+import { compareWeeks, LEDGER_WEEKS } from './financeWeeks';
 import { validatePlayerPopulation } from '../systems/playerCareer';
 import { validSpecialistRecruit } from '../systems/rogueliteSpecialists';
 import { validCatalogueId } from '../data/playerCareer';
@@ -30,7 +31,7 @@ import { deckCardById, expansionAllowed, openingIdFor, validDeckVersion } from '
 import { isPreparation } from '../data/roguelitePreparations';
 import { needsNominee, validLeagueBench } from '../data/rogueliteDecrees';
 import { ACADEMY_GOAL, OPENING_LIBRARY_PICKS, OPENING_PACK_SIZE, isCountedAcademyFixture } from '../data/roguelite';
-import { ACADEMY_CLUB_SAVE_VERSION, BOOT_DEAL_SAVE_VERSION, CAREER_SCORE_SAVE_VERSION, CLUB_LOOP_SAVE_VERSION, ECONOMY_SINKS_SAVE_VERSION, TITLE_SQUAD_SAVE_VERSION, COMPETITION_CAP_REWARD_SAVE_VERSION, GEAR_SAVE_VERSION, LEAGUE_TITLE_PRIZE_SAVE_VERSION, MICK_DERBY_SAVE_VERSION, MINI_MISSIONS_SAVE_VERSION, MISSIONS_SAVE_VERSION, ROGUELITE_DECK_SAVE_VERSION, ROGUELITE_OPENING_SAVE_VERSION, SPONSORS_SAVE_VERSION, SUPPORTERS_SAVE_VERSION } from './saveVersions';
+import { ACADEMY_CLUB_SAVE_VERSION, BOOT_DEAL_SAVE_VERSION, CAREER_SCORE_SAVE_VERSION, CLUB_LOOP_SAVE_VERSION, ECONOMY_SINKS_SAVE_VERSION, FINANCE_WEEKS_SAVE_VERSION, TITLE_SQUAD_SAVE_VERSION, COMPETITION_CAP_REWARD_SAVE_VERSION, GEAR_SAVE_VERSION, LEAGUE_TITLE_PRIZE_SAVE_VERSION, MICK_DERBY_SAVE_VERSION, MINI_MISSIONS_SAVE_VERSION, MISSIONS_SAVE_VERSION, ROGUELITE_DECK_SAVE_VERSION, ROGUELITE_OPENING_SAVE_VERSION, SPONSORS_SAVE_VERSION, SUPPORTERS_SAVE_VERSION } from './saveVersions';
 import { SUPPORTER_MILESTONE_IDS } from '../data/supporters';
 import { OUTREACH_DAY_IDS } from '../data/outreach';
 import { GEAR_IDS, GEAR_SOURCES, WHITE_BOOTS_PAYS_A_SEASON } from '../data/gear';
@@ -148,6 +149,23 @@ function validProtection(account: Record<string, unknown>, players: unknown, sea
   }
   const ids = [...new Set(terms.map(t => (t as Record<string, unknown>).playerId))];
   return ids.length === (account.protectedIds as string[]).length && ids.every(id => (account.protectedIds as string[]).includes(id as string));
+}
+
+/** Sparse known lines only. Columns and net are derived, never trusted as saved totals. */
+function validFinanceWeeks(value: unknown, state: GameState): boolean {
+  if (!Array.isArray(value) || value.length > LEDGER_WEEKS) return false;
+  const clock = careerActionClock(state);
+  let previous: { season: number; week: number } | undefined;
+  for (const row of value) {
+    if (!record(row) || Object.keys(row).length !== 3 || !Number.isSafeInteger(row.season) || !integer(row.season, 1)
+      || !Number.isSafeInteger(row.week) || !integer(row.week, -1) || !record(row.lines)) return false;
+    const date = { season: row.season, week: row.week };
+    if ((previous && compareWeeks(previous, date) >= 0) || compareWeeks(date, clock) > 0) return false;
+    const entries = Object.entries(row.lines);
+    if (!entries.length || entries.some(([key, amount]) => !oneOf(key, FINANCE_LINES) || !Number.isSafeInteger(amount))) return false;
+    previous = date;
+  }
+  return true;
 }
 
 export function isSeasonFinance(v: unknown, version = SAVE_VERSION): v is SeasonFinance {
@@ -980,6 +998,7 @@ export function validateInput(v: Record<string, unknown>, version: number, runni
   if (version >= 5 && (!range(v.boardPatience, 0, BOARD.MAX_PATIENCE) || !Array.isArray(v.objectives) || !v.objectives.every(record))) return fail('board');
   if (version >= 7 && (!record(v.eventDeck) || !integer(v.eventDeck.rng, 0, 0xffffffff) || !Array.isArray(v.eventDeck.pending) || !v.eventDeck.pending.every(record) || !Array.isArray(v.eventDeck.modifiers) || !v.eventDeck.modifiers.every(isActiveModifier) || !record(v.eventDeck.cooldowns) || !integer(v.eventDeck.lastDrawn))) return fail('eventDeck');
   if (version >= 10 && (!Array.isArray(v.finance) || !v.finance.every(e => isSeasonFinance(e, version)))) return fail('finance');
+  if ('financeWeeks' in v && (version < FINANCE_WEEKS_SAVE_VERSION || !validFinanceWeeks(v.financeWeeks, v as unknown as GameState))) return fail('financeWeeks');
   if (version >= 21 && record(v.eventDeck) && !strings(v.eventDeck.flags)) return fail('eventDeck.flags');
   if (record(v.eventDeck) && v.eventDeck.drawnSeason !== undefined && (!record(v.eventDeck.drawnSeason) || !Object.values(v.eventDeck.drawnSeason).every(n => integer(n, 1)))) return fail('eventDeck.drawnSeason');
   if (record(v.eventDeck) && v.eventDeck.refusedBid !== undefined) {

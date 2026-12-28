@@ -70,7 +70,7 @@ export interface Events {
   'season:ended': { season: number; ladderPosition: number; premiership: boolean; unlockedLeagueId?: string };
   'career:completed': NonNullable<GameState['careerCompletion']>;
   'season:minorPremier': NonNullable<ReturnType<typeof import('../systems/minorPremiership').settleMinorPremiership>['celebration']>;
-  'money:changed': { delta: number; reason: string; balance: number; booked?: boolean; stamp?: { season: number; week: number } };
+  'money:changed': { delta: number; reason: string; balance: number; booked?: boolean; weeklyBooked?: true; stamp?: { season: number; week: number } };
   'facility:placed': PlacedFacility;
   'facility:built': undefined;
   'lineup:starters-edited': undefined;
