@@ -15,7 +15,7 @@ import { asOldSave, registerAllSystems } from '../../src/qa/soak';
 import { acceptLeagueEntry, previewLeagueEntry } from '../../src/systems/leagueEntry';
 import { commitLineup, placeAt } from '../../src/systems/lineup';
 import { legacyLeagueCareer, playSlot } from '../helpers/clubLoopCareer';
-import { withoutMiniMissions } from '../helpers/clubLoop';
+import { withoutFinanceWeeks, withoutMiniMissions } from '../helpers/clubLoop';
 import { draw as drawProp, accept as signProp } from '../helpers/miniMissionConversion';
 import { finisherSquad } from '../helpers/miniMissionMentoring';
 import { bytes, clone, installCupTestHooks } from '../helpers/openCupCareer';
@@ -193,7 +193,7 @@ describe('mini mission save boundary (#1353)', () => {
 
   it.each([62, 63])('migrates a v%i League decision without inventing an invitation or reconstructing past starts', async version => {
     const current = invite(await career());
-    const { miniMissions: _track, ...prior } = current;
+    const { miniMissions: _track, ...prior } = withoutFinanceWeeks(current);
     const raw = JSON.stringify({ ...withoutMiniMissions(current), version });
     const installed = installImportedSave(raw, 2);
     if (!installed.ok) throw Error(installed.message);
@@ -473,7 +473,7 @@ describe('mini mission save boundary (#1353)', () => {
     const kept = exportSave(s);
     bytes.set(slotKey(1), kept);
     for (const state of [s, createNewGame('Classic', 12)]) {
-      const forged = { ...state, version, clubLoop: { ...withoutMiniMissions({ clubLoop: state.clubLoop }).clubLoop } };
+      const forged = { ...withoutFinanceWeeks(state), version, clubLoop: { ...withoutMiniMissions({ clubLoop: state.clubLoop }).clubLoop } };
       const original = JSON.stringify(forged);
       expect(validateInput(forged, version)).toMatch(/mini missions/);
       expect(migrateState(forged)).toMatchObject({ ok: false, reason: 'corrupt' });

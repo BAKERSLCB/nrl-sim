@@ -96,6 +96,7 @@ it('migrates v66 without reconstructing weeks from season totals', async () => {
   const old = { ...await leagueSlotState(), version: 66 };
   old.finance[0].gate = 9000;
   const raw = JSON.stringify(old);
+  expect(migrateState({ ...old, financeWeeks: [] })).toMatchObject({ ok: false, reason: 'corrupt' });
   const loaded = migrateState(old);
   expect(loaded).toMatchObject({ ok: true, state: { version: SAVE_VERSION, finance: old.finance } });
   if (!loaded.ok) return;
