@@ -708,6 +708,27 @@ export function setState(patch: Partial<GameState>): void {
   bus.emit('state:changed', next);
 }
 
+// A playing page installs its writer with enableAutosave. Headless simulations
+// without a slot still run the same commands, without opening browser storage.
+let checkpointAction: ((next: GameState) => boolean) | undefined;
+
+export function bindActionCheckpoint(write: (next: GameState) => boolean): () => void {
+  checkpointAction = write;
+  return () => { if (checkpointAction === write) checkpointAction = undefined; };
+}
+
+/** Publish exactly the snapshot the writer accepted. This is an edit to the same
+ * installation, so an open sheet and its Undo still belong to this career. */
+export function commitClubAction(source: GameState, next: GameState): boolean {
+  if (getState() !== source || awaitingCampReplay(source)) return false;
+  if (checkpointAction && !checkpointAction(next)) return false;
+  if (getState() !== source) return false;
+  const owner = installation;
+  putState(next);
+  bus.emitSettled('state:changed', next, () => installation === owner && getState() === next);
+  return installation === owner;
+}
+
 /** Replace the whole state (used by save.ts / tests). Emits 'state:changed'. */
 export function loadState(next: GameState): void {
   const state = peekState();

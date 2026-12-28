@@ -83,6 +83,34 @@ path.
 This remains a synchronous best-effort transaction. Web Storage has no compare-and-swap
 across tabs, so its byte checks alone cannot exclude another writer between checks.
 
+### Confirmed club actions (#2061)
+
+Building, moving, upgrading or demolishing a facility, spending points by hand
+or by focus, undoing those edits and answering a decision commit a complete
+candidate through the playing page's verified slot writer. Cash, season books,
+RNG and all the effects of the choice travel together. Announcements and the
+visible state follow successful readback. A refused write keeps the old action
+available. Held weeks, parked matches and failed settlements keep their existing
+owners. Simulation ticks and automatic decisions stay on the week save path.
+
+The Android and iOS apps also keep one device-local IndexedDB record
+(`nrl-sim-action-checkpoint`) for a normal career. The saving dialog waits for
+strict transaction completion and, on iOS, native mirror confirmation. Retrying
+copies the same accepted bytes. Keep playing dismisses the warning with only the
+slot write confirmed. No network or account is involved.
+
+Before showing Continue, the app can repair an older WebView copy under the
+slot writer lock. The exact slot, device, revision, timestamp and checksum must
+match a known predecessor in the last 64 consecutive actions. The candidate
+must pass the save reader. Deleted slots, unrelated or newer saves and parked
+matches are left alone. Repair writes the snapshot without replaying commands
+or awarding anything. There is no new field in exported saves.
+
+`tests/core/clubActionCheckpoint.test.ts` covers failures and exact-once
+settlement. `scripts/e2e-action-checkpoint.mjs` captures foreground storage
+and opens it offline in a fresh browser context. Also force-stop and reopen the
+installed apps after each confirmation, with networking disabled.
+
 ### Same-slot browser coordination (#1256)
 
 When a career is open in another tab, the title card explains how to retry.

@@ -16,6 +16,8 @@ export const LEGACY_SAVE_KEY = 'nrl-sim-save-v1';
 export const CORRUPT_SAVE_KEY = 'nrl-sim-save-corrupt';
 /** A slot's metadata sidecar (#360): `nrl-sim-save-meta-<slot>`. Never inside the save JSON. */
 export const SAVE_META_PREFIX = 'nrl-sim-save-meta-';
+/** Native IndexedDB holding the latest verified foreground action for crash recovery. */
+export const ACTION_CHECKPOINT_DB = 'nrl-sim-action-checkpoint';
 /** A random id for this browser, made once (#360). Not personal data. */
 export const DEVICE_ID_KEY = 'nrl-sim-device-id';
 /** The live match in progress beside a slot (coach calls #73): `nrl-live-match-<slot>`. */

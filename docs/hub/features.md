@@ -72,6 +72,8 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Keep your last club change.** The game saves a confirmed facility change, manual stat spend or decision straight away. If the slot write fails, you can try the action again. A separate device-copy retry keeps the original price and outcome. [Save details](../specs/commercial-saves.md#confirmed-club-actions-2061) ([#2061](https://github.com/ch-leon/nrl-sim/issues/2061)).
+
 - **See the runner on a small phone.** The collapsed Match Lab controls leave the middle of the screen clear. Tap **+** for the stats at the paused tick, team settings and Flags. [Viewing guide](../plans/watched-nines/README.md) ([#2047](https://github.com/ch-leon/nrl-sim/issues/2047)).
 
 - **Open a kick in mid-air.** A Match Lab link or Flag now shows the flight from the boot and gives the ball room on screen, even when the page opens a split second before the catch. [Kicking](../plans/watched-nines/07-kicking.md) ([#2044](https://github.com/ch-leon/nrl-sim/issues/2044)).

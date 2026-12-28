@@ -1,0 +1,138 @@
+// VITE_E2E_ADVANCE_PROBE=1 npx vite build && node scripts/e2e-action-checkpoint.mjs
+// For the Android bundle, also set NRL_NATIVE=1 on the build and pass --android.
+// Chromium tests the packaged JS and offline recovery, not OS force-stop.
+import assert from 'node:assert/strict';
+import { join } from 'node:path';
+import { chromium } from 'playwright-core';
+import { BASE, confirmStartingLeague, openDecisionsFromInbox, openNav, toGrounds, waitForClubForm } from './e2e-webkit/common.mjs';
+
+const android = process.argv.includes('--android');
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
+const slot = 'nrl-sim-save-slot-1';
+async function offline(storageState) {
+  const context = await browser.newContext({
+    viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true,
+    reducedMotion: 'reduce', serviceWorkers: 'block', storageState,
+  });
+  await context.route('**/*', route => {
+    const url = new URL(route.request().url());
+    if (url.origin !== new URL(BASE).origin) return route.abort();
+    const file = url.pathname === '/' ? 'index.html' : url.pathname;
+    return route.fulfill({ path: join(process.env.DIST ?? 'dist', file) }).catch(() => route.abort());
+  });
+  await context.setOffline(true);
+  return context;
+}
+
+function read(s) {
+  const f = s.facilities.find(f => f.defId === 'trainingPaddock'), player = s.squad[0];
+  return {
+    week: s.week, money: s.money, level: f.level, spend: f.constructionSpend,
+    books: s.finance.at(-1).facilities, points: player.unspentPoints,
+    total: Object.values(player.stats).reduce((a, b) => a + b, 0), morale: player.morale,
+    pending: s.eventDeck.pending.map(x => x.id),
+  };
+}
+
+async function reopen(bytes, expected) {
+  const cold = await offline(bytes);
+  const page = await cold.newPage();
+  await page.goto(BASE);
+  await page.locator('[data-nrl-continue-1]').tap();
+  await page.locator('.nrl-dock').waitFor();
+  assert.deepEqual(read(await page.evaluate(() => window.__nrlState())), expected);
+  await cold.close();
+}
+
+try {
+  const context = await offline();
+  const page = await context.newPage();
+  await page.addInitScript(() => localStorage.setItem('nrlsim.iosInstallHintShown', '1'));
+  const tap = selector => page.locator(selector).first().tap();
+  const check = async () => {
+    await page.locator('[data-action-checkpoint]').waitFor({ state: 'detached' });
+    const state = read(await page.evaluate(() => window.__nrlState()));
+    assert.deepEqual(read(await page.evaluate(k => JSON.parse(localStorage.getItem(k)), slot)), state);
+    return state;
+  };
+
+  await page.goto(BASE);
+  await waitForClubForm(page);
+  await tap('[data-nrl-start]');
+  await confirmStartingLeague(page);
+  await tap('[data-expansion-work]');
+  await toGrounds(page);
+  await openNav(page, 'build');
+  await tap('[data-build-card="trainingPaddock"]');
+  await tap('[data-place-facility="trainingPaddock"]');
+  await tap('.nrl-placebar:not([hidden]) [data-place-go]');
+  await page.locator('.nrl-placebar:not([hidden])').waitFor({ state: 'detached' });
+  assert.equal((await check()).level, 1);
+
+  // Set up the disposable fixture and save it once before the test starts.
+  await page.evaluate(() => {
+    const s = window.__nrlState();
+    s.money = 31100;
+    s.squad[0].unspentPoints = 3;
+    s.squad[0].morale = 50;
+    if (!window.__nrlShowCard('twinTrial')) throw Error('Missing twins decision');
+    const event = window.__nrlState().eventDeck.pending.find(e => e.cardId === 'twinTrial');
+    event.subjectId = s.squad[0].id;
+    event.subjectName = s.squad[0].name;
+  });
+  await page.reload();
+  await tap('[data-nrl-continue-1]');
+  await page.locator('.nrl-dock').waitFor();
+  await toGrounds(page);
+  await page.waitForFunction(() => window.__nrlGame?.scene.isActive('Grounds'));
+  const original = await check();
+  const baseline = await context.storageState();
+  const pos = await page.evaluate(() => {
+    const scene = window.__nrlGame.scene.getScene('Grounds');
+    const f = window.__nrlState().facilities.find(f => f.defId === 'trainingPaddock');
+    const t = scene.cellToWorld(f.x + 1.5, f.y + 1.5);
+    const c = scene.cameras.main, r = scene.game.canvas.getBoundingClientRect();
+    return [
+      r.left + (c.centerX + (t.x - c.midPoint.x) * c.zoom) * r.width / scene.scale.width,
+      r.top + (c.centerY + (t.y - c.midPoint.y) * c.zoom) * r.height / scene.scale.height,
+    ];
+  });
+  await page.touchscreen.tap(...pos);
+  if (android) await page.evaluate(() => {
+    const transaction = IDBDatabase.prototype.transaction;
+    IDBDatabase.prototype.transaction = function (...args) {
+      if (args[0] === 'actions' && args[1] === 'readwrite') {
+        IDBDatabase.prototype.transaction = transaction;
+        throw Error('Failed device copy');
+      }
+      return transaction.apply(this, args);
+    };
+  });
+  await tap('.nrl-facility-upgrade');
+  if (android) await page.getByRole('button', { name: 'Retry device save' }).tap();
+  const upgraded = await check();
+  assert.deepEqual(upgraded, { ...original, money: 15100, level: 2, spend: 24000, books: -24000 });
+  await tap('.nrl-facility-close');
+  await openNav(page, 'squad');
+  await page.getByRole('button', { name: /^Spend stat points/ }).tap();
+  for (let i = 1; i <= 3; i++) {
+    await tap('[data-spend-to]:not([disabled])');
+    assert.deepEqual(await check(), { ...upgraded, points: 3 - i, total: original.total + i });
+  }
+  await toGrounds(page);
+  await openDecisionsFromInbox(page);
+  await tap('[data-event-choice="0"]');
+  const after = await check();
+  assert.deepEqual(after, { ...upgraded, points: 0, total: original.total + 3, morale: 56, pending: [] });
+
+  // Snapshot while still foregrounded, before a pagehide or background save.
+  const capture = await context.storageState({ indexedDB: android });
+  await reopen(capture, after);
+  if (android) {
+    capture.origins[0].localStorage = baseline.origins[0].localStorage;
+    await reopen(capture, after);
+  }
+  console.log('Offline Continue passed', { android, after });
+} finally {
+  await browser.close();
+}

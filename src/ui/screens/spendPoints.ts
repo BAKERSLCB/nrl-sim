@@ -78,7 +78,10 @@ export function openSpendPointsScreen(from: SpendOrigin = { label: 'Squad', open
     if (ask || sameStab()) return;
     const last = spends.pop();
     // Something else has changed that player since: what came before can't be taken back either.
-    if (last && !undoSquadSpend(last)) spends.length = 0;
+    if (last && !undoSquadSpend(last)) {
+      if (last.every(m => getState().squad.includes(m.after))) spends.push(last); // failed save, allow retry
+      else spends.length = 0;
+    }
     render();
   }, { class: 'nrl-btn-outline' });
   undo.setAttribute('data-spend-undo', '');

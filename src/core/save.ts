@@ -37,13 +37,13 @@ import { savedSupporterCount } from '../systems/supporters';
 import { backfillCareerCompletion } from '../systems/careerScore';
 import { ACADEMY_CLUB_SAVE_VERSION, BOOT_DEAL_SAVE_VERSION, CAREER_SCORE_SAVE_VERSION, CLUB_LOOP_SAVE_VERSION, ECONOMY_SINKS_SAVE_VERSION, TITLE_SQUAD_SAVE_VERSION, COMPETITION_CAP_REWARD_SAVE_VERSION, FIXED_GROUNDS_SAVE_VERSION, GEAR_SAVE_VERSION, HEAD_TO_HEAD_CHALLENGE_SAVE_VERSION, LEAGUE_TITLE_PRIZE_SAVE_VERSION, MICK_DERBY_SAVE_VERSION, MINI_MISSIONS_SAVE_VERSION, MISSIONS_SAVE_VERSION, ROGUELITE_OPENING_SAVE_VERSION, SPONSORS_SAVE_VERSION, SUPPORTERS_SAVE_VERSION } from './saveVersions';
 import { hasBootDealFields, hasCompetitionCapRewardFields, hasEconomySinkFields, hasGearFields, hasLeagueTitlePrizeFields, hasMissionFields, hasSponsorFields, hasSupporterFields, hasTitleSquadFields, hasV33Fields, isCardWeek, isCardWeekV36, LEGACY_CARD_OFFER_SIZE, validDeckForWrite, validateInput, validateCurrent, WEEKLY_IMPORT_NOTICE, type SaveRepair } from './saveValidation';
-import { emptyFinance, getState, openClubLoop, openGear, openMiniMissions, openMissions, openOutreach, openSponsors, openSupporters, SAVE_VERSION, setState, stateInstallation } from './state';
+import { bindActionCheckpoint, emptyFinance, getState, openClubLoop, openGear, openMiniMissions, openMissions, openOutreach, openSponsors, openSupporters, SAVE_VERSION, setState, stateInstallation } from './state';
 import { fromLegacy, isTraitId, traitLevel, type TraitInstance } from '../data/traits';
 import { withRivalSquads } from '../systems/rivals';
 import { autoPick } from '../systems/lineup';
 import { DEFAULT_TACTICS } from '../match/league/presets';
 import { bus } from './events';
-import { registerTickHook, TICK_ORDER, unregisterTickHook, weekHeld, activePaidCupCheckpoint, leagueIntervalSaveHeld, failedIntervalProblem, failedIntervalCheckpoint, type IntervalCheckpoint } from './time';
+import { registerTickHook, TICK_ORDER, unregisterTickHook, weekHeld, leagueIntervalInProgress, activePaidCupCheckpoint, leagueIntervalSaveHeld, failedIntervalProblem, failedIntervalCheckpoint, type IntervalCheckpoint } from './time';
 import { clearLiveMatch, isLiveMatchRecord, savedCardsBelong, parseLiveMatch, LIVE_MATCH_EXPORT_FIELD, peelLiveMatchExport, readLiveMatch, writeLiveMatch } from '../systems/liveMatchRecord';
 import { CLASSIC_RETIRED_TEXT, isClassicSave } from './classicSave';
 import { CORRUPT_SAVE_KEY, LEGACY_SAVE_KEY, coachMilestonesKey, liveMatchKey, retiredNoticeKey, retiredSaveKey, saveMetaKey, slotKey } from './storageKeys';
@@ -2165,6 +2165,16 @@ interface PageEvents {
   };
 }
 
+/** Optional device confirmation receives only the bytes accepted by the local
+ * writer. It can retry the copy, never the transaction that produced it. */
+export interface ActionCheckpoint {
+  slot: number;
+  payload: string;
+  meta: SaveMeta;
+  previous: SaveMeta | null;
+  current(): boolean;
+}
+
 const WEEK_START_HOOK = 'autosave-week-start';
 
 /**
@@ -2181,16 +2191,50 @@ const WEEK_START_HOOK = 'autosave-week-start';
 export function enableAutosave(page: PageEvents = {
   ...(typeof document !== 'undefined' ? { doc: document } : {}),
   ...(typeof window !== 'undefined' ? { win: window } : {}),
-}): () => void {
+}, confirmDevice?: (saved: ActionCheckpoint) => void): () => void {
   // A protected settlement may already have saved the week. Phones can also send
   // both hidden and pagehide. Check ownership before skipping identical bytes.
   const saveIfDifferent = (): void => saveActiveSlot(getState(), true);
   const offWeek = bus.on('week:advanced', saveIfDifferent);
+  let releasedForPagehide = false;
+  const slot = activeSlot, namespace = careerNamespace();
+  const offAction = bindActionCheckpoint(next => {
+    // A pending settlement owns both the start snapshot and its parked match.
+    // Never retire it, re-run a week, or save part of a tick for a club edit.
+    const problem = pendingLeagueSaveProblem() ?? activeSaveProblem()
+      ?? (leagueIntervalInProgress() || parkedLeagueFixture(getState()) ? 'Finish the match and week first.' : null)
+      ?? (releasedForPagehide || slot !== activeSlot || namespace !== careerNamespace() || !canWriteSlot(slot, namespace)
+        ? 'Reopen the career before trying again.' : null);
+    const store = getStore();
+    const before = store && approvedOriginals.get(store)?.get(slot);
+    const previous = confirmDevice && store && before && !before.preserve ? store.storedMeta(slot) : null;
+    if (problem || !store || !saveIfChanged(next, true)) {
+      bus.emit('ui:notify', { kind: 'danger', text: problem ?? 'Couldn’t save that change. Check storage and try again.' });
+      return false;
+    }
+    if (confirmDevice && namespace === null) {
+      const payload = approvedOriginals.get(store)?.get(slot)?.raw;
+      const meta = store.storedMeta(slot);
+      const owner = stateInstallation();
+      if (payload && meta) {
+        const checkpoint: ActionCheckpoint = {
+          slot, payload, meta,
+          previous: previous && before && previous.checksum === checksumOf(before.raw) ? previous : null,
+          current: () => !releasedForPagehide && owner === stateInstallation() && activeSlot === slot
+            && careerNamespace() === namespace && canWriteSlot(slot, namespace) && getStore() === store
+            && !careerReplacedInSlot() && store.read(slot) === payload,
+        };
+        // Publish the accepted bytes even if the secondary device UI fails.
+        try { confirmDevice(checkpoint); }
+        catch { bus.emit('ui:notify', { kind: 'danger', text: 'Local save updated. Couldn’t confirm the device copy.' }); }
+      }
+    }
+    return true;
+  });
   // A held week (the live match, the rival round) is never written, so a change made since the
   // last save is saved as the next week starts, before its first hook: a tab that dies mid-match
   // comes back at the week's start with the change, and the live-match record still matches it.
   registerTickHook(WEEK_START_HOOK, TICK_ORDER.weekStart, () => { if (getState() !== lastSaved) save(getState()); }, { trials: true });
-  let releasedForPagehide = false;
   // Browsers differ in the order of window listeners at pagehide. Checkpoint
   // the match and career in one callback while this page still owns the slot.
   const checkpoint = (): void => {
@@ -2217,6 +2261,7 @@ export function enableAutosave(page: PageEvents = {
   page.win?.addEventListener('pagehide', onPagehide);
   page.win?.addEventListener('pageshow', onPageshow);
   return () => {
+    offAction();
     offWeek();
     unregisterTickHook(WEEK_START_HOOK);
     page.doc?.removeEventListener('visibilitychange', onVisibility);
