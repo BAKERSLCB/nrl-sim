@@ -206,7 +206,10 @@ async function checkReportLayout(browser) {
       await page.locator('.nrl-mo-controls [data-pause]').tap();
       await page.locator('.nrl-mo-sheet [data-skip]').tap();
       await page.locator('.nrl-ft-actions').waitFor();
-      if (larger) await page.evaluate(() => { document.documentElement.dataset.textSize = 'larger'; });
+      if (larger) await page.evaluate(() => {
+        document.documentElement.dataset.textSize = 'larger';
+        document.documentElement.style.setProperty('--nrl-text-scale', '1.3');
+      });
       await page.waitForTimeout(1000); // card entered, score counted up, ladder still pending
       const targets = () => page.locator('.nrl-ft-actions button').evaluateAll(buttons => buttons.map(b => {
         const r = b.getBoundingClientRect();
@@ -220,9 +223,19 @@ async function checkReportLayout(browser) {
       if (before.length !== 2 || before.some((box, i) => box.some((v, k) => Math.abs(v - after[i][k]) > 1))) issues.push('targets moved');
       const [x, y, w, h] = before[0];
       const report = await page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest('[data-report]'), [x + w / 2, y + h / 2]);
-      if (!report) issues.push('original Report tap misses');
-      // Still collect the scoring evidence on a build where the old tap would exit.
-      await page.locator('.nrl-ft-actions [data-report]').tap();
+      if (!report) throw new Error('original Report tap misses');
+      const split = await page.locator('.nrl-ft-club').first().evaluate(club => {
+        const name = club.firstChild;
+        const range = document.createRange();
+        return [...name.textContent.matchAll(/[A-Za-z]+/g)].some(match => {
+          const start = match.index;
+          range.setStart(name, start);
+          range.setEnd(name, start + match[0].length);
+          return range.getClientRects().length > 1;
+        });
+      });
+      if (split) issues.push('club name split mid-word');
+      await page.touchscreen.tap(x + w / 2, y + h / 2);
       await page.locator('.nrl-rp-scroll').waitFor();
       await shot('report');
       const scoring = await page.locator('.nrl-rp-scroll').evaluate(box => {

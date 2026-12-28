@@ -667,6 +667,7 @@ export function showFullTime(r: MatchReport, result: MatchResult, fixture: Fixtu
   if (mine && ladderBefore && ladderBefore.place > 0
     && (r.regularLeagueMatch ?? (fixture.round > 0 && fixture.round <= SEASON_ROUNDS))) {
     leadsLadder = true;
+    wrap.setAttribute('data-ladder', '');
     // Capture the round as it settles, even if the reveal has to wait.
     offWeek = bus.on('week:advanced', () => {
       offWeek?.();
@@ -1104,6 +1105,11 @@ export const REPORT_CSS = `
 /* The Player of the Match comes in a beat after the card, on the motion tokens (#597): reduced motion keeps the fade and drops the travel. */
 .nrl-ft-potm { animation: nrl-ft-slide var(--nrl-dur-sheet) var(--nrl-ease-out) calc(var(--nrl-dur-sheet) * 3) backwards; }
 @keyframes nrl-ft-slide { from { opacity: 0; transform: translateX(var(--nrl-rise)); } to { opacity: 1; transform: none; } }
+/* The delayed standings and chip can change content height. Anchor the footer to
+   the same edge from the first frame, including chip-only phones (#2063). */
+.nrl-mo-ft[data-ladder] .nrl-ft-card { height: min(380px, 100%); container-type: inline-size; }
+.nrl-mo-ft[data-ladder] .nrl-ft-actions { flex: none; margin-top: auto; }
+.nrl-mo-ft[data-ladder] .nrl-ft-actions .nrl-btn-primary { width: min(11em, 60%); padding-inline: 8px; }
 /* The actions stay in reach when a short screen makes the card scroll. */
 .nrl-ft-actions { display: flex; justify-content: flex-end; gap: 8px; position: sticky; bottom: 0; z-index: 1; background: var(--nrl-navy); box-shadow: 0 24px 0 var(--nrl-navy); } /* the shadow covers the card's own padding, where the scrolled text showed under the buttons */
 .nrl-ft-actions .nrl-btn { height: 48px; font-size: 0.9375rem; padding: 0 20px; border-radius: 10px; }
@@ -1132,7 +1138,7 @@ export const REPORT_CSS = `
 }
 .nrl-report { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 320px; grid-template-rows: minmax(0, 1fr); gap: 20px; }
 .nrl-rp-left { display: flex; flex-direction: column; gap: 10px; min-height: 0; min-width: 0; }
-.nrl-rp-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 10px; }
+.nrl-rp-scroll { flex: 1 1 auto; min-height: 88px; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 10px; }
 /* A narrow sheet: the result goes under the title, not over the numbers beside it. */
 .nrl-rp-head { flex-wrap: wrap; gap: 4px 10px; }
 .nrl-rp-head .nrl-rp-tag { display: block; max-width: 100%; padding-block: 5px; white-space: normal; overflow-wrap: anywhere; text-wrap: balance; }
@@ -1144,7 +1150,7 @@ export const REPORT_CSS = `
 }
 .nrl-rp-stripe { align-self: stretch; width: 6px; margin: -10px 0; }
 .nrl-rp-body { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.nrl-rp-name { min-width: 0; font-family: var(--nrl-f-label); font-size: 1.0625rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nrl-rp-name { min-width: 0; font-family: var(--nrl-f-label); font-size: 1.0625rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; overflow-wrap: anywhere; }
 .nrl-rp-pts { font-family: var(--nrl-f-display); font-size: 1.875rem; line-height: 1; font-variant-numeric: tabular-nums; }
 .nrl-rp-lead { color: var(--nrl-text); }
 .nrl-rp-detail { font-size: 0.75rem; line-height: 1.4; color: var(--nrl-text-2); }
@@ -1201,5 +1207,16 @@ export const REPORT_CSS = `
   .nrl-impact-report .nrl-rp-head { flex-wrap: wrap; }
   .nrl-impact-report .nrl-btn.nrl-rp-back { max-width: 100%; height: auto; min-height: 44px; white-space: normal; }
 }
-@media (max-width: 560px) { .nrl-report { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; overflow-y: auto; } .nrl-rp-stats { padding-left: 0; box-shadow: none; } }
+/* Stacking two flexible scroll panes on a short landscape screen squeezed
+   scoring down to a strip. Keep the independent columns there. */
+@media (orientation: landscape) and (max-height: 360px) {
+  .nrl-report-backdrop .nrl-modal.nrl-report-modal { padding: 7px 12px; }
+  .nrl-rp-left { gap: 5px; overflow-y: auto; }
+  .nrl-btn.nrl-rp-back { height: 44px; padding-inline: 12px; }
+  .nrl-rp-stats .nrl-mo-stat-label { white-space: normal; }
+}
+@media (max-width: 560px) and (orientation: portrait) {
+  .nrl-report { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; overflow-y: auto; }
+  .nrl-rp-stats { padding-left: 0; box-shadow: none; }
+}
 `;
