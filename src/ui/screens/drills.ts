@@ -364,6 +364,9 @@ export const DRILLS_CSS = `
 .nrl-drills-bar-info { flex: 1 1 210px; min-width: 0; }
 .nrl-drills-selection { display: block; }
 .nrl-drills-selection:empty { display: none; }
+/* Picking the first player clears the prompt. Keep its line so the last
+   player stays under the finger even at the bottom of the list. */
+[data-drills-screen] [data-drills-status] { min-height: 1lh; }
 [data-drills-screen] .nrl-drills-bar .nrl-btn { min-height: 44px; }
 @media (orientation: landscape) and (max-height: 450px) {
   [data-drills-screen] .nrl-drills-list { --nrl-drill-card-width: 190px; padding-top: 4px; }
