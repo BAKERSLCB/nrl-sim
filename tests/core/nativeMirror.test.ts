@@ -8,7 +8,7 @@ import {
   ENTITLEMENTS_CACHE_KEY, ENTITLEMENTS_STUB_KEY, IOS_INSTALL_HINT_KEY, LABS_KEY, LEGACY_SAVE_KEY,
   liveMatchKey, recoveryKey, saveMetaKey, slotKey,
 } from '../../src/core/storageKeys';
-import { browserStorage, LocalSaveStore, setMirroredStorage } from '../../src/core/storage/local';
+import { browserStorage, LocalSaveStore, prefixedStorage, setMirroredStorage } from '../../src/core/storage/local';
 import {
   fileForKey, isMirroredKey, keyForFile, mirroredStorage, NativeMirror, startNativeMirror, type NativeFiles,
 } from '../../src/core/storage/nativeMirror';
@@ -460,6 +460,28 @@ describe('native outcome acknowledgement', () => {
     begin(true)(storage, mirror);
     return {native, mirror, storage};
   }
+
+  it('never mirrors a rejected finals checkpoint', async () => {
+    const { native, storage, mirror } = start();
+    const view = prefixedStorage(storage, FINALS_PREFIX);
+    const store = new LocalSaveStore(view, 3);
+    let reads = 0;
+    expect(() => store.write(1, 'candidate', metaFor('candidate', null, 'phone'), undefined, true,
+      () => ++reads < 2)).toThrow();
+    await mirror.idle();
+    expect(view.getItem(slotKey(1))).toBeNull();
+    expect(native.calls.filter(c => c.op === 'write')).toEqual([]);
+  });
+
+  it('acknowledges a finals checkpoint only against its own mirrored slot', async () => {
+    const { native, storage } = start();
+    const finals = FINALS_PREFIX + slotKey(1);
+    storage.setItem(finals, 'trial');
+    expect(await ack(finals, 'trial')).toBe('confirmed');
+    expect(native.calls).toContainEqual({ op: 'read', name: F(finals) });
+    expect(storage.getItem(slotKey(1))).toBeNull();
+    expect(await ack(FINALS_RUN_KEY, 'trial')).toBe('unavailable');
+  });
 
   it('reads matching recoverable bytes and supports a fresh boot with no pending writes', async () => {
     const {native, mirror, storage} = start();

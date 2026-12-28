@@ -72,7 +72,7 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
-- **Keep your last club change.** The game saves a confirmed facility change, manual stat spend or decision straight away. If the slot write fails, you can try the action again. A separate device-copy retry keeps the original price and outcome. [Save details](../specs/commercial-saves.md#confirmed-club-actions-2061) ([#2061](https://github.com/ch-leon/nrl-sim/issues/2061)).
+- **Keep your last club change.** The game saves a confirmed facility change, manual stat spend or decision straight away, including during Grand Final Week. If the slot write fails, you can try the action again. A separate device-copy retry keeps the original price and outcome. [Save details](../specs/commercial-saves.md#confirmed-club-actions-2061) ([#2061](https://github.com/ch-leon/nrl-sim/issues/2061)).
 
 - **See the runner on a small phone.** The collapsed Match Lab controls leave the middle of the screen clear. Tap **+** for the stats at the paused tick, team settings and Flags. [Viewing guide](../plans/watched-nines/README.md) ([#2047](https://github.com/ch-leon/nrl-sim/issues/2047)).
 

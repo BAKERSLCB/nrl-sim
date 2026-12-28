@@ -8,8 +8,8 @@ import { prepareOpenCup } from '../systems/openCupCareer';
 import { prepareDivisionFinals } from '../systems/divisionCareer';
 import { hasExecutableCupRewards, reconcileMatchEffects, reconcileMatchIncome } from '../systems/matchIncome';
 import { currentRound } from './season';
-import { careerNamespace } from './storage/local';
-import { DEV_TEST_PREFIX } from './storageKeys';
+import { careerNamespace, playerCareer } from './storage/local';
+import { DEV_TEST_PREFIX, FINALS_PREFIX, FINALS_RUN_KEY } from './storageKeys';
 import { currentCalendarFixtures, fixtureBridge, hasStructuralCalendar, recoverUnfinishableCompetitions, sameFixtureIdentity, structuralPolicyProblem } from '../systems/competitionCalendar';
 // src/core/save.ts — persistence, migration, slots + title flow
 // (BAK-174, WU-4; migration/export/import/slots: GitHub #34; storage seam: #360).
@@ -2189,6 +2189,8 @@ interface PageEvents {
 /** Optional device confirmation receives only the bytes accepted by the local
  * writer. It can retry the copy, never the transaction that produced it. */
 export interface ActionCheckpoint {
+  /** Present only for the launch story. Its slot 1 is unrelated to career slot 1. */
+  finalsRun: string | undefined;
   slot: number;
   payload: string;
   meta: SaveMeta;
@@ -2219,7 +2221,14 @@ export function enableAutosave(page: PageEvents = {
   const offWeek = bus.on('week:advanced', saveIfDifferent);
   let releasedForPagehide = false;
   const slot = activeSlot, namespace = careerNamespace();
-  const historyStore = confirmDevice && namespace === null ? getStore() : null;
+  const historyStore = confirmDevice && playerCareer() ? getStore() : null;
+  const readAttempt = () => {
+    try { return (injectedStorage ?? browserStorage())?.getItem(FINALS_RUN_KEY) || undefined; }
+    catch { return undefined; }
+  };
+  const finals = historyStore && namespace === FINALS_PREFIX;
+  const finalsRun = finals ? readAttempt() : undefined;
+  const sameAttempt = () => !finals || (!!finalsRun && readAttempt() === finalsRun);
   if (historyStore) trackActionHistory.add(historyStore);
   const offAction = bindActionCheckpoint(next => {
     // A pending settlement owns both the start snapshot and its parked match.
@@ -2229,22 +2238,22 @@ export function enableAutosave(page: PageEvents = {
       ?? (releasedForPagehide || slot !== activeSlot || namespace !== careerNamespace() || !canWriteSlot(slot, namespace)
         ? 'Reopen the career before trying again.' : null);
     const store = getStore();
-    if (problem || !store || (historyStore && store !== historyStore) || !saveIfChanged(next, true)) {
+    if (problem || !store || !sameAttempt() || (historyStore && store !== historyStore) || !saveIfChanged(next, true)) {
       bus.emit('ui:notify', { kind: 'danger', text: problem ?? 'Couldn’t save that change. Check storage and try again.' });
       return false;
     }
-    if (confirmDevice && namespace === null) {
+    if (confirmDevice && historyStore) {
       const accepted = approvedOriginals.get(store)?.get(slot);
       const payload = accepted?.raw;
       const meta = store.storedMeta(slot);
       const owner = stateInstallation();
       if (payload && meta) {
         const checkpoint: ActionCheckpoint = {
-          slot, payload, meta,
+          slot, payload, meta, finalsRun,
           previous: accepted.history?.previous ?? [],
           current: () => !releasedForPagehide && owner === stateInstallation() && activeSlot === slot
             && careerNamespace() === namespace && canWriteSlot(slot, namespace) && getStore() === store
-            && !careerReplacedInSlot() && store.read(slot) === payload,
+            && sameAttempt() && !careerReplacedInSlot() && store.read(slot) === payload,
         };
         // Publish the accepted bytes even if the secondary device UI fails.
         try { confirmDevice(checkpoint); }

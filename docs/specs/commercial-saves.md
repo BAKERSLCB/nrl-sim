@@ -93,9 +93,13 @@ visible state follow successful readback. A refused write keeps the old action
 available. Held weeks, parked matches and failed settlements keep their existing
 owners. Simulation ticks and automatic decisions stay on the week save path.
 
-The Android and iOS apps also keep one device-local IndexedDB record
-(`nrl-sim-action-checkpoint`) for a normal career. The saving dialog waits for
-strict transaction completion and, on iOS, native mirror confirmation. Retrying
+The Android and iOS apps keep separate records in device-local IndexedDB
+(`nrl-sim-action-checkpoint`) for ordinary careers and Grand Final Week.
+The story record belongs to one finals attempt. Its writer lock, slot, device
+ID, metadata and parked match all use the finals prefix. Recovery checks
+the attempt ID before touching that slot. Starting over cannot bring an
+earlier attempt back. The saving dialog waits for strict transaction
+completion and, on iOS, confirmation of the corresponding mirrored slot. Retrying
 copies the same accepted bytes. Keep playing dismisses the warning with only the
 slot write confirmed. No network or account is involved.
 
@@ -114,9 +118,12 @@ matches are left alone. Repair writes the snapshot without replaying commands
 or awarding anything. There is no new field in exported saves.
 
 `tests/core/clubActionCheckpoint.test.ts` covers failures and exact-once
-settlement. `scripts/e2e-action-checkpoint.mjs` captures foreground storage
-and opens it offline in a fresh browser context. Also force-stop and reopen the
-installed apps after each confirmation, with networking disabled.
+settlement. `tests/prologue/finalsCareer.test.ts` covers story recovery and
+attempt isolation. `scripts/e2e-action-checkpoint.mjs` captures foreground
+storage and opens it offline in a fresh browser context. Its `--android --finals`
+run exercises delayed confirmation and retry on a commercial test bundle.
+With networking disabled, also force-stop the installed app at the first
+visible confirmation and check both the stat and remaining points on Continue.
 
 ### Same-slot browser coordination (#1256)
 

@@ -94,6 +94,10 @@ export function prefixedStorage(base: StorageLike, prefix: string): StorageLike 
       setItem: (key, value) => base.setItem(prefix + key, value),
       removeItem: (key) => base.removeItem(prefix + key),
     };
+    // A rejected finals write must not reach the iOS mirror before readback.
+    if (prefix === FINALS_PREFIX && base.withVerifiedWrite) {
+      view.withVerifiedWrite = write => base.withVerifiedWrite!(staged => write(prefixedStorage(staged, prefix)));
+    }
     byPrefix.set(prefix, view);
   }
   return view;

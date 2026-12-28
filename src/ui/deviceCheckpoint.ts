@@ -1,5 +1,5 @@
 import type { ActionCheckpoint } from '../core/save';
-import { slotKey } from '../core/storageKeys';
+import { FINALS_PREFIX, slotKey } from '../core/storageKeys';
 import { actionRecord, recoverDeviceAction, RecoveryBlocked, writeDeviceAction } from '../core/storage/actionJournal';
 import { acknowledgeNativeCheckpoint } from '../core/storage/nativeCheckpoint';
 import { setBackLayer } from './back';
@@ -10,10 +10,12 @@ import { showLandscapeDialog } from './orientation';
  * readback. Keep the controls covered until the device copy finishes too.
  * A retry confirms the same bytes and never calls the club command again. */
 export async function prepareDeviceCheckpoint(): Promise<(saved: ActionCheckpoint) => void> {
-  let last = await recoverBeforeContinue();
+  const last = { last: await recoverBeforeContinue('last'), finals: await recoverBeforeContinue('finals') };
   return saved => {
-    const record = actionRecord(saved, last);
-    last = record;
+    const key = saved.finalsRun === undefined ? 'last' : 'finals';
+    const physicalSlot = (key === 'finals' ? FINALS_PREFIX : '') + slotKey(saved.slot);
+    const record = actionRecord(saved, last[key]);
+    last[key] = record;
     const status = el('p', { attrs: { role: 'status' } });
     const retry = button('Retry device save', () => void confirm(), { class: 'nrl-btn-primary' });
     const later = button('Keep playing', close, { class: 'nrl-btn-outline' });
@@ -36,7 +38,7 @@ export async function prepareDeviceCheckpoint(): Promise<(saved: ActionCheckpoin
         if (!saved.current()) return close();
         const [, copy] = await Promise.all([
           writeDeviceAction(record),
-          acknowledgeNativeCheckpoint(slotKey(saved.slot), saved.payload),
+          acknowledgeNativeCheckpoint(physicalSlot, saved.payload),
         ]);
         if (!saved.current()) return close();
         if (copy === 'confirmed' || copy === 'inactive') {
@@ -54,9 +56,9 @@ export async function prepareDeviceCheckpoint(): Promise<(saved: ActionCheckpoin
 // A known newer record must not be superseded by playing the stale slot.
 // If the database itself is unavailable (including unsupported WebViews),
 // explain the uncertainty and let the player opt into the local copy.
-async function recoverBeforeContinue() {
+async function recoverBeforeContinue(key: 'last' | 'finals') {
   for (;;) {
-    try { return await recoverDeviceAction(); }
+    try { return await recoverDeviceAction(key); }
     catch (error) {
       const blocked = error instanceof RecoveryBlocked;
       const retry = await new Promise<boolean>(resolve => {

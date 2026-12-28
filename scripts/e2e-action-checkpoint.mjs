@@ -1,5 +1,6 @@
 // VITE_E2E_ADVANCE_PROBE=1 npx vite build && node scripts/e2e-action-checkpoint.mjs
 // For the Android bundle, also set NRL_NATIVE=1 on the build and pass --android.
+// Add VITE_COMMERCIAL=1 at build time and --finals for the launch story.
 // Chromium tests the packaged JS and offline recovery, not OS force-stop.
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
@@ -63,7 +64,7 @@ async function reopen(bytes, expected, failure) {
   await cold.close();
 }
 
-try {
+async function career() {
   const context = await offline();
   const page = await context.newPage();
   await page.addInitScript(() => localStorage.setItem('nrlsim.iosInstallHintShown', '1'));
@@ -154,6 +155,89 @@ try {
     await reopen(capture, after, 'metadata');
   }
   console.log('Offline Continue passed', { android, after });
+}
+
+async function finals() {
+  const key = 'nrl-sim-finals:' + slot;
+  const context = await offline();
+  const page = await context.newPage();
+  const start = '[data-nrl-prologue-start]';
+  const guide = page.locator('[data-nrl-finals-guide]:not([hidden])');
+  const saving = page.locator('[data-action-checkpoint]');
+  await page.goto(BASE);
+  await page.locator(start).tap();
+  await guide.getByRole('button', { name: 'Keep Nash' }).tap();
+  await guide.getByRole('button', { name: /Answer/ }).tap();
+
+  // Give a disposable story player two points. Fail the decision's device
+  // copy once, then retry the same bytes before making the two rapid spends.
+  const before = await page.evaluate(() => {
+    const s = window.__nrlState();
+    const p = s.squad.find(p => p.name === 'Jarrah Ironbark');
+    p.unspentPoints = 2;
+    const original = IDBDatabase.prototype.transaction;
+    IDBDatabase.prototype.transaction = function (...args) {
+      if (args[0] === 'actions' && args[1] === 'readwrite') {
+        IDBDatabase.prototype.transaction = original;
+        throw Error('device unavailable');
+      }
+      return original.apply(this, args);
+    };
+    return { id: p.id, speed: p.stats.speed, reputation: s.reputation };
+  });
+  await page.locator('[data-event-choice="0"]').tap();
+  await page.getByRole('button', { name: 'Retry device save' }).tap();
+  await saving.waitFor({ state: 'detached' });
+  const baseline = await context.storageState();
+  await openNav(page, 'squad');
+  await page.getByRole('button', { name: /^Spend stat points/ }).tap();
+  const spend = page.locator(`[data-spend-to="${before.id}:speed"]`);
+  for (const delay of [500, 1000]) {
+    // Delay the transaction completion signal, not the player's tap. The
+    // modal must still cover controls until strict completion is observed.
+    await page.evaluate(() => {
+      const original = IDBDatabase.prototype.transaction;
+      IDBDatabase.prototype.transaction = function (...args) {
+        const tx = original.apply(this, args);
+        if (args[0] === 'actions' && args[1] === 'readwrite') {
+          IDBDatabase.prototype.transaction = original;
+          if (tx.durability !== 'strict') throw Error('missing strict durability');
+          tx.addEventListener('complete', e => {
+            e.stopImmediatePropagation();
+            window.releaseCheckpoint = () => tx.oncomplete(e);
+          });
+        }
+        return tx;
+      };
+    });
+    await spend.tap();
+    await page.waitForFunction(() => typeof window.releaseCheckpoint === 'function');
+    await page.waitForTimeout(delay);
+    assert.match(await saving.innerText(), /Saving on this device/);
+    await page.evaluate(() => { window.releaseCheckpoint(); delete window.releaseCheckpoint; });
+    await saving.waitFor({ state: 'detached' });
+    const capture = await context.storageState({ indexedDB: true });
+    capture.origins[0].localStorage = baseline.origins[0].localStorage;
+    const cold = await offline(capture);
+    const reopened = await cold.newPage();
+    await reopened.goto(BASE);
+    await reopened.locator(start).tap();
+    await reopened.locator('.nrl-dock').waitFor();
+    const restored = await reopened.evaluate(([key, slot]) => {
+      const s = JSON.parse(localStorage.getItem(key));
+      const p = s.squad.find(p => p.name === 'Jarrah Ironbark');
+      return [p.stats.speed, p.unspentPoints, s.reputation, s.eventDeck.pending.length, localStorage.getItem(slot)];
+    }, [key, slot]);
+    const spent = delay / 500;
+    assert.deepEqual(restored, [before.speed + spent, 2 - spent, before.reputation + 2, 0, null]);
+    await cold.close();
+  }
+  console.log('Offline finals Continue passed');
+}
+
+try {
+  if (process.argv.includes('--finals')) await finals();
+  else await career();
 } finally {
   await browser.close();
 }

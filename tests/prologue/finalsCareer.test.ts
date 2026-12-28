@@ -8,9 +8,11 @@ import { Commentator } from '../../src/match/view/commentary';
 import { demoBlocked } from '../../src/commercial/demo';
 import { __setCommercial } from '../../src/commercial/flags';
 import { bus } from '../../src/core/events';
-import { loadSlot, save } from '../../src/core/save';
-import { getState, loadState } from '../../src/core/state';
-import { setCareerNamespace } from '../../src/core/storage/local';
+import { enableAutosave, flushSaveMeta, loadSlot, save } from '../../src/core/save';
+import { getState, loadState, setState } from '../../src/core/state';
+import { actionRecord, restoreAction } from '../../src/core/storage/actionJournal';
+import { spendSquadPoint } from '../../src/systems/training';
+import { LocalSaveStore, setCareerNamespace } from '../../src/core/storage/local';
 import { FINALS_PREFIX, FINALS_RUN_KEY, liveMatchKey, PROLOGUE_KEY, slotKey } from '../../src/core/storageKeys';
 import { advanceWeek, clearHeldWeek } from '../../src/core/time';
 import {
@@ -63,6 +65,96 @@ const own = () => getState().competitions!.instances.find(i => i.season === TRIA
   && i.definition.format.kind === 'league' && i.entrantIds.includes('player'))!;
 
 describe('the finals club (#1321)', () => {
+  it('keeps a failed finals choice available and releases its confirmation on pagehide', async () => {
+    const run = start(), before = await open(run);
+    flushSaveMeta();
+    const key = FINALS_PREFIX + slotKey(1), original = storage.getItem(key);
+    const choose = () => chooseEvent(before.eventDeck.pending[0]!.id, 0);
+    let hide!: () => void;
+    const confirm = vi.fn();
+    const off = enableAutosave({ win: {
+      addEventListener: (type, fn) => { if (type === 'pagehide') hide = () => fn({ isTrusted: true }); },
+      removeEventListener: () => {},
+    } }, confirm);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      storage.map.set(FINALS_RUN_KEY, 'replacement');
+      expect(choose()).toBe(false);
+      storage.map.set(FINALS_RUN_KEY, run.id);
+      vi.mocked(storage.setItem).mockImplementationOnce(() => { throw Error('quota'); });
+      expect(choose()).toBe(false);
+      expect(storage.getItem(key)).toBe(original);
+      expect(getState().reputation).toBe(before.reputation);
+      expect(confirm).not.toHaveBeenCalled();
+      expect(choose()).toBe(true);
+      const checkpoint = confirm.mock.calls[0]![0];
+      expect(checkpoint.current()).toBe(true);
+      hide();
+      expect(checkpoint.current()).toBe(false);
+      expect(confirm).toHaveBeenCalledTimes(1);
+      await open(run);
+      expect(getState().reputation).toBe(before.reputation + 2);
+      expect(choose()).toBe(false);
+    } finally { off(); warn.mockRestore(); }
+  });
+
+  it('recovers the finals checkpoint for this attempt only, without replaying a decision or settlement', async () => {
+    const run = start(), before = await open(run);
+    storage.map.set(slotKey(1), 'ordinary career');
+    const id = before.eventDeck.pending[0]!.id;
+    const key = FINALS_PREFIX + slotKey(1);
+    const root = new LocalSaveStore(storage, 3);
+    const rewind = (snapshot: Map<string, string>) => {
+      storage.map.clear();
+      for (const [k, v] of snapshot) storage.map.set(k, v);
+      setCareerNamespace(null); // boot, before the title chooses a club
+    };
+    flushSaveMeta();
+    const semi = new Map(storage.map);
+    let last!: ReturnType<typeof actionRecord>;
+    const track = () => enableAutosave({}, saved => { last = actionRecord(saved, last); });
+    let off = track();
+    try {
+      expect(chooseEvent(id, 0)).toBe(true);
+      expect(last?.payload).toBe(storage.getItem(key));
+      off();
+      rewind(semi);
+      expect(restoreAction(root, last, () => true)).toBe(true);
+      await open(run);
+      expect(chooseEvent(id, 0)).toBe(false);
+      expect(getState().reputation).toBe(before.reputation + 2);
+      controlledSportingInterval(true);
+      const name = 'Jarrah Ironbark';
+      setState({ squad: getState().squad.map(p => p.name === name ? { ...p, unspentPoints: 1 } : p) });
+      save(getState());
+      flushSaveMeta();
+      const final = new Map(storage.map), paid = getState();
+      const player = () => getState().squad.find(p => p.name === name)!;
+      const { stats, id: playerId } = player();
+      off = track();
+      expect(spendSquadPoint(playerId, 'speed')).toBe(true);
+      expect(last.payload).toBe(storage.getItem(key));
+      off();
+      rewind(final);
+      const restore = () => restoreAction(root, last, () => true);
+      storage.map.set(FINALS_RUN_KEY, 'other attempt');
+      expect(restore()).toBe(false);
+      storage.map.delete(FINALS_RUN_KEY);
+      expect(restore()).toBe(false);
+      storage.map.set(FINALS_RUN_KEY, run.id);
+      storage.map.set(FINALS_PREFIX + liveMatchKey(1), 'parked');
+      expect(restore()).toBe(false);
+      storage.map.delete(FINALS_PREFIX + liveMatchKey(1));
+      expect(restore()).toBe(true);
+      expect(restore()).toBe(false);
+      await open(run);
+      expect(player()).toMatchObject({ unspentPoints: 0, stats: { speed: stats.speed + 1 } });
+      expect(getState()).toMatchObject({ week: FINAL_WEEK, money: paid.money, matchIncome: paid.matchIncome });
+      expect(storage.getItem(slotKey(1))).toBe('ordinary career');
+      expect(storage.writes).not.toContain(slotKey(1));
+    } finally { off(); }
+  });
+
   it('is a sound, established Premier club on the eve of a home semi', async () => {
     const run = start(), s = await open(run);
     expect(leagueCareerStateProblem(s)).toBeNull();

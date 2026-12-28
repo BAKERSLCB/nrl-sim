@@ -207,7 +207,7 @@ async function boot(): Promise<void> {
   // before any save is read, and straight into it, past the title.
   const playtest = bootCareerNamespace();
   const shortRun = playtest?.preset === 'short-run';
-  // Repair only normal native slots, before the title reads their summaries.
+  // Repair native career and finals slots before the title reads either one.
   const confirmAction = !playtest && typeof __NRL_PLATFORM__ !== 'undefined'
     && (__NRL_PLATFORM__ === 'android' || __NRL_PLATFORM__ === 'ios')
     ? await (await import('./ui/deviceCheckpoint')).prepareDeviceCheckpoint() : undefined;
