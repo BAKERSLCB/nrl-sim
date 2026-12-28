@@ -208,6 +208,7 @@ export async function runPlayerAssignments(browser) {
         const row = `[data-assignment-player="${id}"]`;
         const away = page.locator('[data-missions-away]');
         const booked = page.locator('[data-missions-booked]');
+        assert((await page.locator('[data-missions-receipts]').textContent()).includes('No mission receipts yet.'), 'Empty receipts must only describe missions');
         assert(await away.locator(row).count() === Number(status === 'away'), `Away now during ${status}: ${await away.innerText()}`);
         assert(await booked.locator(row).count() === Number(status === 'booked'), `Wrong booking during ${status}`);
         if (status !== 'completed') {

@@ -452,7 +452,7 @@ export function openMissionsScreen(back?: () => void, from?: { label: string; of
       offerLine,
       ...(events ? [] : [section('Camp and contests', 'data-missions-events', ...(view.events.length ? view.events.map(eventRow) : [empty('Nothing on the calendar this season.')]))]),
       section('Receipts', 'data-missions-receipts', ...(view.receipts.length ? view.receipts.map(receiptRow)
-        : [empty('Nobody’s been anywhere yet.')])));
+        : [empty('No mission receipts yet.')])));
     lastPaint = { state: s, installation, held, pending };
     renderSelection(selected);
     if (focused) cards.querySelector<HTMLElement>(`[data-mission-offer="${focused}"]`)?.focus({ preventScroll: true });
