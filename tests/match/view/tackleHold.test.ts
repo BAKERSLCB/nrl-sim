@@ -61,6 +61,8 @@ describe('tackleLabel and holdTackle', () => {
     // A try and its conversion hold the count; the kick-off to the other side is their first.
     expect(holdTackle(h, 'try', 'home', 0, true)).toBe(h);
     expect(holdTackle(h, 'conversion', 'home', 0, false)).toBe(h);
+    // Even if the scorer receives again the kicker must not inherit the scoring tackle.
+    expect(holdTackle(h, 'restart', 'home', 2, true)).toEqual({ side: 'home', count: 0 });
     expect(holdTackle(h, 'restart', 'away', 0, false)).toEqual({ side: 'away', count: 0 });
     // The tackle that makes it SET_TACKLES is the other side's first, through the ruck.
     h = holdTackle(h, 'ruck', 'home', SET_TACKLES, true);
@@ -145,7 +147,11 @@ function fakeScene(): LivePlaybackScene & Phaser.Scene {
 it.each([['off', undefined], ['on', 'home']] as const)('LivePlayback keeps the chip up and steady through a whole match (Labs %s)', (_labs, controlsSide) => {
   const { el } = spyEl();
   const chip = new TackleChip(el);
-  const overlay = { setTackle: (c: number | null) => chip.show(c), setClock() {}, comment() {}, offerReplay() {} } as unknown as MatchOverlayHandle;
+  let displayedSide: ShownTackle['side'] | undefined;
+  const overlay = { setTackle: (c: number | null, side?: ShownTackle['side']) => {
+    displayedSide = side;
+    chip.show(c);
+  }, setClock() {}, comment() {}, offerReplay() {} } as unknown as MatchOverlayHandle;
   const pb = new LivePlayback(fakeScene(), {
     home: sideSheet('H', { rating: 60 }), away: sideSheet('A', { rating: 60 }),
     seed: 11, weather: 'clear', calls: [], speed: 8, keyMoments: () => false, fixture: undefined, overlay, closeUpDone: () => {}, ...(controlsSide ? { controlsSide } : {}),
@@ -166,7 +172,11 @@ it.each([['off', undefined], ['on', 'home']] as const)('LivePlayback keeps the c
     expect(LABELS.has(el.textContent!)).toBe(true);
     expect(el.textContent).toBe(tackleLabel(now.count));
     if (phase === 'ruck') seen.ruck = true;
-    if (phase === 'restart' && prevPhase !== 'restart') seen.restart = true;
+    if (phase === 'restart') {
+      if (prevPhase !== 'restart') seen.restart = true;
+      expect(displayedSide).toBe(pb.inPossession);
+      expect(el.textContent).toBe(FIRST);
+    }
     if (phase === 'play' && !holder) {
       // A kick in the air: the sim has handed it to the receivers; the chip keeps the kicking side's count.
       if (pb.controlAttacking !== now.side) {
@@ -264,6 +274,13 @@ describe('a highlight in the watched match', () => {
         check();
       }
       expect(kickers).toEqual(new Set(['home', 'away']));
+      // Return to a post-score restart before the sim clears the previous count.
+      runner.seek(0);
+      runner.skipUntil(() => pb.controlPhase === 'restart' && pb.controlTackle > 0);
+      expect(pb.controlPhase).toBe('restart');
+      expect(pb.controlTackle).toBeGreaterThan(0);
+      check();
+      expect(setTackle.mock.lastCall?.[0]).toBe(0);
       runner.seek(0);
       check();
     } finally { pb.destroy(); }
