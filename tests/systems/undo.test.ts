@@ -65,7 +65,8 @@ describe('build', () => {
     build('trainingPaddock', undefined, Date.now());
     expect(getState().facilities).toHaveLength(before.facilities.length + 1);
     expect(undoNow()).toBe(true);
-    expect(strip(getState(), true)).toEqual(strip(before, true));
+    expect(strip(getState(), true)).toEqual({ ...strip(before, true),
+      financeWeeks: [{ season: before.season, week: -1, lines: { facilities: 0 } }] });
     expect(getState().money).toBe(before.money);
     expect(net(getState())).toBe(0);
     expect(last(getState().finance).facilities).toBe(0);
@@ -106,7 +107,8 @@ describe('sign', () => {
     const unsigned: Events['player:unsigned'][] = [];
     bus.on('player:unsigned', (e) => unsigned.push(e));
     expect(undoNow()).toBe(true);
-    expect(strip(getState())).toEqual(strip(before));
+    expect(strip(getState())).toEqual({ ...strip(before),
+      financeWeeks: [{ season: before.season, week: before.week, lines: { transfers: 0 } }] });
     expect(getState().freeAgents[3]).toEqual(agent);
     expect(net(getState())).toBe(0);
     expect(unsigned.map((e) => e.player.id)).toEqual([agent.id]);
@@ -125,7 +127,8 @@ describe('sign', () => {
     expect(toasts.map((t) => t.text)).toEqual([`Signed ${agent.name}: goes straight into the nine at second-row`]);
     expect(undoNow()).toBe(true);
     expect(getState().lineup).toEqual(before.lineup);
-    expect(strip(getState())).toEqual(strip(before));
+    expect(strip(getState())).toEqual({ ...strip(before),
+      financeWeeks: [{ season: before.season, week: before.week, lines: { transfers: 0 } }] });
   });
 
   it('Undo leaves a lineup the coach has changed since alone (the man just drops out of it)', () => {

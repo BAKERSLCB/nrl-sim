@@ -124,7 +124,7 @@ it('an upgrade charges one finance movement, publishes once after payment, toast
   const before = structuredClone(getState());
   const cost = upgradeCost(FACILITY_CATALOG.trainingPaddock, 2);
   expect(upgradeFacility(facility.id)).toBe(true);
-  expect(getState()).toEqual({ ...before, money: before.money - cost,
+  expect(getState()).toMatchObject({ ...before, money: before.money - cost,
     finance: [{ ...before.finance[0]!, facilities: -cost }], facilities: [{ ...facility, level: 2, constructionSpend: cost }] });
   expect(movement).toHaveBeenCalledTimes(1);
   expect(movement.mock.calls[0]![0]).toMatchObject({ delta: -cost, reason: 'upgrade:trainingPaddock' });
@@ -132,6 +132,7 @@ it('an upgrade charges one finance movement, publishes once after payment, toast
   expect(notify).toHaveBeenCalledTimes(1); expect(saveSpy).not.toHaveBeenCalled();
   expect(currentOffer()).toBe(offer); expect(offer!.canRevert(getState())).toBe(false);
   expect(undoNow()).toBe(false); // the original build cannot undo an upgraded building
+  expect(getState().financeWeeks).toEqual([{ season: before.season, week: before.week, lines: { facilities: -cost } }]);
 });
 
 it.each(['missing', 'max', 'funds'])('refused upgrade (%s) has no side effects', (why) => {

@@ -270,7 +270,7 @@ it.each([62, 63])('upgrades v%i signed deals for free and rejects future and uns
   const s = await career();
   const { camp: _camp, ...loop } = s.clubLoop;
   const { renewed: _renewed, ...sponsors } = loop.sponsors;
-  const { miniMissions: _track, ...before } = s;
+  const { miniMissions: _track, ...before } = withoutFinanceWeeks(s);
   const old = { ...before, version, clubLoop: { ...loop, sponsors: { ...sponsors, signed: ['dazzasUtes'] } } };
   expect(migrateState(old)).toMatchObject({ ok: true, state: { version: SAVE_VERSION, clubLoop: {
     camp: { season: s.season, used: 0, startedAt: null }, sponsors: { renewed: { dazzasUtes: s.season } },
@@ -292,7 +292,7 @@ describe('v65 economy save boundary', () => {
   }
 
   it('imports genuine v64 while preserving mini missions and balances', async () => {
-    const s = await purchasedCamp();
+    const s = withoutFinanceWeeks(await purchasedCamp());
     const { camp: _camp, ...loop } = s.clubLoop;
     const { renewed: _renewed, ...sponsors } = loop.sponsors;
     const imported = importSave(JSON.stringify({ ...s, version: 64, clubLoop: { ...loop, sponsors } }));
