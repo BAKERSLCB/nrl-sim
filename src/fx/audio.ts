@@ -432,12 +432,15 @@ export class AudioEngine {
     return this.ctx?.state === 'running';
   }
 
+  private suspendCount = 0;
+
   /**
    * Resume the context. No-op if running/unavailable. Safari also reports 'interrupted' (a call, the
    * lock screen), which resumes the same way. Call it synchronously inside a gesture: iOS only honours that.
    */
   async resume(): Promise<void> {
     if (!this.ctx) return;
+    const before = this.suspendCount;
     const state = this.ctx.state as string;
     if (state === 'suspended' || state === 'interrupted') {
       try {
@@ -446,11 +449,14 @@ export class AudioEngine {
         /* refused outside a gesture: the unlock listeners try again on the next tap */
       }
     }
-    this.loadSamples();
+    // A first tap can finish unlocking after pagehide but before the browser
+    // sends 'running'. Don't start fetching the sound bank on that stale tap.
+    if (!this.disposed && before === this.suspendCount) this.loadSamples();
   }
 
   /** Leave looping sources in place so they can continue from the same sample. */
   async suspend(): Promise<void> {
+    this.suspendCount++;
     if (this.ctx?.state !== 'running') return;
     try {
       await this.ctx.suspend();

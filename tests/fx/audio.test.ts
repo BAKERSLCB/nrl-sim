@@ -1094,6 +1094,28 @@ describe('audio unlock and re-arm (#636)', () => {
     expect(engine.running).toBe(true);
   });
 
+  it('defers the first sample load when the unlock promise resolves before the hidden statechange', async () => {
+    let started!: () => void;
+    const pending = new Promise<void>(resolve => { started = resolve; });
+    vi.spyOn(fake, 'resume').mockImplementationOnce(async () => {
+      await pending;
+      fake.state = 'running';
+    });
+    const load = vi.spyOn(engine, 'loadSamples').mockImplementation(() => {});
+    win.fire('touchend');
+    win.fire('pagehide');
+    started();
+    await flush();
+    expect(load).not.toHaveBeenCalled();
+    expect(unlocked).not.toHaveBeenCalled();
+    fake.setState('running');
+    expect(fake.state).toBe('suspended');
+    win.fire('pageshow');
+    await flush();
+    expect(load).toHaveBeenCalledOnce();
+    expect(engine.running).toBe(true);
+  });
+
   it('puts a limiter between the master gain and the destination', () => {
     // The fake records connections: master -> compressor -> destination.
     const master = (engine as unknown as { master: { connect: ReturnType<typeof vi.fn> } }).master;
