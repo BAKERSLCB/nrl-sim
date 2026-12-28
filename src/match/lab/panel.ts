@@ -174,7 +174,7 @@ export class LabPanel {
       button(speedLabel(s), () => {
         ctrl.setSpeed(s);
         this.sync();
-      }, { class: 'nrl-lab-mini nrl-lab-speed' }),
+      }, { class: 'nrl-lab-mini nrl-lab-speed' + (s < 1 ? ' nrl-lab-slow' : '') }),
     );
     this.readout = el('span', { class: 'nrl-lab-readout' });
     this.label = el('div', { class: 'nrl-lab-label' });
@@ -246,7 +246,7 @@ export class LabPanel {
       el('div', { class: 'nrl-lab-row nrl-lab-more' }, el('span', { text: 'H' }), hAtk, hDef, hMor),
       el('div', { class: 'nrl-lab-row nrl-lab-more' }, el('span', { text: 'A' }), aAtk, aDef, aMor),
       ...(styles ? [el('div', { class: 'nrl-lab-hint nrl-lab-more', text: styles })] : []),
-      el('div', { class: corner ? 'nrl-lab-row nrl-lab-more' : 'nrl-lab-row' }, ...(corner ? [] : [this.playBtn]), step, whistle, ...this.speedBtns, this.readout),
+      el('div', { class: corner ? 'nrl-lab-row nrl-lab-more' : 'nrl-lab-row nrl-lab-playback' }, ...(corner ? [] : [this.playBtn]), step, whistle, ...this.speedBtns, this.readout),
       ...(hooks.art ? [hooks.art] : []),
       ...callsRow,
       this.scrub,
@@ -423,13 +423,16 @@ function ensureLabStyles(): void {
   .nrl-lab-title { font-size: 0.7rem; }
   ${compact} { max-width: min(22rem, calc(50vw - 2.5rem - env(safe-area-inset-left, 0px))); }
 }
-/* On a narrow phone the old 22rem panel reached past screen centre. Group the five speeds
-   below playback, keep the scrubber and score, and leave the detailed stats under +. */
+/* Allow for the ball travelling left of centre before the camera catches up.
+   Keep the timer in its own row so the buttons don't move at tick 10000. */
 @media (max-height: ${SHORT_SCREEN_PX}px) and (max-width: 800px) {
-  ${compact} { width: 16rem; }
-  ${compact} .nrl-lab-row { column-gap: 2px; }
+  ${compact} { width: clamp(10rem, calc(50vw - 6.5rem - env(safe-area-inset-left, 0px)), 16rem); }
+  ${compact} .nrl-lab-head { flex-wrap: nowrap; }
   ${compact} .nrl-btn { min-height: 44px; font-size: 0.8rem; }
-  ${compact} .nrl-lab-speed { order: 1; flex: 1 0 44px; }
+  ${compact} .nrl-lab-playback { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 3px; }
+  ${compact} .nrl-lab-playback .nrl-btn { grid-column: span 2; }
+  ${compact} .nrl-lab-playback .nrl-lab-slow { grid-column: span 3; }
+  ${compact} .nrl-lab-readout { grid-column: 1 / -1; margin: 0; text-align: center; font-size: 0.75rem; }
   ${compact} .nrl-lab-label { color: #c9d1ea; }
   ${compact} .nrl-lab-stats { display: none; }
 }`;

@@ -109,6 +109,48 @@ async function checkPhoneTools(page, out) {
   assert.equal(await page.evaluate(() => window.__lab.ctrl.runner.playing), false);
 }
 
+/** Check the loose ball and the actual call, not just a centred runner (#2088). */
+async function checkPhoneSpill(page, out) {
+  await page.setViewportSize({ width: 568, height: 320 });
+  await page.goto('about:blank');
+  await page.goto(new URL('?artTrial=88#lab?seed=1&tick=7972', BASE).href);
+  await page.waitForFunction(() => window.__lab?.ctrl.tick === 7972);
+  const spill = await page.evaluate(async () => {
+    await document.fonts.ready;
+    const { game, ctrl } = window.__lab;
+    const scene = game.scene.getScene('Lab'), cam = scene.cameras.main;
+    const tools = document.querySelector('.nrl-lab');
+    const canvas = game.canvas.getBoundingClientRect();
+    game.loop.sleep();
+    let now = game.loop.time;
+    const step = () => game.step(now += 1000 / 60, 1000 / 60);
+    // Settle the camera while paused, then follow the last knock-on to the whistle.
+    for (let i = 0; i < 36; i++) step();
+    ctrl.play();
+    let balls = 0, calls = 0;
+    const hidden = [];
+    for (let i = 0; i < 120 && ctrl.tick < 7992; i++) {
+      step();
+      const panel = tools.getBoundingClientRect();
+      const edge = cam.getWorldPoint((panel.right - canvas.left) * game.canvas.width / canvas.width,
+        (panel.bottom - canvas.top) * game.canvas.height / canvas.height);
+      for (const item of [scene.ball.sprite, ...scene.popups.pool]) {
+        if (!item.visible || item.alpha <= 0) continue;
+        if (item === scene.ball.sprite) balls++;
+        else if (item.text.includes('KNOCK-ON!')) calls++;
+        else continue;
+        const bounds = item.getBounds();
+        if (bounds.left < edge.x && bounds.top < edge.y) hidden.push([ctrl.tick, item.text || 'ball']);
+      }
+    }
+    return { balls, calls, hidden, tick: ctrl.tick };
+  });
+  await page.screenshot({ path: join(out, 'phone-whistle.png') });
+  assert.equal(spill.tick, 7992);
+  assert.ok(spill.balls && spill.calls, 'saw the loose ball and knock-on');
+  assert.deepEqual(spill.hidden, [], 'the tools must leave both the ball and the call clear');
+}
+
 export async function runLabReplay(browser) {
   const out = join(OUT_ROOT, 'webkit', 'lab-replay');
   await mkdir(out, { recursive: true });
@@ -248,6 +290,7 @@ export async function runLabReplay(browser) {
     assert.equal(calls.stale, 0, 'rewind clears event words and skill lines');
     await checkPlayerArt(page, open, byTick, out);
     await checkPhoneTools(page, out);
+    await checkPhoneSpill(page, out);
     assert.deepEqual(errors, []);
     await writeFile(join(out, 'frames.json'), JSON.stringify({ hash: bookmark(470), cues, frames, views }, null, 2));
     log('ok  lab replay — seed 1, ticks 470–574, one ball, exact actors, pause, rewind and cold wrap');
