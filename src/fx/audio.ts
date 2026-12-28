@@ -35,6 +35,7 @@ import { getState, setState, setMatchSettings, type GameState } from '../core/st
 import { el, button, openModal, screenKey, segmented } from '../ui/dom';
 import { TEXT_SIZES, textSizeOf } from '../ui/textSize';
 import { watchPageVisibility, type ListenTarget } from '../ui/pageVisibility';
+import { batterySaverOn, setBatterySaver } from '../ui/batterySaver';
 import { haptic, hapticsAvailable } from '../ui/haptics';
 import { applyNamesFile, deleteRetiredClassicSave, downloadNames, downloadRetiredClassicSave, downloadSave, getActiveSlot, importIntoSlotForPlayer, listRetiredClassicSaves, pickSaveFile, save } from '../core/save';
 import { CLASSIC_RETIRED_TEXT, isClassicSave } from '../core/classicSave';
@@ -1225,6 +1226,7 @@ export function initAudioUi(): () => void {
     save(getState());
   };
   const caller = callerSwitch();
+  const batterySaver = toggle('Battery Saver', 'Draw matches at 30 fps on this device. Match speed stays the same.', batterySaverOn, setBatterySaver);
   const mute = toggle('Mute', '', () => getState().settings.muted, (on) => eng.setMuted(on));
   const coachCalls = toggle('Coach calls', 'Nudge your side mid-match: hit-up, shift, kick early…',
     () => getState().settings.coachCalls !== false, (on) => { setMatchSettings({ coachCalls: on }); save(getState()); }, 'nrl-live-toggle');
@@ -1353,7 +1355,7 @@ export function initAudioUi(): () => void {
     el('div', { class: 'nrl-settings-cols' },
       el('div', { class: 'nrl-settings-col' },
         el('label', { class: 'nrl-audio-row nrl-audio-volume' }, el('b', { text: 'Volume' }), slider, volumeNum),
-        mute.row, ...(caller ? [caller.row] : []), coachCalls.row, liveRivals.row, keyMoments.row, spendPoints.row, teamLetters.row, ...(vibration ? [vibration.row] : [])),
+        mute.row, ...(caller ? [caller.row] : []), batterySaver.row, coachCalls.row, liveRivals.row, keyMoments.row, spendPoints.row, teamLetters.row, ...(vibration ? [vibration.row] : [])),
       el('div', { class: 'nrl-settings-col' },
         label('Text size', 'nrl-settings-textsize-label'),
         textSizeRow,
@@ -1374,6 +1376,7 @@ export function initAudioUi(): () => void {
   ensureAudioStyles();
   return () => {
     caller?.sync();
+    batterySaver.sync();
     labs.remove();
     if (devSettingsEntryVisible()) content.querySelector('.nrl-settings-col:last-child')?.append(labs);
     syncInstallVisibility();

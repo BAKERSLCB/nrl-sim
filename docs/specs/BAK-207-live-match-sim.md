@@ -15,6 +15,15 @@ the rotation prompt has cleared. A user pause survives the switch. Only the
 field behind Pause and its Settings drops to two draws per second. The DOM
 buttons stay responsive and the first live frame gets no time spent paused.
 
+**Battery Saver, 28 December 2026, local trial.** Off by default. The coach
+can choose a 30 fps target for live club matches from Settings, including
+during Pause. The preference lives on the device outside the career. The
+next drawn frame receives the elapsed game time from intervening frames.
+The 50 ms simulation step, decisions, match speed controls and save format
+stay the same. The game drops missed drawing deadlines after a stall.
+The trade-off is less smooth motion. The effect on phone temperature and
+battery life is an open question for device testing.
+
 ## 1. Why the current match can't get there
 
 `simulateMatch` (BAK-191) rolls the whole match up front into ~130 events, like a

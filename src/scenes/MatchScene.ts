@@ -713,6 +713,7 @@ export class MatchScene extends Phaser.Scene {
 
   private preparePlayback(): void {
     if (this.live) {
+      this.restoreFrameRate = matchFrameRate(this.game, () => !!this.sheet || !!this.settingsWatch);
       // The overlay reads Nines halves and the sim's running clock.
       const live = this.live;
       const mine = live.coachSide ?? live.planSide;
@@ -1392,7 +1393,6 @@ export class MatchScene extends Phaser.Scene {
     if (!(pb instanceof LivePlayback) || this.finished || this.sheet || this.planCard) return;
     this.toggleTray(false);
     pb.hold();
-    this.restoreFrameRate ??= matchFrameRate(this.game, () => !!this.sheet || !!this.settingsWatch);
     this.sheet = make(() => {
       this.sheet = null;
       pb.release();

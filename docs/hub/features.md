@@ -72,6 +72,8 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Battery Saver for matches.** Open Settings from the club or Pause and turn on Battery Saver for this device. A match aims for 30 frames per second. Motion can look less smooth. The match clock and speed buttons work as usual. The switch starts off.
+
 - **Leave a match and pick it up again.** Switching apps stops the game clock, drawing and sound while the page is hidden. The pitch redraws twice a second behind Pause and its Settings. Returning to a paused match leaves it paused.
 
 - **See the runner on a small phone.** The collapsed Match Lab controls leave the middle of the screen clear. Tap **+** for the stats at the paused tick, team settings and Flags. [Viewing guide](../plans/watched-nines/README.md) ([#2047](https://github.com/ch-leon/nrl-sim/issues/2047)).
