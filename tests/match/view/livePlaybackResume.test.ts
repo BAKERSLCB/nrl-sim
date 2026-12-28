@@ -1,16 +1,17 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { bus } from '../../../src/core/events';
+import { bus, type Events } from '../../../src/core/events';
 import { createNewGame } from '../../../src/core/state';
 import { AudioEngine } from '../../../src/fx/audio';
 import { attachMatchFx } from '../../../src/fx/particles';
 import type { VoiceCommentary } from '../../../src/fx/voiceCommentary';
 import type { SimEvent } from '../../../src/match/core/snapshot';
 import { sideSheet } from '../../../src/match/balance/measure';
-import type { CallInput } from '../../../src/match/league/calls';
+import { callResultText, type CallInput } from '../../../src/match/league/calls';
 import { runMatch } from '../../../src/match/league/match';
 import { NINES } from '../../../src/match/league/rules';
 import { LivePlayback, type LivePlaybackOptions, type LivePlaybackScene, type SkipJob } from '../../../src/match/view/livePlayback';
 import { LiveView } from '../../../src/match/view/liveView';
+import type { KickLayer } from '../../../src/match/view/kickLayer';
 import { momentumShapes, momentumWindow, type MomentumEvent } from '../../../src/match/view/momentum';
 import { installLiveMatch, type LiveMatchNative } from '../../../src/native/liveMatch';
 import type { MatchEvent } from '../../../src/sim/events';
@@ -102,6 +103,170 @@ function watchUntil(pb: LivePlayback, done: () => boolean) {
   }
 }
 
+function kickPlayback(seed: number, opts: Partial<LivePlaybackOptions> = {}) {
+  const heard: string[] = [];
+  bus.on('match:kick-contact', e => heard.push(e.kind));
+  bus.on('match:kick-caught', () => heard.push('catch'));
+  const pb = new LivePlayback(scene({ popupFrame: undefined }), options(seed, { overlay: null, speed: 2, ...opts }));
+  const probe = pb as unknown as { kickLayer: KickLayer; beginReplay(tick: number): Promise<void> };
+  const frame = (ms: number) => { pb.update(ms); pb.late(ms); };
+  const framing = () => pb.kickFraming({ width: 740, height: 360 }, 2);
+  return { pb, probe, frame, framing, heard };
+}
+
+it('keeps the opening kick faded after replaying the first try and pausing on return', async () => {
+  const { pb, probe, frame, framing, heard } = kickPlayback(6);
+  try {
+    for (let i = 0; i < 300 && pb.tick < 275; i++) frame(50);
+    expect(pb.recordedEvents.some(e => e.kind === 'try')).toBe(true);
+    expect(probe.kickLayer.active).toBe(false);
+    expect(framing()).toBeNull();
+    const tick = pb.tick;
+    await probe.beginReplay(275);
+    expect(pb.replayFraming()).not.toBeNull();
+    for (let i = 0; i < 170 && pb.replayFraming(); i++) frame(50);
+    expect(pb.replayFraming()).toBeNull();
+    expect(pb.tick).toBe(tick);
+    expect(framing()).toBeNull();
+    expect(probe.kickLayer.active).toBe(false);
+    pb.hold();
+    frame(1500);
+    expect(framing()).toBeNull();
+    expect(probe.kickLayer.active).toBe(false);
+    expect(heard).toEqual(['boot', 'catch']);
+  } finally { pb.destroy(); }
+});
+
+it('rebuilds a kick silently when Skip Set stops on the strike', () => {
+  const { pb, probe, frame, framing, heard } = kickPlayback(14, { controlsSide: 'home' });
+  try {
+    for (let n = 0; n < 9; n++) {
+      const sounds = heard.length;
+      pb.skipSet();
+      expect(heard).toHaveLength(sounds);
+      frame(16);
+    }
+    const kick = pb.controlPicture.ball.flight!;
+    expect(kick).toMatchObject({ startedTick: 2590, kick: { peak: 13 } });
+    const soundAtLaunch = [...heard];
+    expect(framing()).not.toBeNull();
+    for (let i = 0; i < 100 && pb.tick < 2605; i++) frame(16);
+    expect(pb.tick).toBeGreaterThanOrEqual(2605);
+    expect(probe.kickLayer.active).toBe(true);
+    expect(framing()).not.toBeNull();
+    expect(pb.controlPicture.ball.flight).toEqual(kick);
+    expect(heard).toEqual(soundAtLaunch);
+    for (let i = 0; i < 350 && pb.tick <= kick.arrivesTick; i++) frame(16);
+    expect(pb.controlPicture.ball.flight?.rebound).toBeDefined();
+    expect(heard.slice(soundAtLaunch.length)).toEqual(['spill']);
+  } finally { pb.destroy(); }
+});
+
+it('preserves the exact live fade through a replay of the same catch', async () => {
+  const { pb, probe, frame, framing, heard } = kickPlayback(6);
+  try {
+    for (let i = 0; i < 150 && probe.kickLayer.msSinceDown === null; i++) frame(50);
+    const elapsed = probe.kickLayer.msSinceDown;
+    expect(elapsed).toBeGreaterThan(0);
+    expect(framing()).not.toBeNull();
+    await probe.beginReplay(120);
+    frame(6000);
+    expect(pb.replayFraming()).not.toBeNull();
+    frame(50);
+    expect(pb.replayFraming()).toBeNull();
+    expect(probe.kickLayer.msSinceDown).toBe(elapsed);
+    pb.hold();
+    frame(1500);
+    expect(probe.kickLayer.msSinceDown).toBe(elapsed);
+    expect(framing()).not.toBeNull();
+    pb.release();
+    frame(200);
+    expect(framing()).toBeNull();
+    expect(heard).toEqual(['boot', 'catch']);
+  } finally { pb.destroy(); }
+});
+
+it('returns to the parked flight if skipping to full time fails', async () => {
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const { pb, probe, frame, framing, heard } = kickPlayback(6, {
+    skipElsewhere: async () => { throw new Error('Worker unavailable'); },
+  });
+  try {
+    watchUntil(pb, () => heard.length > 0);
+    frame(16);
+    const before = framing();
+    expect(before).not.toBeNull();
+    const parked = pb.tick;
+    const failed = new Promise<void>(resolve => pb.skip(resolve));
+    frame(500);
+    expect(framing()).toBeNull();
+    expect(probe.kickLayer.active).toBe(false);
+    await failed;
+    expect(pb.tick).toBe(parked);
+    expect(framing()).toEqual(before);
+    frame(16);
+    expect(probe.kickLayer.active).toBe(true);
+    watchUntil(pb, () => heard.length > 1);
+    expect(heard).toEqual(['boot', 'catch']);
+  } finally { pb.destroy(); log.mockRestore(); }
+});
+
+it('leaves the previous half’s kick behind during the interval and the second run-on', () => {
+  const { pb, probe, frame, framing, heard } = kickPlayback(6);
+  try {
+    watchUntil(pb, () => pb.controlPhase === 'half-time');
+    pb.hold(true);
+    frame(1500);
+    expect(framing()).toBeNull();
+    expect(probe.kickLayer.active).toBe(false);
+    const atBreak = heard.length;
+    expect(pb.armRunOn()).toBe(true);
+    pb.hurryBreak();
+    frame(1500);
+    expect(pb.runOnStaged).toBe(true);
+    expect(framing()).toBeNull();
+    expect(probe.kickLayer.active).toBe(false);
+    expect(heard).toHaveLength(atBreak);
+    pb.release(true);
+    pb.endRunOn();
+    watchUntil(pb, () => heard.length > atBreak);
+    expect(framing()).not.toBeNull();
+    expect(heard.slice(atBreak)).toEqual(['boot']);
+  } finally { pb.destroy(); }
+});
+
+it.each([1, 4] as const)('holds a kick and restores the flight without playing a second boot at ×%i', speed => {
+  const heard: string[] = [];
+  bus.on('match:kick-contact', e => heard.push(e.kind));
+  bus.on('match:kick-caught', () => heard.push('catch'));
+  const setup = { overlay: null, speed };
+  const pb = new LivePlayback(scene(), options(14, setup));
+  let saved: number;
+  let landing: number;
+  try {
+    watchUntil(pb, () => heard.length > 0);
+    saved = pb.tick;
+    landing = pb.controlPicture.ball.flight!.arrivesTick;
+    pb.hold();
+    pb.update(2000);
+    expect(pb.tick).toBe(saved);
+    pb.release();
+    pb.update(1);
+    expect(heard).toEqual(['boot']);
+  } finally {
+    pb.destroy();
+  }
+  const resumed = new LivePlayback(scene(), options(14, { ...setup, resumeAt: saved }));
+  try {
+    expect(heard).toEqual(['boot']);
+    expect(resumed.kickFraming({ width: 740, height: 360 }, 2)).not.toBeNull();
+    watchUntil(resumed, () => resumed.tick > landing);
+    expect(heard).toEqual(['boot', 'catch']);
+  } finally {
+    resumed.destroy();
+  }
+});
+
 function voice() {
   const offer = vi.fn();
   return { offer, handle: { offer, flush() {}, setSpeed() {}, destroy() {}, stop() {} } as unknown as VoiceCommentary };
@@ -163,11 +328,14 @@ const RESUME_SEED = 1;
 it('restores a late match quietly, then delivers the same live events, commentary and result', async () => {
   const calls: CallInput[] = [];
   const uninterrupted: MatchEvent[] = [];
-  const finals = vi.fn();
+  const finals = vi.fn<(e: Events['match:finished']) => void>();
   bus.on('match:finished', finals);
   const save = vi.fn<NonNullable<LivePlaybackOptions['onProgress']>>(() => true);
   const watchedSpeech = voice();
-  const baselineOpts = options(RESUME_SEED, { coachSide: 'home', calls, speed: 4, onProgress: save, voice: watchedSpeech.handle });
+  const watchedCall = vi.fn<NonNullable<LivePlaybackOptions['onCallResult']>>();
+  const baselineOpts = options(RESUME_SEED, {
+    coachSide: 'home', calls, speed: 4, onProgress: save, voice: watchedSpeech.handle, onCallResult: watchedCall,
+  });
   const baseline = new LivePlayback(scene(), baselineOpts);
   const minuteAt = () => {
     const { half, seconds } = baseline.controlPicture.clock!;
@@ -206,7 +374,16 @@ it('restores a late match quietly, then delivers the same live events, commentar
   watchedSpeech.offer.mockClear();
   watchUntil(baseline, () => false);
   expect(finals).toHaveBeenCalledTimes(1);
-  const baselineFinal = finals.mock.lastCall![0].result;
+  const { result: baselineFinal, whatWon } = structuredClone(finals.mock.lastCall![0]);
+  // A call settled before the save belongs on both reports, once, even though
+  // rebuilding the match must not show its live notification a second time.
+  expect(watchedCall).toHaveBeenCalledTimes(1);
+  const [hitUp] = watchedCall.mock.lastCall!;
+  expect(hitUp.call).toBe('hit-up');
+  expect(whatWon?.coaching).toEqual([expect.objectContaining({
+    side: 'home', paid: hitUp.paid, how: hitUp.how, text: callResultText(hitUp).replace(': ', ' · '),
+  })]);
+  expect(whatWon!.coaching![0]!.tick).toBeLessThan(savedTick);
   finals.mockClear();
   offBaseline();
   baseline.destroy();
@@ -305,7 +482,7 @@ it('restores a late match quietly, then delivers the same live events, commentar
   expect(speech.offer.mock.calls).toEqual(watchedSpeech.offer.mock.calls);
   resumed.update(100);
   expect(finals).toHaveBeenCalledTimes(1);
-  expect(finals).toHaveBeenCalledWith({ beatMs: expect.any(Number), fixture, result: baselineFinal });
+  expect(finals).toHaveBeenCalledWith({ beatMs: expect.any(Number), fixture, result: baselineFinal, whatWon });
   expect(word('.nrl-mo-score')).toBe(`${baselineFinal.homeScore} – ${baselineFinal.awayScore}`);
   expect(playSfx).toHaveBeenCalled();
   expect(onProgress).toHaveBeenCalled();
@@ -331,7 +508,11 @@ it.each(['local', 'worker'] as const)('keeps %s Skip available after resume', as
   expect(calls).toEqual([{ tick: 1, side: 'home', call: 'specials-held' }, expect.objectContaining({ side: 'home', call: 'hit-up' })]);
   expect(calls[1]!.tick).toBeLessThan(resumeAt);
   watched.destroy();
-  const result = runMatch(home, away, { seed, weather: 'clear', goldenPoint: true, calls: [...calls] });
+  const { whatWon, ...result } = runMatch(home, away, {
+    seed, weather: 'clear', goldenPoint: true, calls: [...calls], includeWhatWon: true,
+  });
+  expect(whatWon?.coaching).toEqual([expect.objectContaining({ side: 'home', paid: true, how: 'gain' })]);
+  expect(whatWon!.coaching![0]!.tick).toBeLessThan(resumeAt);
   expect(result.calls?.made[0]).toBe(1);
   const posted = vi.fn();
   const finished = vi.fn();
@@ -354,7 +535,7 @@ it.each(['local', 'worker'] as const)('keeps %s Skip available after resume', as
   expect(pb.finished).toBe(true);
   expect([...recorded, ...posted.mock.calls.map(([event]) => event)]).toEqual(result.events);
   expect(finished).toHaveBeenCalledTimes(1);
-  expect(finished).toHaveBeenCalledWith({ fixture, result, skipped: true });
+  expect(finished).toHaveBeenCalledWith({ fixture, result, skipped: true, whatWon });
   expect(word('.nrl-mo-score')).toBe(`${result.homeScore} – ${result.awayScore}`);
   expect(skipElsewhere).toHaveBeenCalledTimes(route === 'worker' ? 1 : 0);
   // Skip hands the coach's specials back to the rule (specials.md), so the worker plays them as the rule would.

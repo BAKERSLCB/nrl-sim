@@ -135,9 +135,9 @@ fakes; on-device confirmation (lock the phone or take a call, come back, tap) is
 ### Match sound (#635)
 *(Superseded by "Recorded sounds" below; the event map and the crowd's behaviour still stand.)*
 
-**Event to sound** (`soundsForMatchEvent`, from `match:event`): `kickoff` whistle; `kick` (every kind, 40/20
-included) boot; `conversion` / `penalty-goal` / `field-goal` boot then `goal` (ting) or `miss` 0.25 s later;
-a clean break (`match:clean-break`, #638, about 3 a match) the whoosh, while a `break` the sim counts is silent; `tackle` the 90 Hz thump at 0.6 gain; `big-hit` the louder, lower `tackleBig` (62 to 45 Hz);
+**Event to sound** (`soundsForMatchEvent`, from `match:event`). A `kickoff` gets the whistle. The kick itself
+has a separate contact cue (#2029). A `conversion`, `penalty-goal` or `field-goal` ruling gets the crowd.
+A clean break (`match:clean-break`, #638, about 3 a match) gets the whoosh. A `break` the sim counts is silent. A `tackle` gets the 90 Hz thump at 0.6 gain and a `big-hit` gets the louder, lower `tackleBig` (62 to 45 Hz).
 `half-time` (golden point too) and `full-time` `whistleLong` + `siren`; `sin-bin` whistle; `try` as #634.
 A new bus event `match:penalty` (emitted by the live playback and the lab for a sim `penalty`; the contract
 `MatchEvent` has no penalty kind, and adding one would change results) plays the whistle. Tackle sounds get a
@@ -172,8 +172,13 @@ until `bootLab` creates a state and calls `initAudio()`.
   that fails is asked for again after 2 s, then 4 s, doubling to a minute. Off under browser automation, like the music.
 - **The stands have one voice.** Roar, cheer, ooh, groan and applause fade each other out over 0.4 s, so a
   skipped match is one reaction. They sit on the crowd's bus, so commentary ducks them.
-- **Kicks at goal.** The posts' "ting" is gone: the stands answer 0.6 s after the boot. Ours over is a cheer
-  and a miss an ooh; theirs over is a quieter groan and a miss a quieter cheer (`crowdForGoalKick`).
+- **Kicks at goal.** The stands answer the ruling. Ours over is a cheer and a miss an ooh. Theirs over
+  is a quieter groan and a miss a quieter cheer (`crowdForGoalKick`).
+- **Ball contacts (#2029).** The view sends `match:kick-contact` at the boot, on a spill and when the
+  ball reaches the grass. A 40/20 can include several hops before the ruling. Only the launch plays
+  the boot. Turf and spills reuse the catch recordings, lower and softer on the turf and lighter off
+  the hands. The hands and turf cues wait for the displayed ball between simulation ticks. A seek
+  rebuilds the picture in silence. A pause or replay cannot play the strike twice.
 - **Tries and full time.** Our try is the roar (no fanfare, and the separate `cheer` is gone). A draw is
   applause and a loss the groan. A win is still the anthem, with the roar if the file will not play.
 - **Crowd bed.** `CROWD_LOOP`: a 20.01 s loop of two real matches, evened out so no single clap comes round.

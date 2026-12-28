@@ -1,6 +1,6 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, reachProblems, NO_INSETS, setupStep, toGrounds, holdDate } from '../common.mjs';
+import { confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, reachProblems, NO_INSETS, openAllForQA, waitForClubForm, toGrounds, holdDate } from '../common.mjs';
 
 // ── The dock at every text size (#344) ──────────────────────────────────────
 /**
@@ -213,25 +213,21 @@ export async function runDockTextSize(browser) {
 
     await step('setup', async (rec) => {
       await holdDate(page, Date.parse('2026-11-18T00:00:00Z'));
+      await page.addInitScript(openAllForQA);
       await page.goto(BASE);
       await page.waitForSelector('[data-nrl-clubname]');
       await page.evaluate((s) => {
         const st = document.documentElement.style;
         for (const k of ['l', 't', 'r', 'b']) st.setProperty(`--nrl-safe-${k}`, `${s[k]}px`);
       }, safe);
-      await setupStep(page, 1);
+      await waitForClubForm(page);
       await page.fill('[data-nrl-clubname]', 'Dock FC');
-      await setupStep(page, 2);
-      await page.locator('[data-nrl-open-all]').check();
       await press('[data-nrl-start]');
       await confirmStartingLeague(page, press);
       await press('[data-expansion-work]');
-      await page.waitForSelector('.nrl-tutorial-skip');
       // From here we are measuring HTML controls, not the animating grounds. This also
       // keeps the tablet's larger software-rendered canvas from starving touch events in CI.
       await page.evaluate(() => window.__nrlGame?.loop.sleep());
-      await press('.nrl-tutorial-skip');
-      await page.waitForSelector('.nrl-tutorial', { state: 'detached' });
       // A contract inside 4 weeks: Squad's dot (#369) shows on the next state change (the text size, below).
       const who = await page.evaluate(() => {
         const s = window.__nrlState();

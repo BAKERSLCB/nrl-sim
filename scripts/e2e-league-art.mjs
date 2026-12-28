@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { chromium } from 'playwright-core';
 import {
   BASE, OUT_ROOT, advanceOnce, closeWeekSummary, leaveFullTimeForClub, setMatchSpeed,
-  setupStep, skipFromPill, startServer, stopServer,
+  waitForClubForm, skipFromPill, startServer, stopServer,
 } from './e2e-webkit/common.mjs';
 
 const out = join(OUT_ROOT, 'league-art');
@@ -26,9 +26,9 @@ async function open(browser, size, saved) {
   await page.goto(url.href);
   if (saved) await page.locator('[data-nrl-continue-1]').tap();
   else {
-    await page.waitForSelector('[data-nrl-setup-step], [data-nrl-new-1]');
-    if (!await page.locator('[data-nrl-setup-step]').count()) await page.locator('[data-nrl-new-1]').tap();
-    await setupStep(page);
+    await page.waitForSelector('[data-nrl-clubname], [data-nrl-new-1]');
+    if (!await page.locator('[data-nrl-clubname]').count()) await page.locator('[data-nrl-new-1]').tap();
+    await waitForClubForm(page);
     await page.locator('[data-nrl-start]').tap();
     const confirm = page.locator('[data-nrl-league-confirm]');
     await confirm.waitFor();
@@ -36,7 +36,6 @@ async function open(browser, size, saved) {
     await confirm.tap();
     await confirm.waitFor({ state: 'detached' });
     await page.locator('[data-expansion-work]').tap({ timeout: 5000 }).catch(() => {});
-    await page.locator('.nrl-tutorial-skip').tap({ timeout: 5000 }).catch(() => {});
   }
   await page.locator('.nrl-dock [data-hud="advance"]').waitFor();
   return { page, errors };

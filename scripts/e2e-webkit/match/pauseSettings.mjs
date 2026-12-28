@@ -1,6 +1,6 @@
 import { mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, reachProblems, setupStep } from '../common.mjs';
+import { confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, reachProblems, waitForClubForm } from '../common.mjs';
 
 /**
  * At 667×375 and 844×390 a fresh match starts at 1× and the pitch is clear between the controls.
@@ -38,11 +38,10 @@ export async function runPauseSettings(browser) {
     };
     await step('kick-off', async () => {
       await page.goto(BASE);
-      await setupStep(page);
+      await waitForClubForm(page);
       await page.locator('[data-nrl-start]').tap();
       await confirmStartingLeague(page);
       await page.locator('[data-expansion-work]').tap();
-      await page.locator('.nrl-tutorial-skip').tap();
       await page.evaluate(() => {
         window.__nrlState().settings.playbackSpeed = 8;
         localStorage.setItem('nrlsim.logMode', 'full');

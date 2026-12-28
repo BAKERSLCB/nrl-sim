@@ -37,6 +37,8 @@ the first line of the cup's entry terms. The prize quoted is the one the tie pay
 
 - Cards on the grounds open once, after the week is saved and before the week's payout.
   Reloading never replays one.
+- The money, Protein, Smarts and Snags totals wait behind the card, so the payout's coins still
+  count them up. Going to a screen from the card shows the new totals straight away.
 - Test builds can skip several weeks. The skip isn't interrupted, and missions, mini
   missions and forfeited ties from it open together on one card when it stops. A cup tie
   played during the skip isn't on that card. Player builds have no multi-week skip.

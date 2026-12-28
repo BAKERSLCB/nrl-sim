@@ -1,8 +1,8 @@
-// #1313. A new device, without a Labs flag or anything in the card library.
+// #1313. Explicitly enable Roguelite on a new device with an empty card library.
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, IPHONE_UA, OUT_ROOT, confirmStartingLeague, setupStep, toGrounds, holdDate } from '../common.mjs';
+import { BASE, IPHONE_UA, OUT_ROOT, confirmStartingLeague, waitForClubForm, toGrounds, holdDate } from '../common.mjs';
 import { showOpeningLibrary, skipOpeningReveal } from './rogueliteOpening.mjs';
 
 const management = '[data-nrl-management]';
@@ -15,7 +15,7 @@ async function checkTargets(page, targets) {
     const issues = [];
     const title = document.querySelector('.nrl-title');
     if (title.scrollTop !== 0) issues.push('header scrolled out of view');
-    for (const item of title.querySelectorAll('.nrl-title-panel-start, .nrl-title-mode, .nrl-title-starting-clubs, .nrl-title-setupfoot')) {
+    for (const item of title.querySelectorAll('.nrl-title-mode, .nrl-title-starting-clubs, .nrl-title-setupfoot')) {
       if (item.scrollWidth > item.clientWidth + 1) issues.push(item.className + ' overflows');
     }
     for (const selector of selectors) {
@@ -43,12 +43,19 @@ export async function checkRogueliteStart(browser) {
   const firstSave = () => page.evaluate(() => localStorage.getItem('nrl-sim-save-slot-1'));
   try {
     await holdDate(page, 573 * 4294967296 + 7);
-    await page.goto(BASE);
-    await setupStep(page);
+    await page.goto(BASE + '&labs=1');
+    await waitForClubForm(page);
+    assert.equal(await page.locator(rogue).count(), 0);
+    await page.locator('[data-nrl-settings]').tap();
+    await page.locator('.nrl-labs-open').tap();
+    await page.locator('[data-override="show-roguelite"]').check();
+    await page.locator('.nrl-dialog-region .nrl-screen-x').tap();
+    await waitForClubForm(page);
     await page.evaluate(() => document.fonts.ready);
     assert.equal(await page.locator(management).isChecked(), true);
     assert.equal(await page.locator(local).isVisible(), false);
     assert.equal(await page.locator('[data-nrl-card-week], [data-nrl-mick-preset]').count(), 0);
+    await page.locator(rogue).scrollIntoViewIfNeeded();
     await checkTargets(page, [management, rogue, start]);
     await shot('new-career-568');
     await page.locator(management).press('ArrowRight');
@@ -60,6 +67,7 @@ export async function checkRogueliteStart(browser) {
       document.documentElement.setAttribute('data-text-size', 'larger');
       document.documentElement.style.setProperty('--nrl-text-scale', '1.3');
     });
+    await page.locator(rogue).scrollIntoViewIfNeeded();
     await checkTargets(page, [management, rogue, start]);
     await page.locator(rogue).tap();
     await checkTargets(page, [management, rogue, local, start]);
@@ -70,7 +78,7 @@ export async function checkRogueliteStart(browser) {
 
     await page.setViewportSize({ width: 844, height: 390 });
     await page.reload();
-    await setupStep(page);
+    await waitForClubForm(page);
     assert.equal(await page.locator(management).isChecked(), true);
     await page.locator(rogue).tap();
     await shot('new-run-844');
@@ -81,7 +89,6 @@ export async function checkRogueliteStart(browser) {
     await page.locator('[data-opening-confirm]').tap();
     await confirmStartingLeague(page);
     await page.locator('[data-expansion-work]').tap();
-    await page.locator('.nrl-tutorial-skip').tap();
     // CLUB is the tile sheet since the five-tab dock (#1549); the card tray shows on the grounds.
     await toGrounds(page);
     await page.locator('[data-tray-in-play]').tap();
@@ -102,7 +109,7 @@ export async function checkRogueliteStart(browser) {
     await page.locator('[data-nrl-new-2]').tap();
     const before = await firstSave();
     assert.ok(before);
-    await setupStep(page);
+    await waitForClubForm(page);
     assert.equal(await page.locator(management).isChecked(), true);
     await page.locator(start).tap();
     await confirmStartingLeague(page);

@@ -2,6 +2,7 @@ import { SET_TACKLES } from '../config';
 import { FIELD_LENGTH } from '../match/core/field';
 import type { Side, SimEvent, Snapshot } from '../match/core/snapshot';
 import { CLOSE_LATE_MINUTES, CLOSE_MARGIN, variantIndex } from '../match/view/commentary';
+import type { Opener } from './callerFinals';
 import type { CallerCue } from './callerC';
 
 // The award is authoritative. A loose ball, advantage or a choice of kick isn't a whistle.
@@ -53,8 +54,15 @@ export function awardCaption(key: string, actor?: Side, coach?: Side): string | 
   }
 }
 
-export type CallerRoutine = AwardClip | 'two' | 'twenty' | 'last' | 'short' | 'bomb' | 'intercept' | 'held' | 'scrum-joke';
-export type CallerLine = CallerCue & { scrumJoke?: string; award?: string };
+export const devCalls = ['shape', 'running'] as const;
+export type CallerRoutine = Opener | AwardClip | typeof devCalls[number] | 'two' | 'twenty' | 'last' | 'short' | 'bomb' | 'intercept' | 'held' | 'scrum-joke';
+export type CallerLine = CallerCue & {
+  opener?: Opener;
+  conversionJoke?: true;
+  reaction?: 'step' | 'cover';
+  scrumJoke?: string;
+  award?: string;
+};
 const scrumCaptions = [
   'That’s going straight in the group chat.',
   'Someone’s buttered the footy.',
@@ -65,6 +73,9 @@ type Picture = Pick<Snapshot, 'clock' | 'score' | 'tick' | 'events'>;
 /** Use the live ticker keys. A handling error and the scrum it causes get one call. */
 export function callerRoutine(key: string, cue?: CallerLine): CallerRoutine | undefined {
   switch (key) {
+    case 'kickoff': return cue?.opener;
+    case 'caller:shape': return 'shape';
+    case 'caller:running': return 'running';
     case 'caller:two': return 'two';
     case 'caller:twenty': return 'twenty';
     case 'caller:last': return 'last';
@@ -93,25 +104,38 @@ function direction(side: Side, half: number) {
 }
 
 /** Only called for clean breaks. A chaser behind the runner is not a defender left to beat. */
-export function oneToBeat(event: Pick<SimEvent, 'side' | 'slot'>, { clock, players }: Pick<Snapshot, 'clock' | 'players'>): boolean {
-  if (!clock || clock.half > 2 || !event.side) return false;
+export function oneToBeat(event: Pick<SimEvent, 'side' | 'slot'>, picture: Pick<Snapshot, 'clock' | 'players'>): boolean {
+  return defendersAhead(event, picture) === 1;
+}
+
+function defendersAhead(event: Pick<SimEvent, 'side' | 'slot'>, { clock, players }: Pick<Snapshot, 'clock' | 'players'>, clearance = 0) {
+  if (!clock || clock.half > 2 || !event.side) return;
   const carrier = players.find(p => p.side === event.side && p.slot === event.slot);
-  if (!carrier || carrier.binned || carrier.absent) return false;
+  if (!carrier || carrier.binned || carrier.absent) return;
   const dir = direction(event.side, clock.half);
-  return players.filter(p => p.side !== event.side && !p.binned && !p.absent && (p.x - carrier.x) * dir > 0).length === 1;
+  return players.filter(p => p.side !== event.side && !p.binned && !p.absent && (p.x - carrier.x) * dir > clearance).length;
 }
 
 /** The joke budget follows match events, even on a silent seek. Only the audio layer reads real time. */
 export class CallerCGeneral {
-  private readonly used = new Set<'payoff' | 'scrum'>();
+  private readonly used = new Set<'payoff' | 'scrum' | 'conversion' | 'step' | 'cover'>();
+  private kickoffHalf = 0;
   private lastHalf = 0;
 
-  constructor(private readonly seed: number, private readonly halfMinutes: number) {}
+  constructor(private readonly seed: number, private readonly halfMinutes: number, private readonly banter?: { event: string }) {}
 
+  private chaseTick = -1;
+  private fromKickoff = false;
   private handling: { side: Side; cause: 'knock-on' | 'forward-pass' } | undefined;
 
   /** Tackle zero replaces the cause in the settlement event. Rebuild it on silent seeks too. */
-  eventKey({ kind, side, detail }: SimEvent, key: string): string {
+  eventKey(event: SimEvent, key: string, picture?: Pick<Snapshot, 'clock' | 'players'>): string {
+    const { kind, side, detail } = event;
+    // Leave room for the return and a named line break. A routine kick-off
+    // catch or a sidestep through the last defenders would spend that gap.
+    if (kind === 'kickoff' || kind === 'kick' || kind === 'drop-out') this.fromKickoff = kind === 'kickoff';
+    if (key === 'set-start:caught' && this.fromKickoff) return 'kickoff-catch';
+    if ((kind === 'step' || kind === 'fend') && picture && (defendersAhead(event, picture, 3) ?? 0) <= 3) return 'near-break';
     if (kind === 'advantage' && side && (detail === 'knock-on' || detail === 'forward-pass')) {
       this.handling = { side, cause: detail };
     } else if (kind === 'advantage-over') {
@@ -122,58 +146,77 @@ export class CallerCGeneral {
     } else if (kind === 'scrum' || kind === 'penalty' || kind === 'try' || kind === 'half-time') {
       this.handling = undefined;
     }
+    // Reaching the runner starts a contest. Settle it once, after any ruling
+    // bookkeeping, including when reconstructing the match on a silent seek.
+    if (kind === 'run-down') this.chaseTick = event.tick;
+    else if (event.contact?.startedTick === this.chaseTick && event.contact.outcome) {
+      this.chaseTick = -1;
+      if ((kind === 'tackle' || kind === 'big-hit') && event.contact.outcome === kind) return 'tackle:cover';
+    } else if (kind === 'try' || kind === 'half-time' || kind === 'set-start' || kind === 'penalty') {
+      this.chaseTick = -1;
+    }
     return key;
   }
 
-  private twoHalf = 0;
-  private twentyHalf = 0;
-  private lastTackleHalf = 0;
-  private shortPassHalf = 0;
+  private decisionPhase = -1;
 
-  /** One opportunity per call per half, including play rebuilt silently on resume. */
-  action({ phase, clock, tick, ball, events, attacking }: Snapshot, tackles: number) {
+  /** Only offer the live moment. Playback spaces calls that actually started. */
+  action({ phase, clock, tick, ball, events, attacking }: Snapshot, tackles: number, choice?: 'kick' | 'run') {
+    // Consume even a silent or interrupted decision. Never call it on a later frame.
+    const decision = phase?.kind === 'play' && choice && this.decisionPhase !== phase.since;
+    if (decision) this.decisionPhase = phase.since;
     if (!clock || clock.siren || clock.finished || clock.half > 2 || events.some(e => callerInterruption(e.kind))) return;
+    if (decision) return choice === 'kick' ? 'caller:shape' : 'caller:running';
     if (phase?.kind === 'ruck' && phase.since === tick && tackles < SET_TACKLES) {
-      if (tackles === SET_TACKLES - 1) {
-        if (this.lastTackleHalf === clock.half) return;
-        this.lastTackleHalf = clock.half;
-        return 'caller:last';
-      }
-      if (attacking && this.twentyHalf !== clock.half) {
+      if (tackles === SET_TACKLES - 1) return 'caller:last';
+      if (attacking) {
         const out = direction(attacking, clock.half) === 1 ? FIELD_LENGTH - ball.x : ball.x;
-        if (Math.abs(out - 20) <= 1) {
-          this.twentyHalf = clock.half;
-          return 'caller:twenty';
-        }
+        if (Math.abs(out - 20) <= 1) return 'caller:twenty';
       }
-      // Leave the opening exchanges clear for a pass or break.
-      if (tackles === 2 && clock.seconds >= 30 && this.twoHalf !== clock.half) {
-        this.twoHalf = clock.half;
-        return 'caller:two';
-      }
+      if (tackles === 2) return 'caller:two';
     }
     const pass = ball.flight;
-    if (this.shortPassHalf === clock.half || pass?.via !== 'pass' || pass.startedTick !== tick
+    if (pass?.via !== 'pass' || pass.startedTick !== tick
       || !pass.source || !pass.receiver || pass.source.player.side !== pass.receiver.side) return;
     const distance = Math.hypot(pass.to.x - pass.from.x, pass.to.y - pass.from.y);
-    if (distance >= 1 && distance <= 4) {
-      this.shortPassHalf = clock.half;
-      return 'caller:short';
-    }
-    return;
+    return distance >= 1 && distance <= 4 ? 'caller:short' : undefined;
   }
 
   choose(key: string, picture: Picture, cue?: CallerCue, trial?: 'straight' | 'cheeky'): CallerLine | undefined {
+    if (key === 'kickoff' && cue?.finals) {
+      const { clock, score, events } = picture;
+      if (!clock || clock.half <= this.kickoffHalf || clock.half > 2) return;
+      // Consume the opportunity even on a silent replay or a cold cache.
+      this.kickoffHalf = clock.half;
+      if (!score || clock.siren || clock.finished || events.some(e => callerInterruption(e.kind))) return;
+      if (clock.half === 1) return { opener: cue.finals.opening };
+      const side = cue.finals.side;
+      const lead = score[side] - score[side === 'home' ? 'away' : 'home'];
+      if (lead < 0 || this.lastHalf === 2
+        || (2 * this.halfMinutes - clock.minute <= CLOSE_LATE_MINUTES && lead <= CLOSE_MARGIN)) return;
+      this.lastHalf = 2;
+      return { opener: 'shelf' };
+    }
     const scrum = key === 'scrum:knock-on';
-    if (!scrum && (!cue?.payoff || cue.milestone || cue.story)) return cue;
+    const conversion = key === this.banter?.event;
+    const cover = key === 'tackle:try-saver' || key === 'tackle:ankle-tap' || key === 'tackle:cover';
+    const reaction = this.banter && (cover ? 'cover' : key === 'step' ? 'step' : undefined);
+    if (!reaction && !conversion && !scrum && (!cue?.payoff || cue.milestone || cue.story)) return cue;
     const { clock, score, tick, events } = picture;
-    const joke = scrum ? 'scrum' : 'payoff';
-    if (!clock || !score || clock.half > 2 || clock.half === this.lastHalf || this.used.has(joke)
+    const joke = reaction ?? (conversion ? 'conversion' : scrum ? 'scrum' : 'payoff');
+    // Only the optional reading is gated. Playback can still use the event
+    // key and its ordinary cue. Leave the original coach eligibility intact.
+    if ((reaction || conversion) && (trial === 'straight' || clock?.siren || clock?.finished)) return cue;
+    if (!clock || !score || clock.half > 2
+      || clock.half === this.lastHalf || this.used.has(joke)
       || (2 * this.halfMinutes - clock.minute <= CLOSE_LATE_MINUTES && Math.abs(score.home - score.away) <= CLOSE_MARGIN)
-      || events.some(e => callerInterruption(e.kind))) return;
+      || events.some(e => callerInterruption(e.kind))) return reaction ? cue : undefined;
+    if (reaction && events.some(e => e.kind === 'try' || e.kind === 'line-break' || e.kind === 'handover')) return cue;
     if (scrum && (trial === 'straight' || (!trial && variantIndex(3, this.seed, key, tick, 0) !== 0))) return;
     this.lastHalf = clock.half;
     this.used.add(joke);
+    if (reaction) return { reaction };
+    if (conversion) return { conversionJoke: true };
     if (!scrum) return cue;
     const index = variantIndex(scrumCaptions.length, this.seed, 'scrum-caption', tick, 0);
     return { scrumJoke: scrumCaptions[index]! };

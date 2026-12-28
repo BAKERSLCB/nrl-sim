@@ -7,7 +7,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, OUT_ROOT, IPHONE_UA, closeWeekSummary, openDecisionsFromInbox, openNav, openLeaguePanel, reachProblems, skipFromPill, log, setupStep, toGrounds, holdDate, resizeScreen, skipGuidance } from '../common.mjs';
+import { BASE, OUT_ROOT, IPHONE_UA, closeWeekSummary, openDecisionsFromInbox, openNav, openLeaguePanel, reachProblems, skipFromPill, log, waitForClubForm, toGrounds, holdDate, resizeScreen, skipGuidance } from '../common.mjs';
 
 const CHOOSER = '[data-nrl-league-selection]';
 const CONFIRM = '[data-nrl-league-confirm]';
@@ -163,7 +163,7 @@ export async function runLeagueSelection(browser) {
       await holdDate(page, 573 * 4294967296 + 7);
       await page.goto(BASE);
       await page.waitForFunction(() => !document.querySelector('[data-nrl-start]')?.disabled);
-      await setupStep(page);
+      await waitForClubForm(page);
       await shot('new-game');
       await page.evaluate(() => {
         window.__leagueLoadingObserved = false;
@@ -280,7 +280,7 @@ export async function runLeagueSelection(browser) {
       const rivalId = accepted.competitions.instances.find(i => i.season === 4 && i.definition.format.kind === 'series').entrantIds[1];
       const rivalName = source.league.clubs.find(c => c.id === rivalId).name;
       assert((await invitation.innerText()).includes(rivalName), 'Premier preview omitted the strongest rival');
-      assert((await invitation.innerText()).includes('Week 3 away'), 'Premier preview omitted the away game');
+      assert((await invitation.innerText()).includes('Play Round 1, then face the challengers at home in Week 2, away in Week 3'), 'Premier preview omitted the opening round or series dates');
       assert(!(await reachProblems(page, CHOOSER, [CONFIRM])).length, 'Series confirmation is unreachable');
       await shot('premier-series-invitation');
       assert((await page.locator('[data-nrl-league-chase]').innerText()).includes('78 → 81'), 'The chooser omits the Big Three aiming higher');
@@ -290,7 +290,7 @@ export async function runLeagueSelection(browser) {
       const series = played.competitions.instances.find(i => i.season === 4 && i.definition.format.kind === 'series');
       assert(series?.entrantIds[1] === rivalId, 'Confirmation changed the invited rival');
       const scoreboard = await path.locator('[data-champions-series-score]').innerText();
-      assert(scoreboard.includes(rivalName) && scoreboard.includes('0–0 · Game 1, Week 1 home'), 'The path omits the live fixture');
+      assert(scoreboard.includes(rivalName) && scoreboard.includes('0–0 · Game 1, Week 2 home'), 'The path omits the live fixture');
       assert(await page.getByText('Week 4 · Champions Series · Game 3 if needed', { exact: true }).count() === 1, 'Decider is not marked conditional');
       await shot('active-career-path');
     });
@@ -360,7 +360,7 @@ export async function runLeagueSelection(browser) {
       const before = await state(page);
       const fixture = before.competitions.instances.filter(i => i.season === before.season).flatMap(i => i.fixtures)
         .find(f => f.slot === before.week && f.status === 'scheduled' && (f.homeId === before.clubId || f.awayId === before.clubId));
-      assert(fixture?.homeId === before.clubId && !fixture.neutral, 'Expected a home preseason match in the accepted season');
+      assert(fixture?.homeId === before.clubId && fixture.round === 1 && fixture.stageId === 'regular' && !fixture.neutral, 'Expected a home Round 1 in the accepted season');
       await page.locator('[data-hud="advance"]').tap();
       await page.waitForFunction(() => document.querySelector('[data-ask-proceed]') || document.querySelector('.nrl-mo-controls'));
       const proceed = page.locator('[data-ask-proceed]'); if (await proceed.isVisible()) await proceed.tap();

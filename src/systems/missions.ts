@@ -12,7 +12,7 @@ import { fmtMoney } from '../utils/money';
 import type { CompetitionInstance } from '../data/competition';
 import { CLUB_CURRENCIES, FACILITY_CATALOG, type ClubCurrency, type FacilityDefId } from '../data/facility';
 import {
-  BUSH_BUS_MAX_AGE, lunchOfferSponsor, MISSION_FIRST_GRADE, MISSION_FIRST_WEEK, MISSION_LAST_AWAY_WEEK, missionCost, MISSIONS,
+  BUSH_BUS_MAX_AGE, lunchOfferSponsor, MISSION_FIRST_GRADE, MISSION_FIRST_WEEK, lastAwayWeek, missionCost, MISSIONS,
   type LunchSponsorId, type MissionDef, type MissionId,
 } from '../data/missions';
 import { SPONSORS, type SponsorId } from '../data/sponsors';
@@ -212,7 +212,7 @@ export function missionOptionBlock(state: GameState, missionId: MissionId): Miss
   const out = state.clubLoop.missions.out;
   if (out) return { reason: 'out', missionId: out.missionId };
   if (state.week < MISSION_FIRST_WEEK) return { reason: 'too-early' };
-  if (state.week + mission.weeks - 1 > MISSION_LAST_AWAY_WEEK) return { reason: 'too-late' };
+  if (state.week + mission.weeks - 1 > lastAwayWeek(state.competitions?.calendar?.slots?.length)) return { reason: 'too-late' };
   if (mission.building && !state.facilities.some(f => f.defId === mission.building)) return { reason: 'locked', building: mission.building };
   // The Long Lunch (#1002): its sponsor may have signed, or run out of room, since the offer turned up.
   const sponsor = missionId === 'longLunch' ? lunchOfferFor(state) : null;
@@ -265,7 +265,7 @@ export function missionBlockText(block: MissionOptionBlock | MissionPlayerBlock)
   switch (block.reason) {
     case 'closed': return 'No jobs on until the season is running.';
     case 'out': return `${MISSIONS[block.missionId].name} is still out. One at a time, coach.`;
-    case 'too-early': return 'Jobs start coming in from Round 1.';
+    case 'too-early': return `Jobs start coming in from Week ${MISSION_FIRST_WEEK}.`;
     case 'too-late': return 'He wouldn\'t be back before the finals.';
     case 'locked': return `Needs a ${FACILITY_CATALOG[block.building].name}.`;
     case 'signed': return `${SPONSORS[block.sponsor].name} signed without the lunch. Nothing left to talk about.`;

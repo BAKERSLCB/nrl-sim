@@ -38,12 +38,10 @@ function sell(fee = 1000) {
 }
 
 describe('season calendar notes', () => {
-  it('fills the year from Week 1 with rests, entries, cup dates and finals, and changes nothing', async () => {
+  it('fills the year from Week 1 with entries, cup dates and finals, and changes nothing', async () => {
     await leagueCareer(42);
     const before = JSON.stringify(getState());
     expect(lines()).toEqual([
-      '2 Rest week: No match',
-      '3 Rest week: No match',
       '4 Skills Camp entry: Player away Week 5',
       "5 Big Mick's Break the Line entry: Player away Week 6",
       '6 Open Cup entry: Free · closes this week',
@@ -53,8 +51,8 @@ describe('season calendar notes', () => {
       "13 Mick's Invitational entry: Win Big Mick's Break the Line first",
       '16 Open Cup semi-final: If you enter',
       '19 Open Cup final: If you enter',
-      '24 Semi Final: Top 4',
-      '25 Grand Final: If you win through',
+      '20 Semi Final: Top 4',
+      '21 Grand Final: If you win through',
     ]);
     expect(JSON.stringify(getState())).toBe(before);
     // Every week of the year is on the list once the matches are.
@@ -82,14 +80,14 @@ describe('season calendar notes', () => {
   it('stops offering finals the club missed, and says nothing between seasons or after the sack', async () => {
     await leagueCareer(42);
     const s = structuredClone(getState());
-    s.week = 24;
+    s.week = 20;
     const own = leagueSeasonView(s)!.instance;
     const finals = own.definition.stages.find(stage => stage.kind === 'knockout')!;
     const rivals = own.entrantIds.filter(id => id !== s.clubId);
     for (const f of own.fixtures) f.status = 'completed';
     own.fixtures = own.fixtures.filter(f => f.stageId !== finals.id);
-    own.fixtures.push({ ...own.fixtures[0]!, id: 'semi', stageId: finals.id, round: 1, slot: 24, homeId: rivals[0]!, awayId: rivals[1]!, status: 'scheduled' });
-    expect(lines(s)).toEqual(['24 No match: Free week', '25 No match: Free week']);
+    own.fixtures.push({ ...own.fixtures[0]!, id: 'semi', stageId: finals.id, round: 1, slot: 20, homeId: rivals[0]!, awayId: rivals[1]!, status: 'scheduled' });
+    expect(lines(s)).toEqual(['20 No match: Free week', '21 No match: Free week']);
     expect(notes({ ...s, sacked: { season: 1, reason: 'Board decision' } })).toEqual([]);
     s.competitions!.leagueCareer!.phase = 'next-season-choice';
     expect(notes(s)).toEqual([]);
@@ -101,7 +99,7 @@ describe('season calendar notes', () => {
     const screen = node(openFixturesScreen());
     const slots = screen.querySelectorAll('[data-slot]').map(n => Number(n.getAttribute('data-slot')));
     expect(slots).toEqual([...slots].sort((a, b) => a - b));
-    expect(new Set(slots).size).toBe(25);
+    expect(new Set(slots).size).toBe(21);
   });
 });
 

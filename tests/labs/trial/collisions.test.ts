@@ -73,6 +73,10 @@ describe('default chibi collision outcomes', () => {
     expect(holding.layout.pose.collision).toBeUndefined();
     expect(dragging.layout.pose.collision?.kind).toBe('break');
     expect(dragging.state.joined.length).toBe(2);
+    // An immediate bust is already shouldering the tackler away at this
+    // point. In a late fight-out the lead shoulder is still pinned.
+    const early = frame('break', 1)!.pose.carrier.pose;
+    expect(early.shoulder[0] - early.hip[0]).toBeLessThan(5);
     expect(dragging.pose.defenders.every(d => d.grip > .8)).toBe(true);
     for (const d of dragging.pose.defenders) {
       expect(Math.min(...d.arms.map(a => gap(a.hand, dragging.pose.carrier.pose.hip)))).toBeLessThan(5);

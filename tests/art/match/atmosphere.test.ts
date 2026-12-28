@@ -45,7 +45,16 @@ describe('lighting variant per fixture', () => {
     expect(hashUnit('abc')).not.toBe(hashUnit('abd'));
   });
 
-  it('finals are night games; no fixture is daylight', () => {
+  it('puts career finals under lights when rounds restart at one (#2035)', () => {
+    const fixture = { round: 2, homeId: 'player', awayId: 'rival-diggers' };
+    expect(lightingForFixture(fixture)).toBe('day');
+    expect(lightingForFixture({ ...fixture, stageId: 'regular' })).toBe('day');
+    for (const round of [1, 2, 3]) {
+      expect(lightingForFixture({ ...fixture, round, stageId: 'finals' })).toBe('night');
+    }
+  });
+
+  it('keeps older finals at night and the lab in daylight', () => {
     for (let round = SEASON_ROUNDS + 1; round <= WEEKS_PER_SEASON; round++) {
       expect(lightingForFixture({ round, homeId: 'player', awayId: 'rival-a' }, 1)).toBe('night');
     }

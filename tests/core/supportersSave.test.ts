@@ -1,3 +1,4 @@
+import { legacyLeagueCareer } from '../helpers/clubLoopCareer';
 // Stage 2's saved supporters and outreach (#984, docs/specs/club-loop-stage-2.md, Save
 // section): new careers, the v59 migration, the milestone ladder, the season start, and
 // every shape the save boundary refuses on load and on import. No rule reads them yet.
@@ -85,7 +86,7 @@ describe('v59 migration', () => {
   });
 
   it('gives a v58 League career its passed milestones, the count now as the season start, and nothing else', async () => {
-    await leagueCareer();
+    await legacyLeagueCareer();
     for (let i = 0; i < 3; i++) playSlot();
     // 1,560 supporters: past The Hill Has Regulars and Standing Room Only.
     const s = { ...clone(getState()), reputation: 42 };
@@ -106,7 +107,7 @@ describe('v59 migration', () => {
   });
 
   it('migrates a new club at 1,200 to exactly a new career\'s records', async () => {
-    await leagueCareer();
+    await legacyLeagueCareer();
     for (let i = 0; i < 3; i++) playSlot();
     const s = clone(getState());
     const result = migrateState(asV58(s));

@@ -1,6 +1,7 @@
-import { CENTRE, FOOT } from '../../../art/prototype/player';
+import { CENTRE, FOOT, WIDTH } from '../../../art/prototype/player';
 import { momentHandoff } from '../../../art/match/moments';
 import { finishPose } from './finish';
+import type { TryFinish } from '../../../match/view/tryFinish';
 import { aerialPose } from './aerial';
 import { expression, isMoment, momentPose, palmOff } from './moments';
 import type { PlayerSnap } from '../../../match/core/snapshot';
@@ -12,8 +13,14 @@ import { carryStride } from '../chibi/stride';
 import { groundLeg, profileTuck } from './plant';
 import { ruckPose } from './ruck';
 import { standPose, type Stand } from './standing';
+import type { Signal } from './signals';
+import { reactionPose, type ReactionStyle } from './reactions';
+import { partnerPose } from './stoppages';
 
 export interface PitchPicture extends PlayerPicture {
+  signal?: Signal;
+  response?: ReactionStyle | 'nod';
+  ruck?: 'quick' | 'slow' | 'scoop' | 'marker';
   jump?: 'receive' | 'chase';
   sole?: P;
   stop?: 'near' | 'far';
@@ -22,10 +29,14 @@ export interface PitchPicture extends PlayerPicture {
   kickLanding?: true;
   runUp?: 1 | 2;
   scoreAge?: number;
+  finish?: TryFinish;
   reducedDive?: true;
   showBall?: 1 | 2;
   scoreEntry?: { action: 'carry' | 'airCatch' | 'catch'; frame: number; beat: number; turn: boolean };
   lowEscape?: boolean;
+  /** Where the beaten player's chest is in the carrier's unmirrored rig. */
+  fendAim?: P;
+  burst?: true;
   jink?: 0 | 1 | 2 | 3;
   blink?: true;
   breathe?: true;
@@ -227,13 +238,13 @@ function intercept(q: CarryPose, p: PitchPicture) {
 }
 
 /** Sell the first lane with the shoulders, then push off the planted boot. */
-function sidestep(q: CarryPose, phase: 0 | 1 | 2 | 3, side: -1 | 1, low = false) {
-  const drop = (low ? [7, 17, 10, 1] : [4, 11, 5, 0])[phase]!;
-  const shift = side * [-3, -5, 5, 2][phase]!;
-  const spine = side * (low ? [-4, -11, 24, 12] : [-8, -15, 19, 7])[phase]!;
+function sidestep(q: CarryPose, phase: 0 | 1 | 2 | 3, side: -1 | 1, low = false, burst = false) {
+  const drop = (low ? [7, 17, 10, 1] : [4, 11, 5, 0])[phase]! + (burst ? [1, 5, 1, -2][phase]! : 0);
+  const shift = side * (burst ? [-4, -8, 7, 3] : [-3, -5, 5, 2])[phase]!;
+  const spine = side * (low ? [-4, -11, 24, 12] : burst ? [-9, -20, 23, 9] : [-8, -15, 19, 7])[phase]!;
   const weight = [1, 1, 1, .55][phase]!;
   const lean = shift + (spine - (q.neck[0] - q.hip[0])) * weight;
-  const roll = side * [-8, -14, 12, 4][phase]!;
+  const roll = side * (burst ? [-12, -21, 19, 6] : [-8, -14, 12, 4])[phase]!;
   q.hip[0] += shift;
   q.hip[1] += drop;
   for (const leg of [q.near, q.far]) {
@@ -248,13 +259,55 @@ function sidestep(q: CarryPose, phase: 0 | 1 | 2 | 3, side: -1 | 1, low = false)
   q.free.shoulder = sum(q.free.shoulder, lean, drop + roll * .35);
   // The elbow follows the shoulder partway. The grip, oval and boots stay put.
   q.carry.elbow = sum(q.carry.elbow, lean * .5, (drop - roll * .35) * .5);
-  const braceX = side * [15, 24, -24, -12][phase]!;
+  if (burst) {
+    // Tuck the elbow as the torso crosses the planted foot. The rear
+    // painter swings that elbow 20 units back from shoulder + 8.
+    if (q.backswing) q.backswing = Math.max(0, Math.min(q.backswing, (q.carry.shoulder[0] - 9) / 20));
+    // The weight transfers to the other foot halfway through the cut.
+    // Drive the freed knee up, without pulling the sole off its mark.
+    const free = phase < 2 ? q.far : q.near;
+    free.knee = sum(free.knee, side * [1, 4, 9, 3][phase]!, -[1, 2, 7, 3][phase]!);
+    q.twist = (q.twist ?? 0) + side * [-4, -9, 7, 2][phase]!;
+    // Keep the eyes above the tucked ball on the deepest dip.
+    q.headLift = (q.headLift ?? 0) - [2, 7, 3, 0][phase]!;
+    if (phase === 1 || phase === 2) q.mouth = 'parted';
+  }
+  const braceX = side * (burst ? [19, 31, -32, -17] : [15, 24, -24, -12])[phase]!;
   const braceY = [22, 16, 16, 24][phase]!;
   const shoulder = q.free.shoulder;
   q.free.elbow = blend(sum(q.free.elbow, lean, drop + roll * .35),
     sum(shoulder, braceX * .55, braceY * .5 + 8), weight);
   q.free.wrist = blend(sum(q.free.wrist, lean, drop + roll * .35), sum(shoulder, braceX, braceY), weight);
   q.freeAngle = handAngle(q.free);
+}
+
+/** Turn into the actual contact, even if it's a chaser on the back hip.
+ * The other wrist stays tucked around the oval for all six ticks. */
+function meetFend(q: CarryPose, p: PitchPicture, target: P) {
+  const side = target[0] < CENTRE * 4 ? -1 : 1;
+  const load = p.frame === 2, press = p.frame === 3;
+  const lean = side < 0 ? (load ? -3 : press ? -13 : -6) : load ? -5 : press ? 5 : 1;
+  const dip = load ? 6 : p.lowEscape ? 4 : 0;
+  turnShoulders(q, p.facing, lean, dip, side * (load ? -8 : press ? 12 : 4));
+  q.carry.elbow = sum(q.carry.elbow, lean * .5, dip * .5);
+  if (side < 0) {
+    // Rotate the far shoulder inwards. The free arm reaches across the
+    // back of the jersey instead of originating on the carrying shoulder.
+    q.look = 'behind';
+    q.free.shoulder = blend(q.free.shoulder, sum(q.neck, 6, 5), press ? .7 : .4);
+  }
+  if (load) {
+    reach(q.free, sum(q.free.shoulder, 6, 15), -side * 13, 4);
+  } else if (press) {
+    const x = Math.max(18, Math.min(4 * WIDTH - 18, target[0] - side * 4));
+    const y = Math.max(48, Math.min(118, target[1] + 5));
+    reach(q.free, [x, y], 0, side < 0 ? -6 : 5);
+  } else {
+    reach(q.free, sum(q.free.shoulder, side < 0 ? 3 : 18, 16), -side * 5, 11);
+  }
+  q.farHand = 'palm';
+  q.freeAngle = side > 0 ? -78 : -104;
+  q.mouth = 'parted';
 }
 
 /** Pure pose calculation is shared by the texture and the flight's synthetic hand samples. */
@@ -270,6 +323,7 @@ export function matchPose(a: ChibiLook, p: PitchPicture, half: number): CarryPos
     const q = matchPose(a, { ...p, action: p.possession ? 'carry' : 'run' }, half);
     if (p.action === 'dummyPass') dummyPass(q, p);
     else if (p.action === 'intercept') intercept(q, p);
+    else if (p.fendAim && p.frame >= 2 && p.frame <= 4) meetFend(q, p, p.fendAim);
     else {
       palmOff(q, p);
       if (p.lowEscape && (p.frame === 3 || p.frame === 4)) {
@@ -292,7 +346,10 @@ export function matchPose(a: ChibiLook, p: PitchPicture, half: number): CarryPos
       action: e.action, frame: e.frame, strideFrame: Math.floor(e.beat / 2) }, e.beat > 0 ? e.beat % 2 : 0);
     return finishPose(a, p, moment, entry);
   }
-  if (moment) return moment;
+  if (moment) {
+    if (p.response) reactionPose(moment, p);
+    return moment;
+  }
   const ruck = ruckPose(a, p);
   if (ruck) return ruck;
   const stride = p.strideFrame ?? -1;
@@ -325,7 +382,7 @@ export function matchPose(a: ChibiLook, p: PitchPicture, half: number): CarryPos
     arm.wrist = blend(sum(arm.shoulder, 5, 29), arm.wrist, pace);
     q.freeAngle = handAngle(arm);
   }
-  if (p.jink !== undefined) sidestep(q, p.jink, move === 'cutBack' ? -1 : 1, p.lowEscape);
+  if (p.jink !== undefined) sidestep(q, p.jink, move === 'cutBack' ? -1 : 1, p.lowEscape, p.burst);
   if (p.stop) {
     // Sink into the last support before straightening into the idle stance.
     q.hip[1] += 4;
@@ -426,8 +483,63 @@ export function matchPose(a: ChibiLook, p: PitchPicture, half: number): CarryPos
   }
   fatigue(q, p, running);
   expression(q, p);
-  standPose(q, p);
+  if (p.response) reactionPose(q, p);
+  else if (p.signal) runningSignal(q, p, p.signal);
+  else standPose(q, p);
   return q;
+}
+
+/** Leave the gait and the load on the boots alone. One high hand asks for
+ * the ball while the other arm pumps. A committed catch has its own pose. */
+function runningSignal(q: CarryPose, p: PitchPicture, signal: Signal) {
+  const arm = q.free;
+  if (signal === 'saveLift' || signal === 'saveFist' || signal === 'saveDrop') {
+    const high = signal === 'saveFist';
+    const lift = signal === 'saveLift';
+    const out = p.facing === 'side' ? 37 : 30;
+    turnShoulders(q, p.facing, -2, high ? -4 : -1, -8);
+    arm.elbow = sum(arm.shoulder, out - 10, high ? -19 : lift ? 2 : 12);
+    arm.wrist = sum(arm.shoulder, out, high ? -43 : lift ? -20 : -9);
+    q.farHand = 'fist';
+    q.freeAngle = high ? 0 : 26;
+    q.mouth = 'parted';
+    return;
+  }
+  if (signal === 'chase') {
+    // Commit over the leading knee. Keep the existing counter-swing.
+    turnShoulders(q, p.facing, 10, 5, 14);
+    q.mouth = 'parted';
+    for (const limb of [q.free, q.carry]) {
+      limb.elbow = sum(limb.elbow, 5, 2);
+      limb.wrist = sum(limb.wrist, 5, -4);
+    }
+    return;
+  }
+  if (signal === 'ask' || signal === 'askBack') {
+    turnShoulders(q, p.facing, -3, -2, -12);
+    // Clear the head, including the hair of a player in profile.
+    const out = p.facing === 'side' ? 36 : 30;
+    arm.elbow = sum(arm.shoulder, out - 7, -14);
+    arm.wrist = sum(arm.shoulder, out, -37);
+    q.freeAngle = 12;
+    q.farHand = 'signal';
+    q.mouth = 'parted';
+    if (signal === 'askBack') q.look = 'behind';
+  } else if (signal === 'point' || signal === 'pointBack') {
+    // Point along the screen direction of the overlap. When it falls
+    // behind the running shoulder, reach across with the near arm.
+    const back = signal === 'pointBack';
+    q.look = back ? 'behind' : 'ahead';
+    if (back) {
+      reach(q.carry, sum(q.carry.shoulder, -39, -5), 0, 3);
+      q.nearHand = 'point';
+      q.nearAngle = -82;
+    } else {
+      reach(arm, sum(arm.shoulder, 36, -5), 0, 3);
+      q.freeAngle = 82;
+      q.farHand = 'point';
+    }
+  } else partnerPose(q, p, signal);
 }
 
 /** Lower the shoulders and relax the arm drive while keeping the ground and grip anchors. */

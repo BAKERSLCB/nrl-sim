@@ -1,7 +1,7 @@
 import { commentaryNicknames } from '../../src/data/commentaryNames';
 import { careerNamespace, setCareerNamespace } from '../../src/core/storage/local';
 import { FINALS_PREFIX } from '../../src/core/storageKeys';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { buildNewGameState, newCardWeek } from '../../src/core/state';
 import { callerContext, callerReplay } from '../../src/fx/callerC';
 import { sideSheet } from '../../src/match/balance/measure';
@@ -151,7 +151,7 @@ it('drops only the career claim contradicted by the season record', () => {
   expect(call(scorer)).toEqual({ name: 'marlow', milestone: 'hat' });
 });
 
-it('leaves the Reapers finals prologue silent even though it uses league fixtures', () => {
+it('rejects an unrelated season’s final under the Reapers save prefix', () => {
   const { prepare } = match('home', 'finals');
   const previous = careerNamespace();
   try {
@@ -307,4 +307,31 @@ it('withholds a two-word nickname when it matches another player’s full name',
   finn.commentaryName = 'big-red';
   them.bench![0]!.name = 'Big   Red';
   expect(start()({ playerId: finn.id })).toEqual({ milestone: 'first' });
+});
+
+it('uses verified dev surnames on breaks, tries and milestones without overriding a player choice', () => {
+  const { start, prepare, finn, them, us } = match();
+  const carrier = { playerId: finn.id };
+  finn.name = us.roster![0]!.name = 'Jarrah Ironbark';
+  expect(prepare()!.names).not.toContain('ironbark');
+  vi.stubEnv('VITE_APP_ENV', 'dev');
+  vi.stubEnv('VITE_DEV_COMMENTARY', '1');
+  try {
+    const play = start();
+    expect(play({ ...carrier, kind: 'line-break' })).toEqual({ name: 'ironbark' });
+    expect(play(carrier)).toEqual({ name: 'ironbark', milestone: 'first' });
+    expect(play(carrier)).toEqual({ name: 'ironbark' });
+    expect(play({ ...carrier, player: 'Other Player', kind: 'line-break' })).toBeUndefined();
+    them.bench![0]!.name = 'Another Ironbark';
+    expect(prepare()!.names).not.toContain('ironbark');
+    expect(start()(carrier)).toEqual({ milestone: 'first' });
+    them.bench![0]!.name = 'Somebody Else';
+    finn.commentaryName = 'none';
+    expect(start()(carrier)).toEqual({ milestone: 'first' });
+    finn.commentaryName = 'turbo';
+    expect(start()(carrier)).toEqual({ name: 'turbo', milestone: 'first' });
+    delete finn.commentaryName;
+    finn.name = 'Renamed';
+    expect(prepare()!.names).not.toContain('ironbark');
+  } finally { vi.unstubAllEnvs(); }
 });

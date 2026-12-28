@@ -162,8 +162,10 @@ export class LabController extends RunControl {
   readonly params: LabParams;
   /** Coach calls made in the lab, by tick: replayed when the match is rebuilt to seek (#73). */
   readonly calls: CallInput[];
+  private openingTick: number;
 
-  constructor(factory: LabSimFactory, params: LabParams, onStep?: (runner: Runner) => void, readonly scuffles?:ScuffleRecord) {
+  constructor(factory: LabSimFactory, params: LabParams, onStep?: (runner: Runner) => void,
+    readonly scuffles?: ScuffleRecord, start: 'immediate' | 'scene' = 'immediate') {
     // The factory hands every rebuilt sim this list, held specials and all, from the Runner's first sim on.
     const calls: CallInput[] = [];
     holdSpecials(calls, params.calls);
@@ -171,7 +173,13 @@ export class LabController extends RunControl {
     this.calls = calls;
     this.params = { ...params };
     if (params.scrum) this.runner.setSpeed(2);
-    if (params.tick > 0) { this.runner.seek(params.tick); this.watchClock?.invalidate(); }
+    this.openingTick = params.tick;
+    if (start === 'immediate') this.loadBookmark();
+  }
+
+  /** The browser needs the scene's tick observers in place first. A scene restart must not rewind. */
+  loadBookmark(): void {
+    if (this.openingTick > 0) this.seek(this.openingTick);
   }
 
   /** Why `side` can't make `call` now, or null (#73). */
@@ -239,11 +247,13 @@ export class LabController extends RunControl {
     this.runner.skipUntil((s) => s.events.some((e) => e.kind === 'half-time' || e.kind === 'full-time'));
   }
   override seek(tick: number): void {
+    this.openingTick = 0;
     if (tick === 0) this.watchClock?.reset();
     else this.watchClock?.invalidate();
     super.seek(tick);
   }
   override reseed(seed: number): void {
+    this.openingTick = 0;
     this.watchClock?.reset();
     // Seeking replays the same decision. Restarting creates a fresh fixture.
     if (this.scuffles) delete this.scuffles.decision;

@@ -51,7 +51,7 @@ describe('the unlock notice', () => {
     const notices: string[] = [];
     bus.on('ui:notify', n => { notices.push(n.text); });
     playSlot();
-    expect(notices.filter(t => t.includes('Physio'))).toEqual([]);
+    expect(notices.filter(t => t.includes("Crackin' Backs Physio"))).toEqual([]);
     setState({ facilities: [...getState().facilities, { id: 'notice-physio', defId: 'physioCentre', level: 1, x: 0, y: 14 }] });
     playSlot();
     playSlot();

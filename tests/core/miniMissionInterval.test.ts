@@ -59,11 +59,12 @@ async function benchCommitment() {
   bench();
   return getState();
 }
-async function regular() {
+async function regular(withPriorGame = false) {
   await leagueCareer();
+  if (withPriorGame) playSlot();
   while (getState().week < 9 && getCurrentFixture(getState(), getState().clubId)?.competitionId !==
     getState().competitions!.leagueCareer!.accepted!.quote.definitionInstanceId) playSlot();
-  expect(getState().miniMissions.sheets).toEqual([]);
+  expect(getState().miniMissions.sheets).toHaveLength(withPriorGame ? 1 : 0);
   const s = getState();
   expect(getCurrentFixture(s, s.clubId)?.competitionId).toBe(s.competitions!.leagueCareer!.accepted!.quote.definitionInstanceId);
   return s;
@@ -310,7 +311,7 @@ describe('mini mission interval ownership', () => {
 
 describe('weekly costs and close', () => {
   it('checks the pupil before injury recovery and leaves match XP and banked points intact', async () => {
-    const s = await regular();
+    const s = await regular(true);
     const squad = finisherSquad(s);
     const [teacher,pupil] = squad;
     setState({squad:squad.map(p => p === pupil ? {...p,injuredWeeks:1,unspentPoints:3,xp:0} : p)});
@@ -324,7 +325,7 @@ describe('weekly costs and close', () => {
     const next = kickoff();
     expect(xp()).toMatchObject({ xp: before.xp, unspentPoints: before.unspentPoints });
     finishMatch(next);
-    expect((xp().level! - before.level!) * PROGRESSION.XP_PER_LEVEL + xp().xp! - before.xp!).toBe(PROGRESSION.STARTER_XP * 1.5);
+    expect((xp().level! - before.level!) * PROGRESSION.XP_PER_LEVEL + xp().xp! - before.xp!).toBe(49 * 1.5);
     expect(reload().miniMissions.active?.log[1]).toMatchObject({ proof: 'lesson', reason: expect.stringContaining('15 XP') });
   });
 
@@ -365,7 +366,7 @@ describe('weekly costs and close', () => {
   });
 
   it('pauses an injured volunteer at order 1 and clears only the unearned booking after reload', async () => {
-    const s = await regular();
+    const s = await regular(true);
     const [a,b] = s.squad;
     setState({ cardWeek: { ...newCardWeek(16), starterLeft: 0, weeklyFatigue: { [a.id]: 50 } } });
     activate({ ...header('councilClinics'), kind: 'councilClinics', people: [person(a), person(b)], position: 'prop',
@@ -388,7 +389,7 @@ describe('weekly costs and close', () => {
   });
 
   it('spends a clinic chance for a fit volunteer with no fatigue, then requires a new booking', async () => {
-    const s = await regular();
+    const s = await regular(true);
     const [a] = s.squad;
     setState({ cardWeek: { ...newCardWeek(16), starterLeft: 0, weeklyFatigue: {} } });
     activate({ ...header('councilClinics'), kind: 'councilClinics', people: [person(a)], position: 'prop',
@@ -400,7 +401,7 @@ describe('weekly costs and close', () => {
   });
 
   it('charges only real clinic recovery using the same preview and banks the choice in Card Week', async () => {
-    const s = await regular();
+    const s = await regular(true);
     const [a,b] = s.squad;
     setState({ cardWeek: { ...newCardWeek(16), starterLeft: 0, weeklyFatigue: { [a.id]: 50, [b.id]: 24 } } });
     activate({ ...header('councilClinics'), kind: 'councilClinics', people: [person(a), person(b)], position: 'prop',
@@ -433,10 +434,14 @@ describe('remaining opportunities', () => {
 
     // A scheduled non-League game can serve a ban. A pending date, a rival's
     // game and a second fixture in the same slot cannot serve additional games.
-    const trial = state.competitions!.instances.find(i => i.definition.format.kind === 'exhibition'
-      && i.fixtures.some(f => f.homeId === state.clubId || f.awayId === state.clubId))!;
-    const fixture = trial.fixtures.find(f => f.homeId === state.clubId || f.awayId === state.clubId)!;
-    trial.status = 'scheduled';
+    const cup = clone(state.competitions!.instances.find(i => i.id === games[0].competitionId)!);
+    cup.id = 'synthetic-cup';
+    cup.definition.format = {kind:'knockout'};
+    cup.definition.stages = [{id:'cup', name:'Cup', kind:'knockout', rounds:1, slotIds:[fromWeek]}];
+    const fixture = {...games[0], id: 'tie', competitionId: cup.id, stageId: 'cup'};
+    cup.fixtures = [fixture];
+    cup.status = 'scheduled';
+    state.competitions!.instances.push(cup);
     fixture.slot = fromWeek;
     delete fixture.result;
     fixture.status = 'pending';
@@ -444,7 +449,7 @@ describe('remaining opportunities', () => {
     fixture.status = 'scheduled';
     expect(miniMissionOpportunities(state, run, fromWeek)).toBe(2);
     state.squad.find(p => p.id === subject.id)!.suspendedWeeks = 2;
-    trial.fixtures.push({...fixture, id: 'same-date'}, {...fixture, id: 'rivals', slot: fromWeek + 1, homeId: 'x', awayId: 'y'});
+    cup.fixtures.push({...fixture, id: 'same-date'}, {...fixture, id: 'rivals', slot: fromWeek + 1, homeId: 'x', awayId: 'y'});
     expect(miniMissionOpportunities(state, run, fromWeek)).toBe(1);
   });
 

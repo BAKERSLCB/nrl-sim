@@ -1,11 +1,15 @@
 import { spawn } from 'node:child_process';
 import { join } from 'node:path';
 import { HOST, requireFreePort, startPreview } from '../lib/previewServer.mjs';
-export { confirmStartingLeague, setupStep, setupStepNow, slotMenu } from './newClub.mjs';
+export { confirmStartingLeague, waitForClubForm, checkPublicClubForm, slotMenu } from './newClub.mjs';
 
 // Playwright serializes this function into a fresh page, so keep it self-contained.
-export function enableCardWeek() {
-  localStorage.setItem('nrl-sim-labs', JSON.stringify({ visible: true, on: { 'card-week': true }, hintsSeen: [] }));
+export function openAllForQA() {
+  localStorage.setItem('nrl-sim-labs', JSON.stringify({ visible: true, on: {}, hintsSeen: [], overrides: { 'open-all': true } }));
+}
+
+export function enableCardWeek(overrides = {}) {
+  localStorage.setItem('nrl-sim-labs', JSON.stringify({ visible: true, on: { 'card-week': true }, hintsSeen: [], overrides }));
   localStorage.setItem('nrlsim.iosInstallHintShown', '1');
 }
 
@@ -354,16 +358,14 @@ export async function openNav(page, id) {
 }
 
 /**
- * Close whichever of the welcome card and the tutorial a League career opened with, once it has loaded or a league is
- * confirmed. Each is up by then or not coming, so one that is up is waited on: a slow runner can need seconds to take
- * the tap, and a welcome card left open covers the dock.
+ * Close the League welcome card if present. A slow runner can take seconds to register the tap.
  */
 export async function skipGuidance(page) {
   await page.locator('[data-nrl-league-loading]').waitFor({ state: 'detached' });
-  for (const [card, close] of [['[data-expansion-intro]', '[data-expansion-work]'], ['.nrl-tutorial', '.nrl-tutorial-skip']]) {
-    if (!(await page.locator(card).count())) continue;
-    await page.locator(close).tap();
-    await page.locator(card).waitFor({ state: 'detached' });
+  const intro = page.locator('[data-expansion-intro]');
+  if (await intro.count()) {
+    await page.locator('[data-expansion-work]').tap();
+    await intro.waitFor({ state: 'detached' });
   }
 }
 
@@ -571,16 +573,15 @@ export async function playPhoneWeek(page, onResult = async () => {}) {
   await page.waitForFunction(b => { const s = window.__nrlState(); return `${s.season}:${s.week}:${s.preseason}` !== b; }, before);
 }
 
-/**
- * Play the separate trial phase so existing probes still start at round 1.
- * A tall viewport is turned sideways first: a touch phone held upright is the
- * rotate card, and the match is played at 844×390, then the viewport is put back.
- */
-export async function playTrials(page, onResult) {
-  const size = page.viewportSize();
-  if (size.width < size.height) await page.setViewportSize({ width: 844, height: 390 });
-  while (await page.evaluate(() => [1, 2].includes(window.__nrlState().preseason))) await playPhoneWeek(page, onResult);
-  if (size.width < size.height) await page.setViewportSize(size);
+// New Management careers must need no warm-up advances on any screen.
+export async function checkRoundOne(page) {
+  const ready = await page.evaluate(() => {
+    const s = window.__nrlState();
+    return s.week === 1 && !s.preseason && s.competitions.instances.some(i => i.season === s.season
+      && i.definition.format.kind === 'league' && i.fixtures.some(f => f.slot === 1 && f.round === 1
+        && f.status === 'scheduled' && [f.homeId, f.awayId].includes(s.clubId)));
+  });
+  if (!ready) throw new Error('New club did not start in Round 1');
 }
 
 /** Every card on a screen has its picture painted, with none of the card's own text, tags or prices over it (#1722). */

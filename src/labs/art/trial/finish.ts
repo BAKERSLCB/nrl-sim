@@ -5,6 +5,7 @@ import type { ChibiLook } from '../chibi/identity';
 import { sum, type P } from '../chibi/ink';
 import { CENTRE } from '../../../art/prototype/player';
 import { MID_X } from '../../../match/core/field';
+import { finishAt } from '../../../match/view/tryFinish';
 import type { TryCheer } from '../../../match/view/tryCheer';
 import type { PitchPicture } from './pose';
 import type { Sight } from './sight';
@@ -57,7 +58,10 @@ export function finishPicture(
     // Half ticks make the launch legible between snapshots and bound texture reuse.
     const sample = Math.floor((visualTime - player.tryTick) * 2) / 2;
     const scoreAge = reduced ? age : Math.max(0, age - 1, Math.min(age, sample));
-    if (scoreAge >= (reduced ? 3 : 2)) return { ...p, ...reducedDive, left, scoreAge, lift: reduced ? 0 : tryDiveLift(scoreAge) };
+    const finish = reduced ? undefined : finishAt(player);
+    if (scoreAge >= (reduced ? 3 : 2)) {
+      return { ...p, ...reducedDive, left, scoreAge, ...(finish && { finish }), lift: reduced ? 0 : tryDiveLift(scoreAge, finish) };
+    }
     // A cold seek has the runner's final distance and the recorded take.
     // Start in that grip, even when there was no stride between the two.
     const beat = player.odometer === undefined ? -1 : Math.floor((player.odometer / STRIDE_METRES + player.slot * .37) * 12) % 12;
@@ -65,7 +69,7 @@ export function finishPicture(
     const high = since >= 0 && since <= 5 && player.aerialCatchTick === player.caughtTick;
     const taking = since >= 0 && since <= 3;
     const frame = Math.max(0, since - 1);
-    return { ...p, ...reducedDive, left: scoreAge === 0 ? p.left : left, scoreAge, scoreEntry: {
+    return { ...p, ...reducedDive, ...(finish && { finish }), left: scoreAge === 0 ? p.left : left, scoreAge, scoreEntry: {
       beat, action: high ? 'airCatch' : taking ? 'catch' : 'carry',
       frame: high ? frame : taking ? Math.floor(frame * 5 / 3) : 0,
       turn: scoreAge > 0 && left !== p.left,
@@ -103,7 +107,7 @@ export function finishPose(a: ChibiLook, p: PitchPicture, q: CarryPose, entry?: 
   const age = p.scoreAge!;
   const upright = stance(a, false, p.facing);
   if (age >= 19) return age > CHEER_START ? celebrate(upright, p, age - CHEER_START) : upright;
-  if (!p.reducedDive) return tryDivePose(age, upright, p.facing === 'back', entry, p.scoreEntry?.turn);
+  if (!p.reducedDive) return tryDivePose(age, upright, p.facing === 'back', entry, p.scoreEntry?.turn, p.finish);
   if (age === 0) return entry ?? upright;
   const start = entry ?? upright;
   if (entry && p.scoreEntry?.turn) start.centre[0] = 8 * CENTRE - start.centre[0];

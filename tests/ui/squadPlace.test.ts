@@ -174,7 +174,7 @@ describe('player sale and history routes', () => {
     q('[data-player-tab="record"]').click();
     expect(q('[data-club-history]').words()).toContain('No recorded club spells.');
   });
-  it('marks only a free agent’s page as one you can sign: the tutorial rings that one (#838)', () => {
+  it('marks only a free agent’s page as one you can sign (#838)', () => {
     openPlayerPage(getState().squad[0]!, { kind: 'squad' });
     expect(body().querySelector('[data-player-page]')).not.toBeNull();
     expect(body().querySelector('.nrl-player-free')).toBeNull();

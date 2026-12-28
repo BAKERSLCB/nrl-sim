@@ -57,7 +57,8 @@ export function statsWindow(history: readonly SimEvent[], nowTick: number, windo
 
 /** One-line readout, e.g. "last 4:12 · T 31 · Brk 7 · Off 2 · Err 3 · K 4 · Try 1 · Skill 5". */
 export function statsLine(s: WindowStats): string {
-  const m = Math.floor(s.seconds / 60);
-  const sec = Math.round(s.seconds % 60);
+  const total = Math.round(s.seconds);
+  const m = Math.floor(total / 60);
+  const sec = total % 60;
   return `last ${m}:${String(sec).padStart(2, '0')} · T ${s.tackles} · Brk ${s.breaks} · Off ${s.offloads} · Err ${s.errors} · K ${s.kicks} · Try ${s.tries} · Skill ${s.traits}`;
 }

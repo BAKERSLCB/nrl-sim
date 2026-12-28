@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { checkPhone } from './callerCPhone.mjs';
 import { preview } from './callerCPreview.mjs';
-import { advanceToMatch, BASE, OUT_ROOT, closeWeekSummary, confirmStartingLeague, IPHONE_UA, leaveFullTimeForClub, log, playPhoneWeek, setupStep, skipFromPill } from '../common.mjs';
+import { advanceToMatch, BASE, OUT_ROOT, closeWeekSummary, confirmStartingLeague, IPHONE_UA, leaveFullTimeForClub, log, playPhoneWeek, waitForClubForm, skipFromPill } from '../common.mjs';
 
 async function watch(browser, milestone) {
   const ctx = await browser.newContext({
@@ -21,11 +21,10 @@ async function watch(browser, milestone) {
     page.on('request', r => { if (r.url().includes('/audio/caller-c/')) requests.push(r.url()); });
     await page.clock.setFixedTime(new Date(552345057));
     await page.goto(BASE);
-    await setupStep(page);
+    await waitForClubForm(page);
     await page.locator('[data-nrl-start]').tap();
     await confirmStartingLeague(page);
     await page.locator('[data-expansion-work]').tap();
-    await page.locator('.nrl-tutorial-skip').tap();
     await page.clock.setSystemTime(Date.now());
     for (let i = 0; i < 4; i++) await playPhoneWeek(page);
     equal(requests.length, 0, 'unexpected request in preseason');

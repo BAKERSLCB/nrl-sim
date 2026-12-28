@@ -66,7 +66,7 @@ export function bootLab(art?: PlayerArt): void {
         return new Match(withMorale(withPlays({ ...labSheet(h, traits, tactics.home), rotation: bench }, params.plays), () => params.morale?.home), withMorale(withPlays({ ...labSheet(a, traits, tactics.away), rotation: bench }, params.plays), () => params.morale?.away), seed, { touchJudges: true, ...(scuffles ? {scuffles} : {}), energy: LEGS_ENERGY[legs], weather, calls, ...(params.ai ? { aiCoach: ['home', 'away'] as ('home' | 'away')[] } : {}), ...(params.final ? { goldenPoint: true } : {}) });
       },
       params,
-      art?.onStep, scuffles,
+      art?.onStep, scuffles, 'scene',
     );
     const data: LabSceneData = { home, away, controller: ctrl, weather: params.weather ?? 'clear' };
     if (art) data.createView = art.createView;

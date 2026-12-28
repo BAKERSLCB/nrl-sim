@@ -28,6 +28,7 @@ import {
   introCue,
 } from '../../src/fx/audio';
 import { createNewGame, getState } from '../../src/core/state';
+import * as trial from '../../src/labs/callerTrial';
 import { bus } from '../../src/core/events';
 
 // Vitest runs in Node. Tests inject fake audio contexts and event targets where
@@ -106,16 +107,17 @@ describe('soundsForMatchEvent (#635)', () => {
     expect(names('half-time')).toEqual(['whistleLong', 'siren']);
     expect(names('full-time')).toEqual(['whistleLong', 'siren']);
   });
-  it('every kick is a boot; the stands answer a kick at goal', () => {
-    expect(names('kick')).toEqual(['boot']);
-    expect(names('conversion', 'good')).toEqual(['boot', 'goal']);
-    expect(names('conversion', 'missed')).toEqual(['boot', 'miss']);
-    expect(names('penalty-goal', 'good')).toEqual(['boot', 'goal']);
-    expect(names('field-goal', 'missed')).toEqual(['boot', 'miss']);
+  it('only the live strike produces a boot, and the stands answer the ruling', () => {
+    expect(names('kick')).toEqual([]);
+    expect(names('kick', '40-20')).toEqual([]);
+    expect(names('conversion', 'good')).toEqual(['goal']);
+    expect(names('conversion', 'missed')).toEqual(['miss']);
+    expect(names('penalty-goal', 'good')).toEqual(['goal']);
+    expect(names('field-goal', 'missed')).toEqual(['miss']);
   });
   it("the other side's kick at goal gets the opposite answer, and a quieter one", () => {
-    expect(names('conversion', 'good', false)).toEqual(['boot', 'groan']);
-    expect(names('conversion', 'missed', false)).toEqual(['boot', 'goal']);
+    expect(names('conversion', 'good', false)).toEqual(['groan']);
+    expect(names('conversion', 'missed', false)).toEqual(['goal']);
     expect(crowdForGoalKick(true, false).gain).toBeLessThan(1);
     expect(crowdForGoalKick(false, false).gain).toBeLessThan(1);
   });
@@ -274,6 +276,63 @@ describe('AudioEngine (fake context)', () => {
     bus.clear();
     vi.unstubAllGlobals();
     vi.useRealTimers();
+  });
+
+  it('decodes private dev clips twice without detaching the original or fetching missing names', async () => {
+    const url = '/audio/caller-c/try.m4a';
+    const original = new ArrayBuffer(8);
+    const session = vi.spyOn(trial, 'currentTrial').mockReturnValue({ mode: 'caller-c', clips: new Map([[url, original]]) });
+    try {
+      const decode = vi.spyOn(fake, 'decodeAudioData');
+      await engine.loadCommentaryClip(url);
+      await engine.loadCommentaryClip(url);
+      expect(decode).toHaveBeenCalledTimes(2);
+      expect(decode.mock.calls[0][0]).not.toBe(original);
+      expect(decode.mock.calls[0][0]).not.toBe(decode.mock.calls[1][0]);
+      expect(await engine.loadCommentaryClip('/audio/caller-c/missing.m4a')).toBeNull();
+      expect(fetch).not.toHaveBeenCalled();
+      await engine.loadCommentaryClip('/audio/commentary/try.m4a');
+      expect(fetch).toHaveBeenCalledOnce();
+    } finally { session.mockRestore(); }
+  });
+
+  it('reserves speech at its native rate and leaves effects on the live context', async () => {
+    vi.stubEnv('VITE_APP_ENV', 'dev');
+    vi.stubEnv('VITE_DEV_COMMENTARY', '1');
+    const offline = new FakeAudioContext();
+    offline.sampleRate = 32000;
+    const decoder = vi.fn(function () { return offline; });
+    vi.stubGlobal('OfflineAudioContext', decoder);
+    const voice = vi.spyOn(offline, 'decodeAudioData');
+    const other = vi.spyOn(fake, 'decodeAudioData');
+    try {
+      expect(engine.commentarySampleRate).toBe(32000);
+      await engine.loadCommentaryClip('/audio/caller-c/fields.m4a');
+      await engine.loadCommentaryClip('/audio/music/test.m4a');
+      expect(decoder).toHaveBeenCalledExactlyOnceWith(1, 1, 32000);
+      expect(voice).toHaveBeenCalledOnce();
+      expect(other).toHaveBeenCalledOnce();
+    } finally { vi.unstubAllEnvs(); }
+  });
+
+  it('keeps the live reservation rate when a separate decoder is unavailable', () => {
+    vi.stubEnv('VITE_APP_ENV', 'dev');
+    vi.stubEnv('VITE_DEV_COMMENTARY', '1');
+    vi.stubGlobal('OfflineAudioContext', class { constructor() { throw new Error('Unavailable'); } });
+    try { expect(engine.commentarySampleRate).toBe(fake.sampleRate); }
+    finally { vi.unstubAllEnvs(); }
+  });
+
+  it('lets an older invitation fetch only the approved dev supplements from the game', async () => {
+    vi.stubEnv('VITE_APP_ENV', 'dev');
+    vi.stubEnv('VITE_DEV_COMMENTARY', '1');
+    const session = vi.spyOn(trial, 'currentTrial').mockReturnValue({ mode: 'caller-c', clips: new Map() });
+    try {
+      for (const id of ['shape', 'running', 'ironbark', 'park', 'scoot', 'boot-bus', 'cover-snag', 'step-map', 'coach-pen', 'try', 'unknown']) await engine.loadCommentaryClip('/audio/caller-c/' + id + '.m4a');
+      vi.stubEnv('VITE_RELEASE', '1');
+      await engine.loadCommentaryClip('/audio/caller-c/shape.m4a');
+      expect(vi.mocked(fetch).mock.calls.map(([url]) => url)).toEqual(['shape', 'running', 'ironbark', 'park', 'scoot', 'boot-bus', 'cover-snag', 'step-map', 'coach-pen'].map(key => '/audio/caller-c/' + key + '.m4a'));
+    } finally { session.mockRestore(); vi.unstubAllEnvs(); }
   });
 
   it('bounds private pilot decodes across effects, music and voice and skips stale speech', async () => {
@@ -601,6 +660,29 @@ describe('AudioEngine (fake context)', () => {
     expect(filter.linearRampToValueAtTime).toHaveBeenLastCalledWith(crowdCutoff(engine.crowdTarget), fake.currentTime + CROWD_EASE);
     // Anchored at now: a ramp left to run from the last event lands most of its change at once.
     expect(filter.setValueAtTime).toHaveBeenCalledWith(expect.any(Number), fake.currentTime);
+  });
+
+  it('hears a boot once, a quieter turf bounce, and a glancing spill without a second boot at the ruling', async () => {
+    await wake();
+    engine.subscribeBus();
+    bus.emit('match:event', { t: 1, kind: 'kick', teamId: 'player', detail: 'find-touch' });
+    bus.emit('match:kick-contact', { kind: 'boot', tick: 20 });
+    fake.currentTime += 2;
+    bus.emit('match:kick-contact', { kind: 'turf', tick: 59.5, strength: .8 });
+    expect(fake.sources[fake.sources.length - 1]!.playbackRate.value).toBeLessThan(1);
+    fake.currentTime += 1;
+    bus.emit('match:event', { t: 1, kind: 'kick', teamId: 'player', detail: '40-20' });
+    expect(fake.played).toEqual(['boot-1', 'catch-1']);
+    bus.emit('match:kick-contact', { kind: 'spill', tick: 118 });
+    expect(fake.sources[fake.sources.length - 1]!.playbackRate.value).toBeGreaterThan(1);
+    expect(SFX_SAMPLES.turf.gain).toBeLessThan(SFX_SAMPLES.spill.gain);
+    expect(SFX_SAMPLES.spill.gain).toBeLessThan(SFX_SAMPLES.catch.gain);
+    engine.setMuted(true);
+    fake.currentTime += 2;
+    for (const kind of ['boot', 'spill'] as const) bus.emit('match:kick-contact', { kind, tick: 145 });
+    bus.emit('match:kick-contact', { kind: 'turf', tick: 148, strength: .4 });
+    bus.emit('match:kick-caught', { tick: 153 });
+    expect(fake.played).toHaveLength(3);
   });
 
   it('a kick taken on the full is a catch, and nothing else', async () => {

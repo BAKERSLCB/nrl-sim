@@ -6,6 +6,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { KEY_MOMENT_LATE_MIN, KeyMoments, LivePlayback, keyMomentsOn, type LivePlaybackScene } from '../../../src/match/view/livePlayback';
 import { NINES } from '../../../src/match/league/rules';
+import type { Runner } from '../../../src/match/core/engine';
 import { sideSheet } from '../../../src/match/balance/measure';
 import { createNewGame, getState, setState } from '../../../src/core/state';
 import { SET_TACKLES } from '../../../src/config';
@@ -83,7 +84,7 @@ function fakeScene(): LivePlaybackScene & Phaser.Scene {
   const base = {
     players: { home: Array.from({ length: 9 }, actor), away: Array.from({ length: 9 }, actor) },
     ball: { place() {} },
-    cameras: { main: { zoom: 1, worldView: { x: 0, y: 0, width: 800, height: 400 }, shake() {} } },
+    cameras: { main: { zoom: 1, worldView: { x: 0, y: 0, width: 800, height: 400 }, shake() {}, centerOn() {} } },
     fieldToWorld: (fx: number, fy: number) => ({ x: fx * 10, y: fy * 4 }),
     focus: { carrier() {} },
     sideColors: { home: 0xffffff, away: 0 },
@@ -91,11 +92,12 @@ function fakeScene(): LivePlaybackScene & Phaser.Scene {
   return new Proxy(base, { get: (t, p) => (p in t ? (t as Record<string | symbol, unknown>)[p] : noop) }) as unknown as LivePlaybackScene & Phaser.Scene;
 }
 
-function playback(keyMoments: boolean, speed: 1 | 2 | 4 | 8 = 8, seed = 11, overlay: MatchOverlayHandle | null = null) {
+function playback(keyMoments: boolean, speed: 1 | 2 | 4 | 8 = 8, seed = 11, overlay: MatchOverlayHandle | null = null, resumeAt = 0) {
   return new LivePlayback(fakeScene(), {
     home: sideSheet('H', { rating: 70 }),
     away: sideSheet('A', { rating: 45 }),
     seed,
+    ...(resumeAt && { resumeAt, controlsSide: 'home' as const }),
     weather: 'clear',
     calls: [],
     speed,
@@ -117,6 +119,68 @@ function frames(pb: LivePlayback, until: () => boolean, max = 400_000): number {
 }
 
 const sim = (pb: LivePlayback) => (pb as unknown as { sim: { phaseKind: string; matchSeconds: number } }).sim;
+
+it.each([[11, 4266, 4267, 4329, 'tackle'], [9, 1247, 1247, 1278, 'try']] as const)(
+  'keeps the clean break after a bust on seed %i (#2007)', (seed, at, visible, end, phase) => {
+    const pb = playback(false, 1, seed);
+    const { runner } = pb as unknown as { runner: Runner };
+    runner.seek(at);
+    expect(runner.cur.events.some(e => e.kind === 'line-break')).toBe(true);
+    expect(runner.cur.contact?.outcome).toBe('break-tackle');
+    if (at < visible) { expect(pb.chase).toBeNull(); runner.step(); }
+    expect(pb.chase?.started).toBe(at);
+    expect(pb.chase?.age).toBe(0);
+    while (runner.tick < end - 1) {
+      runner.step();
+      expect(pb.chase?.age).toBe(runner.tick - visible);
+    }
+    runner.step();
+    expect(pb.controlPhase).toBe(phase);
+    expect(pb.chase).toBeNull();
+    pb.destroy();
+  },
+);
+
+it('rebuilds the same chase and yields to speed, replay, motion and skip (#2007)', async () => {
+  const motion = { matches: false };
+  vi.stubGlobal('window', { matchMedia: () => motion });
+  try {
+    const seed = 43; // A clean break in the opening set.
+    const pb = playback(false, 1, seed);
+    const { runner } = pb as unknown as { runner: Runner };
+    runner.skipUntil(() => (pb.chase?.age ?? 0) >= 2);
+    const tick = pb.tick;
+    const chase = pb.chase;
+    expect(chase).not.toBeNull();
+    expect(runner.cur.ball.holder).toMatchObject({ slot: chase!.carrier.slot, side: chase!.carrier.side });
+    pb.setSpeed(2);
+    expect(pb.chase).toBe(chase);
+    pb.setSpeed(4);
+    expect(pb.chase).toBeNull();
+    pb.setSpeed(1);
+    motion.matches = true;
+    expect(pb.chase).toBeNull();
+    motion.matches = false;
+    expect(pb.chase).toBe(chase);
+    runner.seek(0);
+    expect(pb.chase).toBeNull();
+    runner.seek(tick);
+    expect(pb.chase).toEqual(chase);
+    const restored = playback(false, 1, seed, null, tick);
+    expect(restored.chase).toEqual(chase);
+    const view = restored as unknown as { beginReplay(tick: number): Promise<void>; endReplay(): void };
+    await view.beginReplay(tick);
+    expect(restored.chase).toBeNull();
+    expect(restored.replayFraming()).not.toBeNull();
+    view.endReplay();
+    expect(restored.chase).toEqual(chase);
+    restored.skipSet();
+    expect(restored.tick).toBeGreaterThan(tick);
+    expect(restored.chase).toBeNull();
+    pb.destroy();
+    restored.destroy();
+  } finally { vi.unstubAllGlobals(); }
+});
 
 describe('LivePlayback key moments (#366)', () => {
   it('drops to ×1 on a line break, back to the chosen speed after the tackle, and never rewrites it', () => {

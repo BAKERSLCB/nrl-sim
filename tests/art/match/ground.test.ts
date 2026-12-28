@@ -3,7 +3,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { buildNewGameState, type Fixture, type GameState } from '../../../src/core/state';
+import { buildNewGameState, createNewGame, getState, loadState, setState, type Fixture, type GameState } from '../../../src/core/state';
 import { awayGround, groundForMatch } from '../../../src/art/match/ground';
 import { homeGate } from '../../../src/systems/economy';
 import { ECON } from '../../../src/config';
@@ -11,6 +11,10 @@ import { closedGatesFlag } from '../../../src/data/events';
 import { crowdSeats, standProfile } from '../../../src/art/match/stadium';
 import { fixtureArtKey } from '../../../src/art/match/fixtureArt';
 import { kitFromColors } from '../../../src/art/match/kit';
+import { STADIUM_SITE } from '../../../src/data/grounds';
+import { buildFacility, upgradeFacility } from '../../../src/world/placement';
+import { commitUndo } from '../../../src/systems/undo';
+import { shirtForSeat, shirtSide } from '../../../src/art/match/crowd';
 
 const home: Fixture = { round: 1, homeId: 'player', awayId: 'rival-reapers' };
 const away: Fixture = { round: 1, homeId: 'rival-reapers', awayId: 'player' };
@@ -23,7 +27,7 @@ function withLeague(state: GameState, hostId: string, rank: 0 | 1 | 2, neutralId
     ...state,
     competitions: {
       schemaVersion: 1,
-      instances: [{ id: 'div-i', entrantIds: [hostId], fixtures }],
+      instances: [{ id: 'div-i', entrantIds: [hostId], fixtures, definition: { slotCount: 21, format: { kind: 'league' } } }],
       world: {
         profile: { id: 't', version: 1, pack: 'au', startingDivisionId: 'div' },
         divisions: [{ id: 'div', name: 'League', rank, ratingMean: 50, instanceId: 'div-i' }],
@@ -71,15 +75,68 @@ describe('the match-day ground (#824)', () => {
     expect(awayGround('championship').stand).toBeLessThan(awayGround('premier').stand);
   });
 
-  it('a neutral venue does not wear the player’s grandstand', () => {
+  it('a neutral venue splits the ends and follows the competition, whichever side is listed first', () => {
     const state = buildNewGameState('Neutrals', 3);
     state.facilities = [
       { id: 'g', defId: 'grandstand', level: 3, x: 0, y: 0 },
       { id: 'c', defId: 'canteen', level: 3, x: 2, y: 0 },
     ];
     const fixture: Fixture = { id: 'final', competitionId: 'div-i', round: 20, homeId: 'player', awayId: 'rival-reapers' };
-    const ground = groundForMatch(withLeague(state, 'player', 0, 'final'), fixture);
-    expect(ground).toEqual(awayGround('local'));
+    state.league.clubs.push({ id: away.homeId, name: 'Red Foxes', colors: ['#ffffff', '#aa0000'], strength: 50 });
+    state.groundName = 'My Oval';
+    const league = withLeague(state, 'player', 0, 'final');
+    const ground = groundForMatch(league, fixture);
+    const swapped = groundForMatch(league, { ...fixture, homeId: away.homeId, awayId: away.awayId });
+    expect(ground).toEqual({ ...awayGround('local'), signs: { kind: 'neutral', home: 'NEUTRALS', away: 'RED FOXES' } });
+    expect(swapped).toEqual({ ...awayGround('local'), signs: { kind: 'neutral', home: 'RED FOXES', away: 'NEUTRALS' } });
+    const seats = crowdSeats(ground);
+    expect(seats.some(s => s.flag)).toBe(false);
+    for (const r of [0.1, 0.6, 0.77, 0.81, 0.95]) {
+      const first = shirtForSeat({ bay: 'home', r, neutral: true });
+      const other = shirtForSeat({ bay: 'away', r, neutral: true });
+      expect(other).toBe(first < 4 ? [2, 3, 0, 1][first] : first);
+    }
+    for (const layer of ['front', 'back']) {
+      const fans = seats.filter(s => s.layer === layer).map(s => shirtSide(shirtForSeat(s))).filter(Boolean);
+      const share = fans.filter(side => side === 'home').length / fans.length;
+      expect(share).toBeGreaterThan(0.42);
+      expect(share).toBeLessThan(0.58);
+    }
+    expect(groundForMatch(league, { ...fixture, id: 'semi' }).signs).toEqual({ kind: 'host', club: 'NEUTRALS', ground: 'MY OVAL' });
+  });
+});
+
+describe('the host on the stand and the rail (#2031)', () => {
+  it('keeps the signs through a paid build, upgrade and reload, with more seats for the same gate', () => {
+    createNewGame('Kōwhai Tigers', 11, { openAll: true, groundName: 'Figtree Oval' });
+    setState({ money: 90_000 });
+    const picture = () => groundForMatch(getState(), home);
+    const hill = picture();
+    const stand = buildFacility('grandstand', STADIUM_SITE.x, STADIUM_SITE.y)!;
+    commitUndo();
+    const bleachers = picture();
+    expect(upgradeFacility(stand.id)).toBe(true);
+    expect(getState().money).toBe(0);
+    loadState(JSON.parse(JSON.stringify(getState())));
+    const covered = picture();
+    expect(hill.signs).toEqual({ kind: 'host', club: 'KOWHAI TIGERS', ground: 'FIGTREE OVAL' });
+    const gate = homeGate(getState(), home);
+    [hill, bleachers, covered].forEach((look, level) => {
+      expect(look.stand).toBe(level);
+      expect(look.fill).toBeCloseTo(gate.attendance / ECON.CAPACITY[level]!);
+      expect(look.signs).toEqual(hill.signs);
+    });
+  });
+
+  it('uses the rival club name on visits, with no borrowed venue, titles or visitor improvements', () => {
+    const state = buildNewGameState('Tourists', 5, { groundName: 'Visitors Park' });
+    expect(groundForMatch(state, away).signs).toBeUndefined();
+    state.league.clubs.push({ id: away.homeId, name: 'Norths Magpies', colors: ['#ffffff', '#aa0000'], strength: 50 });
+    const ground = groundForMatch(state, away);
+    expect(ground.signs).toEqual({ kind: 'host', club: 'NORTHS MAGPIES', ground: '' });
+    expect(groundForMatch({ ...state, reputation: 1, groundName: 'Another Oval' }, away)).toEqual(ground);
+    expect(groundForMatch({ ...state, history: [{ season: 3, premiership: true, ladderPosition: 1 }] }, away)).toEqual(ground);
+    expect(groundForMatch(state, undefined).signs).toBeUndefined();
   });
 });
 

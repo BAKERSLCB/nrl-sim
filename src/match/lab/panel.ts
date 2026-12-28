@@ -174,7 +174,7 @@ export class LabPanel {
       button(speedLabel(s), () => {
         ctrl.setSpeed(s);
         this.sync();
-      }, { class: 'nrl-lab-mini' }),
+      }, { class: 'nrl-lab-mini nrl-lab-speed' }),
     );
     this.readout = el('span', { class: 'nrl-lab-readout' });
     this.label = el('div', { class: 'nrl-lab-label' });
@@ -334,7 +334,8 @@ export class LabPanel {
         ),
       );
     }
-    if (r.tick !== this.lastStatsTick && r.tick % 20 === 0) {
+    // A paused link or scrub can stop between whole seconds. Show its stats when the tools open.
+    if (r.tick !== this.lastStatsTick && (!r.playing || r.tick % 20 === 0)) {
       this.lastStatsTick = r.tick;
       this.stats.textContent = statsLine(statsWindow(r.history, r.tick));
     }
@@ -360,6 +361,7 @@ async function copyText(text: string): Promise<boolean> {
 
 function ensureLabStyles(): void {
   if (document.getElementById(STYLE_ID)) return;
+  const compact = '.nrl-lab[data-collapsed]:not([data-corner], [data-preview])';
   const style = document.createElement('style');
   style.id = STYLE_ID;
   style.textContent = `
@@ -419,6 +421,17 @@ function ensureLabStyles(): void {
   .nrl-lab .nrl-lab-mini { padding: 0.1rem 0.3rem; }
   .nrl-lab-select, .nrl-lab-seed, .nrl-lab-code { padding: 0.05rem 0.2rem; }
   .nrl-lab-title { font-size: 0.7rem; }
+  ${compact} { max-width: min(22rem, calc(50vw - 2.5rem - env(safe-area-inset-left, 0px))); }
+}
+/* On a narrow phone the old 22rem panel reached past screen centre. Group the five speeds
+   below playback, keep the scrubber and score, and leave the detailed stats under +. */
+@media (max-height: ${SHORT_SCREEN_PX}px) and (max-width: 800px) {
+  ${compact} { width: 16rem; }
+  ${compact} .nrl-lab-row { column-gap: 2px; }
+  ${compact} .nrl-btn { min-height: 44px; font-size: 0.8rem; }
+  ${compact} .nrl-lab-speed { order: 1; flex: 1 0 44px; }
+  ${compact} .nrl-lab-label { color: #c9d1ea; }
+  ${compact} .nrl-lab-stats { display: none; }
 }`;
   document.head.appendChild(style);
 }

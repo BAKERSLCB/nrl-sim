@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { confirmStartingLeague, leagueUnlockProgress, playSkippedWeek, playTrials, BASE, OUT_ROOT, openNav, toGrounds, buildListView, closeWeekSummary, log, setupStep } from '../common.mjs';
+import { confirmStartingLeague, leagueUnlockProgress, playSkippedWeek, checkRoundOne, BASE, OUT_ROOT, openNav, toGrounds, buildListView, closeWeekSummary, log, openAllForQA, waitForClubForm } from '../common.mjs';
 
 /** Facility ladder + both veteran exits, played through round 8 on the required phones. */
 export async function runUnlocks(browser) {
@@ -24,8 +24,8 @@ export async function runUnlocks(browser) {
     try {
       await page.addInitScript(closeWeekSummary);
       await page.addInitScript(buildListView); // reads the List rows
-      await page.goto(BASE);
-      await setupStep(page);
+      await page.goto(BASE + '&labs=1');
+      await waitForClubForm(page);
       const start = await page.locator('[data-nrl-start]').boundingBox();
       check(start && start.y + start.height <= height, 'Start is visible');
       await shot('setup');
@@ -33,8 +33,7 @@ export async function runUnlocks(browser) {
       await confirmStartingLeague(page);
       await page.locator('[data-expansion-work]').tap();
       await page.waitForFunction(() => window.__nrlState);
-      await page.locator('.nrl-tutorial-skip').tap();
-      await playTrials(page);
+      await checkRoundOne(page);
       await toGrounds(page);
       await shot('club-home');
       const build = async (name, expected) => {
@@ -57,7 +56,7 @@ export async function runUnlocks(browser) {
       };
       await build('build-start', 4);
       // The ladder counts league rounds played (#844), not calendar weeks: rest weeks and
-      // trials move the calendar but not the ladder. Expected opens, from the UNLOCK_LADDER rows.
+      // Cup dates move the calendar without advancing a league round. Expected opens, from the UNLOCK_LADDER rows.
       const expectedOpen = (p) => 4 + (p.round >= 2 || p.win ? 2 : 0) + (p.home ? 1 : 0)
         + (p.round >= 5 ? 2 : 0) + (p.round >= 8 ? 2 : 0) + (p.round >= 14 || p.reputation >= 40 ? 1 : 0);
       let newsChecked = false;
@@ -85,12 +84,14 @@ export async function runUnlocks(browser) {
       check(end.round >= 8, `reached league round 8 (at ${end.round}, week ${end.week})`);
       await build('build-round8', expectedOpen(end));
       await openNav(page, 'settings');
+      check(await page.locator('.nrl-unlocks-open').count() === 0, 'no skip in ordinary settings');
+      await page.locator('.nrl-labs-open').tap();
       await page.locator('.nrl-unlocks-open').tap();
       check(await page.evaluate(() => !!window.__nrlState().unlocks), 'Settings waits for confirmation');
-      await page.getByRole('button', { name: 'Cancel', exact: true }).tap();
+      await page.locator('.nrl-unlocks-row').getByRole('button', { name: 'Cancel', exact: true }).tap();
       check(await page.evaluate(() => !!window.__nrlState().unlocks), 'Cancel preserves the ladder');
       await page.locator('.nrl-unlocks-open').tap();
-      await page.getByRole('button', { name: 'Confirm', exact: true }).tap();
+      await page.locator('.nrl-unlocks-row').getByRole('button', { name: 'Confirm', exact: true }).tap();
       check(await page.evaluate(() => !window.__nrlState().unlocks), 'Settings confirmation opens everything');
       check(!await page.locator('.nrl-unlocks-row').isVisible(), 'Settings skip disappears after use');
       await page.keyboard.press('Escape');
@@ -98,14 +99,13 @@ export async function runUnlocks(browser) {
       const veteranContext = await browser.newContext({ viewport: { width, height }, hasTouch: true });
       const veteran = await veteranContext.newPage();
       await veteran.addInitScript(buildListView);
+      await veteran.addInitScript(openAllForQA);
       await veteran.goto(BASE);
-      await setupStep(veteran);
-      await veteran.locator('[data-nrl-open-all]').check();
+      await waitForClubForm(veteran);
       await veteran.locator('[data-nrl-start]').tap();
       await confirmStartingLeague(veteran);
       await veteran.locator('[data-expansion-work]').tap();
       await veteran.waitForFunction(() => window.__nrlState);
-      await veteran.locator('.nrl-tutorial-skip').tap();
       check(await veteran.evaluate(() => !window.__nrlState().unlocks), 'veteran setup omits unlocks');
       await openNav(veteran, 'build');
       check(await veteran.locator('.nrl-build-row').count() === 12, 'veteran Build lists all 12 facilities');

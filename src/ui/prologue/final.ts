@@ -65,6 +65,7 @@ export function showGrandFinal(page:ProloguePage, run:Prologue, failed:(message:
       const offSound = bus.on('match:event', ev => audio?.onMatchEvent(ev));
       const offPenalty = bus.on('match:penalty', () => audio?.onPenalty());
       const offCatch = bus.on('match:kick-caught', () => audio?.onKickCaught());
+      const offKick = bus.on('match:kick-contact', contact => audio?.onKickContact(contact));
       const offBreak = bus.on('match:clean-break', () => audio?.onCleanBreak());
       const unlock = () => { void audio?.resume(); };
       const park = () => { if (!this.leaving && this.match.canPark()) this.match.saveProgress(); };
@@ -73,7 +74,7 @@ export function showGrandFinal(page:ProloguePage, run:Prologue, failed:(message:
       window.addEventListener('pagehide',park);
       document.addEventListener('visibilitychange',hide);
       this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
-        offSound(); offPenalty(); offCatch(); offBreak();
+        offSound(); offPenalty(); offCatch(); offKick(); offBreak();
         window.removeEventListener('pointerdown',unlock);
         window.removeEventListener('pagehide',park);
         document.removeEventListener('visibilitychange',hide);

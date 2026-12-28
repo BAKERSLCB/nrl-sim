@@ -114,7 +114,7 @@ export class Tiles {
     const scale = this.size / WIDTH;
     const slot = 'bench-' + frame.side;
     const tile = this.tile(slot, frame.width * scale, frame.height * scale);
-    const key = JSON.stringify([slot, this.size, frame.who]);
+    const key = JSON.stringify([slot, this.size, frame.who, frame.poses]);
     if (tile.last === key) return tile.key;
     return this.submit(tile, key, () => {
       const people = frame.seats.map((_, i) => {
@@ -122,7 +122,7 @@ export class Tiles {
         if (!who) return null;
         const person = cast.get(who);
         if (!person) throw new Error('Missing seated player');
-        return drawSeated(person, this.size);
+        return drawSeated(person, this.size, frame.poses?.[i]);
       });
       return paintBench(frame.seats, people, frame.kit, scale).buf;
     });

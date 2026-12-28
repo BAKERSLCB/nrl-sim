@@ -1,7 +1,7 @@
 // #1104: the real Sponsors sheet, with a scrollable catalogue and a pinned action.
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, OUT_ROOT, confirmStartingLeague, log, pictureProblems, reachProblems, setupStep, resizeScreen } from '../common.mjs';
+import { BASE, OUT_ROOT, confirmStartingLeague, log, pictureProblems, reachProblems, waitForClubForm, resizeScreen } from '../common.mjs';
 
 const SCREEN = '[data-sponsors-screen]';
 const LIST = '[data-sponsors-list]';
@@ -16,13 +16,11 @@ export async function runSponsorCards(browser) {
   let failures = 0;
   try {
     await page.goto(BASE);
-    await setupStep(page, 1);
+    await waitForClubForm(page);
     await page.locator('[data-nrl-clubname]').fill('Sign Club');
-    await setupStep(page, 2);
     await page.locator('[data-nrl-start]').click();
     await confirmStartingLeague(page, selector => page.locator(selector).click());
     await page.locator('[data-expansion-work]').click();
-    await page.locator('.nrl-tutorial-skip').click();
 
     await page.evaluate(() => {
       const state = window.__nrlState();
@@ -32,7 +30,6 @@ export async function runSponsorCards(browser) {
       state.clubLoop.sponsors.renewed = { dazzasUtes: state.season };
       state.clubLoop.supporters.reached = ['regulars'];
     });
-    // The skipped tutorial's first step left CLUB's tiles up (#1377): open them only if they're down.
     if (!(await page.locator('.nrl-nav-sheet:not([hidden])').count())) await page.locator('.nrl-nav [data-nav-more]').click();
     await page.locator('.nrl-nav-sheet [data-screen="sponsors"]').click();
     const screen = page.locator(SCREEN);

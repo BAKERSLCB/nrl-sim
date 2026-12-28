@@ -57,7 +57,7 @@ describe('knobs by name', () => {
   });
   it('lists every group and applies overrides with an exact way back', () => {
     const paths = listKnobs().map((k) => k.path);
-    for (const p of ['live.carrySpeed', 'contest.broken', 'fatigue.runCost', 'fatigue.contactCost.carrier', 'wrestle.gripBase', 'wrestle.gang.1', 'traits.hitman', 'edge.hothead', 'presets.defence.rush.lineSpeed', 'presets.attackDefault.earlyKick', 'race.on', 'race.perPoint', 'race.cap', 'race.fendShare', 'race.wide', 'race.backsOnly', 'race.single', 'contest.stepSlope', 'counters.slide.expansiveSigned', 'counters.slide.expansiveByDefence', 'counters.compressed.expansiveRelative', 'plays.on', 'plays.failBase', 'plays.counterFail.against', 'plays.auto.cooldownSets', 'plays.aiPlays.hard']) {
+    for (const p of ['live.carrySpeed', 'contest.broken', 'fatigue.runCost', 'fatigue.contactCost.carrier', 'wrestle.gripBase', 'wrestle.gang.1', 'traits.hitman', 'edge.hothead', 'presets.defence.rush.lineSpeed', 'presets.attackDefault.earlyKick', 'race.on', 'race.perPoint', 'race.cap', 'race.fendShare', 'race.wide', 'race.backsOnly', 'race.single', 'contest.stepSlope', 'counters.slide.expansiveSigned', 'counters.slide.expansiveByDefence', 'counters.compressed.expansiveRelative', 'plays.on', 'plays.failBase', 'plays.counterFail.against', 'plays.auto.cooldownSets', 'plays.aiPlays.normal']) {
       expect(paths).toContain(p);
     }
     const before = JSON.stringify(PRESET_TABLES);
@@ -212,19 +212,25 @@ describe('plans', () => {
     expect(scenarioSides({ squad: 'rival', style: plain.tactics!.attack }, { rating: 60 }, 4).home.roster).toEqual(plain.roster);
     expect(checkPlan(plan({ scenarios: [{ name: 's', home: { rating: 60, style: 'expansive' }, away: { squad: 'rival', style: 'yolo' as never } }] })).join('\n')).toMatch(/style needs squad rival[\s\S]*unknown style "yolo"/);
   });
+  it('keeps legacy starts and their overrides out of balance runs', () => {
+    expect(checkPlan(plan({ scenarios: [{ name: 'legacy', home: { difficulty: 'easy' }, away: { rivalOf: 'hard' } }] })))
+      .toEqual(expect.arrayContaining([expect.stringContaining('difficulty must be normal'), expect.stringContaining('rivalOf must be normal')]));
+    expect(listKnobs().filter(k => k.path.startsWith('plays.aiPlays.')).map(k => k.path)).toEqual(['plays.aiPlays.normal']);
+    expect(() => applyTuning({ 'plays.aiPlays.hard': 0 })).toThrow(/only Normal/);
+  });
+
   it('plays a rival with the difficulty’s edge (N12.2), swept by name as difficulty.<d>.rivalEdge', () => {
-    expect(listKnobs().map((k) => k.path)).toEqual(expect.arrayContaining(['difficulty.easy.rivalEdge', 'difficulty.normal.rivalEdge', 'difficulty.hard.rivalEdge']));
-    expect(listKnobs().some((k) => k.path.startsWith('difficulty.') && !k.path.endsWith('.rivalEdge'))).toBe(false); // money and wages are not match knobs
-    const was = DIFFICULTY.hard.rivalEdge;
-    const restore = applyTuning({ 'difficulty.hard.rivalEdge': 7 });
-    expect(DIFFICULTY.hard.rivalEdge).toBe(7);
-    expect(scenarioEdge({ rating: 60 }, { rating: 60, rivalOf: 'hard' })).toEqual({ side: 'away', points: 7 });
+    expect(listKnobs().map(k => k.path).filter(path => path.startsWith('difficulty.'))).toEqual(['difficulty.normal.rivalEdge']);
+    const was = DIFFICULTY.normal.rivalEdge;
+    const restore = applyTuning({ 'difficulty.normal.rivalEdge': 7 });
+    expect(DIFFICULTY.normal.rivalEdge).toBe(7);
+    expect(scenarioEdge({ rating: 60 }, { rating: 60, rivalOf: 'normal' })).toEqual({ side: 'away', points: 7 });
     restore();
-    expect(DIFFICULTY.hard.rivalEdge).toBe(was);
-    const p = plan({ scenarios: [{ name: 'hard', home: { rating: 60 }, away: { rating: 60, rivalOf: 'hard' } }], variants: [{ name: 'big', tuning: { 'difficulty.hard.rivalEdge': 10 } }, { name: 'none', tuning: { 'difficulty.hard.rivalEdge': 0 } }] });
+    expect(DIFFICULTY.normal.rivalEdge).toBe(was);
+    const p = plan({ scenarios: [{ name: 'normal', home: { rating: 60 }, away: { rating: 60, rivalOf: 'normal' } }], variants: [{ name: 'big', tuning: { 'difficulty.normal.rivalEdge': 10 } }, { name: 'none', tuning: { 'difficulty.normal.rivalEdge': 0 } }] });
     const [, big, none] = cellsOf(p).map((c) => measureCell(c, 2, 2));
     expect(big!.counts).not.toEqual(none!.counts);
-    expect(DIFFICULTY.hard.rivalEdge).toBe(was);
+    expect(DIFFICULTY.normal.rivalEdge).toBe(was);
   }, 30_000);
 });
 
@@ -390,9 +396,12 @@ describe('measuring and reporting', () => {
     // The historical replays below keep the hooker at dummy-half (dhCover.on 0), so each is still its old match.
     // Revision 51 (kick-off and drop-out chase) re-pins both; were 16-4:151:3689f45e9d449702 and 10-11:151:0f86cc14af354f9f.
     // Revision 57 (meet the pass near the line, #1629) re-pins both; were 10-0:120:a35815980a099432 and 8-14:154:da5e6d0baebc6f57.
-    { attack: 'balanced' as const, expected: '16-6:160:1d81c2bc8a768ab6', beforeLines: '0-10:153:a4efdb3ca7139c00', beforeScrums: '4-10:145:da79afca49c41633', beforeAdvantage: '4-10:146:b6c1457d86b5b895', clockOff: '13-10:155:57426901f7cbc31f', impactOff: '13-10:145:79abb32eab53a59a', standsOff: '13-10:145:79abb32eab53a59a' },
+    // Revision 61 (a clear runner near the line keeps the ball) re-pins balanced; was 16-6:160:1d81c2bc8a768ab6. Expansive holds.
+    // Revision 63 (a runner through a hole keeps the ball) re-pins both; were 16-4:149:0529314a00d20ecd and 12-14:154:8abcd9b65f0def42.
+    // Revision 64 (better choices with the ball) re-pins both; were 20-0:161:03aa3768933931a9 and 8-10:142:50eee4848ba3a411.
+    { attack: 'balanced' as const, expected: '10-0:150:f0a35719e3885243', beforeLines: '0-10:153:a4efdb3ca7139c00', beforeScrums: '4-10:145:da79afca49c41633', beforeAdvantage: '4-10:146:b6c1457d86b5b895', clockOff: '13-10:155:57426901f7cbc31f', impactOff: '13-10:145:79abb32eab53a59a', standsOff: '13-10:145:79abb32eab53a59a' },
     // Revision 33 changes the late short kick-off's chase. Expansive was 0-4:143:8b7e15d034df2eb7.
-    { attack: 'expansive' as const, expected: '12-14:154:8abcd9b65f0def42', beforeLines: '0-0:156:fab8cc4dfa3c7303', beforeScrums: '0-0:133:f6c0f4ed50ae2dbe', beforeAdvantage: '4-0:132:7601123495de3fb2', clockOff: '0-1:138:b982bd41ff05e4eb', impactOff: '0-1:138:b982bd41ff05e4eb', standsOff: '0-1:138:b982bd41ff05e4eb', beforeReturns: '0-6:147:52d52acd0272a5fe' },
+    { attack: 'expansive' as const, expected: '4-13:149:979944711821b44a', beforeLines: '0-0:156:fab8cc4dfa3c7303', beforeScrums: '0-0:133:f6c0f4ed50ae2dbe', beforeAdvantage: '4-0:132:7601123495de3fb2', clockOff: '0-1:138:b982bd41ff05e4eb', impactOff: '0-1:138:b982bd41ff05e4eb', standsOff: '0-1:138:b982bd41ff05e4eb', beforeReturns: '0-6:147:52d52acd0272a5fe' },
   ])('pins an even $attack / Slide match (seed 1)', async ({ attack, expected, beforeLines, beforeScrums, beforeAdvantage, clockOff, impactOff, standsOff, beforeReturns }) => {
     const replay = () => liveFingerprint(new LiveSim(sideSheet('H', { rating: 60, tactics: { attack } }), sideSheet('A', { rating: 60 }), 1));
     expect((await replay()).pin).toBe(expected);
@@ -496,12 +505,16 @@ describe('measuring and reporting', () => {
     // and 7-0:182:599a959ba6767ac1. The historical replays put the old rules back.
     // Revision 55 (#1817: direct plays hold a defender, long throws are timed) re-pins both; were 0-14:130:7985e4e688ceb3d5
     // and 4-0:164:4bfe6f3a15b8f2b1. The historical replays put the old rules and the old bust chances back.
-    { name: 'plays-on', aiCoach: false, expected: '1-1:148:69a05b597a9b63b0', silent: '1-1:145:944d7adb0f664a3f', beforeLines: '6-0:158:83093ab3193ab134', beforeScrums: '0-0:148:6cb3adb47355ad51', shiftOff: '6-0:149:d9681f7bf5670fb2', beforeAdvantage: '0-0:141:fda5337fbb712425', clockOff: '0-6:138:45572dfeb7a225d1', impactOff: '0-6:133:bb5c0142e24364b4', standsOff: '0-6:133:bb5c0142e24364b4', beforeReturns: '4-10:155:79024e6ce6d03277' },
+    // Revision 62 (a man level with him no longer makes a runner pass) re-pins both; were 1-1:148:69a05b597a9b63b0 and
+    // 4-12:173:cc594792d61abe32. With live.runOnOn at 0 both still hold.
+    // Revision 63 (a runner through a hole keeps the ball) re-pins both; were 0-1:151:e8a172511024b08a and 0-12:152:4c75cd1df236143a.
+    // Revision 64 (better choices with the ball) re-pins both; were 14-0:163:63f972ef8076087d and 4-12:160:eb78da45f9bb121e.
+    { name: 'plays-on', aiCoach: false, expected: '6-17:147:4c271f9b1c75ca43', silent: '6-17:145:f48e4b77b196a89d', beforeLines: '6-0:158:83093ab3193ab134', beforeScrums: '0-0:148:6cb3adb47355ad51', shiftOff: '6-0:149:d9681f7bf5670fb2', beforeAdvantage: '0-0:141:fda5337fbb712425', clockOff: '0-6:138:45572dfeb7a225d1', impactOff: '0-6:133:bb5c0142e24364b4', standsOff: '0-6:133:bb5c0142e24364b4', beforeReturns: '4-10:155:79024e6ce6d03277' },
     // Revision 33 changes the late short kick-off's chase. The Hard match was 8-0:164:ef22df585d1de571.
     // Revision 45 keeps in-goal pickups live. Hard was 0-6:162:18817c5a46d08ebe.
     // Revision 58 (#1819): saying how plays end adds three events to each. In the replay before the running lines a
     // called play falls apart, so it is no longer paid: one call-paid fewer, was 8-0:174:263d152ac3ccbd2f.
-    { name: 'plays-on-hard', aiCoach: true, expected: '4-12:173:cc594792d61abe32', silent: '4-12:170:236d5b2a5a285f98', beforeLines: '8-0:173:3835dbc150d9a62b', beforeScrums: '10-12:159:9237577aa9e1009f', shiftOff: '0-1:127:4657084cf21aa913', beforeAdvantage: '0-1:127:4657084cf21aa913', clockOff: '0-10:160:c9c6855002de5af6', impactOff: '0-10:160:c9c6855002de5af6', standsOff: '0-10:148:ee54e8d79a90e3cf' },
+    { name: 'plays-on-hard', aiCoach: true, expected: '16-4:186:4e2162af6ffd050d', silent: '16-4:181:810f8a2b36cb0ac4', beforeLines: '8-0:173:3835dbc150d9a62b', beforeScrums: '10-12:159:9237577aa9e1009f', shiftOff: '0-1:127:4657084cf21aa913', beforeAdvantage: '0-1:127:4657084cf21aa913', clockOff: '0-10:160:c9c6855002de5af6', impactOff: '0-10:160:c9c6855002de5af6', standsOff: '0-10:148:ee54e8d79a90e3cf' },
   ])('pins $name: an even Balanced / Slide match with set plays (seed 1)', async ({ aiCoach, expected, silent, beforeLines, beforeScrums, shiftOff, beforeAdvantage, clockOff, impactOff, standsOff, beforeReturns }) => {
     const home = { ...sideSheet('H', { rating: 60 }), plays: ['block-play' as const, 'cut-out-winger' as const, 'kick-pass' as const] };
     const replay = () => liveFingerprint(new LiveSim(home, sideSheet('A', { rating: 60 }), 1, aiCoach ? { aiCoach: ['home'] } : {}));

@@ -42,6 +42,12 @@ jobs:
           # out. A public token; empty when the secret does not exist (analytics then stays off).
           VITE_POSTHOG_KEY: ${{ secrets.POSTHOG_PROJECT_TOKEN }}
           VITE_APP_ENV: dev
+          VITE_DEV_COMMENTARY: '1'
+      - name: Verify and add Caller C game clips (dev only)
+        run: node scripts/stage-dev-commentary.mjs
+        env:
+          VITE_APP_ENV: dev
+          CALLER_C_BUILD_KEY: ${{ secrets.CALLER_C_BUILD_KEY }}
       - name: Deploy to Cloudflare Pages (nrl-sim-dev)
         uses: cloudflare/wrangler-action@v3
         with:

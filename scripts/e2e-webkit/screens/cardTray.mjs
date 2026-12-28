@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, enableCardWeek, IPHONE_UA, OUT_ROOT, confirmStartingLeague, openNav, setupStep, toGrounds } from '../common.mjs';
+import { BASE, enableCardWeek, IPHONE_UA, OUT_ROOT, confirmStartingLeague, openNav, waitForClubForm, toGrounds } from '../common.mjs';
 
 export async function runCardTray(browser) {
   const out = join(OUT_ROOT, 'webkit', 'card-tray');
@@ -20,12 +20,11 @@ export async function runCardTray(browser) {
 
   try {
     await page.goto(BASE);
-    await setupStep(page);
+    await waitForClubForm(page);
     await page.locator('[data-nrl-card-week]').check();
     await page.locator('[data-nrl-start]').tap();
     await confirmStartingLeague(page);
     await page.locator('[data-expansion-work]').tap();
-    await page.locator('.nrl-tutorial-skip').tap();
     await toGrounds(page);
     await pick.locator('.nrl-screen-x').tap();
     for (const id of ['cashInjection', 'assistantCoach', 'playmaker']) {

@@ -1,7 +1,7 @@
 // #484: real fresh-game and reload paths, with screenshots kept in CI artifacts.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, confirmStartingLeague, IPHONE_UA, OUT_ROOT, reachProblems, setupStep } from '../common.mjs';
+import { BASE, confirmStartingLeague, IPHONE_UA, OUT_ROOT, reachProblems, waitForClubForm } from '../common.mjs';
 
 export async function runExpansionIntro(browser) {
   const out = join(OUT_ROOT, 'webkit', 'expansion-intro');
@@ -15,9 +15,8 @@ export async function runExpansionIntro(browser) {
     page.on('pageerror', (e) => rec.problems.push(e.message));
     try {
       await page.goto(BASE);
-      await setupStep(page, 1);
+      await waitForClubForm(page);
       await page.locator('[data-nrl-clubname]').fill('Test Club');
-      await setupStep(page, 2);
       await page.locator('[data-nrl-start]').tap();
       await confirmStartingLeague(page);
       await page.locator('[data-expansion-intro]').waitFor();
@@ -29,7 +28,9 @@ export async function runExpansionIntro(browser) {
       // The grounds canvas is already up: the league chooser runs after Phaser starts.
       await page.screenshot({ path: join(out, `${tag}-intro.png`) });
       await page.locator(width === 844 ? '[data-expansion-skip]' : '[data-expansion-work]').tap();
-      await page.locator('[data-step="build"]').waitFor();
+      await page.locator('[data-hud="advance"]').waitFor();
+      if (!/Training Paddock.*sign a player.*Play Week/.test(lines[1])) rec.problems.push('optional advice missing');
+      if (await page.locator('.nrl-tutorial, .nrl-nav-sheet:not([hidden])').count()) rec.problems.push('club opened a tour or menu');
       const state = await page.evaluate(() => window.__nrlState());
       if (!lines[1].includes(`$${state.money.toLocaleString('en-US')}`) || state.objectives.some((o) => !lines[2].includes(o.text))) rec.problems.push('bank/objectives differ from live state');
       // Reload saves via the existing pagehide autosave. Continue never shows the intro.

@@ -48,6 +48,15 @@ export const LAST_TACKLE = {
   } as Record<Zone, Record<LastPlay, number>>,
   /** Inside this many metres of the line nobody kicks the last: run or pass only (was RUN_CLOSE_M). */
   closeM: 6,
+  /**
+   * Is it on? Further out than `readFromM`, a man who meant to run it needs `runRoomM` clear in front of him as he would
+   * strike a kick, and one who meant to shift it needs a receiver with nobody within `passRoomM`. Otherwise he kicks.
+   * A side behind in the last `lateS` seconds, or a coach who called run it, still goes. `readOn` 0: he goes whatever is in front of him.
+   */
+  readOn: 1,
+  readFromM: 10,
+  runRoomM: 9,
+  passRoomM: 12,
   ownFortyLong: 3,
   repeatGrubber: 1.8,
   /** A style's lean: × its kick weight and × its pass weight (run stays ×1). */

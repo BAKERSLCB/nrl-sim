@@ -5,11 +5,11 @@ import manifest from '../fixtures/saves/v33-assignments/manifest.json';
 
 const pairs = [
   { pack: 'au', difficulty: 'normal', role: 'starter', mode: 'auto' },
-  { pack: 'au', difficulty: 'easy', role: 'bench', mode: 'auto' },
-  { pack: 'uk', difficulty: 'hard', role: 'reserve', mode: 'auto' },
+  { pack: 'au', difficulty: 'normal', role: 'bench', mode: 'auto' },
+  { pack: 'uk', difficulty: 'normal', role: 'reserve', mode: 'auto' },
   { pack: 'uk', difficulty: 'normal', role: 'starter', mode: 'saved-manual' },
-  { pack: 'au', difficulty: 'easy', role: 'bench', mode: 'qa-manual' },
-] satisfies { pack: 'au' | 'uk'; difficulty: 'easy' | 'normal' | 'hard'; role: AssignmentQARole; mode: AssignmentQAMode }[];
+  { pack: 'au', difficulty: 'normal', role: 'bench', mode: 'qa-manual' },
+] satisfies { pack: 'au' | 'uk'; difficulty: 'normal'; role: AssignmentQARole; mode: AssignmentQAMode }[];
 
 describe('production Skills Camp QA', () => {
   it.each(pairs)('$pack $difficulty $role uses its matched decline career in $mode mode', async options => {

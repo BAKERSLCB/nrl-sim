@@ -20,7 +20,8 @@ import { SetPlayLayer } from '../view/setPlayLayer';
 import { DuelLayer } from '../view/duelLayer';
 import { HALF_BREAK, shownBreak } from '../view/lineBreak';
 import { popupFor } from '../view/popups';
-import { kickCaught } from '../view/kickLayer';
+import { KickSounds } from '../view/kickSound';
+import { KickLayer, KickWatch, type Frame } from '../view/kickLayer';
 import { cardFactsFor, sheetPortrait, specialCardView, specialFired } from '../view/specialCard';
 import { impactTier, playImpact, reducedMotion, saveKind } from '../view/impact';
 import { shotHeld, tryShot, type TryShot } from '../view/tryShot';
@@ -71,6 +72,11 @@ export class LabScene extends MatchScene {
   private closeupUntil = 0;
   /** The walk-off plays on after the full-time whistle stops the sim (#675). */
   private readonly breakClock = new BreakClock();
+  private readonly kickSounds = new KickSounds();
+  private readonly kicks = new KickWatch();
+  private kickLayer: KickLayer | null = null;
+  // The lab's controls sit at the left. It has no coach tray.
+  protected override readonly kickMargins = { top: 48, bottom: 20, left: 32, right: 32 };
   private previewPace = 1;
   private previewMoments = new KeyMoments();
   private previewTick = 0;
@@ -97,6 +103,8 @@ export class LabScene extends MatchScene {
     this.backBtn = null;
     this.view = this.createView?.(this, this.sheets) ?? new LiveView(this);
     this.popups = new PopupLayer(this, DEPTH_POPUP);
+    this.kicks.clear();
+    this.kickLayer = new KickLayer(this, { air: DEPTH_POPUP - 2, ground: -79_999 }, () => this.sideColors);
     this.contest = new ContestLayer(this, DEPTH_POPUP - 3, -79_999);
     this.setPlayInk = new SetPlayLayer(this, (fx, fy) => this.fieldToWorld(fx, fy));
     this.duelLayer = new DuelLayer(this, DEPTH_POPUP - 3);
@@ -107,6 +115,15 @@ export class LabScene extends MatchScene {
     this.sprintLayer.setRoster(new TraitRoster({ home: this.sheets.home, away: this.sheets.away }));
     this.legsLayer = new LegsLayer(this, DEPTH_POPUP - 2, FATIGUE);
     const r = this.controller.runner;
+    const artStep = r.onStep;
+    r.onStep = () => {
+      artStep?.();
+      if (this.view) this.kicks.observe(r.prev, r.cur, this.view, !r.onEvents);
+      // Runner clears onEvents for seek/skip, but still rebuilds the art on every tick.
+      if (r.playing && r.onEvents) this.kickSounds.step(r.prev, r.cur);
+    };
+    // A link can start halfway through a kick. Observe the strike before painting the paused frame.
+    this.controller.loadBookmark();
     this.duelSim = r.current;
     const record = this.controller.scuffles;
     let scuffle: BiffHandle | undefined;
@@ -138,7 +155,8 @@ export class LabScene extends MatchScene {
     };
     if (MATCH_PREVIEW) document.addEventListener('visibilitychange', onVisibility);
     if (MATCH_PREVIEW) window.addEventListener('resize', onResize);
-    this.view.draw(r.prev, r.cur, 0, 1);
+    this.view.draw(r.prev, r.cur, r.tick > 0 ? 1 : 0, 1);
+    if (this.kicks.kick) this.cutToFrame();
     if (this.controller.params.scrum) {
       // The corner fixture starts at the touchline. Frame the spill on the first
       // playable frame, including when the visitor just rotated out of portrait.
@@ -154,6 +172,8 @@ export class LabScene extends MatchScene {
       r.onEvents = null;
       this.popups?.destroy();
       this.popups = null;
+      this.kickLayer?.destroy();
+      this.kickLayer = null;
       this.contest?.destroy();
       this.contest = null;
       this.setPlayInk?.destroy();
@@ -207,7 +227,6 @@ export class LabScene extends MatchScene {
       const ev = toMatchEvent(sim, r.cur, this.ids);
       if (ev) bus.emit('match:event', ev);
       if (e.kind === 'penalty') bus.emit('match:penalty', { tick: e.tick });
-      if (kickCaught(sim, r.cur)) bus.emit('match:kick-caught', { tick: e.tick });
       if (e.kind === 'line-break' && e.detail !== HALF_BREAK) bus.emit('match:clean-break', { tick: e.tick });
       if (saveKind(e) && e.side) bus.emit('match:try-saved', { side: e.side, teamId: this.ids[e.side] });
       if (e.kind === 'goal-line-stand' && e.side) bus.emit('match:goal-line-stand', { side: e.side, x: toFieldPt(r.cur.ball).fx });
@@ -228,6 +247,10 @@ export class LabScene extends MatchScene {
   /** The lab's own clock: its runner's speed. */
   protected override playSpeed(): number {
     return this.controller.runner.speed;
+  }
+
+  protected override kickFraming(view: { width: number; height: number }, base: number): Frame | null {
+    return this.kickLayer?.framing(this.kicks.kick, (x, y) => this.fieldToWorld(x, y), view, base, this.kickMargins) ?? null;
   }
 
   override update(time: number, delta: number): void {
@@ -251,13 +274,22 @@ export class LabScene extends MatchScene {
       r.setSpeed(chosen);
       this.previewTick = r.tick;
     } else r.update(delta);
+    if (r.tick === 0) this.kicks.clear();
     // Step and seek select a whole snapshot. A pause between ticks keeps its fractional frame.
     const alpha = !r.playing && r.alpha === 0 ? 1 : r.alpha;
     this.view?.draw(r.prev, r.cur, alpha, r.playing ? shownSpeed : 0.001, this.breakClock.advance(r.cur, delta, shownSpeed, r.finished));
+    if (r.playing) this.kickSounds.draw(r.cur, alpha);
     // The close-up MatchScene picked for a big moment eases back out after a beat.
     if (this.closeupUntil && time > this.closeupUntil) {
       this.closeupUntil = 0;
       this.endCloseUp();
+    }
+    // A link can land on the catch or rebound without ever painting a frame in flight.
+    const kick = this.kicks.kick;
+    if (r.cur.ball.flight?.via === 'kick' || r.cur.conversion || kick?.downTick === r.tick ||
+        (kick?.reboundUntil ?? -1) >= r.tick) {
+      const controls = document.querySelector('.nrl-lab')?.getBoundingClientRect();
+      if (controls) this.kickMargins.left = Math.min(controls.right + 24, window.innerWidth - 160);
     }
     super.update(time, delta); // camera follows the ball the view just placed
     const feet = (side: Side, slot: number): { x: number; y: number } | null => {
@@ -267,6 +299,7 @@ export class LabScene extends MatchScene {
     const cam = this.cameras.main;
     // The layers are screen-sized in CSS px: they take the camera's zoom in CSS terms (#627).
     const zoom = cssZoom(cam);
+    if (this.view) this.kickLayer?.draw(this.kicks.kick, r.playing ? delta : 0, zoom, this, this.view, r.cur);
     const ground = this.groundMarks.frame(this, !!this.view?.largePlayers);
     this.setPlayInk?.update(r.cur, zoom, (side, slot) => {
       const a = this.players[side][slot];
@@ -299,6 +332,7 @@ export class LabScene extends MatchScene {
   private checkDuelSource(sim: MatchSim): void {
     if (sim === this.duelSim) return;
     this.duelSim = sim;
+    if (this.kicks.kick) this.cutToFrame();
     this.popups?.clear();
     this.duelLayer?.clear();
     this.traits?.clear();

@@ -1,6 +1,6 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, toGrounds, openNav, openLeaguePanel, NO_INSETS, recruitListView, setupStep, topRightProblems } from '../common.mjs';
+import { confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, toGrounds, openNav, openLeaguePanel, NO_INSETS, recruitListView, openAllForQA, waitForClubForm, topRightProblems } from '../common.mjs';
 
 /**
  * The play-test's large-text and tap-target fixes (Wave 4 prompt 12, #399), at 568×320
@@ -117,7 +117,7 @@ export async function runLargeTextTargets(browser) {
       const clearToasts = () => page.evaluate(() => {
         for (const t of document.querySelectorAll('.nrl-toast')) (t.querySelector('.nrl-toast-x') ?? t).click();
       });
-      /** Undo and ✕ on the toast on show, over its 5 s: each what a tap at its middle hits, the bubble off the toast. */
+      /** Undo and ✕ on the toast on show, over its 5 s: each what a tap at its middle hits. */
       const undoClear = async (rec, what) => {
         await page.waitForSelector('.nrl-toast-action .nrl-toast-btn', { state: 'visible' });
         const shown = Date.now();
@@ -127,35 +127,26 @@ export async function runLargeTextTargets(browser) {
           await page.waitForTimeout(Math.max(0, at - (Date.now() - shown)));
           if (!(await page.locator('.nrl-toast-action').count())) { out.push(`${what}: the Undo toast went before ${at} ms`); break; }
           out.push(...(await targetProblems(page, '.nrl-toast-action :is(.nrl-toast-btn, .nrl-toast-x)', safe, false)).map((p) => `${what} at ${at} ms: ${p}`));
-          const over = await page.evaluate(() => {
-            const b = document.querySelector('.nrl-tutorial-bubble:not([data-aside])')?.getBoundingClientRect();
-            const t = document.querySelector('.nrl-toast-action')?.getBoundingClientRect();
-            return !!b && !!t && !(b.right <= t.left || b.left >= t.right || b.bottom <= t.top || b.top >= t.bottom);
-          });
-          if (over) out.push(`${what} at ${at} ms: the bubble is over the toast`);
         }
-        const aside = await page.locator('.nrl-tutorial-bubble[data-aside]').count();
-        rec.notes.push(`${what}: Undo and ✕ clear for its time${aside ? ' (the bubble stood aside)' : ''}`);
+        rec.notes.push(what + ': Undo and ✕ clear for the full offer');
         // Close it if it is still up (a slow runner may be past its 5 s).
         await page.evaluate(() => document.querySelector('.nrl-toast-action .nrl-toast-x')?.click());
         return out;
       };
 
       await step('new-game', async (rec) => {
+        await page.addInitScript(openAllForQA);
         await page.goto(BASE);
         await page.waitForSelector('[data-nrl-clubname]');
         await page.evaluate((s) => {
           const st = document.documentElement.style;
           for (const k of ['l', 't', 'r', 'b']) st.setProperty(`--nrl-safe-${k}`, `${s[k]}px`);
         }, safe);
-        await setupStep(page, 1);
+        await waitForClubForm(page);
         await page.fill('[data-nrl-clubname]', 'Targets FC');
-        await setupStep(page, 2);
-        await page.locator('[data-nrl-open-all]').check();
         await page.locator('[data-nrl-start]').tap();
         await confirmStartingLeague(page);
         await page.locator('[data-expansion-work]').tap();
-        await page.waitForSelector('.nrl-tutorial-bubble[data-step="build"]');
         await page.evaluate((size) => {
           window.__nrlState().settings.textSize = size;
           const root = document.documentElement;
@@ -165,10 +156,8 @@ export async function runLargeTextTargets(browser) {
         }, size);
         rec.notes.push(`text size ${size}`);
       });
-      // #412: Build here, then the step-2 bubble comes up with the build's Undo toast.
       await step('onboarding-build-undo', async (rec) => {
-        await page.waitForTimeout(700); // the tutorial's anchor poll (500 ms) settles the bubble
-        await page.locator('#nrl-nav-sheet:not([hidden]) .nrl-btn[data-screen="build"]').tap(); // tap 1 opens CLUB's tiles (#1377)
+        await openNav(page, 'build');
         await page.locator('[data-screen-key="build"] [data-facility="trainingPaddock"]').tap();
         await page.locator('[data-screen-key="build"] [data-place-facility="trainingPaddock"]').tap(); // Build opens in Cards (#1115)
         await page.waitForSelector('.nrl-placebar:not([hidden])');
@@ -176,17 +165,13 @@ export async function runLargeTextTargets(browser) {
         return undoClear(rec, 'build');
       });
       await step('onboarding-sign-undo', async (rec) => {
-        await page.waitForSelector('.nrl-tutorial-bubble[data-step="recruit"]');
-        await page.waitForTimeout(700);
+        await home();
+        await openNav(page, 'recruit');
         await page.locator('[data-screen-key="recruit"] .nrl-row-action:not(:disabled)').first().tap();
-        // The bubble may stand aside for Undo at 568×320 / Larger. Waiting for it
-        // to become visible would consume the very offer this step measures.
-        await page.waitForSelector('.nrl-tutorial-bubble[data-step="advance"]', { state: 'attached' });
         return undoClear(rec, 'signing');
       });
-      await step('skip-tutorial', async () => {
-        await page.locator('.nrl-tutorial-skip').tap();
-        await page.waitForSelector('.nrl-tutorial', { state: 'detached' });
+      await step('return-to-grounds', async () => {
+        await home();
         await page.waitForTimeout(300);
         await clearToasts();
       });

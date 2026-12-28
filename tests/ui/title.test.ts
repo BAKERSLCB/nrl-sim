@@ -5,12 +5,10 @@ import { setKitPreviewArt } from '../../src/art/kitPreview';
 import { kitDesignFor, setKitDesign } from '../../src/art/match/kit';
 import { stubLocalStorage } from '../commercial/memStorage';
 import { StubNode, stubDocument } from './stubDom';
-import { DIFFICULTY_BLURB, TITLE_CSS, loadingTip, showLeagueLoading, showTitleFlow, type TitleChoice } from '../../src/ui/title';
+import { TITLE_CSS, loadingTip, showLeagueLoading, showTitleFlow, type TitleChoice } from '../../src/ui/title';
 import { GROUND_MAX, NAME_MAX } from '../../src/data/names';
-import { DEFAULT_DIFFICULTY, DIFFICULTIES, DIFFICULTY } from '../../src/config';
-import { deleteSlot, listRetiredClassicSaves, loadCareer, SAVE_KEY, slotKey, writeSlot } from '../../src/core/save';
+import { listRetiredClassicSaves, loadCareer, SAVE_KEY, slotKey, writeSlot } from '../../src/core/save';
 import { createNewGame, type GameState } from '../../src/core/state';
-import { FINANCE_STARTING_CASH } from '../../src/data/financeRules';
 import { initLeague } from '../../src/systems/fixtures';
 
 function classicCareer(name: string, seed: number): GameState {
@@ -66,70 +64,25 @@ describe('one title slot inspection per paint (#1248)', () => {
   });
 });
 
-describe('difficulty guidance at setup (#480)', () => {
-  beforeEach(() => { stubLocalStorage(); stubDocument(); });
-  afterEach(() => vi.unstubAllGlobals());
+describe('public new club', () => {
+  beforeEach(() => { stubLocalStorage(); stubDocument(); __setLabs(null); });
+  afterEach(() => { __setLabs(null); vi.unstubAllGlobals(); });
 
-  it('the blurb follows the selection and Start uses the selected difficulty', async () => {
+  it('starts a Normal Management career from the club form with no developer controls', async () => {
     const root = new StubNode('div');
     const result = showTitleFlow(root as unknown as HTMLElement);
-    for (const d of ['hard', 'easy', 'normal', 'hard'] as const) {
-      root.querySelector(`[data-nrl-difficulty-${d}]`)!.click();
-      expect(root.querySelector('[data-nrl-difficulty-blurb]')!.textContent).toBe(DIFFICULTY_BLURB[d]);
-      for (const other of DIFFICULTIES) {
-        expect(root.querySelector(`[data-nrl-difficulty-${other}]`)!.getAttribute('aria-pressed')).toBe(String(other === d));
-      }
+    for (const key of ['next', 'stepchip', 'management', 'roguelite', 'card-week', 'open-all',
+      'difficulty-easy', 'difficulty-normal', 'difficulty-hard', 'mick-preset']) {
+      expect(root.querySelector('[data-nrl-' + key + ']')).toBeNull();
     }
+    expect(root.querySelector('[data-starting-local]')).toBeNull();
     await vi.dynamicImportSettled();
     root.querySelector('[data-nrl-start]')!.click();
-    expect((await result).difficulty).toBe('hard');
-  });
-
-  it('shows the first-career hint with no saves, while an untouched Start is still Normal', async () => {
-    const root = new StubNode('div');
-    const result = showTitleFlow(root as unknown as HTMLElement);
-    expect(root.querySelector('[data-nrl-difficulty-hint]')!.textContent).toBe('First career? Start on Easy.');
-    expect(DEFAULT_DIFFICULTY).toBe('normal');
-    expect(root.querySelector('[data-nrl-difficulty-normal]')!.getAttribute('aria-pressed')).toBe('true');
-    expect(root.querySelector('[data-nrl-difficulty-blurb]')!.textContent).toBe(DIFFICULTY_BLURB.normal);
-    await vi.dynamicImportSettled();
-    root.querySelector('[data-nrl-start]')!.click();
-    expect((await result).difficulty).toBe('normal');
-  });
-
-  it.each([1, 2, 3])('hides the hint when slot %s has a career, then shows it after deletion', async (slot) => {
-    writeSlot(slot, await leagueSlotState('Test club'));
-    const root = new StubNode('div');
-    void showTitleFlow(root as unknown as HTMLElement);
-    const empty = slot === 1 ? 2 : 1;
-    root.querySelector(`[data-nrl-new-${empty}]`)!.click();
-    expect(root.querySelector('[data-nrl-difficulty-hint]')).toBeNull();
-    root.querySelector('[data-nrl-back]')!.click();
-    root.querySelector(`[data-nrl-new-${slot}]`)!.click();
-    expect(root.querySelector('[data-nrl-difficulty-hint]')).toBeNull();
-    deleteSlot(slot);
-    root.querySelector('[data-nrl-back]')!.click();
-    root.querySelector(`[data-nrl-new-${empty}]`)!.click();
-    expect(root.querySelector('[data-nrl-difficulty-hint]')!.textContent).toBe('First career? Start on Easy.');
-  });
-
-  it('pins the blurb wording to the direction of the difficulty numbers', () => {
-    expect(DIFFICULTY_BLURB).toEqual({
-      easy: 'More money, cheaper wages, rivals a step slower.',
-      normal: "The game as it's meant to be played.",
-      hard: 'Less money, dearer wages, sharper rivals.',
-    });
-    expect(FINANCE_STARTING_CASH.easy).toBeGreaterThan(FINANCE_STARTING_CASH.normal);
-    expect(DIFFICULTY.easy.wages).toBeLessThan(1);
-    expect(DIFFICULTY.easy.rivalEdge).toBeLessThan(0);
-    expect(DIFFICULTY.normal.wages).toBe(1);
-    expect(DIFFICULTY.normal.rivalEdge).toBe(0);
-    expect(FINANCE_STARTING_CASH.hard).toBeLessThan(FINANCE_STARTING_CASH.normal);
-    expect(DIFFICULTY.hard.wages).toBeGreaterThan(1);
-    expect(DIFFICULTY.hard.rivalEdge).toBeGreaterThan(0);
+    const choice = await result;
+    expect(choice).toMatchObject({ mode: 'new', difficulty: 'normal', careerMode: 'league' });
+    expect(choice.openAll || choice.roguelite || choice.cardWeek).toBeFalsy();
   });
 });
-
 
 describe('optional coach name at setup (#475)', () => {
   beforeEach(() => { stubLocalStorage(); stubDocument(); });
@@ -165,10 +118,10 @@ it('starts setup with Club and editable defaults before any async loading', () =
     const root = new StubNode('div');
     void showTitleFlow(root as unknown as HTMLElement);
     expect(root.querySelector('[data-nrl-town]')).toBeNull();
-    expect(root.querySelector('[data-nrl-panel="1"]')?.getAttribute('aria-label')).toBe('Step 1 of 2: Club');
+    expect(root.querySelector('.nrl-title-panel-club')?.getAttribute('aria-label')).toBe('Club details');
     expect(root.querySelector('[data-nrl-clubname]')?.value).toBe('Cavehole Crushers');
     expect(root.querySelector('[data-nrl-groundname]')?.value).toBe('Cavehole Oval');
-    expect(root.querySelector('[data-nrl-start]')?.textContent).toBe('Start season ▸');
+    expect(root.querySelector('[data-nrl-start]')?.textContent).toBe('Start career ▸');
   } finally { vi.unstubAllGlobals(); }
 });
 
@@ -245,22 +198,6 @@ describe('one name limit at setup (#616)', () => {
   });
 });
 
-describe('veteran skip (#481)', () => {
-  beforeEach(() => { stubLocalStorage(); stubDocument(); });
-  afterEach(() => vi.unstubAllGlobals());
-  it.each([false, true])('passes openAll only when the toggle is checked (%s)', async (checked) => {
-    const root = new StubNode('div');
-    const result = showTitleFlow(root as unknown as HTMLElement);
-    const toggle = root.querySelector('[data-nrl-open-all]')! as unknown as HTMLInputElement;
-    expect(toggle.type).toBe('checkbox');
-    toggle.checked = checked;
-    await vi.dynamicImportSettled();
-    root.querySelector('[data-nrl-start]')!.click();
-    const choice = await result;
-    expect(choice.openAll).toBe(checked ? true : undefined);
-  });
-});
-
 /** The field the keyboard is on, as the stand-in DOM knows it. */
 let focused: StubNode | null = null;
 class InputNode extends StubNode {
@@ -303,8 +240,6 @@ describe('editable club setup defaults', () => {
       expect(views()).toEqual(['8/front/1a1a2e', '8/back/1a1a2e']);
       root.querySelector('[data-nrl-secondary="#ffffff"]')!.click();
       expect(views()).toEqual(['8/front/ffffff', '8/back/ffffff']);
-      root.querySelector('[data-nrl-next]')!.click();
-      expect(root.querySelector('.nrl-title-summary-kit-trial')?.attrs.src).toBe('8/front/ffffff');
       expect(kitDesignFor('player')).toEqual(old);
     } finally {
       setKitDesign('player', null);
@@ -317,10 +252,7 @@ describe('editable club setup defaults', () => {
     const choice = showTitleFlow(root as unknown as HTMLElement);
     (root.querySelector('[data-nrl-clubname]')! as InputNode).enter('My Club');
     (root.querySelector('[data-nrl-groundname]')! as InputNode).enter('My Ground');
-    root.querySelector('[data-nrl-next]')!.click();
-    root.querySelector('[data-nrl-edit]')!.click();
     expect(root.querySelector('[data-nrl-groundname]')!.value).toBe('My Ground');
-    root.querySelector('[data-nrl-next]')!.click();
     root.querySelector('[data-nrl-start]')!.click();
     const started = await choice;
     expect(started).toMatchObject({ mode: 'new', clubName: 'My Club', groundName: 'My Ground' });
@@ -521,45 +453,24 @@ describe('League setup destination', () => {
   });
 });
 
-describe('a new club in two steps', () => {
-  const step = (root: StubNode): string | null => root.querySelector('[data-nrl-setup-step]')?.getAttribute('data-nrl-setup-step') ?? null;
-  const current = (root: StubNode): string[] =>
-    root.querySelectorAll('[data-nrl-stepchip]').map((c) => `${c.textContent}:${c.getAttribute('aria-current')}`);
-
-  it('opens on Club, goes to Start, and can go back to Club and the save slots', () => {
+describe('single new club form', () => {
+  it('returns directly to the save slots', () => {
     const root = new StubNode('div');
     void showTitleFlow(root as unknown as HTMLElement);
-    expect(step(root)).toBe('1');
-    expect(current(root)).toEqual(['1 Club:step', '2 Start:false']);
     expect(root.querySelector('[data-nrl-back]')!.getAttribute('aria-label')).toBe('Back to the save slots');
-    root.querySelector('[data-nrl-next]')!.click();
-    expect(step(root)).toBe('2');
-    expect(current(root)).toEqual(['✓ Club:false', '2 Start:step']);
-    root.querySelector('[data-nrl-edit]')!.click();
-    expect(step(root)).toBe('1');
     root.querySelector('[data-nrl-back]')!.click();
-    expect(step(root)).toBeNull();
+    expect(root.querySelector('[data-nrl-start]')).toBeNull();
     expect(root.querySelector('[data-nrl-new-1]')).not.toBeNull();
   });
 
-  it('holds Next on the Club step while a name will not do, and says why', () => {
-    const root = new StubNode('div');
-    void showTitleFlow(root as unknown as HTMLElement);
-    (root.querySelector('[data-nrl-clubname]')! as InputNode).enter('W');
-    root.querySelector('[data-nrl-next]')!.click();
-    expect(step(root)).toBe('1');
-    expect(root.querySelector('[data-nrl-clubname-why]')!.textContent).toBe('At least 2 characters');
-  });
-
-  it('a name that will not do at Start brings the Club step back', () => {
-    const root = new StubNode('div');
-    void showTitleFlow(root as unknown as HTMLElement);
-    root.querySelector('[data-nrl-next]')!.click();
-    root.querySelector('[data-nrl-groundname]')!.value = 'G'.repeat(49);
-    root.querySelector('[data-nrl-start]')!.click();
-    expect(step(root)).toBe('1');
-    expect(root.querySelector('[data-nrl-groundname-why]')!.textContent).toBe('At most 48 characters');
-  });
+  it.each([['clubname', 'W', 'At least 2 characters'], ['groundname', 'G'.repeat(49), 'At most 48 characters']])(
+    'keeps the form open with a reason for invalid %s', (field, value, why) => {
+      const root = new StubNode('div');
+      void showTitleFlow(root as unknown as HTMLElement);
+      root.querySelector('[data-nrl-' + field + ']')!.value = value;
+      root.querySelector('[data-nrl-start]')!.click();
+      expect(root.querySelector('[data-nrl-' + field + '-why]')!.textContent).toBe(why);
+    });
 
   it('a faded swatch says why: too close to the main colour', () => {
     const root = new StubNode('div');
@@ -571,15 +482,6 @@ describe('a new club in two steps', () => {
     expect(root.querySelector('[data-nrl-secondary="#1a1a2e"]')!.getAttribute('aria-label')).toBe('Secondary Navy-black');
   });
 
-  it('the Start step tags Easy for a first career, and the veteran switch says what it opens', () => {
-    const root = new StubNode('div');
-    void showTitleFlow(root as unknown as HTMLElement);
-    const hint = root.querySelector('[data-nrl-difficulty-hint]')!;
-    expect(hint.closest('[data-nrl-difficulty-easy]')).not.toBeNull();
-    expect(root.querySelector('[data-nrl-open-all]')!.parentNode!.textContent).toBe("I've played before: open every building and Club tile now");
-    expect(root.querySelector('[data-nrl-career-mode-classic]')).toBeNull();
-    expect(root.querySelector('[data-nrl-career-mode-league]')).toBeNull();
-  });
 });
 
 describe('the save slots (SuperCOOKED 11)', () => {
@@ -677,7 +579,7 @@ describe('retry after a missing UK pack (#1690)', () => {
 
 describe('the loading screen (SuperCOOKED 10)', () => {
   it('shows the wordmark, a bar with no made-up number, what it is doing and one of the game\'s hints', async () => {
-    const { HINTS } = await import('../../src/ui/tutorial');
+    const { HINTS } = await import('../../src/ui/hints');
     const root = new StubNode('div');
     const overlay = showLeagueLoading(root as unknown as HTMLElement).element as unknown as StubNode;
     expect(overlay.getAttribute('data-nrl-league-loading')).toBe('');
@@ -810,6 +712,37 @@ describe('Settings on the title', () => {
     }
   });
 
+  it('uses the legacy preset and shortcut only through Developer settings, keeping the club form', async () => {
+    unlockDevSettings();
+    const host = getRoot();
+    const root = host as unknown as StubNode;
+    Object.assign(document.documentElement, { dataset: {} });
+    const choice = showTitleFlow(host);
+    await vi.dynamicImportSettled();
+    const name = root.querySelector('[data-nrl-clubname]')!;
+    name.value = 'Dogs';
+    root.querySelector('[data-nrl-settings]')!.click();
+    await vi.dynamicImportSettled();
+    root.querySelector('.nrl-labs-open')!.click();
+    await vi.dynamicImportSettled();
+    const panel = root.querySelector('.nrl-labs-panel')!;
+    expect(panel.querySelector('[data-seg="normal"]')!.getAttribute('aria-pressed')).toBe('true');
+    expect(panel.querySelector('[data-seg="easy"]')).not.toBeNull();
+    panel.querySelector('[data-seg="hard"]')!.click();
+    for (const id of ['show-roguelite', 'open-all']) {
+      const toggle = panel.querySelector('[data-override="' + id + '"]')!;
+      expect(toggle.checked).toBe(false);
+      toggle.checked = true;
+      toggle.change();
+    }
+    root.querySelector('.nrl-screen-x')!.click();
+    expect(root.querySelector('[data-nrl-roguelite]')).not.toBeNull();
+    expect(root.querySelector('[data-nrl-management]')!.checked).toBe(true);
+    expect(root.querySelector('[data-nrl-clubname]')).toBe(name);
+    root.querySelector('[data-nrl-start]')!.click();
+    expect(await choice).toMatchObject({ clubName: 'Dogs', difficulty: 'hard', openAll: true });
+  });
+
   it('refreshes Card week after closing Developer settings and keeps the setup fields', async () => {
     unlockDevSettings();
     const host = getRoot();
@@ -819,8 +752,6 @@ describe('Settings on the title', () => {
     await vi.dynamicImportSettled();
     const club = root.querySelector('[data-nrl-clubname]')!;
     club.value = 'My New Club';
-    root.querySelector('[data-nrl-next]')!.click();
-    expect(root.querySelector('[data-nrl-setup-step="2"]')).not.toBeNull();
     const settings = root.querySelector('.nrl-title-head')!.querySelector('[data-nrl-settings]')!;
     const changeCardWeek = async (on: boolean) => {
       settings.click();

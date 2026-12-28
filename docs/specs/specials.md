@@ -293,6 +293,12 @@ special's outcome sat on the live sim, not in the result. So the recorder keeps 
 tally of both (`MatchResult.whatWon`, in memory only, `src/match/league/whatWon.ts`),
 asked for by the watched match and Skip (`includeWhatWon`) so no other result changes a byte.
 
+**27 December 2026 · Full-time coaching evidence, implemented.** [#2009](https://github.com/ch-leon/nrl-sim/issues/2009)
+uses the same in-memory report for the judge's settled calls. If the successful special on the
+card is also the coach's example, put its time on the card once. Leave space for an actual miss.
+A special that never ran gets no highlight. See [coaching and training](../plans/watched-nines/14-coaching.md)
+for the identity and replay checks.
+
 ## Mick's lines
 
 The card line, the came-off line and the didn't line each draw from a pool of at least

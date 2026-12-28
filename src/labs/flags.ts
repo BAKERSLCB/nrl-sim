@@ -15,6 +15,8 @@
 // releaseBuild() is that one rule; main.ts and fx/pwa.ts ask it before booting #lab,
 // #artlab or the ?e2e hooks.
 /// <reference types="vite/client" />
+import type { Difficulty } from '../config';
+import { currentTrial } from './callerTrial';
 import { browserStorage } from '../core/storage/local';
 import { DEV_SETTINGS_UNLOCK_KEY, LABS_KEY } from '../core/storageKeys';
 import type { CommentaryMode } from '../fx/voiceCommentary';
@@ -40,8 +42,10 @@ export interface LabsState {
   overrides?: Record<string, boolean>;
   /** Physical field choice, applied by restarting between matches. Absent means DEFAULT_FIELD_LENGTH. */
   fieldLength?: FieldLength;
-  /** Spoken match commentary, off when absent. */
-  commentary?: Exclude<CommentaryMode, 'off'>;
+  /** Legacy starts only. Never applied to a loaded career or Mick's licence. */
+  newClubDifficulty?: Exclude<Difficulty, 'normal'>;
+  /** Spoken match commentary, absent uses this build's default. */
+  commentary?: CommentaryMode;
   /** Set while the playtest career is the one being played (#519). */
   testCareer?: TestCareerMarker;
 }
@@ -71,8 +75,9 @@ export function readLabs(raw: unknown): LabsState {
     const out: LabsState = { visible: s.visible, on: { ...s.on }, hintsSeen: [...s.hintsSeen] };
     // The newer fields are read on their own: a bad one is dropped, never the rest.
     if (flagMap(s.overrides) && Object.keys(s.overrides).length) out.overrides = { ...s.overrides };
+    if (s.newClubDifficulty === 'easy' || s.newClubDifficulty === 'hard') out.newClubDifficulty = s.newClubDifficulty;
     if (isFieldLength(s.fieldLength) && s.fieldLength !== DEFAULT_FIELD_LENGTH) out.fieldLength = s.fieldLength;
-    if (s.commentary === 'stock' || s.commentary === 'phone' || s.commentary === 'caller-c') out.commentary = s.commentary;
+    if (s.commentary === 'off' || s.commentary === 'stock' || s.commentary === 'phone' || s.commentary === 'caller-c') out.commentary = s.commentary;
     const marker = readMarker(s.testCareer);
     if (marker) out.testCareer = marker;
     return out;
@@ -201,7 +206,7 @@ export function setDevSettingsUnlocked(on: boolean): void {
  * The Settings entry: this build after the logo unlock, or the old unlock (?labs=1, a playtest
  * career). Showing or hiding it writes nothing else.
  */
-export function devSettingsEntryVisible(): boolean { return (devSettingsBuildOn() && devSettingsUnlocked()) || labsVisible(); }
+export function devSettingsEntryVisible(): boolean { return (devSettingsBuildOn() && (devSettingsUnlocked() || !!currentTrial())) || labsVisible(); }
 /** What the page sets applies: this build, or the old unlock. Not the logo unlock, so hiding the entry changes nothing. */
 function devSettingsApply(): boolean { return devSettingsBuildOn() || labsVisible(); }
 export function experimentOn(id: string): boolean {
@@ -210,17 +215,25 @@ export function experimentOn(id: string): boolean {
   return (s.visible || devSettingsBuildOn()) && s.on[id] === true;
 }
 export function setExperiment(id: string, on: boolean): void { if (releaseBuild()) return; state().on[id] = on; persist(); }
+export function devCommentaryOn(): boolean {
+  return import.meta.env.VITE_APP_ENV === 'dev' && import.meta.env.VITE_DEV_COMMENTARY === '1' && devSettingsBuildOn();
+}
+
 export function callerCEnabled(): boolean {
-  return import.meta.env.VITE_CALLER_C === '1' && devSettingsBuildOn();
+  return devSettingsBuildOn() && (devCommentaryOn() || import.meta.env.VITE_CALLER_C === '1' || !!currentTrial());
 }
 export function commentaryMode(): CommentaryMode {
-  const mode = devSettingsApply() ? applied().commentary ?? 'off' : 'off';
+  const trial = currentTrial();
+  if (trial && devSettingsBuildOn()) return trial.mode;
+  const mode = devSettingsApply() ? applied().commentary ?? (devCommentaryOn() ? 'caller-c' : 'off') : 'off';
   return mode === 'caller-c' && !callerCEnabled() ? 'off' : mode;
 }
 export function setCommentaryMode(mode: CommentaryMode): void {
   if (releaseBuild()) return;
   const s = state();
-  if (mode === 'off') delete s.commentary;
+  const trial = currentTrial();
+  if (trial && devSettingsBuildOn()) { trial.mode = mode; return; }
+  if (mode === 'off' && !devCommentaryOn()) delete s.commentary;
   else s.commentary = mode;
   persist();
 }
@@ -245,13 +258,33 @@ export function overrideOn(id: string): boolean {
   return (labsVisible() || devSettingsBuildOn()) && s.overrides?.[id] === true;
 }
 
+// The ordinary dev caller is a sound preference. Private trials still count as experiments.
+function experimentalVoice(): boolean {
+  const mode = commentaryMode();
+  return mode !== 'off' && !(mode === 'caller-c' && devCommentaryOn() && !currentTrial());
+}
+
+export const SHOW_ROGUELITE = 'show-roguelite';
+export const OPEN_ALL = 'open-all';
+
+export function newClubDifficulty(): Difficulty {
+  return devSettingsEntryVisible() ? applied().newClubDifficulty ?? 'normal' : 'normal';
+}
+
+export function setNewClubDifficulty(value: Difficulty): void {
+  if (!devSettingsEntryVisible()) return;
+  if (value === 'normal') delete state().newClubDifficulty;
+  else state().newClubDifficulty = value;
+  persist();
+}
+
 /** An override, experiment, short field or playtest career is actually on. The entry being listed is not. */
 function developerChangesOn(): boolean {
   const s = applied();
-  if (s.testCareer !== undefined) return true;
+  if (s.testCareer !== undefined || newClubDifficulty() !== 'normal') return true;
   if (Object.values(s.overrides ?? {}).some((v) => v === true)) return true;
   if (Object.values(s.on).some((v) => v === true)) return true;
-  return fieldLengthPreference() !== DEFAULT_FIELD_LENGTH || commentaryMode() !== 'off';
+  return fieldLengthPreference() !== DEFAULT_FIELD_LENGTH || experimentalVoice();
 }
 
 /**
@@ -277,7 +310,10 @@ export function setOverride(id: string, on: boolean): void {
 export function turnAllOff(): void {
   if (releaseBuild()) return;
   const s = state();
+  const trial = currentTrial();
+  if (trial) trial.mode = 'off';
   cached = { ...empty(), hintsSeen: [...s.hintsSeen], ...(s.testCareer ? { testCareer: s.testCareer } : {}) };
+  if (devCommentaryOn()) cached.commentary = 'off';
   persist();
 }
 export function hintSeen(id: string): boolean { return state().hintsSeen.includes(id); }
@@ -325,7 +361,8 @@ export function developerSession(): DeveloperSession | null {
   const s = applied();
   const on = (m: Record<string, boolean> | undefined): string[] => Object.keys(m ?? {}).filter((k) => m![k] === true).sort();
   const experiments = on(s.on);
-  if (commentaryMode() !== 'off') experiments.push('spoken-commentary');
+  if (newClubDifficulty() !== 'normal') experiments.push('legacy-difficulty');
+  if (experimentalVoice()) experiments.push('spoken-commentary');
   if (fieldLengthPreference() !== DEFAULT_FIELD_LENGTH) experiments.push(`field-${fieldLengthPreference()}m`);
   return { testCareer: s.testCareer !== undefined, overrides: on(s.overrides), experiments: experiments.sort() };
 }

@@ -14,7 +14,7 @@
 // - The Bush Bus's ask: the position group the squad is thinnest in (ties in the
 //   screen's order); `random` asks for any group.
 // - Send the scouts when the Electrolytes cover the price and still leave the bus fare
-//   while a Bush Bus could turn up this season (Week 22 is the last it can leave).
+//   while a Bush Bus could turn up this season.
 //   Once a week at most.
 // - The Long Lunch (#1002) is never taken: no persona sits down with a sponsor, so
 //   no bar gets half full and none turns up.
@@ -22,7 +22,7 @@
 //   is counted, and lapses, so the season table above stays the #1000 one.
 // - Never call anyone home.
 import { getState, type GameState, type Player } from '../../core/state';
-import { MISSION_LAST_AWAY_WEEK, MISSIONS, type MissionId } from '../../data/missions';
+import { lastAwayWeek, MISSIONS, type MissionId } from '../../data/missions';
 import { overallRating, POSITION_GROUPS, type PositionGroup } from '../../data/player';
 import { clubLoopOn } from '../../systems/clubLoop';
 import { captureMissionPreview, confirmMission } from '../../systems/missionCommit';
@@ -61,12 +61,11 @@ export function thinnestGroup(squad: readonly Pick<Player, 'position'>[]): Posit
 }
 
 /** The last week the Bush Bus can leave and be back before the finals. */
-const BUS_LAST_LEAVE = MISSION_LAST_AWAY_WEEK - MISSIONS.bushBus.weeks + 1;
 const BUS_FARE = MISSIONS.bushBus.cost.smarts ?? 0;
 
 /** Electrolytes the coach keeps back for a Bush Bus that could still turn up this season. */
-export function busReserve(state: Pick<GameState, 'week' | 'facilities'>): number {
-  return scoutOfficeLevel(state) > 0 && state.week <= BUS_LAST_LEAVE ? BUS_FARE : 0;
+export function busReserve(state: Pick<GameState, 'week' | 'facilities' | 'competitions'>): number {
+  return scoutOfficeLevel(state) > 0 && state.week <= lastAwayWeek(state.competitions?.calendar?.slots?.length) - MISSIONS.bushBus.weeks + 1 ? BUS_FARE : 0;
 }
 
 /** One season of a coach's missions and scouts, as the League persona soak reports it. */

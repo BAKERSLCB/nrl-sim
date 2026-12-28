@@ -23,12 +23,12 @@ import { nameField } from '../rename';
 import { KIT_COLORS } from './kit';
 import { tacticsLabel } from '../../match/league/presets';
 import { whenBehindLine } from '../tacticsBlurbs';
-import { fitnessPct, openPlayerPage, positionLabel } from './player';
+import { openPlayerPage, positionLabel } from './player';
 import { LANES } from '../lanes';
 import { ensureLineupStyles, shortName } from './lineup';
 import { kitFromColors } from '../../art/match/kit';
 import { portraitDataUrl } from '../../art/portrait';
-import { ensurePartsStyles, fitnessTone, playerCard } from '../parts';
+import { ensurePartsStyles, injuryRiskTone, riskLabel, playerCard } from '../parts';
 import { BENCH } from '../../match/league/bench';
 import type { Player } from '../../core/state';
 import { ensurePlayerTableStyles, posShort, traitBadge } from '../playerTable';
@@ -314,7 +314,6 @@ export function openRivalSquad(opened: RivalClub): HTMLElement {
       const onDuty = away?.has(p.id);
       const injured = p.injuredWeeks > 0;
       const banned = (p.suspendedWeeks ?? 0) > 0;
-      const pct = fitnessPct(p);
       // His traits' tier frame (specials.md, Tiers), so the Gold star stands out on the pitch too.
       const tier = playerTraitTier(p.traits);
       const c = playerCard({
@@ -322,7 +321,7 @@ export function openRivalSquad(opened: RivalClub): HTMLElement {
         name: shortName(p.name),
         stars: playerStars(p),
         position: code,
-        fitness: onDuty ? { tone: 'alert', word: 'Rep duty' } : { tone: injured || banned ? 'alert' : fitnessTone(pct), word: injured ? `injured, out ${p.injuredWeeks} weeks` : banned ? `banned ${p.suspendedWeeks} weeks` : `fit ${pct}%` },
+        fitness: onDuty ? { tone: 'alert', word: 'Rep duty' } : { tone: injured || banned ? 'alert' : injuryRiskTone(p.injuryRisk), word: injured ? `injured, out ${p.injuredWeeks} weeks` : banned ? `banned ${p.suspendedWeeks} weeks` : riskLabel(p.injuryRisk) },
         ...(tier ? { tier } : {}),
         onClick: () => { openPlayerPage(p, { kind: 'rival', club }, { onClose: returnToPlayer(p.id) }); },
       });

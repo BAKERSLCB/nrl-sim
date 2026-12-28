@@ -1,7 +1,7 @@
 // src/ui/textSize.ts — the Settings popup's Text size (#371). The DOM UI's font sizes
 // are rem (1rem = 16px at Normal), and index.html sets the root's font-size from
 // --nrl-text-scale, so one property on <html> scales every screen, the dock, the
-// toasts, the tutorial bubble and the match overlay. Phaser-drawn text (the pop-ups
+// toasts and the match overlay. Phaser-drawn text (the pop-ups
 // over players, the grounds' signs) keeps its size. The setting is per save and
 // optional: absent (every save from before it) reads as Normal, scale 1.
 import type { TextSize } from '../core/state';

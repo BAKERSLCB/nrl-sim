@@ -281,9 +281,8 @@ export function deckWaitsForLeagueChoice(state: Pick<GameState, 'competitions'>)
 }
 
 /**
- * Classic week windows, read on a League career year. A 25-week year maps onto
- * the 27-week Classic scale, so weeks 1–4 stay the pre-season block and the
- * finals sit past a [1, 24] window. Equal lengths stay as written.
+ * Classic week windows, read on a League career year. Scale the early and mid-season
+ * windows to the saved year. Keep both finals outside regular-season windows.
  */
 function cardWeek(state: GameState): number {
   const slots = leagueCareerEvents(state) ? state.competitions!.calendar!.slots.length : 0;

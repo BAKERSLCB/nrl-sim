@@ -113,6 +113,11 @@ export const MAX_LAT_M = 12;
 /** A receiver must stand at least this far behind the passer (also Flat chat's pass, live/setPlays.ts). */
 export const RECEIVER_MIN_DEPTH_M = 0.3;
 
+/** The ordinary pass window, also used to show a support option in open play. */
+export function inPassWindow(depth: number, lat: number, maxLat = MAX_LAT_M): boolean {
+  return depth >= RECEIVER_MIN_DEPTH_M && depth <= 8 && lat >= 2 && lat <= maxLat;
+}
+
 /**
  * A candidate's pass score from `passer`, or null when he is no option: busy,
  * not behind the passer, or outside the 2–`maxLat` m window.
@@ -121,7 +126,7 @@ function receiverScore(passer: Vec, dir: 1 | -1, c: Candidate, maxLat: number, w
   if (c.busy) return null;
   const depth = (passer.x - c.pos.x) * dir;
   const lat = Math.abs(c.pos.y - passer.y);
-  if (depth < RECEIVER_MIN_DEPTH_M || depth > 8 || lat < 2 || lat > maxLat) return null;
+  if (!inPassWindow(depth, lat, maxLat)) return null;
   // Flat and wide beats deep: a deep receiver gives ground back.
   return -Math.abs(lat - 6) * (1 - widthBias) - 0.7 * depth + (c.prefer ?? 0);
 }

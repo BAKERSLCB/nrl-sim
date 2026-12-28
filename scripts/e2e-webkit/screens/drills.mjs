@@ -1,5 +1,5 @@
 // #965: the club loop on an iPhone held sideways. A fresh Local career builds a Training
-// Paddock, plays two slots (a trial and a rest week, 4 Protein each), opens TRAINING ▸ Drills
+// Paddock, plays two slots (two league rounds, 4 Protein each), opens TRAINING ▸ Drills
 // (#1377), and at Normal and then Large text checks that the costs and the before → after
 // gains read whole, that locked and unaffordable drills say why, and that selecting players
 // spends nothing. Then it runs a three-player Chase the Ute, reads the gains applied, reloads the
@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, OUT_ROOT, buildListView, closeWeekSummary, confirmStartingLeague, log, openNav, playSkippedWeek, reachProblems, setupStep, resizeScreen } from '../common.mjs';
+import { BASE, OUT_ROOT, buildListView, closeWeekSummary, confirmStartingLeague, log, openNav, playSkippedWeek, reachProblems, waitForClubForm, resizeScreen } from '../common.mjs';
 import { textSize } from '../text/textSize.mjs';
 import { withDrillDiagnostics } from './drillsDiagnostics.mjs';
 
@@ -157,13 +157,11 @@ export async function runDrills(browser) {
       const page = await openPage();
       step('create League career');
       await page.goto(BASE);
-      await setupStep(page, 1);
+      await waitForClubForm(page);
       await page.locator('[data-nrl-clubname]').fill('Drill Club');
-      await setupStep(page, 2);
       await page.locator('[data-nrl-start]').tap();
       await confirmStartingLeague(page);
       await page.locator('[data-expansion-work]').tap();
-      await page.locator('.nrl-tutorial-skip').tap();
       // Build a Training Paddock: it makes 4 Protein a week and unlocks Chase the Ute.
       step('build Training Paddock');
       await openNav(page, 'build');
@@ -174,7 +172,7 @@ export async function runDrills(browser) {
       await page.waitForSelector('.nrl-placebar:not([hidden])');
       await page.locator('.nrl-placebar [data-place-go]').tap();
       await page.waitForFunction(() => window.__nrlState().facilities.some((f) => f.defId === 'trainingPaddock'));
-      // Two slots: the first trial and a rest week.
+      // Two slots: the first two league rounds.
       step('play first slot');
       await openNav(page, 'club');
       await playSkippedWeek(page);

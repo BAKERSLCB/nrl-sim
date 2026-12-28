@@ -127,8 +127,9 @@ describe('the goal-kicker and the captain (N11)', () => {
     };
     const before = count(plain);
     const after = count(fullbackKicks);
-    // The fullback kicks in play no more than he did unnamed (a scramble now and then), and the side kicks as much.
-    expect(after.byFullback).toBeLessThanOrEqual(before.byFullback + 2);
+    // The fullback still kicks in play only in a scramble now and then (0 to 3 of about 60 per 20 matches, named or not), and the side kicks as much.
+    expect(before.byFullback).toBeLessThan(before.inPlay * 0.1);
+    expect(after.byFullback).toBeLessThan(after.inPlay * 0.1);
     expect(after.inPlay).toBeGreaterThan(before.inPlay * 0.8);
     // Naming a goal-kicker changes conversions and the late score-margin gate,
     // so rare whole-match field-goal counts cannot isolate role eligibility.

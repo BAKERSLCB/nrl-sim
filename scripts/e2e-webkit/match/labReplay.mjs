@@ -8,7 +8,7 @@ import { checkPlayerArt } from './playerArt.mjs';
 // Keep the one-on-one art reference on its recorded running, cover, gas (pre-rev-41 tank) and line (pre-rev-44, no goal-line hold; pre-rev-46, no short-line edge) rules.
 const bookmark = tick => `#lab?${new URLSearchParams({
   seed: '1', home: 'rival-reapers', away: 'rival-wolves', tick: String(tick),
-  knobs: 'runningLines.on:0,live.fullbackEarlyPull:0.6,gas.tankBase:0.5,gas.breakRefill:0,live.holdGoalLine:0,live.meetPassM:0,live.shortLineBust:0,dhCover.on:0,live.restartChaseOn:0,touch.autoGround:1',
+  knobs: 'runningLines.on:0,live.fullbackEarlyPull:0.6,gas.tankBase:0.5,gas.breakRefill:0,live.holdGoalLine:0,live.meetPassM:0,live.finishFromM:0,live.runOnOn:0,live.holeM:0,live.freeManPass:0,live.markedM:0,lastTackle.readOn:0,kickContest.chip.on:0,live.shortLineBust:0,dhCover.on:0,live.restartChaseOn:0,touch.autoGround:1',
 })}`;
 
 // In the page. Read the just-painted scene and its own snapshot together, before stepping again.
@@ -77,6 +77,38 @@ function checkFrame({ tick, actors, ball, contact, group, tackle, loose }) {
   return held ? `${held.who} ${held.drawn.action}` : `${ball.flight.via} to ${ball.flight.receiver.who}`;
 }
 
+/** The collapsed controls should leave room around the carrier on a short phone (#2047). */
+async function checkPhoneTools(page, out) {
+  await page.setViewportSize({ width: 667, height: 375 });
+  await page.goto(new URL('?artTrial=88#lab?seed=1&tick=268', BASE).href);
+  await page.waitForFunction(() => window.__lab?.ctrl.tick === 268);
+  const tools = page.getByRole('button', { name: 'Lab tools' });
+  const scrub = page.getByTitle('Scrub');
+  const play = page.getByRole('button', { name: '▶', exact: true });
+  const check = async () => {
+    assert.equal(await tools.getAttribute('aria-expanded'), 'false');
+    const box = await page.locator('.nrl-lab').boundingBox();
+    assert.ok(box.x + box.width <= page.viewportSize().width / 2 - 24, 'leave the carrier clear of the tools');
+    for (const button of [tools, play]) {
+      const b = await button.boundingBox();
+      assert.ok(b.width >= 44 && b.height >= 44, 'full-size phone target');
+    }
+    assert.ok(await scrub.isVisible());
+  };
+  await check();
+  await page.screenshot({ path: join(out, 'small-phone.png') });
+  await tools.click();
+  assert.equal(await tools.getAttribute('aria-expanded'), 'true');
+  assert.ok(await page.locator('.nrl-lab-code').isVisible());
+  assert.match(await page.locator('.nrl-lab-stats').textContent(), /0:13/);
+  await tools.click();
+  await check();
+  await play.click();
+  await page.waitForFunction(() => window.__lab.ctrl.tick > 268);
+  await page.getByRole('button', { name: '❚❚', exact: true }).click();
+  assert.equal(await page.evaluate(() => window.__lab.ctrl.runner.playing), false);
+}
+
 export async function runLabReplay(browser) {
   const out = join(OUT_ROOT, 'webkit', 'lab-replay');
   await mkdir(out, { recursive: true });
@@ -109,6 +141,37 @@ export async function runLabReplay(browser) {
   };
   const current = async () => (await page.evaluate(capture, 1)).frames[0];
   try {
+    // #2044. Open on the catch, when the flight has gone but both ends of the trail still matter.
+    await page.goto(new URL('?artTrial=88#lab?seed=1&tick=120', BASE).href);
+    await page.waitForFunction(() => window.__lab?.game.scene.getScene('Lab')?.view?.drawing?.renderReason === 'trial');
+    const { linked, approach, scrubbed, expired } = await page.evaluate(async () => {
+      const { ctrl, game } = window.__lab;
+      const scene = game.scene.getScene('Lab');
+      const read = async () => {
+        await new Promise(resolve => game.events.once('poststep', resolve));
+        const { tick, playing, cur, history } = ctrl.runner;
+        const k = scene.kicks.kick;
+        return { tick, playing, events: history.length, launch: cur.ball.flight?.startedTick,
+          strike: k?.strikeTick, boot: k?.strikeTip, path: k?.path, landing: k?.flight?.landing,
+          frame: scene.kickFrame, zoom: scene.cameras.main.zoom, margin: scene.kickMargins.left };
+      };
+      const linked = await read();
+      ctrl.seek(linked.tick - 1);
+      const approach = await read();
+      ctrl.seek(linked.tick);
+      const scrubbed = await read();
+      ctrl.seek(130);
+      return { linked, approach, scrubbed, expired: scene.kicks.kick === null };
+    });
+    assert.equal(linked.tick, 120);
+    assert.equal(linked.playing, false);
+    assert.ok(approach.launch < linked.tick && linked.strike === approach.launch, 'cold link follows the actual kick');
+    assert.ok(approach.path.at(-1)?.tip && !linked.launch);
+    assert.ok(linked.boot && linked.landing && linked.frame && linked.path.at(-1)?.tip);
+    assert.equal(linked.zoom, linked.frame.zoom, 'the paused kick opens at its own zoom');
+    assert.deepEqual(linked, scrubbed, 'same flight from a link or a scrub');
+    assert.ok(expired, 'no stale kick after the catch');
+    assert.deepEqual(await page.evaluate(() => window.saveAccess), []);
     await open(470);
     const { frames, views } = await page.evaluate(capture, 574 - 470 + 1);
     for (const view of views) assert.ok(view.ballInShot, `t${view.tick} ball or carrier out of shot`);
@@ -184,6 +247,7 @@ export async function runLabReplay(browser) {
     assert.ok(calls.labels.every(l => !l.overlap), JSON.stringify(calls.labels));
     assert.equal(calls.stale, 0, 'rewind clears event words and skill lines');
     await checkPlayerArt(page, open, byTick, out);
+    await checkPhoneTools(page, out);
     assert.deepEqual(errors, []);
     await writeFile(join(out, 'frames.json'), JSON.stringify({ hash: bookmark(470), cues, frames, views }, null, 2));
     log('ok  lab replay — seed 1, ticks 470–574, one ball, exact actors, pause, rewind and cold wrap');

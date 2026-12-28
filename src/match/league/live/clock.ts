@@ -1,7 +1,7 @@
 import { TICK_S } from '../../core/engine';
 import { FIELD_LENGTH, FIELD_WIDTH, MID_Y, benchSeat } from '../../core/field';
 import { maxSpeedFor } from '../../core/body';
-import { INTERCHANGE_EXIT_TICKS, type Side, type SimEvent } from '../../core/snapshot';
+import { INTERCHANGE_EXIT_TICKS, type Side, type SimEvent, type Snapshot } from '../../core/snapshot';
 import { clamp, dist, type Vec } from '../../core/vec';
 import { ROLES } from '../roles';
 import { FATIGUE, drainRate } from '../fatigue';
@@ -122,6 +122,8 @@ export abstract class LiveClock extends LiveSetPlays {
   }
 
   // ── Interchanges (2b) ─────────────────────────────────────────────────────
+  protected injuredOnBench: Snapshot['injuredOnBench'] = undefined;
+
   /** Who the coach takes off now, by his rotation policy. `taken`: a Fresh legs swap at this stoppage (#367), already made, so neither man is picked again. */
   private swapsFor(side: Side, taken?: { slots: ReadonlySet<number>; bench: ReadonlySet<number> }): { slot: number; bench: number }[] {
     // A hurt man comes off first, whatever the rotation, for the freshest man left (2f).
@@ -187,26 +189,33 @@ export abstract class LiveClock extends LiveSetPlays {
     for (const p of this.players) {
       if (p.subFor === null) continue;
       const there = dist(p.body.pos, p.subSpot) < 1.5;
-      if (there || this.tick - p.subAt >= Math.round(BENCH.jogOffS / TICK_S)) this.swapIn(p, p.subFor);
+      if (there || this.tick - p.subAt >= Math.round(BENCH.jogOffS / TICK_S)) this.swapIn(p, p.subFor, p.subFresh, there);
     }
   }
 
   /** The bench man takes this player's place (slot, role, spot); the player takes his on the bench. `fresh`: the coach's Fresh legs call (#367), which it pays. */
-  protected swapIn(p: Player, bi: number, fresh = p.subFresh): void {
+  protected swapIn(p: Player, bi: number, fresh = p.subFresh, metAtBench = false): void {
     const b = this.bench[p.side][bi];
     if (!b) return;
     this.bench[p.side][bi] = { name: p.name, key: p.key, ...(p.id ? { id: p.id } : {}), injuryRisk: p.injuryRisk, injured: p.hurt, stats: p.stats, traits: p.traits, stamina: p.stamina, energy: p.energy, position: ROLES[p.slot]!.name };
+    if (p.hurt) {
+      // He cannot come back on. Replace the list only on his exit so earlier replay frames keep their own bench.
+      const keys = Object.freeze([...(this.injuredOnBench?.[p.side] ?? []), p.key]);
+      this.injuredOnBench = Object.freeze({ ...this.injuredOnBench, [p.side]: keys });
+    }
     this.retreat?.eligible.delete(p);
     this.retreat?.markers.delete(p);
     if (BENCH.impact.on > 0 && this.phase.kind !== 'half-time') {
       this.visualExits = this.visualExits.filter(exit => this.tick - exit.tick < INTERCHANGE_EXIT_TICKS && (exit.side !== p.side || exit.who !== p.key));
       const tired = !p.hurt || p.gas.blown || p.energy < FATIGUE.spentAt ? 2 : p.energy < FATIGUE.tiredAt ? 1 : 0;
-      this.visualExits.push({ side: p.side, who: p.key, from: { ...p.body.pos }, tick: this.tick, tired });
+      this.visualExits.push({ side: p.side, who: p.key, from: { ...p.body.pos }, tick: this.tick, tired,
+        ...(metAtBench && !p.hurt && { replacement: { slot: p.slot, who: b.key } }) });
     }
     const out = p.name;
     const wasHurt = p.hurt;
     p.name = b.name;
     p.key = b.key;
+    p.react = null; // The outgoing player's mistake belongs to him, not the shirt.
     p.visualStep = null;
     p.visualMiss = null;
     if (b.id) {
@@ -260,6 +269,15 @@ export abstract class LiveClock extends LiveSetPlays {
   get wrestleMen(): number {
     const ph = this.phase;
     return ph.kind === 'tackle' && ph.wrestle ? ph.wrestle.men.length : 0;
+  }
+
+  /** At the whistle, the starter or replacement who actually carried it.
+   * A big hit can be announced several ticks before this ruck begins. */
+  get tackledCarrier(): { side: Side; id: string } | undefined {
+    const ph = this.phase;
+    if (ph.kind !== 'ruck' || ph.t0 !== this.tick || ph.stage !== 'down') return;
+    const man = this.players[ph.carrier];
+    return man?.id ? { side: man.side, id: man.id } : undefined;
   }
 
   /** This tick's events without building a snapshot (headless runs). */

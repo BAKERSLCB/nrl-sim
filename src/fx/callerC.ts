@@ -1,5 +1,6 @@
 import type { LiveMatchData } from '../core/events';
-import { careerNamespace } from '../core/storage/local';
+import { playerCareer } from '../core/storage/local';
+import { FINAL_WEEK, inFinalsTrial, SEMI_WEEK, TRIAL_SEASON } from '../prologue/finalsTrial';
 import type { Fixture, GameState, Player } from '../core/state';
 import type { CareerDate } from '../data/playerCareer';
 import { commentaryNicknames, spokenName, type CommentaryNickname } from '../data/commentaryNames';
@@ -8,9 +9,12 @@ import type { Side, SimEvent } from '../match/core/snapshot';
 import type { Commentator, Said } from '../match/view/commentary';
 import { matchActors, type MatchSide } from '../sim/matchActors';
 import { calendarFixtureContext } from '../systems/competitionCalendar';
+import { devCommentaryOn } from '../labs/flags';
+import { finalsCalls, recordedSurname, type FinalsCalls, type Surname } from './callerFinals';
 
-export type CallerName = CommentaryNickname;
+export type CallerName = CommentaryNickname | Surname;
 export interface CallerCue {
+  finals?: FinalsCalls;
   name?: CallerName;
   milestone?: 'first' | 'hundred' | 'hat';
   story?: 'former';
@@ -27,6 +31,7 @@ export function callerReplay(cue?: CallerCue) {
 }
 
 export interface CallerContext {
+  finals?: FinalsCalls;
   names: readonly CallerName[];
   former: boolean;
   cue(event: SimEvent, commentator: Commentator, said: readonly Said[]): CallerCue | undefined;
@@ -66,13 +71,13 @@ function scorerOn(sheet: MatchSide) {
 
 /** Snapshot once at kick-off or resume, before matchday applies any result. */
 export function callerContext(
-  state: GameState, fixture: Fixture | undefined, live: Pick<LiveMatchData, 'planSide' | 'coachSide'>,
+  state: GameState, fixture: Fixture | undefined, live: Pick<LiveMatchData, 'planSide' | 'coachSide'> & { seed?: number },
   sheets: Record<Side, MatchSide>,
 ): CallerContext | undefined {
   const mine = live.planSide;
   const career = state.competitions?.leagueCareer;
   const entry = career?.accepted;
-  if (careerNamespace() !== null || !mine || (live.coachSide && live.coachSide !== mine) || !fixture || fixture.result || fixture.unplayed
+  if (!playerCareer() || !mine || (live.coachSide && live.coachSide !== mine) || !fixture || fixture.result || fixture.unplayed
     || (state.pack ?? 'au') !== 'au' || state.cardWeek || state.roguelite
     || career?.phase !== 'active' || career.clubId !== state.clubId || entry?.season !== state.season
     || sheets[mine].clubId !== state.clubId || fixture.homeId === fixture.awayId
@@ -84,10 +89,17 @@ export function callerContext(
   const current = calendarFixtureContext(state, fixture);
   if (!current || current.fixture.result || current.instance.definition.format.kind !== 'league') return;
 
+  // The Reapers arrive with an authored history. Call what happens on the
+  // field, but never infer a player milestone from the demo's starting totals.
+  const demo = inFinalsTrial();
+  if (demo && (state.season !== TRIAL_SEASON || fixture.stageId !== 'finals'
+    || (fixture.slot !== SEMI_WEEK && fixture.slot !== FINAL_WEEK))) return;
+  const extended = devCommentaryOn();
+
   const resolve = { home: scorerOn(sheets.home), away: scorerOn(sheets.away) };
   const starters = new Set(sheets[mine].roster?.map(p => p.id));
   const history = new Map<string, { games: number | undefined; tries: number | undefined } | undefined>();
-  for (const { id, career, seasonStats } of state.squad) {
+  for (const { id, career, seasonStats } of demo ? [] : state.squad) {
     // Season and career tallies are validated separately in a save.
     history.set(id, history.has(id) || !career ? undefined : {
       games: career.games >= (seasonStats?.games ?? 0) ? career.games : undefined,
@@ -96,6 +108,8 @@ export function callerContext(
   }
   const rival = mine === 'home' ? 'away' : 'home';
   const opponent = sheets[rival].clubId;
+  const finals = demo && extended && state.clubName === 'Redcliffe Reapers'
+    ? finalsCalls(mine, fixture.slot === SEMI_WEEK, opponent, live.seed ?? 0) : undefined;
   const own = byPlayer(state.squad);
   const other = byPlayer(state.league.clubs.find(c => c.id === opponent)?.squad ?? []);
   const former = new Set<string>();
@@ -107,10 +121,13 @@ export function callerContext(
     for (const actor of [...(sheet.roster ?? []), ...(sheet.bench ?? [])]) {
       const squad = side === mine ? own : other;
       const person = actor.id ? squad.get(actor.id) : undefined;
-      if (person && side === mine && formerOpponent(person, opponent, state)) former.add(person.id);
+      if (!demo && person && side === mine && formerOpponent(person, opponent, state)) former.add(person.id);
       const stale = actor.id && squad.has(actor.id) && person?.name !== actor.name;
-      const key = stale ? undefined : spokenName(actor.name, person?.commentaryName);
-      if (key && person?.commentaryName === key) selected.add(key);
+      if (demo && !extended) continue;
+      const surname = extended && !stale && person && person.commentaryName === undefined
+        ? recordedSurname(actor.name) : undefined;
+      const key = stale ? undefined : surname ?? spokenName(actor.name, person?.commentaryName);
+      if (key && (surname || person?.commentaryName === key)) selected.add(key);
       if (key && actor.id) names[side].set(actor.id, key);
       // Even an unrecorded player called "Other Marlow" makes "Marlow!" ambiguous.
       const words = actor.name.trim().toLowerCase().split(/\s+/);
@@ -124,10 +141,13 @@ export function callerContext(
   const unique = [...names.home.values(), ...names.away.values()].filter(k => !ambiguous.has(k));
   let storyUsed = false;
   return {
+    ...(finals ? { finals } : {}),
     names: unique, former: former.size > 0,
     // Reconstruct the one story slot on resume even when audio is silent.
     cue(event, commentator, said) {
       const side = event.side;
+      if (event.kind === 'kickoff' && finals) return { finals };
+      if (demo && event.kind === 'try' && side === mine && said.some(line => line.playHit === 'try')) return { payoff: true };
       if (event.kind === 'line-break' && event.detail !== 'half' && side === mine && said.some(line => line.playHit === 'break')) {
         return { payoff: true };
       }
@@ -139,6 +159,7 @@ export function callerContext(
       const named = key && !ambiguous.has(key) && (event.player === undefined || event.player === actor.name)
         ? { name: key } : {};
       const nickname = named.name && selected.has(named.name) ? named : undefined;
+      if (demo) return named.name ? named : undefined;
       if (cleanBreak) return nickname;
       const tries = commentator.triesFor(side, actor.id);
       const before = side === mine ? history.get(actor.id) : undefined;

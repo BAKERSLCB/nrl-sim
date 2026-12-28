@@ -2,8 +2,9 @@ import { bus } from '../core/events';
 import { getState, type Fixture } from '../core/state';
 import { watchTitle, type CallerTitle } from './callerCTitle';
 import { hasCallerClip } from './callerCAssets';
+import type { FinalsCalls } from './callerFinals';
 import type { CallerName } from './callerC';
-import { commentaryNicknames } from '../data/commentaryNames';
+import { commentaryNicknames, isCommentaryName } from '../data/commentaryNames';
 import { awardClip, callerInterruption, callerRoutine, type CallerLine } from './callerCGeneral';
 import { CallerCCache } from './callerCCache';
 import type { AudioEngine } from './audio';
@@ -38,6 +39,7 @@ type Call = {
   seconds: number;
   /** A slow frame can leave a routine call behind the current phase. */
   phaseStart?: number;
+  choice?: 'kick' | 'run';
   joke?: boolean;
   award?: 'penalty' | 'turnover';
   aside?: string;
@@ -53,6 +55,11 @@ function durationLimit(priority: number, speed: number): number {
   return speed >= 8 ? 2.5 : 3;
 }
 
+// Real time between audible starts, independent of simulation speed or frame rate.
+const ROUTINE_GAP_MS = 4_000;
+const BREAK_GAP_MS = 8_000;
+const PHRASE_REPEAT_MS = 40_000;
+
 /** One match's voice. Keep one candidate per frame and never queue speech behind the picture. */
 export class VoiceCommentary {
   private readonly buffers = new Map<CommentaryClipId, AudioBuffer>();
@@ -65,10 +72,13 @@ export class VoiceCommentary {
 
   private readonly caller?: CallerCCache;
   private nextRoutine = 0;
+  private nextBreak = 0;
+  private lastBreakWasOne = false;
+  private readonly repeatAfter = new Map<string, number>();
   private breakName: CallerName | undefined;
   private clearAside: (() => void) | undefined;
 
-  constructor(private readonly mode: Exclude<CommentaryMode, 'off'>, private readonly audio: VoiceAudio, names: readonly CallerName[] = [], former = false, final?: Fixture) {
+  constructor(private readonly mode: Exclude<CommentaryMode, 'off'>, private readonly audio: VoiceAudio, names: readonly CallerName[] = [], former = false, final?: Fixture, intro?: FinalsCalls, seed?: number) {
     this.volume = audio.commentaryVolume;
     const offState = bus.on('state:changed', () => this.syncVolume());
     const offStalled = audio.onStalled(() => this.stop());
@@ -84,7 +94,7 @@ export class VoiceCommentary {
       window.removeEventListener('pagehide', this.stop);
     };
     if (mode === 'caller-c') {
-      this.caller = new CallerCCache(audio, names, former, !!watch);
+      this.caller = new CallerCCache(audio, names, former, !!watch, intro, seed);
       if (this.volume > 0) this.caller.warm();
     }
     if (mode === 'stock') {
@@ -123,13 +133,18 @@ export class VoiceCommentary {
     if (this.active && this.active.call.seconds > durationLimit(this.active.call.priority, speed)) this.stop();
   }
 
+  get banter() {
+    return this.caller?.banter;
+  }
+
   private offerCaller(cache: CallerCCache, key: string, cue: CallerLine, phaseStart?: number): void {
     if (key.startsWith('half-time:') || key.startsWith('full-time:') || key === 'golden-point') {
       this.stop();
       return;
     }
     const score = key === 'try' || key === 'try:bonus';
-    const award = awardClip(key);
+    const general = cache.play?.get(key);
+    const award = awardClip(key) || general === 'reset' || general === 'tighthead';
     // A bin can be announced in the same frame as the whistle that caused it.
     if (key.split(':', 1)[0] === 'sin-bin' && this.pending?.award === 'penalty') return;
     // Even without an available recording, don't talk over a score or an injury.
@@ -140,38 +155,59 @@ export class VoiceCommentary {
       if (this.pending?.priority === 1 || this.pending?.joke) this.pending = undefined;
     }
     const isBreak = key === 'line-break';
-    const routine = callerRoutine(key, cue);
+    // A later piece of colour in the same frame must never replace a break,
+    // a decision or a score. Unloaded clips leave no work for a later frame.
+    const reaction = cue.reaction && cache.banter?.[cue.reaction];
+    if ((general || reaction) && !award && this.pending) return;
+    const routine = callerRoutine(key, cue) ?? general ?? reaction;
+    const repeatKey = cue.opener ?? key;
     if (!score && !isBreak && !routine) return;
     const priority = score ? 2 : 1;
     if (!score && (this.speed >= 4 || this.pending?.priority === 2)) return;
     // Explain a referee's decision before more chatter, even just after a routine call.
-    if (!score && !award && (this.pending?.award || performance.now() < this.nextRoutine)) return;
+    const now = performance.now();
+    if (!score && !award && (this.pending?.award || now < this.nextRoutine
+      || (isBreak && now < this.nextBreak) || now < (this.repeatAfter.get(repeatKey) ?? 0))) return;
     const limit = durationLimit(priority, this.speed);
     // Keep the score at fast speeds, even if a short joke would also fit.
     const payoff = cue.payoff && !cue.milestone && !cue.story;
-    const repeated = score && cue.name && cue.name === this.breakName && performance.now() < this.nextRoutine;
+    const repeated = score && cue.name && cue.name === this.breakName && now < this.nextBreak;
     const brief = (this.speed >= 4 || repeated) && !cue.milestone && !cue.story;
-    const line = brief ? (cue.front ? { front: true } : {}) : cue;
-    const selection: ReturnType<CallerCCache['select']> = routine
+    // Both descriptions fit a clean break with one defender left. Vary the call
+    // without inventing a defender when there's no cover.
+    const line = brief ? (cue.front ? { front: true } : {})
+      : isBreak && cue.one && this.lastBreakWasOne ? { ...cue, one: false } : cue;
+    // A cold joke falls back to the straight event when one is available.
+    const joke = cue.conversionJoke && cache.banter?.event === key ? cache.banter.clip : reaction;
+    const banter = joke && cache.selectRoutine(joke, limit);
+    const selection: ReturnType<CallerCCache['select']> = banter ?? (routine
       ? cache.selectRoutine(routine, limit)
-      : cache.select(isBreak, line, limit);
+      : cache.select(isBreak, line, limit));
     if (!selection) return;
     let aside = cue.award;
     if (routine === 'scrum-joke' && cue.scrumJoke) aside = aside ? aside + '\n' + cue.scrumJoke : cue.scrumJoke;
-    if (isBreak && cue.name && !hasCallerClip(cue.name)) {
-      aside = commentaryNicknames[cue.name] + (cue.one ? ' · One to beat!' : ' · Straight through!');
+    if (isBreak && cue.name && !hasCallerClip(cue.name) && isCommentaryName(cue.name)) {
+      aside = commentaryNicknames[cue.name] + (line.one ? ' · One to beat!' : ' · Straight through!');
     }
     this.pending = {
       priority, seconds: selection.seconds,
+      ...(routine === 'shape' ? { choice: 'kick' as const } : routine === 'running' ? { choice: 'run' as const } : {}),
       ...(award ? { award: key.startsWith('penalty') ? 'penalty' as const : 'turnover' as const } : {}),
-      joke: routine === 'scrum-joke' || (!!payoff && this.speed < 4),
+      joke: !!banter || routine === 'shelf' || routine === 'scrum-joke' || (!!payoff && this.speed < 4),
       ...(aside ? { aside } : {}),
       ...(!score && phaseStart !== undefined ? { phaseStart } : {}),
       play: end => {
         const cancel = this.audio.playCommentaryClip(selection.phrase, end, selection.name, selection.gap);
         if (cancel && !score) {
-          this.nextRoutine = performance.now() + 8000;
-          this.breakName = isBreak && selection.name ? cue.name : undefined;
+          const started = performance.now();
+          this.nextRoutine = started + ROUTINE_GAP_MS;
+          if (isBreak) {
+            this.nextBreak = started + BREAK_GAP_MS;
+            this.lastBreakWasOne = !!line.one && !line.payoff;
+            this.breakName = selection.name ? cue.name : undefined;
+          } else if (routine && !award) {
+            this.repeatAfter.set(repeatKey, started + PHRASE_REPEAT_MS);
+          }
         }
         return cancel;
       },
@@ -193,11 +229,13 @@ export class VoiceCommentary {
     if (call && call.seconds <= durationLimit(call.priority, this.speed)) this.pending = call;
   }
 
-  flush(phaseStart?: number, showAside?: (line: string) => () => void): void {
+  flush(phaseStart?: number, showAside?: (line: string) => () => void, choice?: 'kick' | 'run'): void {
     const call = this.pending;
     this.pending = undefined;
     if (!call || document.hidden || this.audio.commentaryVolume === 0) return;
     if (call.phaseStart !== undefined && call.phaseStart !== phaseStart) return;
+    // One frame can step through both wind-up and contact without changing phase.
+    if (call.choice && call.choice !== choice) return;
     if (this.active && this.active.call.priority >= call.priority) return;
     this.stop();
     const end = (): void => {

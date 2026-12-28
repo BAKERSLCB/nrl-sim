@@ -30,6 +30,7 @@ export type Lighting = 'day' | 'dusk' | 'night';
 
 /** The bits of a Fixture the lighting choice depends on. */
 export interface FixtureKey {
+  stageId?: string;
   round: number;
   homeId: string;
   awayId: string;
@@ -50,13 +51,12 @@ export function hashUnit(key: string): number {
 }
 
 /**
- * Lighting for a fixture. Deterministic: same (season, round, home, away) →
- * same variant on every device and every replay. Finals (rounds past the
- * regular season) are night games; no fixture (defensive) means daylight.
+ * Career finals start their own round count. Older fixtures count on from
+ * the regular season. Keep the original lighting draw for every other game.
  */
 export function lightingForFixture(fixture: FixtureKey | undefined, season = 1): Lighting {
   if (!fixture) return 'day';
-  if (fixture.round > SEASON_ROUNDS) return 'night';
+  if (fixture.stageId === 'finals' || fixture.round > SEASON_ROUNDS) return 'night';
   const h = hashUnit(`${season}|${fixture.round}|${fixture.homeId}|${fixture.awayId}`);
   if (h < NIGHT_SHARE) return 'night';
   if (h < NIGHT_SHARE + DUSK_SHARE) return 'dusk';

@@ -39,7 +39,7 @@ function events(home: TeamSheet, away: TeamSheet, seeds: number | readonly numbe
     const sim = new LiveSim(home, away, s);
     for (let i = 0; i < n; i++) {
       sim.step();
-      out.push(...sim.snapshot().events);
+      out.push(...sim.tickEvents);
     }
   }
   return out;
@@ -140,8 +140,10 @@ describe('traits in the live sim', () => {
   const control = events(sheet('H'), sheet('A'), SEEDS, SECS);
 
   it('a side of Dancing Feet III steps far more often, and the steps name the trait', () => {
-    const es = events(sheet('H', () => T('dancingFeet', 3)), sheet('A'), SEEDS, SECS);
-    expect(count(es, 'step', 'home')).toBeGreaterThan(count(control, 'step', 'home') * 1.8);
+    // Steps are rare (about 10 in 12 matches without the trait), so this one compares four times as many.
+    const es = events(sheet('H', () => T('dancingFeet', 3)), sheet('A'), SEEDS * 4, SECS);
+    const plain = events(sheet('H'), sheet('A'), SEEDS * 4, SECS);
+    expect(count(es, 'step', 'home')).toBeGreaterThan(count(plain, 'step', 'home') * 1.8);
     const named = es.filter((e) => e.kind === 'step' && e.side === 'home');
     expect(named.length).toBeGreaterThan(0);
     expect(named.every((e) => e.trait === 'Dancing Feet III')).toBe(true);

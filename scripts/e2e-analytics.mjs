@@ -33,7 +33,7 @@ import { join } from 'node:path';
 import { chromium } from 'playwright-core';
 import { webkit } from 'playwright-core-webkit';
 import { skipFromPill, toGrounds } from './e2e-webkit/common.mjs';
-import { setupStep } from './e2e-webkit/newClub.mjs';
+import { waitForClubForm } from './e2e-webkit/newClub.mjs';
 import { HOST, requireFreePort, startPreview } from './lib/previewServer.mjs';
 
 const argv = process.argv.slice(2);
@@ -128,17 +128,14 @@ async function answerShare(page, answer) {
 }
 
 async function newCareer(page) {
-  await setupStep(page, 1);
+  await waitForClubForm(page);
   await page.fill('[data-nrl-clubname]', 'Analytics Test FC');
-  await setupStep(page, 2);
   await page.click('[data-nrl-start]');
   await page.locator('[data-nrl-league-selection]').waitFor({ timeout: 60000 });
   await page.locator('[data-nrl-league-confirm]').click();
   await page.locator('[data-nrl-league-selection]').waitFor({ state: 'detached', timeout: 60000 });
   await page.click('[data-expansion-work]');
   await page.waitForSelector('.nrl-dock');
-  const skip = page.locator('.nrl-tutorial-skip');
-  if (await skip.count()) await skip.first().click();
 }
 
 /** A handled failure's $exception (#1663): only the allowlist, handled, no stack or message. */
@@ -208,9 +205,9 @@ async function main() {
       for (let i = 0; i < 40 && !seen.events.some(e => e.event === 'match_finished'); i++) await wait(500);
       const kickoff = seen.events.filter(e => e.event === 'first_kickoff');
       const finished = seen.events.filter(e => e.event === 'match_finished');
-      if (kickoff.length !== 1 || kickoff[0].properties.fixture_type !== 'trial') fail('first trial did not count once');
+      if (kickoff.length !== 1 || kickoff[0].properties.fixture_type !== 'league') fail('Round 1 did not count once');
       if (finished.length !== 1 || finished[0].properties.finish_method !== 'skip_to_full_time') fail('Skip did not count one skipped result');
-      else ok('Play Week and Skip record one trial start and its actual finish method');
+      else ok('Play Week and Skip record one league start and its actual finish method');
       const names = seen.events.map((e) => e.event);
       for (const want of ['career_started', 'tab_viewed']) {
         if (names.includes(want)) ok(`${want} sent to ${EU}`); else fail(`${want} not sent (saw: ${names.join(', ') || 'nothing'})`);

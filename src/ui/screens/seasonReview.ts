@@ -147,7 +147,7 @@ export function openSeasonReview(entry: SeasonRecord, opts: {
   const divisions = state.competitions?.world?.divisions;
   const move = divisions?.find(d => d.id === opts.invitationLeagueId);
   const premier = divisions?.find(d => d.rank === 2);
-  const seriesDecision = invitation && premier ? `Confirm ${premier.name} to play ${invitation.rivalName} next preseason.` : undefined;
+  const seriesDecision = invitation && premier ? `Confirm ${premier.name} to play ${invitation.rivalName} next season.` : undefined;
   const decision = seriesDecision ?? (move ? `${move.name} unlocked permanently. Choose your league for next season.`
     : 'Choose your league for next season.');
   const done = choosing ? button(`Season ${entry.season + 1} ▸`, () => {

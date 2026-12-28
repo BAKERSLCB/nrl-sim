@@ -55,7 +55,7 @@ export function careerPath(state: GameState) {
 
   let next: string;
   if (state.sacked) next = 'Career ended at this club.';
-  else if (invitation) next = `Confirm ${premier.name} to play ${invitation.rivalName} next preseason.`;
+  else if (invitation) next = `Confirm ${premier.name} to play ${invitation.rivalName} next season.`;
   else if (nextGame) next = `Series Game ${nextGame.round} · Week ${nextGame.slot}`;
   else if (result?.losses === 2 && !choosing) next = `Win ${premier.name} finals for another try.`;
   else if (choosing) next = progress.phase === 'initial-choice' ? `Choose ${division.name} to start.`

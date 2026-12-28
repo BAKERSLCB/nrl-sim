@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { confirmStartingLeague, buildListView, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, toGrounds, openNav, setupStep } from '../common.mjs';
+import { confirmStartingLeague, buildListView, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, toGrounds, openNav, waitForClubForm } from '../common.mjs';
 
 /**
  * The Coach calls page (MATCHDAY ▸ Game plan ▸ Coach calls, #1377): a new club opens
@@ -23,11 +23,10 @@ export async function runCoachCalls(browser, sizes) {
     page.setDefaultTimeout(10000);
     try {
       await page.goto(BASE);
-      await setupStep(page);
+      await waitForClubForm(page);
       await page.locator('[data-nrl-start]').tap();
       await confirmStartingLeague(page);
       await page.locator('[data-expansion-work]').tap();
-      await page.locator('.nrl-tutorial-skip').tap();
       await openNav(page, 'calls');
       await page.locator('[data-coach-calls] [data-calls-group]').first().waitFor();
       const p = await page.evaluate(() => {

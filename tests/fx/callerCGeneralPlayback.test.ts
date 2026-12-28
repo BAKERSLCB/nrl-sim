@@ -5,13 +5,15 @@ import { VoiceCommentary } from '../../src/fx/voiceCommentary';
 vi.mock('../../src/fx/callerCAssets', () => ({ callerClipLimit: () => 4, hasCallerClip: () => true }));
 
 const cancel = vi.fn();
-const play = vi.fn((_phrase: AudioBuffer, _end: () => void) => cancel);
+const play = vi.fn((_phrase: AudioBuffer, _end: () => void): typeof cancel | null => cancel);
 let voice: VoiceCommentary;
 let now = 0;
 beforeEach(async () => {
   vi.stubGlobal('document', new EventTarget());
   vi.stubGlobal('window', new EventTarget());
   vi.clearAllMocks();
+  vi.stubEnv('VITE_APP_ENV', 'dev');
+  vi.stubEnv('VITE_DEV_COMMENTARY', '1');
   now = 0;
   const load = vi.fn(async (url: string) => {
     const id = url.split('/').pop()!.slice(0, -4);
@@ -23,39 +25,62 @@ beforeEach(async () => {
     loadCommentaryClip: load, playCommentaryClip: play,
     duckCrowdForCommentary() {}, onStalled: () => () => {},
   });
-  await vi.waitFor(() => expect(load.mock.calls.some(([url]) => url.endsWith('/scrum-joke.m4a'))).toBe(true));
+  await vi.waitFor(() => expect(load.mock.calls.some(([url]) => url.endsWith('/running.m4a'))).toBe(true));
   vi.spyOn(performance, 'now').mockImplementation(() => now);
 });
 afterEach(() => {
   voice.destroy();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
 });
 
 function spoken() {
   return play.mock.calls.map(([buffer]) => (buffer as AudioBuffer & { id: string }).id);
 }
 
-it.each([1, 2])('shares eight real seconds across breaks and routine calls at ×%i', speed => {
+it.each([1, 2])('spaces live calls without losing a blocked phrase for the half at ×%i', speed => {
   voice.setSpeed(speed);
-  voice.offer('unknown', 'Something');
-  voice.offer('held-up', 'Missing');
-  voice.flush();
-  expect(spoken()).toEqual([]);
-  voice.offer('kick:bomb', 'Up it goes'); voice.flush();
-  voice.stop();
-  now = 7999;
-  voice.offer('line-break', 'Through'); voice.flush();
-  expect(spoken()).toEqual(['bomb']);
-  now++;
-  voice.offer('line-break', 'Through'); voice.flush();
-  voice.stop();
-  now = 15999;
-  voice.offer('intercept', 'Picked off'); voice.flush();
-  expect(spoken()).toEqual(['bomb', 'break']);
-  now++;
-  voice.offer('scrum:knock-on', 'Knock-on', { scrumJoke: 'That’s going straight in the group chat.' }); voice.flush();
-  expect(spoken()).toEqual(['bomb', 'break', 'scrum-joke']);
+  function offer(at: number, key: string) {
+    now = at;
+    voice.offer(key, ''); voice.flush(); voice.stop();
+  }
+  offer(0, 'caller:two');
+  offer(3999, 'caller:last');
+  offer(4000, 'caller:last');
+  offer(8000, 'caller:two');
+  offer(39999, 'caller:two');
+  expect(spoken()).toEqual(['two', 'last']);
+  offer(40000, 'caller:two');
+  expect(spoken()).toEqual(['two', 'last', 'two']);
+});
+
+it('does not reserve a phrase for a stale phase, missing recording or failed start', () => {
+  voice.offer('held-up', ''); voice.flush();
+  voice.offer('caller:short', '', {}, 10); voice.flush(11);
+  play.mockReturnValueOnce(null);
+  voice.offer('caller:short', ''); voice.flush();
+  now = 2000;
+  voice.offer('caller:short', ''); voice.flush();
+  expect(spoken()).toEqual(['short', 'short']);
+});
+
+it('keeps eight seconds between breaks and varies only truthful descriptions', () => {
+  for (const time of [0, 7999, 8000, 16000, 24000, 32000]) {
+    now = time;
+    voice.offer('line-break', '', { one: time < 24000 }); voice.flush(); voice.stop();
+  }
+  expect(spoken()).toEqual(['one', 'break', 'one', 'break', 'break']);
+});
+
+it('leaves four seconds after a ruling and lets the next ruling break in', () => {
+  voice.offer('penalty', ''); voice.flush(); voice.stop();
+  now = 3999;
+  voice.offer('caller:short', ''); voice.flush();
+  now = 4000;
+  voice.offer('kick:bomb', ''); voice.flush();
+  voice.offer('scrum:knock-on', '', { scrumJoke: 'Straight through the breadbasket!' }); voice.flush();
+  expect(spoken()).toEqual(['penalty', 'bomb', 'scrum-joke']);
 });
 
 it('lets a milestone interrupt an intercept with no queued or trailing joke', () => {
@@ -145,4 +170,19 @@ it('drops the feed explanation immediately when the other side steals the scrum'
   voice.flush(undefined, () => remove);
   voice.offer('scrum-win:steal', '');
   expect(remove).toHaveBeenCalledOnce();
+});
+
+it.each(['shape', 'running'])('plays %s at normal speed and yields to rulings and scores', id => {
+  voice.setSpeed(4);
+  const choice = id === 'shape' ? 'kick' : 'run';
+  voice.offer('caller:' + id, ''); voice.flush(undefined, undefined, choice);
+  expect(spoken()).toEqual([]);
+  voice.setSpeed(1);
+  voice.offer('caller:' + id, '', {}, 42); voice.flush(42);
+  voice.offer('caller:' + id, '', {}, 42); voice.flush(42, undefined, choice === 'kick' ? 'run' : 'kick');
+  expect(spoken()).toEqual([]);
+  voice.offer('caller:' + id, '', {}, 42); voice.flush(42, undefined, choice);
+  voice.offer('strip', ''); voice.flush();
+  voice.offer('try', ''); voice.flush();
+  expect(spoken()).toEqual([id, 'strip', 'try']);
 });

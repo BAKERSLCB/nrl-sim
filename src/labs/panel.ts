@@ -3,6 +3,10 @@
 // unlocked it on this device, after ?labs=1, or in a playtest career. Never in a release build
 // (VITE_RELEASE): nothing lists it and openLabsPanel opens nothing.
 // Finding it is not security: nothing here unlocks anything paid for.
+import type { Difficulty } from '../config';
+import { getState } from '../core/state';
+import { openAllUnlocks } from '../systems/unlocks';
+import { newClubDifficulty, setNewClubDifficulty, SHOW_ROGUELITE, OPEN_ALL } from './flags';
 import { EXPERIMENTS } from './experiments';
 import { callerCEnabled, commentaryMode, setCommentaryMode, devSettingsBuildOn, devSettingsUnlocked, setDevSettingsUnlocked, experimentOn, CSS_PIXELS, fieldLengthPreference, OPEN_SCREENS, overrideOn, releaseBuild, setExperiment, setOverride, testCareer } from './flags';
 import { DEFAULT_FIELD_LENGTH, FIELD_LENGTHS, isFieldLength, type FieldLength } from './fieldLength';
@@ -125,6 +129,24 @@ function fieldSelectionRow(): HTMLElement {
     el('small', { text: model.note, attrs: { id: 'nrl-dev-field-note' } }), smallPrint, status);
 }
 
+function newClubSection(): HTMLElement {
+  const difficulty = segmented<Difficulty>([
+    { id: 'normal', label: 'Normal' }, { id: 'easy', label: 'Easy' }, { id: 'hard', label: 'Hard' },
+  ], newClubDifficulty(), value => {
+    setNewClubDifficulty(value);
+    difficulty.set(value);
+    syncDevMarker();
+  }, { label: 'New club difficulty' });
+  const toggle = (id: string, label: string, note: string) =>
+    toggleRow('data-override', id, label, note, '', overrideOn(id), on => { setOverride(id, on); syncDevMarker(); });
+  return section('nrl-dev-new-club', 'New club',
+    el('small', { text: 'Applies to future clubs on this device. Existing careers and Mick’s licence stay unchanged.' }),
+    el('b', { text: 'Difficulty' }), difficulty.el,
+    el('small', { text: 'Easy and Hard are legacy settings. Only Normal is balanced.' }),
+    toggle(SHOW_ROGUELITE, 'Show Roguelite', 'Adds the mode and starting club choices to New club.'),
+    toggle(OPEN_ALL, 'Unlock everything', 'Opens all buildings and Club tiles in Management. Card careers still need blueprints.'));
+}
+
 function commentaryRow(): HTMLElement {
   const label = 'Spoken match commentary';
   const control = segmented<CommentaryMode>([
@@ -140,7 +162,7 @@ function commentaryRow(): HTMLElement {
   }, { label });
   return el('div', { class: 'nrl-dev-section' },
     el('b', { text: label }), control.el,
-    el('small', { text: callerCEnabled() ? 'Caller C calls tries and breaks in watched Australian League Career matches. Applies from the next match.' : 'Applies from the next match. Stock clips use placeholder voices for this test.' }));
+    el('small', { text: callerCEnabled() ? 'Hear Caller C in the opening finals and watched Australian League Career matches. Applies from the next match.' : 'Applies from the next match. Stock clips use placeholder voices for this test.' }));
 }
 
 /** Prologue & free trial (dev site, where it is on by default, and local dev, off by default): the toggle and its reset, or null. */
@@ -190,7 +212,28 @@ function switchRow(model: { action: string; label: string; wait: string | null }
   return [row, status];
 }
 
-export function openLabsPanel(onRemove?: () => void): void {
+function currentClubUnlock(): HTMLElement {
+  const openAllRow = el('div', { class: 'nrl-audio-row nrl-unlocks-row' });
+  const syncUnlocks = (): void => {
+    openAllRow.replaceChildren();
+    const { cardWeek, unlocks } = getState();
+    const available = !!unlocks && (!cardWeek || unlocks.screens !== undefined);
+    openAllRow.hidden = !available;
+    openAllRow.style.display = available ? '' : 'none';
+    if (!available) return;
+    openAllRow.append(button(cardWeek ? 'Open Club tiles now' : 'Open everything now', () => {
+      openAllRow.replaceChildren(
+        el('span', { text: cardWeek ? 'Open every Club tile now? Locked facilities still need blueprints.' : 'Open every facility and Club tile now?' }),
+        button('Confirm', () => { openAllUnlocks(); syncUnlocks(); }),
+        button('Cancel', syncUnlocks),
+      );
+    }, { class: 'nrl-unlocks-open' }));
+  };
+  syncUnlocks();
+  return openAllRow;
+}
+
+export function openLabsPanel(onRemove?: () => void, inCareer = false): void {
   if (releaseBuild()) return;
   ensurePanelStyles();
   const inTest = testCareer() !== null;
@@ -198,11 +241,14 @@ export function openLabsPanel(onRemove?: () => void): void {
     el('h2', { text: DEV_SETTINGS_TITLE }),
     el('small', { text: inTest
       ? 'You are in the playtest career. Your own career is put away untouched.'
-      : 'For testing on this browser only. Nothing here goes into a save.' }));
+      : 'For testing on this browser. Changes you make to a club stay in its save.' }));
 
   const screens = overridesModel(overrideOn).map((o) => toggleRow('data-override', o.id, o.label, o.note, o.smallPrint, o.on,
     (on) => { setOverride(o.id, on); syncDevMarker(); }));
   content.append(section('nrl-dev-screens', 'Screens', ...screens));
+
+  if (inCareer) content.append(currentClubUnlock());
+  content.append(newClubSection());
 
   // The playtest career (#519): one button, with a confirm, refused mid-match.
   const model = playtestModel(inTest, transitionRefusal(currentProbe()));

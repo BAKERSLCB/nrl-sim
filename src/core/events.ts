@@ -115,6 +115,8 @@ export interface Events {
   'match:save-progress': void;
   /** The referee awards a penalty (the contract MatchEvent has no kind for one): presentation only, for the whistle. */
   'match:penalty': { tick: number };
+  /** Watched ball impacts. A hop can meet the turf between two engine ticks. */
+  'match:kick-contact': { kind: 'boot' | 'spill'; tick: number } | { kind: 'turf'; tick: number; strength: number };
   /** A kick taken on the full, by either side: presentation only, for the sound of the catch. One off the bounce sends none. */
   'match:kick-caught': { tick: number };
   /** A line break the view calls clean (#638): open grass ahead. Presentation only, for the whoosh and the crowd; a half break sends none. */
@@ -152,8 +154,6 @@ export interface Events {
     id?: string;
     about?: NoticeSubject;
   };
-  /** Local licence has both durable receipts (#1327). */
-  'commercial:clubReady': undefined;
   /** A demo blocked an advance (#362). */
   'commercial:demoEnded': { season: number; week: number };
 }

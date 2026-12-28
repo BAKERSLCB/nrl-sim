@@ -23,11 +23,20 @@ const plistArray = (key: string): string[] => {
 };
 
 describe('iPhone Xcode project', () => {
-  it('uses the free-account bundle ids in Debug and Release: the app and its widget extension', () => {
-    const ids = settings('PRODUCT_BUNDLE_IDENTIFIER');
-    expect(ids.filter((id) => id === 'au.com.supercooked.bigrugbycoach.dev')).toHaveLength(2);
-    expect(ids.filter((id) => id === 'au.com.supercooked.bigrugbycoach.dev.widgets')).toHaveLength(2);
-    expect(ids).toHaveLength(4);
+  it('uses one iOS identity per configuration, separate from the Play ID', () => {
+    expect(settings('BIGCOACH_BUNDLE_ID')).toEqual(Array(2).fill('au.com.supercooked.bigrugbycoach.dev'));
+    expect(settings('BIGCOACH_APP_GROUP')).toEqual(Array(2).fill('group.au.com.supercooked.bigrugbycoach.dev'));
+    expect(settings('PRODUCT_BUNDLE_IDENTIFIER')).toEqual([
+      '"$(BIGCOACH_BUNDLE_ID)"', '"$(BIGCOACH_BUNDLE_ID)"',
+      '"$(BIGCOACH_BUNDLE_ID).widgets"', '"$(BIGCOACH_BUNDLE_ID).widgets"',
+    ]);
+    expect(INFO_PLIST).toContain('<key>CFBundleURLName</key>');
+    expect(INFO_PLIST.match(/<string>\$\(PRODUCT_BUNDLE_IDENTIFIER\)<\/string>/g)).toHaveLength(2);
+  });
+
+  it('links App for native bundle ID and marketing version lookup', () => {
+    expect(CAP_PACKAGE).toContain('.package(name: "CapacitorApp", path: "../../../node_modules/@capacitor/app")');
+    expect(CAP_PACKAGE).toContain('.product(name: "CapacitorApp", package: "CapacitorApp")');
   });
 
   it('has the App target and the BigCoachWidgets extension, embedded in the app', () => {
@@ -56,7 +65,7 @@ describe('iPhone Xcode project', () => {
     ]);
     for (const file of [APP_ENTITLEMENTS, WIDGET_ENTITLEMENTS]) {
       expect([...file.matchAll(/<key>([^<]+)<\/key>/g)].map((m) => m[1])).toEqual(['com.apple.security.application-groups']);
-      expect([...file.matchAll(/<string>([^<]+)<\/string>/g)].map((m) => m[1])).toEqual(['group.au.com.supercooked.bigrugbycoach.dev']);
+      expect([...file.matchAll(/<string>([^<]+)<\/string>/g)].map((m) => m[1])).toEqual(['$(BIGCOACH_APP_GROUP)']);
     }
   });
 

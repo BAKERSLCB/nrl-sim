@@ -4,7 +4,7 @@
 import { mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
-import { confirmStartingLeague, closeWeekSummary, holdDate, OUT_ROOT, BASE, IPHONE_UA, log, setupStep } from '../common.mjs';
+import { confirmStartingLeague, closeWeekSummary, holdDate, OUT_ROOT, BASE, IPHONE_UA, log, waitForClubForm } from '../common.mjs';
 
 const WON = ['celebrate', 'fistPump', 'point'];
 const LOST = ['handsOnHead', 'handsOnHips', 'armsFolded'];
@@ -55,11 +55,10 @@ function week() {
 async function toTheMatch(page) {
   await holdDate(page, CAREER); // the same club and the same match every run
   await page.goto(BASE);
-  await setupStep(page);
+  await waitForClubForm(page);
   await page.locator('[data-nrl-start]').tap();
   await confirmStartingLeague(page);
   await page.locator('[data-expansion-work]').tap();
-  await page.locator('.nrl-tutorial-skip').tap();
   await page.evaluate(() => { window.__nrlState().settings.coachCalls = false; });
   await page.locator('.nrl-dock [data-hud="advance"]').tap();
   for (let i = 0; i < 2; i++) {

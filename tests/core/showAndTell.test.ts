@@ -148,7 +148,7 @@ describe('how it turns up', () => {
     expect(settle(sent)).toEqual([]);
   });
 
-  it('needs a placed Canteen, and the season window: not before Week 5, not after Week 23', async () => {
+  it('needs a placed Canteen, and the season window: not before Week 5, not after Week 19', async () => {
     await careerAt(4);
     arm();
     // Week 4 is before Round 1.
@@ -158,9 +158,9 @@ describe('how it turns up', () => {
     expect(settle(afterOutreach(getState()))).toEqual([]);
     arm();
     expect(settle(afterOutreach(getState()))).toHaveLength(1);
-    // Week 23 is the last a one-week trip can leave; Week 24 is too late.
-    expect(settle(afterOutreach({ ...getState(), week: 23 }))).toHaveLength(1);
-    expect(settle(afterOutreach({ ...getState(), week: 24 }))).toEqual([]);
+    // Week 19 is the last a one-week trip can leave; Week 20 is too late.
+    expect(settle(afterOutreach({ ...getState(), week: 19 }))).toHaveLength(1);
+    expect(settle(afterOutreach({ ...getState(), week: 20 }))).toEqual([]);
   });
 
   it('not at the 3,300 top: there is nobody left to bring', async () => {

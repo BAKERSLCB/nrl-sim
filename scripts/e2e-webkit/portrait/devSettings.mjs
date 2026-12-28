@@ -1,13 +1,13 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { advanceToMatch, confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, toGrounds, openNav, skipFromPill, setMatchSpeed, setupStep, unlockDevSettings } from '../common.mjs';
+import { advanceToMatch, confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, toGrounds, openNav, skipFromPill, setMatchSpeed, waitForClubForm, unlockDevSettings } from '../common.mjs';
 
 /**
  * Developer settings (#519), the real route on an iPhone, in landscape:
  *   - Settings shows Developer settings with no `?labs=1` (the build switch is on, and the
  *     title-logo unlock is set before load: unlockDevSettings). Nothing
  *     on the page is on, and opening it does not change the career. `?labs=1` still shows it.
- *     The page has its Screens, Playtest career, Short Roguelite run, Experiments (Match controls, off) and
+ *     The page has its Screens, New club, Playtest career, Short Roguelite run, Experiments (Match controls, off) and
  *     Reset parts, 44px targets, and fits at 844×390, 667×375 and 568×320;
  *   - the screen override opens Staff & Board on the dock's CLUB with a DEV tag and
  *     writes no career key; off locks it again;
@@ -54,7 +54,7 @@ export async function runDevSettings(browser) {
       const panel = document.querySelector('.nrl-labs-panel');
       const problems = [];
       const heads = [...panel.querySelectorAll('h2, h3')].map((h) => h.textContent);
-      if (heads.join('|') !== 'Developer settings|Screens|Playtest career|Short Roguelite run|Experiments|Reset|Hide') problems.push(`headings ${heads.join('|')}`);
+      if (heads.join('|') !== 'Developer settings|Screens|New club|Playtest career|Short Roguelite run|Experiments|Reset|Hide') problems.push(`headings ${heads.join('|')}`);
       for (const t of panel.querySelectorAll('button, label, select')) {
         const r = t.getBoundingClientRect();
         if (r.height < 44 - 0.5) problems.push(`"${t.textContent.slice(0, 24)}" is ${r.height.toFixed(1)}px tall`);
@@ -76,11 +76,10 @@ export async function runDevSettings(browser) {
     // 1. Settings shows Developer settings with no ?labs=1. Nothing is on, so no tag,
     //    and the career just started is unchanged.
     await page.goto(BASE);
-    await setupStep(page);
+    await waitForClubForm(page);
     await page.locator('[data-nrl-start]').tap();
     await confirmStartingLeague(page);
     await page.locator('[data-expansion-work]').tap();
-    if (await page.locator('.nrl-tutorial-skip').count()) await page.locator('.nrl-tutorial-skip').tap();
     await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
     const startedCareer = await careerKeys();
     if (!startedCareer['nrl-sim-save-slot-1']) throw new Error('no normal save in slot 1');
@@ -99,7 +98,6 @@ export async function runDevSettings(browser) {
     await page.goto(`${BASE}&labs=1`);
     await page.locator('[data-nrl-continue-1]').tap();
     await page.waitForFunction(() => typeof window.__nrlState === 'function');
-    if (await page.locator('.nrl-tutorial-skip').count()) await page.locator('.nrl-tutorial-skip').tap();
     const clubName = await page.evaluate(() => window.__nrlState().clubName);
     await page.evaluate(() => window.dispatchEvent(new Event('pagehide'))); // whatever is unsaved lands now, as a backgrounded tab would
     let normal = await careerKeys();
@@ -184,14 +182,9 @@ export async function runDevSettings(browser) {
     await page.setViewportSize({ width: 844, height: 390 });
     await page.waitForTimeout(300);
     if (await page.locator('[data-nrl-league-selection]').count()) await confirmStartingLeague(page);
-    // The intro is mounted after confirm returns. Wait for it, then the tutorial.
+    // The intro is mounted after confirm returns. Wait for it.
     const work = page.locator('[data-expansion-work]');
     if (await work.waitFor({ timeout: 15000 }).then(() => true).catch(() => false)) await work.tap();
-    const skipTut = page.locator('.nrl-tutorial-skip');
-    if (await skipTut.waitFor({ timeout: 15000 }).then(() => true).catch(() => false)) {
-      await skipTut.tap();
-      await page.locator('.nrl-tutorial').waitFor({ state: 'detached' });
-    }
     await advanceToMatch(page);
     await page.locator('.nrl-mo-bar [data-coach]').waitFor({ timeout: 30000 });
     if ((await page.locator('.nrl-mo-controls .nrl-mo-speed').getAttribute('data-speed')) !== '1') throw new Error('the match did not open at ×1');
@@ -264,7 +257,6 @@ export async function runDevSettings(browser) {
     await page.locator('[data-nrl-continue-1]').tap();
     // Continue resolves the title before async boot installs the E2E hooks (main.ts).
     await page.waitForFunction(() => typeof window.__nrlState === 'function');
-    if (await page.locator('.nrl-tutorial-skip').count()) await page.locator('.nrl-tutorial-skip').tap();
     const back = await page.evaluate(() => window.__nrlState().clubName);
     if (back !== clubName) throw new Error(`continued into ${back}, want ${clubName}`);
     step('Return: title, normal keys byte for byte, no playtest key left');

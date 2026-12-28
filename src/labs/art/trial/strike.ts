@@ -1,6 +1,7 @@
 import { TEE, TEE_X } from '../../../art/match/moments';
 import { CENTRE } from '../../../art/prototype/player';
 import { toFieldPt } from '../../../match/core/field';
+import { flightLift } from '../../../match/core/ball';
 import type { PlayerSnap, Snapshot } from '../../../match/core/snapshot';
 import { clamp, lerp } from '../../../match/core/vec';
 import { BALL_CENTRE_Y, LIFT_PX_PER_M } from '../../../match/view/aerialBall';
@@ -58,8 +59,9 @@ export function bootRelease(prev: Snapshot, cur: Snapshot, alpha: number, screen
   const flight = cur.ball.flight;
   if (cur.ball.holder || flight?.via !== 'kick') return;
   const age = cur.tick - flight.startedTick;
-  const span = Math.min(4, flight.arrivesTick - flight.startedTick);
-  if (age < 0 || age > span || span <= 0) return;
+  const duration = flight.arrivesTick - flight.startedTick;
+  const span = Math.min(4, duration / (flight.grubber?.bounces ?? 1));
+  if (age < 0 || age > Math.ceil(span) || span <= 0) return;
   const a = cur.tick === prev.tick + 1 ? clamp(alpha, 0, 1) : 1;
   const elapsed = Math.max(0, age - 1 + a);
   if (elapsed >= span) return;
@@ -81,7 +83,8 @@ export function bootRelease(prev: Snapshot, cur: Snapshot, alpha: number, screen
   // at chest height. Both ends of that step are already down at the boot.
   const ground = toFieldPt(age === 0 ? flight.from : lerp(prev.ball, cur.ball, a));
   const point = project(ground.fx, ground.fy);
-  const lift = age === 0 ? flight.fromLift : prev.ball.lift + a * (cur.ball.lift - prev.ball.lift);
+  const lift = flight.grubber ? flightLift(flight.fromLift, flight.grubber.peak, elapsed / duration, flight.grubber.bounces)
+    : age === 0 ? flight.fromLift : prev.ball.lift + a * (cur.ball.lift - prev.ball.lift);
   return {
     x: Math.round(point.x) + (left ? -contact.x : contact.x) * across,
     y: Math.round(point.y) - Math.round(lift * LIFT_PX_PER_M) + BALL_CENTRE_Y

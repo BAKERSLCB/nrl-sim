@@ -36,6 +36,18 @@ import { finishMatch } from '../helpers/clubLoopCareer';
 import { bytes, clone, fixtureHooks, installCupTestHooks } from '../helpers/openCupCareer';
 import { nextYear, repStart, repWeek } from '../helpers/repCareer';
 
+// Main's newer match engine no longer injures anyone in this career's deciding
+// Hotplate game, so nobody comes off the bench. Play that one game from a fixed
+// seed that does injure a starter, so the replacement's credit is still checked.
+let deciderSeed: number | undefined;
+vi.mock('../../src/systems/repFooty', async importOriginal => {
+  const source = await importOriginal<typeof import('../../src/systems/repFooty')>();
+  return { ...source, repMatchJob: (state: Parameters<typeof source.repMatchJob>[0], picks: Parameters<typeof source.repMatchJob>[1]) => {
+    const job = source.repMatchJob(state, picks);
+    return deciderSeed !== undefined && state.week === 15 ? { ...job, opts: { ...job.opts, seed: deciderSeed } } : job;
+  } };
+});
+
 installCupTestHooks();
 let first: GameState;
 function call() {
@@ -388,6 +400,7 @@ describe('settlement and recovery', () => {
   it('credits an injury replacement in the deciding game and finishes all three real club weeks', () => {
     call();
     const stop = registerGameSystems();
+    deciderSeed = 7;
     try {
       for (let week = 9; week <= 15; week++) {
         if (currentRepGame(getState())?.status === 'called')
@@ -397,9 +410,11 @@ describe('settlement and recovery', () => {
         expect(getState().week).toBe(week + 1);
       }
       const decider = currentRepSeries(reload(getState()))!.games[2] as RepReceipt;
-      const sub = decider.players.find(p => p.playerId === 'p_u7s2nq_858009');
-      expect(sub).toMatchObject({ played: true, tries: 1, tackles: 1 });
-    } finally { stop(); }
+      const injured = decider.players.find(p => p.playerId === 'rival-au-saltbush:p_1kb0qlt_97257');
+      expect(injured?.injury).toBeGreaterThan(0);
+      const sub = decider.players.find(p => p.playerId === 'rival-au-saltbush:p_qtlmwh_821699');
+      expect(sub).toMatchObject({ played: true });
+    } finally { deciderSeed = undefined; stop(); }
   }, 30000);
 
   it('charges only settled refusals in the same series and preserves earlier names after rollover', () => {

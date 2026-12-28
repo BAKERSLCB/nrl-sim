@@ -77,6 +77,27 @@ describe('lab hash', () => {
 });
 
 describe('LabController', () => {
+  it('can wait for both art and scene observers, then load a bookmark once, silently', () => {
+    const steps: string[] = [];
+    const p = parseLabHash('#lab?seed=3&tick=3', DEF);
+    const c = new LabController(fake, p, r => steps.push('art ' + r.tick), undefined, 'scene');
+    expect(c.tick).toBe(0);
+    const r = c.runner, art = r.onStep;
+    r.onEvents = () => { throw new Error('live event during seek'); };
+    r.onStep = () => { art?.(); steps.push((r.onEvents ? 'live ' : 'seek ') + r.tick); };
+    c.loadBookmark();
+    expect(c.tick).toBe(3);
+    expect(r.playing).toBe(false);
+    expect(steps).toEqual(['art 1', 'seek 1', 'art 2', 'seek 2', 'art 3', 'seek 3']);
+    c.step();
+    c.loadBookmark();
+    expect(c.tick).toBe(4);
+    expect(steps.slice(6)).toEqual(['art 4', 'live 4']);
+    c.restart();
+    c.loadBookmark();
+    expect(c.tick).toBe(0);
+  });
+
   it('keeps a BIFF verdict while seeking and clears it when restarting', () => {
     const scuffles: ScuffleRecord = { mode: 'occasional', decision: { tick: 2, winner: 'away' } };
     const ctrl = new LabController(fake, parseLabHash('#lab', DEF), undefined, scuffles);

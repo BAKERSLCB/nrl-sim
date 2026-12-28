@@ -108,7 +108,7 @@ export function mount(node: HTMLElement): HTMLElement {
 // True dialogs (confirmations, the facility card, settings) still use
 // openModal() without `screen`, which covers everything at z-index 100.
 //
-// z-order: sheets 50 · dock 55 · Office 56 · toasts 60 · modals 100 · tutorial 200.
+// z-order: sheets 50 · dock 55 · Office 56 · toasts 60 · modals 100.
 //
 // Safe areas (#347): env(safe-area-inset-*) is read once into --nrl-safe-t/r/b/l
 // and everything else uses those, so a check can simulate a notch where the
@@ -462,7 +462,7 @@ function trackDockInset(wrap: HTMLElement): void {
   const publish = (): void => {
     const on = railOn();
     // On the rail what lies under everything is only its foot (the home bar's inset), so a dialog,
-    // a toast or the tutorial clears that as it clears the dock.
+    // a toast clears that as it clears the dock.
     const foot = on && wrap.offsetWidth > 0 ? parseFloat(getComputedStyle(wrap).paddingBottom) || 0 : 0;
     root.setProperty(NAV_INSET_VAR, on ? `${foot}px` : `${wrap.offsetHeight}px`);
     root.setProperty(RAIL_INSET_VAR, on ? `${wrap.offsetWidth}px` : '0px');
@@ -2338,6 +2338,19 @@ button.nrl-event-choice:is(:disabled, [aria-disabled="true"]) { cursor: default;
   font-size: 0.8125rem;
   line-height: 1.35;
 }
+.nrl-local-welcome {
+  position: fixed;
+  z-index: 50;
+  bottom: calc(var(--nrl-nav-h, 60px) + 6px);
+  left: calc(var(--nrl-rail-x, var(--nrl-safe-l)) + 8px);
+  right: calc(var(--nrl-safe-r) + 8px);
+  margin-inline: auto;
+  max-width: 560px;
+  padding-block: 5px;
+  pointer-events: none;
+}
+.nrl-local-welcome .nrl-coach-copy { text-wrap: balance; }
+.nrl-local-welcome .nrl-hint-x { pointer-events: auto; }
 .nrl-hint-text { flex: 1 1 auto; min-width: 0; }
 .nrl-btn.nrl-hint-x { flex: 0 0 auto; width: 44px; min-height: 44px; padding: 0; background: transparent; font-family: var(--nrl-f-body); }
 

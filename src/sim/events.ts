@@ -230,11 +230,31 @@ export interface PlayCredit {
   playerId?: string;
 }
 
+/** One decision the call judge settled. Report-only, timed at the outcome. */
+export interface CoachMoment {
+  side: 'home' | 'away';
+  tick: number;
+  minute: number;
+  second: number;
+  paid: boolean;
+  /** The same result the coach saw by the call button, including any measured gain. */
+  text: string;
+  how: string;
+  playerId?: string;
+  player?: string;
+  play?: PlayCredit['play'];
+  special?: SpecialRecord['special'];
+  /** Where this specific pass is due. A completed lesson must independently confirm the catch. */
+  offload?: { receiverId: string; arrivesTick: number };
+}
+
 export interface WhatWon {
   traits: TraitCredit[];
   specials: SpecialRecord[];
   /** Only the plays that led to something; absent with none. */
   plays?: PlayCredit[];
+  /** Human calls only. The report picks at most one of each outcome for our side. */
+  coaching?: CoachMoment[];
 }
 
 /**

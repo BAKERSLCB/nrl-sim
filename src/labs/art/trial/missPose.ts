@@ -2,6 +2,7 @@ import { drawCarry, reflected, type CarryPose } from '../chibi/carry';
 import { sum, type P } from '../chibi/ink';
 import { turn } from '../chibi/limbs';
 import type { Uniform } from './frame';
+import { CENTRE, FOOT } from '../../../art/prototype/player';
 import type { MissFrame, Reaction } from './miss';
 
 // Hip height, spine and head roll, then two legs and two arms.
@@ -123,6 +124,15 @@ export function missedPose(m: MissFrame) {
     nearAngle: j[14], freeAngle: j[19], mouth: 'parted',
   };
   return { pose, inset, origin: 44 + shift };
+}
+
+/** Match the centre of the tackler's shirt on the wider miss canvas to
+ * the runner's 4× rig. Whole field pixels keep the number of poses bounded. */
+export function fendTarget(m: MissFrame, x: number, ground: number, left: boolean): P {
+  const { pose, origin, inset } = missedPose(m);
+  const chestX = m.x + (pose.neck[0] - 2 * origin) * (m.left ? -1 : 1) / 4;
+  const chestY = m.y + (pose.neck[1] + 10) / 4 - FOOT + (inset - launchHeight(m)) / 2;
+  return [4 * (CENTRE + Math.round(chestX - x) * (left ? -1 : 1)), 4 * (FOOT + Math.round(chestY - ground))];
 }
 
 export function missedPlayer(person: Uniform, m: MissFrame) {

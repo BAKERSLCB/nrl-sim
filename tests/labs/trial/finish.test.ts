@@ -6,6 +6,8 @@ import { drawFrame, frameKey, hand, uniform } from '../../../src/labs/art/trial/
 import { matchPose, type PitchPicture, substep } from '../../../src/labs/art/trial/pose';
 import { overlap, type Surface } from '../../../src/labs/art/trial/sight';
 import type { PlayerSnap, Snapshot } from '../../../src/match/core/snapshot';
+import { MID_Y, FIELD_LENGTH, FIELD_WIDTH } from '../../../src/match/core/field';
+import { GOALS } from '../../../src/match/league/goals';
 import { STRIDE_METRES } from '../../../src/match/view/playerPicture';
 
 const who = uniform('home', 'A', buildKit(0x19304d, 0xef3146, 'v'), { ...appearanceFor('A', 'prop'), number: 9 });
@@ -93,6 +95,50 @@ describe('a try belongs to the awarded scorer', () => {
     }
     expect(travel[13]).toBe(travel[14]);
     expect(travel[13]).toBe(tryDiveTravel(20));
+  });
+
+  it('reaches at both flags and plants a knee in the bonus zone at either end', () => {
+    for (const dir of [1, -1]) for (const mirror of [1, -1]) {
+      const frame = (age: number, y: number, reduced = false) => {
+        const actor = { ...player, x: dir > 0 ? FIELD_LENGTH : 0, y };
+        const p: PitchPicture = { action: age < 10 ? 'dive' : 'tryRise', frame: 0, who: 'A',
+          left: mirror * dir < 0, possession: true, facing: dir > 0 ? 'front' : 'back' };
+        return finishPicture(p, actor, { ...snap, tick: player.tryTick! + age }, mirror, reduced);
+      };
+      const pose = (age: number, y: number) => matchPose(who.look, frame(age, y), 0);
+      const near = FIELD_WIDTH - 1, far = 1;
+      expect(frame(6, MID_Y - GOALS.halfPosts).finish).toBe('posts');
+      expect(frame(6, MID_Y + GOALS.halfPosts + .01).finish).toBeUndefined();
+      expect(frame(6, near).finish).toBe('nearCorner');
+      expect(frame(6, far).finish).toBe('farCorner');
+      expect(frame(6, far).lift).toBeGreaterThan(frame(6, 15).lift!);
+      expect(frame(6, MID_Y).lift).toBeLessThan(frame(6, 15).lift!);
+      const corner = pose(8, near), middle = pose(8, MID_Y);
+      expect(corner.near.ankle[1]).toBeLessThan(corner.far.ankle[1] - 30);
+      expect(pose(8, far).far.ankle).toEqual(corner.near.ankle);
+      expect(middle.neck[1]).toBeLessThan(corner.neck[1] - 22);
+      expect(corner.centre[0] - middle.centre[0]).toBeGreaterThan(28);
+      expect(new Set([near, far, 15, MID_Y].map(y => frameKey(who, frame(8, y), 0, 88))).size).toBe(4);
+      for (const y of [near, far, MID_Y]) {
+        expect(frame(6, y, true)).toEqual(frame(6, 15, true));
+        for (const age of [0, 2, 17, 19]) expect(pose(age, y)).toEqual(pose(age, 15));
+        for (let age = 2; age <= 17; age++) {
+          const p = frame(age, y);
+          expect(p.left).toBe(dir * mirror < 0);
+          const q = matchPose(who.look, p, 0);
+          expect(Math.hypot(q.carry.wrist[0] - q.centre[0], q.carry.wrist[1] - q.centre[1])).toBeLessThan(15);
+          if (age < TRY_LANDING) expect(q.centre[1] + 11).toBeLessThan(FOOT * 4);
+          if (age >= TRY_LANDING && age <= 13) {
+            expect(q.centre[1] + 11).toBe(FOOT * 4);
+            expect(p.lift).toBe(0);
+          }
+          const tile = drawFrame(who, p, 0, 88);
+          let clipped = 0;
+          for (let row = 0; row < tile.h; row++) clipped += tile.get(0, row).alpha + tile.get(tile.w - 1, row).alpha;
+          expect(clipped, 'grounding ' + y + ' tick ' + age).toBe(0);
+        }
+      }
+    }
   });
 
   it('samples half ticks between simulation beats and retains the old motion in reduced mode', () => {

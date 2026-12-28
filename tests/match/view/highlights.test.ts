@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { SimEvent, Snapshot } from '../../../src/match/core/snapshot';
 import { NINES } from '../../../src/match/league/rules';
-import { finishCall, HighlightCalls } from '../../../src/match/view/highlights';
+import { DefensiveReplay, finishCall, HighlightCalls } from '../../../src/match/view/highlights';
 
 const picture = (margin = 0, half = 2, seconds = (NINES.halfMinutes - 1) * 60): Snapshot => ({
   tick: 42, label: '', events: [],
@@ -123,5 +123,125 @@ describe('the replay call', () => {
     expect(lines[2]).not.toBe(lines[0]);
     expect([lines[1], lines[3]]).toEqual(['', '']);
     expect(new HighlightCalls(4).note(event('40-20'), picture())?.line).toBe('');
+  });
+});
+
+describe('the return belongs to the stop until a bigger moment takes over (#2008)', () => {
+  function win(kind: 'intercept' | 'strip' | 'charge-down' = 'intercept') {
+    const s = picture(0, 1, 60);
+    const player = { who: 'p1', side: 'home' as const, slot: 0 };
+    const e = { ...event(kind), playerId: player.who };
+    if (kind === 'strip') e.contact = {
+      carrier: { who: 'lost', slot: 2, side: 'away' }, defenders: [player],
+      startedTick: s.tick, resolvedTick: s.tick, outcome: 'strip',
+    };
+    if (kind === 'intercept') s.interception = { tick: s.tick, player, fromX: 0, fromY: 12 };
+    if (kind !== 'charge-down') { s.ball.holder = player; s.attacking = player.side; }
+    s.events = [e];
+    return s;
+  }
+
+  const finish = (s: Snapshot, kind = 'ruck', ticks = 10): Snapshot => ({
+    ...s, tick: s.tick + ticks, events: [], phase: { kind, since: s.tick + ticks },
+  });
+
+  it.each([
+    ['intercept', 'Replay intercept', 'Goalby picks it off!'],
+    ['strip', 'Replay strip', 'Goalby rips it free!'],
+    ['charge-down', 'Replay charge-down', 'Goalby gets a hand to it!'],
+  ] as const)('offers a named %s exactly once and keeps at least two seconds of build-up', (kind, label, line) => {
+    const s = win(kind);
+    const replay = new DefensiveReplay();
+    expect(replay.step(s, false)).toBeNull();
+    expect(replay.step(finish(s, 'tackle'), false)).toBeNull();
+    expect(replay.step(finish(s, 'ruck', 320), false)).toEqual({ tick: s.tick + 120, call: { label, line } });
+    expect(replay.step(finish(s, 'ruck', 325), false)).toBeNull();
+  });
+
+  it.each(['half-time', 'full-time', 'scrum'])('settles at %s including a return that ended with an error', kind => {
+    const s = win();
+    const replay = new DefensiveReplay();
+    replay.step(s, false);
+    const end = finish(s, kind);
+    end.events = [{ ...event('error'), tick: end.tick }];
+    expect(replay.step(end, false)?.call.label).toBe('Replay intercept');
+    expect(replay.step(end, false)).toBeNull();
+  });
+
+  it('credits a run-down only after the same two players finish the tackle', () => {
+    const s = picture();
+    const winner = { side: 'home' as const, slot: 0, who: 'p1', name: 'Cruz Goalby' };
+    const loser = { side: 'away' as const, slot: 3, who: 'r1', name: 'Sam Swift' };
+    s.events = [{ ...event('run-down'), duel: { winner, loser } }];
+    s.contact = { startedTick: s.tick, carrier: loser, defenders: [winner] };
+    s.phase = { kind: 'tackle', since: s.tick };
+    for (const result of ['held', 'bust', 'replacement', 'different chase', 'grounding']) {
+      const replay = new DefensiveReplay();
+      expect(replay.step(s, false)).toBeNull();
+      expect(replay.step(finish(s, 'tackle', 2), false)).toBeNull();
+      const end = finish(s);
+      const kind = result === 'bust' ? 'break-tackle' : result === 'grounding' ? 'try' : 'tackle';
+      end.events = [{ ...event(kind), tick: end.tick, contact: {
+        ...s.contact, startedTick: s.tick + (result === 'different chase' ? 1 : 0),
+        defenders: [{ ...winner, who: result === 'replacement' ? 'sub' : winner.who }],
+      } }];
+      const offer = replay.step(end, false);
+      if (result === 'held') expect(offer?.call).toEqual({ label: 'Replay run-down', line: 'Goalby reels him in!' });
+      else expect(offer).toBeNull();
+      expect(replay.step(end, false)).toBeNull();
+    }
+  });
+
+  it('gives a double steal one offer and leaves the chip to a try, kick or save', () => {
+    const replay = new DefensiveReplay();
+    const s = win();
+    replay.step(s, false);
+    const again = win('strip');
+    again.tick += 14;
+    again.events[0]!.tick = again.tick;
+    again.events[0]!.contact!.resolvedTick = again.tick;
+    expect(replay.step(again, false)).toBeNull();
+    expect(replay.step(finish(again), false)?.call.label).toBe('Replay strip');
+    for (const big of [event('try'), event('held-up'), event('tackle', 'try-saver'), event('tackle', 'ankle-tap'),
+      event('field-goal', 'good'), event('40-20'), { ...event('penalty'), recalled: true as const }]) {
+      replay.step(s, false);
+      expect(replay.step({ ...finish(s), events: [big] }, false)).toBeNull();
+      expect(replay.step(finish(s), false)).toBeNull();
+    }
+  });
+
+  it('does not bank an attempt, a wrong player or anything skipped, restored or rewound', () => {
+    for (const edit of [
+      (s: Snapshot) => { s.ball.holder = null; },
+      (s: Snapshot) => { s.attacking = 'away'; },
+      (s: Snapshot) => { s.players[0]!.who = 'sub'; },
+      (s: Snapshot) => { s.players[0]!.binned = true; },
+      (s: Snapshot) => { s.events[0]!.recalled = true; },
+      (s: Snapshot) => { s.interception!.player.who = 'other'; },
+      (s: Snapshot) => { delete s.interception; },
+    ]) {
+      const s = win();
+      edit(s);
+      const replay = new DefensiveReplay();
+      expect(replay.step(s, false)).toBeNull();
+      expect(replay.step(finish(s), false)).toBeNull();
+    }
+    for (const change of ['different contact', 'stale strip', 'two in the tackle']) {
+      const s = win('strip');
+      const c = s.events[0]!.contact!;
+      if (change === 'different contact') c.outcome = 'tackle';
+      if (change === 'stale strip') c.resolvedTick = s.tick - 1;
+      if (change === 'two in the tackle') c.defenders = [...c.defenders, { who: 'mate', slot: 1, side: 'home' }];
+      const replay = new DefensiveReplay();
+      replay.step(s, false);
+      expect(replay.step(finish(s), false)).toBeNull();
+    }
+    for (const [quietStart, quietEnd, rewind] of [[true, false, false], [false, true, false], [false, false, true]]) {
+      const s = win('strip');
+      const replay = new DefensiveReplay();
+      replay.step(s, quietStart!);
+      expect(replay.step(finish(s, 'ruck', rewind ? -1 : 20), quietEnd!)).toBeNull();
+      expect(replay.step(finish(s), false)).toBeNull();
+    }
   });
 });

@@ -7,7 +7,7 @@ import { isChampionsSeries } from '../../data/championsSeries';
 import { currentCalendarFixtures } from '../competitionCalendar';
 import { trainingFromChoice, trainingFromDefaults } from '../events';
 import { fitRivalSquad } from '../lineup';
-import { awardAppearanceXp, spendsPointsMyself, xpBonusFacilities } from '../training';
+import { awardAppearanceXp, regularWeeks, spendsPointsMyself, xpBonusFacilities } from '../training';
 import type { MiniMissionSelection } from './selection';
 import { miniMissionVariant } from './variants';
 
@@ -78,7 +78,7 @@ export function automaticSpendWarning(s: GameState, selection: MiniMissionSelect
   const trained = selection.squad.find(player => player.id === p.id)!;
   const starter = selection.starters.includes(p.id);
   const after = (starter || selection.bench.includes(p.id)) && appearanceXpDue(s)
-    ? awardAppearanceXp(trained,starter,xpBonusFacilities(s),s.training.focus,false) : trained;
+    ? awardAppearanceXp(trained,starter,xpBonusFacilities(s),s.training.focus,false,0,regularWeeks(s)) : trained;
   const withDefaults = trainingFromDefaults(s,after);
   const changes = bonusChanges(p,withDefaults,gains);
   if (!changes) return;

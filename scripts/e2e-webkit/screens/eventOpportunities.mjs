@@ -17,7 +17,6 @@ async function install(page, larger) {
   await page.waitForFunction(() => !!window.__nrlState?.()?.competitions?.leagueCareer);
   const s = JSON.parse(raw);
   if (!s.settings.hintsSeen?.includes('expansion-intro')) await page.locator('[data-expansion-work]').click();
-  if (!s.settings.tutorialDone) await page.locator('.nrl-tutorial-skip').click();
   if (larger) {
     await openNav(page, 'settings');
     await page.locator('.nrl-settings-textsize [data-seg="larger"]').click();

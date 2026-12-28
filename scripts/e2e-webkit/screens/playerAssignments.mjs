@@ -1,7 +1,7 @@
 // Real trial and league simulation, production camp commands and durable reports.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, OUT_ROOT, IPHONE_UA, closeWeekSummary, openNav, openLeaguePanel, skipFromPill, log, setupStep, holdDate } from '../common.mjs';
+import { BASE, OUT_ROOT, IPHONE_UA, closeWeekSummary, openNav, openLeaguePanel, skipFromPill, log, waitForClubForm, holdDate } from '../common.mjs';
 
 const SAVE = 'nrl-sim-save-slot-1';
 const SIDECAR = 'nrl-live-match-1';
@@ -20,7 +20,6 @@ async function continueCareer(page, raw) {
   if (!before.settings.hintsSeen?.includes('expansion-intro')) {
     await page.locator('[data-expansion-intro] [data-expansion-work]').click();
   }
-  if (!before.settings.tutorialDone) await page.locator('.nrl-tutorial-skip').click();
 }
 
 async function install(page, raw) {
@@ -131,14 +130,13 @@ export async function runPlayerAssignments(browser) {
   await record('new-league-week-1', [844, 390], async (page, report, shot) => {
     await holdDate(page, 573 * 4294967296 + 7);
     await page.goto(BASE);
-    await setupStep(page);
+    await waitForClubForm(page);
     await page.locator('[data-nrl-start]').click();
     await page.locator('[data-nrl-league-selection]').waitFor({ timeout: 60000 });
     assert(!await page.locator('[data-camp-card]').count(), 'Camp appeared before the league was chosen');
     await page.locator('[data-nrl-league-confirm]').click();
     await page.locator('[data-nrl-league-selection]').waitFor({ state: 'detached' });
     await page.locator('[data-expansion-intro] [data-expansion-work]').click();
-    await page.locator('.nrl-tutorial-skip').click();
     assert((await state(page)).week === 1 && !await page.locator(DIALOG).count(), 'Early opportunity advanced time or forced a popup');
     assert(!await page.locator('.nrl-nav [data-screen="events"] .nrl-nav-dot:not([hidden])').count(), 'Early registration lit SEASON\'s dot'); // #1378
     await openNav(page, 'fixtures');

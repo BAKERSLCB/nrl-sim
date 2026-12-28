@@ -9,7 +9,7 @@ import { createNewGame, getState } from '../../src/core/state';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import {
   cashTableMarkdown, milestoneTableMarkdown, runSponsorSeasonTable, seasonsTableMarkdown, snagsTableMarkdown, sponsorSeasonMarkdown,
-  TABLE_ROUND_WEEKS, TABLE_TRIAL_WEEKS, tableMatch, type SponsorSeasonReport, type TableClubId,
+  TABLE_ROUND_WEEKS, TABLE_WEEKS, tableMatch, type SponsorSeasonReport, type TableClubId,
 } from '../../src/qa/sponsorSeasonTable';
 import { sponsorPayments } from '../../src/systems/sponsors';
 import { SPONSOR_IDS } from '../../src/data/sponsors';
@@ -48,22 +48,22 @@ describe('the sponsors\' season table', () => {
     }
   });
 
-  it('plays the weeks a League career plays: two trials, 14 rounds, seven at home and seven won', async () => {
+  it('plays the weeks a League career plays: no trials, 14 rounds, seven at home and seven won', async () => {
     await leagueCareer(42);
     const s = getState();
     const own = leagueSeasonView(s)!.fixtures.filter(f => [f.fixture.homeId, f.fixture.awayId].includes(s.clubId));
     expect(own.filter(f => f.stageKind === 'league').map(f => f.slot)).toEqual([...TABLE_ROUND_WEEKS]);
-    expect(own.filter(f => f.stageKind === 'exhibition').map(f => f.slot)).toEqual([...TABLE_TRIAL_WEEKS]);
-    const matches = Array.from({ length: 25 }, (_, i) => tableMatch(i + 1));
+    expect(own.filter(f => f.stageKind === 'exhibition').map(f => f.slot)).toEqual([]);
+    const matches = Array.from({ length: TABLE_WEEKS }, (_, i) => tableMatch(i + 1));
     const played = matches.filter(m => m?.kind === 'played');
     expect(played).toHaveLength(14);
     expect(played.filter(m => m!.venue === 'home')).toHaveLength(7);
     expect(played.filter(m => m!.result === 'win')).toHaveLength(7);
-    expect(matches.filter(m => m?.kind === 'trial')).toHaveLength(2);
+    expect(matches.filter(Boolean)).toHaveLength(14);
   });
 
   it('match income and the board\'s own cash are the spec\'s arithmetic', () => {
-    // 14 × base + 7 home × 50% + 7 wins × 10% + 2 trials × 25%, and 3% a played match at level 1.
+    // 14 × base + 7 home × 50% + 7 wins × 10% + 50% opening grant, and 3% a played match at level 1.
     for (const id of ['boardOnly', 'canteenAndBoard'] as const) {
       const cash = run(id).seasons[0]!.cash;
       expect([cash.local.matchIncome, cash.championship.matchIncome, cash.premier.matchIncome]).toEqual([149_600, 224_400, 336_600]);
@@ -81,7 +81,7 @@ describe('the sponsors\' season table', () => {
     for (const cash of Object.values(full.cash)) expect(cash.allSponsors).toBe(0);
     const totals = (['local', 'championship', 'premier'] as const).map(tier => {
       const amounts: Record<string, number> = {};
-      for (let week = 1; week <= 25; week++) {
+      for (let week = 1; week <= TABLE_WEEKS; week++) {
         const match = tableMatch(week);
         if (match?.kind !== 'played') continue;
         for (const p of sponsorPayments(SPONSOR_IDS, FINANCE_TIERS[tier].matchBase, match.venue, match.result))
@@ -97,9 +97,9 @@ describe('the sponsors\' season table', () => {
   it('every season\'s Snags add up, and a sponsor pays only from the kick-off after it signs', () => {
     for (const club of report.clubs) for (const s of club.seasons) {
       expect(s.snags.start + s.snags.weekly + s.snags.gifts - s.snags.sitDowns - s.snags.outreach, `${club.club.name} season ${s.season}`).toBe(s.snags.end);
-      expect(s.sitDowns).toBeLessThanOrEqual(25);
+      expect(s.sitDowns).toBeLessThanOrEqual(TABLE_WEEKS);
       for (const { id, week } of s.signed) {
-        const after = Array.from({ length: 25 }, (_, i) => i + 1).filter(w => w >= week && tableMatch(w)?.kind === 'played').length;
+        const after = Array.from({ length: TABLE_WEEKS }, (_, i) => i + 1).filter(w => w >= week && tableMatch(w)?.kind === 'played').length;
         expect(s.paidMatches[id], `${id} season ${s.season}`).toBeLessThanOrEqual(after);
       }
       expect(s.signedAtEnd).toBeLessThanOrEqual(club.signSpaces);

@@ -1,16 +1,22 @@
 # Roadmap
 
-Last updated: 2026-12-24
+Last updated: 2026-12-28
 
 Status checked against GitHub on 7 Nov 2026. Merged tooling is not the same as a
 live gameplay change; work still open below has not shipped.
 
 ## Now
 
+- **[Round 1 in Week 1](https://github.com/ch-leon/nrl-sim/issues/1997).** New Management careers go straight into the league. Verify early cash, progression and club decisions across the [shorter season](../specs/career-competitions.md#round-1-in-week-1). Existing saves retain their calendar.
+
+- **Launch scope agreed 26 December.** Develop, tune and test [Normal Management](../specs/1313-roguelite-start.md) for public careers. Maintain existing saves. Keep Roguelite behind Developer Settings. Verify [one purchase and restore per storefront](marketing.md#pricing) before charging. Defer cross-platform sales until ownership and cloud saves work across devices.
+
 - **[Club mini missions](../specs/club-mini-missions.md).** [Give me three games](https://github.com/ch-leon/nrl-sim/issues/1358) is playable in standard League. Three starts in four available games can uncover a young reserve’s hidden talent. [Pass it on](https://github.com/ch-leon/nrl-sim/issues/1359) lets a veteran teach a match skill over two training weeks. [Make me a prop](https://github.com/ch-leon/nrl-sim/issues/1360) gives a new rival signing four games to learn a second position. [Earn the jumper back](https://github.com/ch-leon/nrl-sim/issues/1361) lets a youngster trade a risky trait after three team selections. [Two weeks on the stairs](https://github.com/ch-leon/nrl-sim/issues/1362) trades two bench appearances for better training and up to six Stamina. [The fans pick](https://github.com/ch-leon/nrl-sim/issues/1363) starts two of three fan-voted reserves for a documentary, $5,000 and 180 supporters. [Two for one](https://github.com/ch-leon/nrl-sim/issues/1890) signs a player’s twin and lifts them both when they start together. [Give a youngster leave and a reason to stay](https://github.com/ch-leon/nrl-sim/issues/1364) is next.
 - **Club dock (shipped).** The dock is SQUAD · TRAINING · MATCHDAY · SEASON · CLUB, with an ✉ inbox and a ⚙ menu in the top bar and nothing pinned to the grounds. A waiting decision turns PLAY WEEK red, and the board's goals sit on the Ladder and under Staff & Board ([spec](../specs/club-dock.md); issues [#1377](https://github.com/ch-leon/nrl-sim/issues/1377) to [#1379](https://github.com/ch-leon/nrl-sim/issues/1379); Leon approved the prototype on 12 December).
 
-- **[Grand Final Week](../specs/demo-prologue.md)** is the launch demo behind the commercial switch. It is now two real club weeks: the semi-final, the final, reload and replay, the club event, BIFF and both endings are built. The first Local decisions follow it, and the one-off unlock is offered only when the coach taps Play Week 1. The Open Cup can bring the Reapers back as early as Week 7. [Check the pacing and controls on a phone](https://github.com/ch-leon/nrl-sim/issues/1328) before launch. [Build order and acceptance](https://github.com/ch-leon/nrl-sim/issues/1321)
+- **[Grand Final Week](../specs/demo-prologue.md)** is the launch demo behind the commercial switch. Check that coaches can skip Mick’s [optional selection](https://github.com/ch-leon/nrl-sim/issues/2027), keep Nash or start Tama and see the right player at full time. Win the semi to play the final. Lose and **Start My Own Club** leads to Kev and Mick. Local Round 1 is free. Check that coaches can play immediately, find Build and Recruit if they want them and see the offer only when they try to play Week 2. The Open Cup can bring the Reapers back as early as Week 7. [Check the pacing and controls on a phone](https://github.com/ch-leon/nrl-sim/issues/1328) before launch. [Build order and acceptance](https://github.com/ch-leon/nrl-sim/issues/1321)
+
+- **[Watching your Nines side](../plans/watched-nines/README.md).** Follow the [first ten changes](https://github.com/ch-leon/nrl-sim/issues/2003) from first contact through to the coaching report. [The next six](../plans/watched-nines/README.md#the-next-six) cover kick flight, player reactions, club grounds, wet footy, stoppages and the odd pair of rocket boots. The guide gives matching plays to watch on revision 64.
 
 - **Chibi player art and animation.** The [88 × 84 artwork](../plans/2026-12-chibi-art-and-animation.md) and matching portraits are the approved default. Playtest one fresh club through a league fixture. Check [match entry and week advances](https://github.com/ch-leon/nrl-sim/issues/1626) on a slower phone. Time a fast start and a start after lingering on the title. Check the loading footy on Start and Continue, then repeat with reduced motion. On the Week 14 to 16 injury stop, check the player cards appear before they rise. Finish the final week, choose a league and check that your choice survives a reload. Try closing the warning while the season is starting. Check ×4 playback across a conversion with the scoreboard stopped. Check offline reload and the remaining download size warning. Use Play Week, Skip and Back to Club, then check SEASON ▸ Events, open the inbox with larger text and reload the settled week. Check that dragging the grounds responds while other results come in and that live matches stay at full frame rate. Test Stop separately in the multi-week QA build. Check that the badge clears the resource strip and Undo still responds while notices arrive. Check player recognition with names hidden, including the [new cuts, faces and scrum caps](../plans/2026-12-chibi-art-and-animation.md#squad-portrait-review), frame pacing at ×1 and ×2, dark kits in rain and the ball through contact. Check the ball at the top of a contested catch, a prop shrugging off a smaller player, the runner tearing free after a wrestle and the try banner on a short landscape screen. Watch a defender chasing a sidestep. Check how often the [six new highlights](../plans/2026-12-chibi-art-and-animation.md#exceptional-match-moments) appear alongside the boot, glass and crater effects over a full game. Leave additional moves and variations for a later pass. Track phone findings and deferred polish in [#1393](https://github.com/ch-leon/nrl-sim/issues/1393).
 
@@ -23,7 +29,7 @@ live gameplay change; work still open below has not shipped.
 
   See the Kairosoft gameplay review (docs/research/kairosoft-gameplay-review.md, being added separately).
 
-- **Roguelite careers.** [New club → Start](../specs/1313-roguelite-start.md) offers Roguelite alongside Management. Local and the unlockable Academy Club share a permanent card library. The 120 definitions include 67 possible opening cards. Regular Card Week and the two Silver City test starts remain in Labs. The [Roguelite catalogue](../specs/1290-roguelite-deck.md) pins new runs to their starting deck. [Expansion #1289](https://github.com/ch-leon/nrl-sim/issues/1289) tracks the new cards. The [draw study](../status/2026-12-roguelite-catalogue.md) compares repeat picks, partnership hints and upgrades across all four deck sizes. A starting club backed by recurring income is a follow-up. Playtest Big Mick’s two derby starts to see whether squad cover changes the coach’s choice or the permanent card outweighs it in both.
+- **Roguelite careers.** [Developer Settings → Show Roguelite](../specs/1313-roguelite-start.md) reveals the optional mode in New club on testing builds. Local and the unlockable Academy Club share a permanent card library. The 120 definitions include 67 possible opening cards. Regular Card Week and the two Silver City test starts remain in Labs. The [Roguelite catalogue](../specs/1290-roguelite-deck.md) pins new runs to their starting deck. [Expansion #1289](https://github.com/ch-leon/nrl-sim/issues/1289) tracks the new cards. The [draw study](../status/2026-12-roguelite-catalogue.md) compares repeat picks, partnership hints and upgrades across all four deck sizes. A starting club backed by recurring income is a follow-up. Playtest Big Mick’s two derby starts to see whether squad cover changes the coach’s choice or the permanent card outweighs it in both.
 
 - **Short Roguelite run (proposal, rough trial in Developer settings).** A run with an ending: nine matches and three lives, about half an hour. The [spec](../specs/short-roguelite-run.md) says what the trial covers. Captains, unlocks, finished screens and a weekly shared run are not approved and wait on whether the trial is fun.
 
@@ -31,7 +37,7 @@ live gameplay change; work still open below has not shipped.
 
 - **League career only.** New clubs start a League career in Local. Classic saves are no longer loadable; one is overwritten when you start a League career in that slot ([#819](https://github.com/ch-leon/nrl-sim/issues/819)). Removing the Classic-only season code and moving the old test harnesses across is the follow-up.
 
-- **A ground that grows.** The Club tab shows the training pitch, fixed facility plots and four stadium tiers. On a phone the grounds open close in, on training or the away bus ([#1727](https://github.com/ch-leon/nrl-sim/issues/1727)). The fixture changes what happens at Club, from supporters arriving to the away bus leaving and floodlights on for home finals. Home matches use the saved stadium level, Sponsor Board and Canteen, and the crowd fills with the gate. Away grounds follow the league, small in Local and full in the Premier League. [Match-day stadium PR](https://github.com/ch-leon/nrl-sim/pull/827)
+- **A ground that grows.** The Club tab shows the training pitch, fixed facility plots and four stadium tiers. On a phone the grounds open close in, on training or the away bus ([#1727](https://github.com/ch-leon/nrl-sim/issues/1727)). The fixture changes what happens at Club, from supporters arriving to the away bus leaving and floodlights on for home finals. Home matches use the saved stadium level, Sponsor Board and Canteen, and the crowd fills with the gate. Away grounds follow the league, small in Local and full in the Premier League. [The stand and rail](../plans/watched-nines/11-venues.md) carry the host’s name and colours. Neutral finals split the rail and crowd between both clubs. [Match-day stadium PR](https://github.com/ch-leon/nrl-sim/pull/827)
 
 - **Open-side shifts through hands.** A wide ruck can move the ball to the far winger through ordinary catches and passes. Cover, a missing link or a coach call ends it. Lab sign-off remains open. Ported from [draft PR #799](https://github.com/ch-leon/nrl-sim/pull/799).
 
@@ -78,7 +84,7 @@ live gameplay change; work still open below has not shipped.
   seasonal registration and cash/reputation/trophies in [PR #736](https://github.com/ch-leon/nrl-sim/pull/736)
   ([evidence and release gates](../status/2026-11-open-cup.md)).
   The first assignment, [Skills Camp](../specs/player-assignments.md), is implemented in
-  [PR #742](https://github.com/ch-leon/nrl-sim/pull/742): book in Week 4, miss the Week 5 opener, return
+  [PR #742](https://github.com/ch-leon/nrl-sim/pull/742): book in Week 4, miss the Week 5 league game, return
   before Week 6 with development. [Delivery evidence](../status/2026-11-player-assignments.md).
   [Big Mick's Break the Line](../specs/individual-challenges.md) now has both Showground
   and Invitational editions implemented in [PR #745](https://github.com/ch-leon/nrl-sim/pull/745), with six coached carry/defend clashes, watched
@@ -268,7 +274,12 @@ He chose reusable names after the listening comparison. The private [nine-clip p
 also covers a try in game 100 and a hat-trick. The iPhone sound check worked. Confirm audio in
 a full match, navigation and lag on the phone before expanding.
 
-**[Caller C career stories](../specs/caller-c-career-stories.md) · 25 December 2026 · Private trial [#1912](https://github.com/ch-leon/nrl-sim/issues/1912).**
+**[Caller C career stories](../specs/caller-c-career-stories.md) · 27 December 2026 · Dev playtest [#1912](https://github.com/ch-leon/nrl-sim/issues/1912).**
+The [normal dev site](../specs/caller-c-commentary.md#ordinary-dev-visits) starts with **Match commentary** on. Listen for Caller C in the opening finals. The [pacing trial](https://github.com/ch-leon/nrl-sim/issues/1987) uses the existing cuts more often during sets. Check whether long gaps and repeated calls still stand out on a phone, and whether testers can explain a change of possession.
+The [match banter trial](../specs/caller-c-commentary.md#match-banter) adds a dozen reactions to cover defence, footwork and successful coaching calls. Listen on a phone for the balance with conversion jokes and whether you can still hear who broke the line.
+The [conversion banter trial](../specs/caller-c-commentary.md#conversion-banter) adds nine spoken alternatives after kicks at goal. Listen for the result before the joke. Check whether punchlines finish before the restart and stay fresh over several matches on iPhone.
+The [general play session](../specs/caller-c-commentary.md#general-play) adds 40 calls for rucks, kicks, restarts and shots at goal. Check the mix with named breaks and referee calls at 1× and 2× on a phone.
+The [finals session](../specs/caller-c-commentary.md#redcliffe-finals) adds six club lines and 26 surnames. Check the pronunciation, frequency and the half-time joke on a phone. The earlier general session is retired. More calls for hits, offloads and attacking pressure are still open. Live iPhone testing and production clearance remain open.
 The 26 December trial adds short passes, last tackles, lead changes, named breaks and captioned knock-on banter. Caller C explains scrum feeds, one-on-one strips, last-tackle handovers and penalties. Rocket, Chook and Big Red have break and replay captions and still await recordings. Leon heard the recorded play on iPhone. Confirm live [commentary and banter](../specs/caller-c-career-stories.md#an-ordinary-saturday) after the playback change and repeat Skip and Back to Club. Old-club replay text is ready for testing. The spoken comparison still needs a recording.
 The private build includes an optional [spoken nickname](../specs/caller-c-career-stories.md#spoken-nicknames-in-the-player-editor)
 in the player editor with 30 new recordings and the original three surnames. Check pronunciation, pacing and a full match on iPhone before expanding the pack.
@@ -293,7 +304,7 @@ records the original design at **In review**.
 [Tracker #323](https://github.com/ch-leon/nrl-sim/issues/323) links 14 scoped issues;
 [#569](https://github.com/ch-leon/nrl-sim/issues/569) publishes the versioned
 [execution contract](../specs/career-competitions.md) and prototype inputs. First deliver the league climb, persistent
-players and Open Cup. [#581](https://github.com/ch-leon/nrl-sim/issues/581) adds a preseason best-of-three after a Premier title. [Career completion](../specs/career-competitions.md#career-completion-and-score) records the first Series victory, scores the run and lets the coach keep playing. [PR #1286](https://github.com/ch-leon/nrl-sim/pull/1286). Sponsor Shield, Rising Stars and the wider event catalogue remain open. Counts, prizes and cap
+players and Open Cup. [#581](https://github.com/ch-leon/nrl-sim/issues/581) adds a best-of-three after a Premier title. [Career completion](../specs/career-competitions.md#career-completion-and-score) records the first Series victory, scores the run and lets the coach keep playing. [PR #1286](https://github.com/ch-leon/nrl-sim/pull/1286). Sponsor Shield, Rising Stars and the wider event catalogue remain open. Counts, prizes and cap
 percentages are explicit working defaults. Reuse finance
 [#555](https://github.com/ch-leon/nrl-sim/issues/555) (annual salary cap, separate
 cash) and player progression [#535](https://github.com/ch-leon/nrl-sim/issues/535),
@@ -304,8 +315,9 @@ and points to the current spec.
 **[Rep footy](../specs/rep-footy.md) · 26 December 2026 · Saved series and settlement in tests.**
 Three times a season the best players in your league leave for Bush v Beach, and every club plays
 that week without them. Part 1 is the call-up, behind an experiment that is off by default. Coaching
-the rep side comes later. Names, numbers and release timing are
-[open](../specs/rep-footy.md#open-choices); the working default is the first update after launch.
+the rep side comes later. From Season 2, keep one player per round at a rising cost or let
+everyone go. Career honours and the Hotplate engraving list stay with the save. Target the first
+post-launch update after [balance and name checks](../specs/rep-footy.md#open-choices).
 
 **Specials (Leon, 16 Dec 2026; direction agreed, numbers are starting points).** The coach calls a
 player's own move from the COACH tray, once a half, when his trait is Rare or Gold or

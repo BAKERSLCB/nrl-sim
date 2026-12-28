@@ -1,5 +1,5 @@
 // #999: the Missions screen on an iPhone held sideways (667×375 and 844×390), at Normal and
-// Large text. A fresh Local career plays to Week 5 (Round 1) and builds a Scout Office; the
+// Large text. A fresh Local career plays to Week 5 (Round 5) and builds a Scout Office; the
 // offers are put straight on the live career (how they turn up is tested in vitest). Opened
 // from SEASON ▸ Events (#1377) it shows the Roundabout and the Bush Bus on offer, then the bus blocked
 // without a Scout Office and short of Electrolytes, each with its reason. It walks the send flow
@@ -17,7 +17,7 @@
 // that (a Card Week career is a different start). Screenshots go to e2e-output/webkit/missions/.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, OUT_ROOT, buildListView, closeWeekSummary, confirmStartingLeague, log, openNav, playSkippedWeek, setupStep, resizeScreen } from '../common.mjs';
+import { BASE, OUT_ROOT, buildListView, closeWeekSummary, confirmStartingLeague, log, openNav, playSkippedWeek, waitForClubForm, resizeScreen } from '../common.mjs';
 import { textSize } from '../text/textSize.mjs';
 
 const SCREEN = '[data-missions-screen]';
@@ -403,13 +403,11 @@ export async function runMissions(browser) {
   };
   try {
     await page.goto(BASE);
-    await setupStep(page, 1);
+    await waitForClubForm(page);
     await page.locator('[data-nrl-clubname]').fill('Mission Club');
-    await setupStep(page, 2);
     await page.locator('[data-nrl-start]').tap();
     await confirmStartingLeague(page);
     await page.locator('[data-expansion-work]').tap();
-    await page.locator('.nrl-tutorial-skip').tap();
     // A Scout Office (opened early, as scouts.mjs does; the unlock is not what this checks).
     await page.evaluate(() => {
       const s = window.__nrlState();

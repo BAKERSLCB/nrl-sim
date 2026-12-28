@@ -41,6 +41,20 @@ describe.each([44, 88] as const)('seated reserves at %i px', size => {
     expect(toes.every(([x]) => x > CENTRE * scale)).toBe(true);
   });
 
+  it('leans then rises on planted boots without losing the number (#2007)', () => {
+    const poses = (['sit', 'lean', 'rise'] as const).map(a => drawSeated(reserve, size, a));
+    const pixels = poses.map(p => pixelsMatching(p, () => true));
+    const soles = pixels.map(points => points.filter(([, y]) => y >= (FOOT - 1) * scale));
+    expect(soles[0]!.length).toBeGreaterThan(0);
+    expect(soles[1]).toEqual(soles[0]);
+    expect(soles[2]).toEqual(soles[0]);
+    expect(pixels[2]![0]![1]).toBeLessThan(pixels[0]![0]![1] - 3 * scale);
+    const labels = poses.map(p => pixelsMatching(p, color => color === 0xfff9df));
+    expect(labels[1]![0]![0]).toBeGreaterThan(labels[0]![0]![0]);
+    expect(labels.map(p => p.length)).toEqual(Array(3).fill(labels[0]!.length));
+    expect(pixels.flat().every(([x, y]) => x > 0 && x < size - 1 && y > 0)).toBe(true);
+  });
+
   it('prints both rear digits in reading order', () => {
     const seated = drawSeated(reserve, size);
     const points = pixelsMatching(seated, color => color === 0xfff9df);

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { buildKit } from '../../../src/art/match/kit';
 import { appearanceFor } from '../../../src/art/prototype/player';
-import { uniform } from '../../../src/labs/art/trial/frame';
+import { drawFrame, frameKey, uniform } from '../../../src/labs/art/trial/frame';
 import { missFrame, reactionFor, type Reaction } from '../../../src/labs/art/trial/miss';
 import { drawMiss } from '../../../src/labs/art/trial/missEffects';
-import { missedPose } from '../../../src/labs/art/trial/missPose';
+import { fendTarget, missedPose } from '../../../src/labs/art/trial/missPose';
 import { matchPose, type PitchPicture } from '../../../src/labs/art/trial/pose';
 import { Runner } from '../../../src/match/core/engine';
 import type { MissSnap } from '../../../src/match/core/snapshot';
@@ -85,6 +85,39 @@ describe('live sidesteps and fends', () => {
       expect(low.centre).toEqual(normal.centre);
       expect(low.near.ankle).toEqual(normal.near.ankle);
       expect(low.far.ankle).toEqual(normal.far.ankle);
+    }
+  });
+
+  it('meets the chest from the front or the back hip without swapping the grip or feet', () => {
+    for (const behind of [true, false]) for (const dir of [1, -1]) {
+      const m = { ...event, move: 'fend' as const, fendX: behind ? -1 : 1, fendY: 0 };
+      const hit = missFrame(m, m.tick + 1, dir, actual, origin)!;
+      expect(hit.left).toBe((dir > 0) !== behind);
+      const angle = behind ? -1 : 1;
+      const aim = fendTarget(hit, hit.x - dir * angle * 13, hit.y, dir < 0);
+      const p: PitchPicture = { action: 'fend', frame: 3, strideFrame: 3, sole: [4, 0], possession: true,
+        facing: 'front', who: 'runner', left: dir < 0, fendAim: aim };
+      const base = matchPose(person.look, { ...p, action: 'carry' }, 0);
+      const press = matchPose(person.look, p, 0);
+      const { wrist } = press.free;
+      expect(Math.hypot(wrist[0] - aim[0], wrist[1] - aim[1])).toBeLessThan(9);
+      expect(press.farHand).toBe('palm');
+      expect([press.centre, press.carry.wrist, press.near.ankle, press.far.ankle])
+        .toEqual([base.centre, base.carry.wrist, base.near.ankle, base.far.ankle]);
+      if (behind) {
+        expect(press.look).toBe('behind');
+        for (const facing of ['front', 'side', 'back'] as const) for (const frame of [2, 3, 4]) {
+          const q = matchPose(person.look, { ...p, frame, facing, fendAim: [36, 84] }, 0);
+          expect(q.free.shoulder[0] - q.carry.shoulder[0]).toBeGreaterThan(facing === 'side' ? 10 : 20);
+          if (frame !== 3) expect(q.free.wrist[0]).toBeGreaterThan(q.centre[0] + 15);
+        }
+      }
+      expect(matchPose(person.look, { ...p, frame: 5 }, 0)).toEqual(base);
+      const other = { ...p, fendAim: [152 - aim[0], aim[1]] as [number, number] };
+      expect(frameKey(person, p, 0, 88)).not.toBe(frameKey(person, other, 0, 88));
+      expect(drawFrame(person, p, 0, 88).data).not.toEqual(drawFrame(person, other, 0, 88).data);
+      const away = missFrame(m, m.tick + 7, dir, actual, origin)!;
+      expect((away.x - hit.x) * dir * angle).toBeGreaterThan(0);
     }
   });
 

@@ -210,6 +210,7 @@ Each screen's mock is `docs/screenshots/broadcast-quiet/<id>_<name>.png` (render
 - **Header**: "FULL TIME · ROUND 2" with a result tag (WIN BY 6 in #2a8346).
 - **Score**: 42 Mono, then "v Opponent".
 - **Effect chips**: ladder move, gate, injuries (injuries in #f0a39b).
+- The Golden Point chip and Match Report share the coach's result (#2055, 28 December 2026). Show “Won in golden point” or “Lost in golden point” from the headline, including when the coach is away. When neither club is yours, use “Decided in golden point”. Official draws and other recorded decisions take precedence. The first check was a 5–1 away loss to the Cutters after 1–1 at the siren.
 - **Score count-up (#640)**: the score counts up from 0–0 over 0.8s (ease-out) and ends on the exact result.
 - **Stat rows (#640)**: three on the card, possession, line breaks and tries, the player's side first, label between.
 - **Player of the match**: a row with a 44px initials badge; it comes in a beat after the card, sliding `--nrl-rise` from the right over `--nrl-dur-sheet` (the motion tokens, #597).

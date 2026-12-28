@@ -6,7 +6,6 @@ import { bus, type Events } from '../../src/core/events';
 import { getState, loadState } from '../../src/core/state';
 import { advanceWeek, advanceWeeks, clearHeldWeek, clearTickHooks, failedIntervalProblem, weekHeld } from '../../src/core/time';
 import { runMatch } from '../../src/match/league/match';
-import { commitFirstChoice, firstChoices } from '../../src/prologue/firstDay';
 import { firstReunion, followReunionNews } from '../../src/prologue/reunion';
 import { getCurrentFixture, registerFixturesSystem } from '../../src/systems/fixtures';
 import { readLiveMatch } from '../../src/systems/liveMatchRecord';
@@ -35,8 +34,6 @@ afterEach(() => {
 async function cupWeek(won: boolean) {
   const club = await localClub(won, won ? 50 : 24);
   expect(club.competitions!.leagueCareer!.initialFields['au-premier']).toContain('rival-reapers');
-  expect(commitFirstChoice(firstChoices(club).builds[0]!).ok).toBe(true);
-  expect(commitFirstChoice(firstChoices(getState()).signings[0]!).ok).toBe(true);
   await getEntitlementService().purchase('standard');
   const inbox = new NewsInbox();
   initNewsInbox(inbox);

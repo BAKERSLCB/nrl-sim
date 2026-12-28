@@ -48,11 +48,11 @@ No game code changes for layout: the game already draws edge to edge and reads t
 | Purchases | Fake purchases only: RevenueCat's Test Store, in debug builds (unproven on a phone; the Simulator otherwise) | Real sandbox and live purchases, after the App Store Connect paperwork (§2) |
 | iCloud, Game Center, Sign in with Apple | No | Yes |
 
-Use a separate app id while on the free account,
-`au.com.supercooked.bigrugbycoach.dev`, and keep the real id
-(`au.com.supercooked.bigrugbycoach`, decided 4 Nov 2026 in `docs/hub/marketing.md`)
-for the paid account. (Android's id is different: `au.straightcooked.bigrugbycoach`, #940.) Changing the id later makes a new app, so saves do not carry
-over, the same as the Android test build today.
+The project uses `au.com.supercooked.bigrugbycoach.dev` while testing.
+Confirm the production app ID, widget ID and group with the paid team before
+changing Release settings. See the [owner checklist](../ios-release.md).
+A different ID creates a separate app container. Preserve the original local
+career and test export/import with a disposable copy before switching installs.
 
 ### What Leon does by hand (Phase 1)
 
@@ -258,7 +258,7 @@ Answered by Leon on 18 Nov 2026 (on the PR that added this spec).
 
 | # | Question | Phase | Decided |
 | --- | --- | --- | --- |
-| 1 | App id and name for iPhone? | 1 | **Decided:** `au.com.supercooked.bigrugbycoach` and "Big Coach", with a `.dev` id while on the free account |
+| 1 | App id and name for iPhone? | 1 | **Big Coach**. The earlier candidate `au.com.supercooked.bigrugbycoach` still needs paid-team confirmation (#1678). Keep the test identity until then. |
 | 2 | Should a match keep playing on auto-coach when you lock the phone, so the ticker has something to show? | 8 | **Parked.** Leon does not mind the idea but it needs more thought. Phase 8 waits until he reopens it. |
 | 3 | Countdowns and "points to spend" as Lock Screen widgets counting game rounds, not Live Activities on real time? | 5 | **Decided:** yes, widgets |
 | 4 | There is no transfer window in the game. Drop that countdown? | 5 | **Decided:** dropped |

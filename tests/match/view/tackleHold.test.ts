@@ -242,6 +242,50 @@ describe('a highlight in the watched match', () => {
     return { pb, offerReplay, lineHeld, setReplaying, caughtUp, setTackle };
   }
 
+  it('waits for the return, then offers the steal once and comes back to the live score (#2008)', () => {
+    const { pb, offerReplay, setReplaying } = watch(1, 0);
+    try {
+      const { runner } = pb as unknown as { runner: Runner };
+      const won = () => runner.cur.events.find(e => e.kind === 'strip' || e.kind === 'intercept');
+      runner.skipUntil(() => !!won());
+      expect(offerReplay).not.toHaveBeenCalled();
+      const win = won()!;
+      expect(win).toBeDefined();
+      runner.seek(win.tick - 1);
+      runner.step();
+      expect(won()?.player).toBe(win.player);
+      expect(offerReplay).not.toHaveBeenCalled();
+      for (let i = 0; i < REPLAY_TICKS && !offerReplay.mock.calls.length; i++) runner.step();
+      expect(offerReplay).toHaveBeenCalledOnce();
+      const [tap, call] = offerReplay.mock.calls[0]!;
+      expect(call.label).toBe('Replay ' + win.kind);
+      expect(call.line).toContain(win.player!.split(' ').pop()!);
+      const live = () => [pb.tick, pb.score, pb.recordedEvents.length];
+      const at = live();
+      tap();
+      for (let i = 0; i <= REPLAY_TICKS + 1 && pb.replayFraming(); i++) pb.update(TICK_MS);
+      expect(setReplaying.mock.calls).toEqual([[true], [false]]);
+      expect(live()).toEqual(at);
+      expect(offerReplay).toHaveBeenCalledOnce();
+      expect(pb.controlsAvailable).toBe(true);
+      const resumed = watch(1, pb.tick);
+      expect(resumed.offerReplay).not.toHaveBeenCalled();
+      resumed.pb.destroy();
+    } finally { pb.destroy(); }
+  }, 30000);
+
+  it.each([0, 100])('drops an unfinished save on a silent seek to tick %i (#2008)', target => {
+    const { pb, offerReplay } = watch(1, 2726);
+    try {
+      pb.update(50);
+      expect(pb.controlPicture.events.some(e => e.detail === 'ankle-tap')).toBe(true);
+      const { runner } = pb as unknown as { runner: Runner };
+      runner.seek(target);
+      runner.step();
+      expect(offerReplay).not.toHaveBeenCalled();
+    } finally { pb.destroy(); }
+  });
+
   it('offers the ankle tap after the fall and returns to exactly the same live tick, score and event log', () => {
     const roar = vi.fn();
     const off = bus.on('match:try-saved', roar);

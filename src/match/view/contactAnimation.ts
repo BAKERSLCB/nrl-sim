@@ -13,6 +13,8 @@ export type ContactApproach = 'front' | 'side' | 'behind';
 export type ContactVariant = 'square' | 'drag' | 'ankle' | 'stop' | 'bump' | 'strip';
 export interface ContactAnimation {
   contact: ContactSnap;
+  drive?: Snapshot['wrestle'];
+  pace?: Snapshot['ruckPace'];
   joined: { player: ContactPlayer; tick: number }[];
   kind: ContactKind;
   approach: ContactApproach;
@@ -124,7 +126,9 @@ export function advanceContactAnimation(previous: ContactAnimation | null, snap:
   const phase = kind === 'break' || kind === 'steal' ? 'escape' : carrier.pose === 'ptb' ? 'ptb' : carrier.pose === 'down' ? 'ground' : 'contact';
   // Read from this tick's facts alone (never the fold), so a seek draws what playing through drew.
   const approach = contactApproach(carrier, find(contact.defenders[0]!));
-  return { contact, joined, kind, approach, variant: contact.technique ?? contactVariant(kind, approach), resolvedTick, tick: snap.tick,
+  const w = snap.wrestle;
+  const drive = !outcome && w?.side === carrier.side && w.slot === carrier.slot && w.men === joined.length ? w : undefined;
+  return { contact, joined, kind, approach, drive, pace: snap.ruckPace, variant: contact.technique ?? contactVariant(kind, approach), resolvedTick, tick: snap.tick,
     phase, phaseTick: contact.phaseTick ?? (prior?.phase === phase ? prior.phaseTick : snap.tick),
     holder: outcome === 'held-up' ? contact.carrier : snap.ball.holder };
 }

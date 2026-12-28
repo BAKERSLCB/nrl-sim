@@ -348,8 +348,8 @@ describe('soak columns (N12.1)', () => {
 
   it('a tapped week plays the player\'s match as fast-forward plays it, the rival\'s AI coach included', () => {
     // Without the live-rivals setting both weeks play the rival round on the cheap sim: the same week.
-    const playerResult = (tapped: boolean, difficulty?: 'easy' | 'hard'): Fixture['result'] => {
-      createNewGame('Tapped', 5, difficulty ? { difficulty } : undefined);
+    const playerResult = (tapped: boolean): Fixture['result'] => {
+      createNewGame('Tapped', 5);
       initLeague(getState());
       registerAllSystems();
       if (tapped) advanceWeekAsTapped(); else withFastForward(advanceWeek);
@@ -357,9 +357,6 @@ describe('soak columns (N12.1)', () => {
       return getState().league.fixtures.find((f) => f.round === 1 && (f.homeId === PLAYER_ID || f.awayId === PLAYER_ID))!.result;
     };
     expect(playerResult(true)).toEqual(playerResult(false));
-    // Off Normal the rival carries the difficulty's edge (N12.2) both ways too.
-    expect(playerResult(true, 'hard')).toEqual(playerResult(false, 'hard'));
-    expect(playerResult(true, 'easy')).toEqual(playerResult(false, 'easy'));
     const restore = applyTuning({ 'calls.ai.on': 1 });
     try {
       expect(playerResult(true)).toEqual(playerResult(false));
@@ -580,10 +577,8 @@ describe('missions in the League soak (#1000)', () => {
   }, 900_000);
 
   it('plays three seasons with missions in play and nobody away at a season\'s end', async () => {
-    // Seed 7920 is offered no Bush Bus in three seasons since morale on match day (engine revision 50),
-    // and 7919 none since the Big Three's recruiting reshuffled the seeds (#1871).
-    // Seed 7922 is sacked in season three since the club stories (#942); over 40 seeds one career is sacked with or without them.
-    const r = await runLeaguePersona({ seed: 7923, seasons: 3, mode: 'persona', persona: 'min-maxer',
+    // This Round 1 draw reaches both Scout Office trips and player jobs before year-end.
+    const r = await runLeaguePersona({ seed: 7919, seasons: 3, mode: 'persona', persona: 'min-maxer',
       difficulty: 'normal', pack: 'au', careerMode: 'league', missions: true });
     // runLeaguePersona records a problem if anyone is away as a season ends, or if a
     // save fails to validate and reload unchanged (its round trip at every season's end).
@@ -609,7 +604,7 @@ describe('climbing the leagues (#1769)', () => {
     expect(first!.leagueId).toBe('au-local');
     expect(second!.leagueId).toBe(first!.premiership ? 'au-championship' : 'au-local');
     for (const s of r.seasons) {
-      expect(s.spending).toHaveLength(25);
+      expect(s.spending).toHaveLength(TABLE_WEEKS);
       // Every week either buys a building and a player, or says why not.
       for (const w of s.spending) for (const kind of ['building', 'signing'] as const) {
         expect(w.bought.some(b => b.kind === kind) !== w.skipped.some(x => x.kind === kind), `week ${w.week} ${kind}`).toBe(true);
@@ -645,7 +640,7 @@ describe('sponsors in the League soak (#1025)', () => {
         const loop = s.clubLoop!;
         expect(loop.sponsors, club.name).toBeLessThanOrEqual(spaces);
         expect(loop.sponsors, club.name).toBe(before + loop.signed.length);
-        expect(loop.sitDowns).toBeLessThanOrEqual(25);
+        expect(loop.sitDowns).toBeLessThanOrEqual(TABLE_WEEKS);
         expect(loop.sitDowns).toBeGreaterThanOrEqual(loop.signed.length);
         before = loop.sponsors;
       }

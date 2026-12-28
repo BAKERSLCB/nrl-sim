@@ -2,7 +2,7 @@ import { showOpeningLibrary, skipOpeningReveal } from './rogueliteOpening.mjs';
 // Production contest commands, saved clash playback and the club's real weekly clock.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, enableCardWeek, OUT_ROOT, IPHONE_UA, closeWeekSummary, leaveFullTimeForClub, openNav, openLeaguePanel, skipFromPill, setupStep, confirmStartingLeague, slotMenu, log } from '../common.mjs';
+import { BASE, enableCardWeek, OUT_ROOT, IPHONE_UA, closeWeekSummary, leaveFullTimeForClub, openNav, openLeaguePanel, skipFromPill, waitForClubForm, confirmStartingLeague, slotMenu, log } from '../common.mjs';
 
 const SAVE = 'nrl-sim-save-slot-1';
 const SIDECAR = 'nrl-live-match-1';
@@ -17,7 +17,6 @@ async function continueCareer(page, raw) {
   await page.waitForFunction(() => !!window.__nrlState?.()?.competitions?.leagueCareer);
   const s = JSON.parse(raw);
   if (!s.settings.hintsSeen?.includes('expansion-intro')) await page.locator('[data-expansion-work]').click();
-  if (!s.settings.tutorialDone) await page.locator('.nrl-tutorial-skip').click();
 }
 async function install(page, s) {
   const raw = JSON.stringify(s);
@@ -191,9 +190,9 @@ async function startMickPreset(page, preset) {
   // preset roster remains comparable when the coach returns from a fixture.
   const matchPick = page.locator('[data-card-pick]');
   await page.addLocatorHandler(matchPick, () => matchPick.locator('.nrl-screen-x').tap());
-  await page.addInitScript(enableCardWeek);
+  await page.addInitScript(enableCardWeek, { 'show-roguelite': true });
   await page.goto(BASE);
-  await setupStep(page);
+  await waitForClubForm(page);
   await page.locator('[data-nrl-roguelite]').check();
   await page.locator(`[data-nrl-mick-preset="${preset}"]`).click();
   await page.locator('[data-nrl-start]').tap();
@@ -202,7 +201,6 @@ async function startMickPreset(page, preset) {
   await page.locator('[data-opening-confirm]').tap();
   await confirmStartingLeague(page);
   await page.locator('[data-expansion-work]').tap();
-  await page.locator('.nrl-tutorial-skip').tap();
 }
 
 export async function runIndividualChallenges(browser) {
@@ -540,7 +538,7 @@ export async function runIndividualChallenges(browser) {
       await page.locator('[data-nrl-delete-1]').tap();
       await page.locator('[data-nrl-delete-1][data-armed]').tap();
       await page.locator('[data-nrl-new-1]').tap();
-      await setupStep(page);
+      await waitForClubForm(page);
       await page.locator('[data-nrl-roguelite]').check();
       await page.locator('[data-nrl-start]').tap();
       await skipOpeningReveal(page);
@@ -554,7 +552,6 @@ export async function runIndividualChallenges(browser) {
       await page.locator('[data-opening-confirm]').tap();
       await confirmStartingLeague(page);
       await page.locator('[data-expansion-work]').tap();
-      await page.locator('.nrl-tutorial-skip').tap();
       await openNav(page, 'club');
       await page.locator('[data-tray-in-play]').tap();
       await page.locator('[data-opening-card="finnMarlow"]').tap();

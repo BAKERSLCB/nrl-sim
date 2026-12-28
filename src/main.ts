@@ -89,7 +89,7 @@ import { wireHaptics } from './ui/haptics';
 import { captureInstallPrompt, initPwa } from './fx/pwa';
 import { initLandscapeGuard, sleepLoopIfPortrait } from './ui/orientation';
 import { densityScaleConfig, trackDensity } from './world/density';
-import { initFirstVisitHints, setTutorialScreens, startTutorial, whenTutorialDone, STEPS as TUTORIAL_STEPS } from './ui/tutorial';
+import { initFirstVisitHints, welcomeLocalCoach } from './ui/hints';
 import { afterGuidance } from './ui/whatsNew';
 import { commitUndo, initUndo } from './systems/undo';
 import { closeLoading, lazyOpener, screenDeps } from './ui/lazyScreen';
@@ -99,14 +99,15 @@ import { COMMERCIAL_AVAILABLE, commercialEnabled } from './commercial/flags';
 import { demoBlocked, initCommercial, recordFirstRun, setDemoSlot } from './commercial/demo';
 import { followReunionNews } from './prologue/reunion';
 import { introduceReunion } from './ui/prologue/reunion';
-import { showFirstDay } from './ui/prologue/firstDay';
+import { showLocalOffer } from './ui/prologue/localOffer';
 import { inFinalsTrial, openFinalsCareer, trialOver } from './prologue/finalsTrial';
 import { initFinalsGuide, openTrialOver } from './ui/prologue/finalsGuide';
 import { openPaywall } from './ui/screens/paywall';
 import { announcePlaytest, applyPlaytestPreset, bootCareerNamespace, freshPlaytestLeagueStart, markPlaytestBuilt, setMatchSceneProbe } from './labs/devCareer';
 import { currentCareerMode } from './labs/coordinateSwitch';
 import { syncDevMarker } from './labs/marker';
-import { callerCEnabled, devBootTarget, e2eHooksOn } from './labs/flags';
+import { currentTrial } from './labs/callerTrial';
+import { devSettingsBuildOn, devBootTarget, e2eHooksOn } from './labs/flags';
 import { loadPlayerArt, loadPortraitArt } from './labs/playerArt';
 import { askToShareStats } from './ui/shareStats';
 import { canAskToShare, reportHandledFailure, startAnalytics, startErrorReporting, track } from './analytics';
@@ -151,6 +152,11 @@ async function boot(): Promise<void> {
   // its native copy, and mirror every write from here on, before anything reads a save.
   // Not awaited on the web or Android, where boot runs exactly as before.
   if (isIosNative()) await bootNativeMirror();
+  if (import.meta.env.VITE_APP_ENV === 'dev' && devSettingsBuildOn()
+    && location.origin === 'https://nrl-sim-dev.pages.dev' && new URLSearchParams(location.search).get('callerTrial') === '1') {
+    const { launchCallerTrial } = await import('./labs/callerTrialLaunch');
+    await launchCallerTrial();
+  }
   // A release build (VITE_RELEASE) boots neither: the normal game boots instead.
   const devTool = devBootTarget(location.hash, isLabHash);
   // Isolated visual rehearsal: boot before any career reads or autosave hooks.
@@ -231,7 +237,7 @@ async function boot(): Promise<void> {
   // the time the career and Phaser are ready, the trusted tap has ended.
   let primed: AudioContext | undefined;
   const pilot = window as Window & { __callerCAudio?: () => Promise<AudioContext> };
-  if (callerCEnabled()) {
+  if (currentTrial() || (devSettingsBuildOn() && import.meta.env.VITE_CALLER_C === '1')) {
     pilot.__callerCAudio = async () => {
       if (!primed || primed.state === 'closed') primed = new AudioContext();
       await primed.resume();
@@ -360,8 +366,8 @@ async function boot(): Promise<void> {
   setDemoSlot(getActiveSlot());
   // The demo gate (#362), and the paywall at the demo's end (#364).
   if (commercialEnabled()) initCommercial(getActiveSlot(), () => {
-    // The Local overlay owns its offer and keeps it behind both saved choices.
-    if (!getState().prologue) openPaywall({ reason: 'demo' });
+    if (getState().prologue) showLocalOffer();
+    else openPaywall({ reason: 'demo' });
   });
   // The player's kit design (#79) feeds every kit drawn from here on.
   syncKitDesign(getState());
@@ -407,7 +413,7 @@ async function boot(): Promise<void> {
   // Never in a release build (VITE_RELEASE).
   if (e2eHooksOn(location.search)) {
     const w = window as unknown as {
-      __nrlGame?: Phaser.Game; __nrlState?: () => GameState; __nrlTutorialText?: string[];
+      __nrlGame?: Phaser.Game; __nrlState?: () => GameState;
       __nrlShowCard?: (cardId: string) => boolean; __nrlNotify?: (n: Events['ui:notify']) => void;
       __nrlGrantGear?: (id: GearId) => void; __nrlTune?: (knobs: Record<string, number>) => void;
       __nrlShowCardWeek?: (cardId: string) => string | null;
@@ -433,8 +439,6 @@ async function boot(): Promise<void> {
     };
     // scripts/e2e-webkit.mjs fires a burst of toasts at the lane (#339).
     w.__nrlNotify = (n) => bus.emit('ui:notify', n);
-    // Every tutorial step's copy, for scripts/e2e-webkit.mjs's fit check (#208).
-    w.__nrlTutorialText = TUTORIAL_STEPS.map((st) => st.text);
   }
   // Opened upright, the rotate card is already up but the game did not exist
   // when it first asked for a pause. Sleep once the loop has actually started
@@ -500,7 +504,7 @@ async function boot(): Promise<void> {
   // Each tab registers under its first segment's key and holds the rest; CLUB is the tile
   // sheet (internal id 'office'; 'club' is the grounds). Guide, Settings and Save & quit
   // are the ⚙ menu, top right.
-  if (callerCEnabled()) delete pilot.__callerCAudio;
+  if (pilot.__callerCAudio) delete pilot.__callerCAudio;
   initAudio(primed);
   const openSettings = initAudioUi();
   setMatchSettingsOpener(openSettings); // the pause sheet's Settings
@@ -582,7 +586,7 @@ async function boot(): Promise<void> {
     nav.registerScreen('calls', COACH_CALLS_TITLE, () => openCoachCallsScreen(), { hidden: true });
     // Set plays (#326): your attack coach's plays to buy, MATCHDAY ▸ Plays' Playbook ▸.
     nav.registerScreen('playbook', PLAYBOOK_TITLE, () => openPlaybookScreen(), { hidden: true });
-    // The Guide (#188); Replay tutorial is in its footer. Its own chunk (#400), fetched on the first open.
+    // The Guide (#188). Its own chunk (#400), fetched on the first open.
     let guideAttempts = 0;
     const loadGuide = (): Promise<typeof import('./ui/guide/guide')> => {
       if (guideAttempts++ > 0) {
@@ -647,16 +651,12 @@ async function boot(): Promise<void> {
   refreshBadges();
 
   if (COMMERCIAL_AVAILABLE && inFinalsTrial()) initFinalsGuide(id => nav.open(id));
-  setTutorialScreens((id) => nav.open(id)); // each step opens its own screen (#337)
-  if (!getState().competitions?.leagueCareer) startTutorial();
-  initFirstVisitHints(); // a line atop Lineup, News, Finance and Contracts the first time each opens (#370)
-  // Register the offline cache immediately. On the free first day Mick's
-  // tutorial only begins after unlock, so hold the install hint until then.
-  let firstDayHint: (() => void) | undefined;
+  initFirstVisitHints();
+  if (!getState().competitions?.leagueCareer) afterGuidance();
   initPwa({ holdIosHint: show => {
-    if (inFinalsTrial()) return; // The club to install the game for comes after the finals.
-    if (getState().prologue && demoBlocked()) firstDayHint = show;
-    else whenTutorialDone(show);
+    const state = getState();
+    if (inFinalsTrial() || (state.season === 1 && state.week === 1)) return;
+    show();
   } });
 
   // A live match in progress when the app was closed (#73): the save is from the
@@ -715,16 +715,8 @@ async function boot(): Promise<void> {
   async function startLeagueGuidance(): Promise<void> {
     const state = getState();
     if (state.sacked || weekHeld() || playerMatchPending() || leagueChoiceRequired(state)) return;
-    if (COMMERCIAL_AVAILABLE && state.prologue && demoBlocked(state)) {
-      const release = holdFirstClubBackdrop();
-      holdClubNotices('prologue', true);
-      try { await showFirstDay(); } finally { release(); holdClubNotices('prologue', false); }
-      if (getState().prologue?.runId === state.prologue.runId && !demoBlocked()) {
-        startTutorial();
-        if (firstDayHint) whenTutorialDone(firstDayHint);
-        firstDayHint = undefined;
-      }
-      return;
+    if (state.prologue && state.season === 1 && state.week === 1) {
+      welcomeLocalCoach(COMMERCIAL_AVAILABLE && demoBlocked({ ...state, week: 2 }));
     }
     const installation = stateInstallation();
     // The hint is what gates it, including Continue of a career that has not seen it yet.
@@ -735,7 +727,7 @@ async function boot(): Promise<void> {
       try { await showExpansionIntro(); } finally { release(); }
     }
     await showBigThreeNews(holdFirstClubBackdrop);
-    if (stateInstallation() === installation && !getState().sacked && !weekHeld()) startTutorial();
+    if (stateInstallation() === installation && !getState().sacked && !weekHeld()) afterGuidance();
   }
 }
 

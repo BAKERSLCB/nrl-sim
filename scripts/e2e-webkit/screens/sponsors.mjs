@@ -12,7 +12,7 @@
 // Screenshots go to e2e-output/webkit/sponsors/ (the CI artifact).
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, OUT_ROOT, advanceOnce, buildListView, closeWeekSummary, confirmStartingLeague, log, openNav, playSkippedWeek, reachProblems, setupStep } from '../common.mjs';
+import { BASE, OUT_ROOT, advanceOnce, buildListView, closeWeekSummary, confirmStartingLeague, log, openNav, playSkippedWeek, reachProblems, waitForClubForm } from '../common.mjs';
 import { textSize } from '../text/textSize.mjs';
 
 const SCREEN = '[data-sponsors-screen]';
@@ -85,7 +85,12 @@ async function checkScreen(page, rec, shot, tag, snags) {
   if (dimSim && await why(page, 'wanderingDimSim') !== dimSim) rec.problems.push(`${tag}: the Dim Sim reads "${await why(page, 'wanderingDimSim')}", want "${dimSim}"`);
   if (await why(page, 'shedsFm') !== 'Get on the radio\'s good side: 0 of 3 outreach days') rec.problems.push(`${tag}: Sheds FM reads "${await why(page, 'shedsFm')}"`);
   if (await why(page, 'crackinBacks') !== 'Show them a treatment table: place a Physio Centre (0 of 1)') rec.problems.push(`${tag}: the physio reads "${await why(page, 'crackinBacks')}"`);
-  if (!/league or (the )?finals/.test(await why(page, 'dummyHalfPizza') ?? '')) rec.problems.push(`${tag}: the pizza quest reads "${await why(page, 'dummyHalfPizza')}"`);
+  // Banking Snags now plays competitive rounds. Three wins can already unlock Pizza.
+  const wins = await page.evaluate(() => window.__nrlState().clubLoop.sponsors.quests.winDerby);
+  const expectedPizza = wins < 3 ? `Win three league or finals matches (${wins} of 3)`
+    : snags < 20 ? `Need ${20 - snags} more Snags` : null;
+  const pizza = await why(page, 'dummyHalfPizza');
+  if (pizza !== expectedPizza) rec.problems.push(`${tag}: pizza reads "${pizza}", want "${expectedPizza}"`);
   await page.locator(DAZZA).tap();
   const after = (await page.locator(`${SCREEN} [data-sponsors-after]`).textContent()).trim();
   if (after !== '0 of 2 → 1 of 2') rec.problems.push(`${tag}: the bar before and after reads "${after}"`);
@@ -307,7 +312,7 @@ async function bankSnags(page, want) {
 
 /**
  * Play weeks until a match pays Dazza's, and read its line on that match's report at
- * full time. Trials and rest weeks pay no sponsor, so this may take a few slots.
+ * full time. Cup dates without a game pay no sponsor, so this may take a few slots.
  */
 async function playToPaidMatch(page, rec, shot) {
   const paid = () => page.evaluate(() => window.__nrlState().matchIncome.flatMap((r) => r.receipt?.sponsors ?? []).filter((p) => p.id === 'dazzasUtes'));
@@ -356,13 +361,11 @@ export async function runSponsors(browser) {
     const shot = (name) => page.waitForTimeout(300).then(() => page.screenshot({ path: join(out, `${tag}-${name}.png`) }));
     try {
       await page.goto(BASE);
-      await setupStep(page, 1);
+      await waitForClubForm(page);
       await page.locator('[data-nrl-clubname]').fill('Sign Club');
-      await setupStep(page, 2);
       await page.locator('[data-nrl-start]').tap();
       await confirmStartingLeague(page);
       await page.locator('[data-expansion-work]').tap();
-      await page.locator('.nrl-tutorial-skip').tap();
       // No Sponsor Board yet: the list shows greyed under a line saying to build one.
       await openNav(page, 'sponsors');
       await page.locator(SCREEN).waitFor();

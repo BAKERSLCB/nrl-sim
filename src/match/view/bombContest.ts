@@ -1,5 +1,7 @@
+import { hashString } from '../../art/match/kit';
 import { momentLift } from '../../art/match/moments';
 import { BOMB_PLANT_TICKS, BOMB_RECOVERY_TICKS, type ContactPlayer, type HighCatchSnap, type PlantedPlayer, type Snapshot } from '../core/snapshot';
+import { NINES } from '../league/rules';
 
 const ABORT_LAND_TICKS = 3;
 
@@ -49,4 +51,14 @@ export function highCatch(s: Snapshot, lift = defaultHighCatchLift): HighCatchPi
     : f?.spill?.player ?? cue.primary ?? cue.players[1] ?? cue.players[0];
   return { ...pose, tick: s.tick, primary, contenders: cue.players, at: cue.at, plantTick: cue.plantTick, arrivesTick: cue.arrivesTick,
     ...(cue.releasedTick === undefined ? {} : { releasedTick: cue.releasedTick }) };
+}
+
+/** For an already rare catch, pick boots or wings from the named jumper and kick.
+ * Keep the usual wings in a one-score second half and in extra time. */
+export function rocketBoots(s: Snapshot, player: ContactPlayer, arrives: number): boolean {
+  if (s.phase?.golden || s.clock?.finished || (s.clock && s.clock.half > 2)) return false;
+  // A bonus try plus the conversion can still level a seven-point game.
+  if (s.clock?.half === 2 && s.score &&
+      Math.abs(s.score.home - s.score.away) <= NINES.bonusTryPoints + NINES.conversionPoints) return false;
+  return hashString(player.side + '/' + player.who + '/' + arrives) % 3 === 0;
 }

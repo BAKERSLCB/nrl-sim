@@ -169,6 +169,32 @@ Completion by passer Skill and pressure (defender inside 2 m when thrown): base 
 within 1.5 m of the pass line has 6% (+trait) to pick it off — shown and often a try.
 Cut-out passes (Playmaker) skip a receiver: higher reward, 2× intercept exposure.
 
+**Back himself** (`live.finishFromM` 10, engine revision 61).
+Within 10 m of the try line a carrier about to pass first checks whether anyone can
+stop him. If no defender can reach him before he is over, he keeps it and runs. Before
+this he decided on how near a defender was, so a man chasing from behind or sliding
+across too late could still make him pass a metre out. An offload in the tackle is
+unchanged: by then he has been caught. Evidence:
+[close-range tries](../status/2026-12-close-range-tries.md).
+
+**Run on** (`live.runOnOn` 1, engine revision 62).
+Anywhere on the field, a carrier about to throw an ordinary pass keeps the ball and runs
+when the nearest defender is level with him (or behind, which is rare: men behind rank
+last) and nobody in front is within `live.engageM`. With a man close in front he still
+passes, even with a beaten man behind him. See [running on](../status/2026-12-running-on.md).
+
+**Through the hole** (`live.holeM` 8, engine revision 63).
+More than `live.finishFromM` out, he also keeps it when only one defender is near in
+front of him and that man is off to the side (more across than ahead). See
+[through the hole](../status/2026-12-through-the-hole.md).
+
+**The free man and the marked man** (`live.freeManPass` 0.4, `live.markedM` 5, engine revision
+64 — *awaiting Leon's look*). With three or more defenders within 8 m in front of him, the
+nearest in his path, and a team-mate he can reach with nobody within 8 m, the carrier is 40
+points likelier to pass and it goes to the man with most room. His style and Skill still count,
+so Tight takes the wall on more often. He also keeps an ordinary pass when a defender is
+within 5 m of the man he picked. No new dice. See [better choices](../status/2026-12-better-choices.md).
+
 **On the move** (lab feedback round 2). A pass is thrown to where the receiver will be,
 allowing for his run-up (current forward speed, then acceleration to top speed, over
 the flight), never ahead of the passer; he runs *through* the catch point rather than
@@ -326,7 +352,17 @@ with its chance leaning on his boot and, for a territory kick, the late score; f
 any side may go early (+5%). Numbers and
 what they measured: tuning reference §6. Off (`lastTackle.on` 0), as before: inside 6 m he
 runs it; inside 40 m he runs it one time in five; otherwise a kick by zone, each announced by
-type. On the second-last tackle inside 25 m he goes early 35% of the time (grubber 60 / chip
+type.
+
+**Is it on?** (`lastTackle.readOn`, engine revision 64 — *awaiting Leon's look*.) Further
+than 10 m out, a kicker who meant to run it looks up as he would strike a kick, and one who
+meant to shift it as he can pass. He runs only with 9 m clear in front of him, and shifts only
+to a man with nobody within 12 m; otherwise he takes the kick roll. A side behind in the last
+minute, a coach's Run it and a man facing a ball-watching marker still go. Kicks still score
+better on average even then; what is left is kept so teams aren't predictable. See
+[better choices](../status/2026-12-better-choices.md).
+
+On the second-last tackle inside 25 m he goes early 35% of the time (grubber 60 / chip
 40), if the ball finds him.
 
 **Score and clock on the last (#651, first slice).** In the same last-minute window,
@@ -388,7 +424,7 @@ style also affects the draw.
 | **Bomb** | Beyond 50 m (15%), 40–50 m (50%), 22–40 m (30%). Inside 22 m the kicker considers it when a winger can chase | Peak 20 m. A chaseable attacking bomb goes to a winger's corner. Otherwise the kicker can aim away from a wide fullback. Both use the catch contest (§4.3) |
 | **Cross-field** | 40–50 m (30%), 22–40 m (35%), inside 22 m (30%) | Peak 13 m, to the far winger, 2 m short of the line; winger vs winger under it |
 | **Grubber** | 22–40 m (20%), inside 22 m (50%) | From inside 16 m, skids about 3 m into the in-goal; from further out, about 8 m short of the line, aimed at a winger's lane pulled back toward the kicker. The wingers start their run on the second-last. A try or a repeat set sometimes; usually the defence gets it |
-| **Chip** | 22–40 m (15%), inside 22 m (20%) | 10–13 m over the rushing line, the kicker chases his own |
+| **Chip** | 22–40 m (15%), inside 22 m (20%) | 10–13 m over the rushing line, the kicker chases his own. With a man from each side under it, one roll of the chaser's Speed against the defender's Skill settles it: 40% to the chaser at even stats, 20–60% (`kickContest.chip`, revision 64). A set play's or a late chasing side's chip keeps its own odds |
 | **40/20** | An eligible long kick on the last from behind the marked 40 has a 90% chance of an attempt, boosted by Big Boot and Playmaker | Aim for the marked 23, 3 m in from touch. On the 60 m field this means kicking from at least 36 m out, aiming 13.8 m out and finding touch after a bounce within 12 m of their line. Success earns a tap 10 m in from touch. |
 | **Touch-finder** | Territory kick from deep: own 20 60%, own half 50%, midfield 35%, attacking half 15% | *Implemented in BAK-207 2d:* aims to land 4 m in from the nearer touchline (± 5 m × Boot), rolls 9–13 m for the line; out on the full → the other side's play-the-ball level with the kick |
 | **Field goal** | Last 3 minutes, his side level or a point behind, inside 30 m, tackle 3 or later | *Implemented in BAK-207 2c:* a drop kick, odds by angle, distance, Skill and Boot; charge-down 8%; a miss is a 20 m restart |

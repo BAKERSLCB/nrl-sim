@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, OUT_ROOT, closeWeekSummary, confirmStartingLeague, IPHONE_UA, log, openNav, pictureProblems, reachProblems, setupStep } from '../common.mjs';
+import { BASE, OUT_ROOT, closeWeekSummary, confirmStartingLeague, IPHONE_UA, log, openNav, pictureProblems, reachProblems, waitForClubForm } from '../common.mjs';
 
 // Landscape phones only: upright phones stay on the rotate screen (#690), so the catalogues open from the nav.
 const SIZES = [[844, 390], [667, 375]];
@@ -71,13 +71,11 @@ export async function runClubOfferCards(browser) {
   page.on('pageerror', (error) => problems.push(error.message));
   try {
     await page.goto(BASE);
-    await setupStep(page, 1);
+    await waitForClubForm(page);
     await page.locator('[data-nrl-clubname]').fill('Card Club');
-    await setupStep(page, 2);
     await page.locator('[data-nrl-start]').tap();
     await confirmStartingLeague(page);
     await page.locator('[data-expansion-work]').tap();
-    await page.locator('.nrl-tutorial-skip').tap();
     await page.evaluate(() => {
       const s = window.__nrlState();
       const now = s.competitions.calendar.elapsedIntervals;

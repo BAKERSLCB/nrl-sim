@@ -142,7 +142,7 @@ describe('a new card-week career', () => {
 
   it('leaves the main seed, the events deck and the rest of the career exactly as a career without it', async () => {
     const a = await career(11, true);
-    const b = await career(11, false);
+    const b = await prepareLeagueCareer({ clubName: 'Card FC', seed: 11, legacyCalendarForQA: true });
     expect(b.cardWeek).toBeUndefined();
     const { cardWeek: _cw, ...rest } = a;
     expect(rest).toEqual(b);
@@ -1160,9 +1160,17 @@ describe('a League week with the card week on', () => {
     // without those nine, both still give the old fingerprints.
     // The twins (#1890) deal them different decisions again (577 was 23e0476f…, 911 was 4118952d…); with that card
     // rested, both still give those.
-    [577, '7c24c13c9a504c25aab6065f1a4f3b078d03a35f7f25d05342899c20524137a5'],
+    // Revision 61 (a clear runner near the line keeps the ball) moves the matches in both; with live.finishFromM
+    // at 0 both still give the old ones (577 was 7c24c13c…, 911 was 5e4d39df…).
+    // Revision 62 (a man level with him no longer makes a runner pass) moves both; with live.runOnOn at 0 both still
+    // give the old ones (577 was 5b7a9663…, 911 was 940c7269…).
+    // Revision 63 (a runner through a hole keeps the ball) moves both; with live.holeM at 0 both still give the old
+    // ones (577 was 4874dc08…, 911 was 71dca1ce…).
+    // Revision 64 (better choices with the ball) moves both; with its four knobs at 0 both still give the old ones
+    // (577 was 03aa2e82…, 911 was 429de0bb…).
+    [577, '0612e1c01a0526943e8cde77e34ad0651e9b6df1ca89dc9be0bdddc1008f5447'],
     // With #1625's specials off, seed 911's goal-line fingerprint is a16137af… (3bc813f0… was measured with specials on).
-    [911, '5e4d39df1fec0629e7b798ebe86c0d62355d60e4a07bb4a00e99d20c0f64f56e'],
+    [911, 'd243275b0b9e11733ed717b64ccfab31faa60a31d07a3918c1f0828d014ce2cd'],
   ])('a career without a card week keeps its training, match fingerprint and cap (seed %i)', (seed, expectedFingerprint) => {
     // The big one and Line him up (#1582, revision 43) move rival kickers' and hookers' matches; with
     // specials off both careers hold their fingerprints, so the pin plays with specials off.
@@ -1993,7 +2001,7 @@ describe('v38 save exports', () => {
     expect(member.wage).toBe(staffWage(s, 'analyst'));
   });
 
-  it('announces a levelled signing and advances the recruit tutorial event only on joining', async () => {
+  it('announces a levelled signing and emits the signing event only on joining', async () => {
     __setStorage(stubLocalStorage());
     let state = planted(await career(37), 'propSigning');
     state = changed(takeCard(state, 0));

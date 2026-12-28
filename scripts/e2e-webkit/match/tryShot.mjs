@@ -3,7 +3,7 @@
 // Each size leaves a normal-speed clip of the first try and stills of it beside the other artifacts.
 import { mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, setupStep } from '../common.mjs';
+import { confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, waitForClubForm } from '../common.mjs';
 
 /**
  * The new career's seed. Its first match has a try at the left, then two at the right. About one match in
@@ -80,11 +80,10 @@ export async function runTryShot(browser) {
     try {
       await page.clock.setFixedTime(new Date(CAREER)); // the same club and the same match every run
       await page.goto(BASE);
-      await setupStep(page);
+      await waitForClubForm(page);
       await page.locator('[data-nrl-start]').tap();
       await confirmStartingLeague(page);
       await page.locator('[data-expansion-work]').tap();
-      await page.locator('.nrl-tutorial-skip').tap();
       await page.clock.setSystemTime(Date.now());
       // No prompts: this is about the picture, whoever scores.
       await page.evaluate(() => { const s = window.__nrlState().settings; s.coachCalls = false; });

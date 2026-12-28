@@ -1,6 +1,6 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { confirmStartingLeague, closeWeekSummary, BOOST, OUT_ROOT, BASE, IPHONE_UA, log, reachProblems, boostFonts, scrolls, fitsOrScrolls, openNav, setupStep, toGrounds } from '../common.mjs';
+import { confirmStartingLeague, closeWeekSummary, BOOST, OUT_ROOT, BASE, IPHONE_UA, log, reachProblems, boostFonts, scrolls, fitsOrScrolls, openNav, waitForClubForm, toGrounds } from '../common.mjs';
 
 // ── One size ─────────────────────────────────────────────────────────────────
 export async function runSize(browser, W, H) {
@@ -32,19 +32,14 @@ export async function runSize(browser, W, H) {
     log(`${rec.ok ? 'ok ' : 'FAIL'} ${W}x${H} ${rec.file}${rec.notes.length ? ` — ${rec.notes.join('; ')}` : ''}`);
   };
   const tap = (sel) => page.locator(sel).first().tap();
-  // #370: a new game's first tap is anchored and offers Skip; a replay also offers Next.
-  const TUT = ['.nrl-tutorial-bubble', ['.nrl-tutorial-skip']];
-  const REPLAY = ['.nrl-tutorial-bubble', ['.nrl-tutorial-skip', '.nrl-tutorial-next']];
-
   await step('new-game', async () => {
     await page.goto(BASE);
-    await setupStep(page, 1);
+    await waitForClubForm(page);
     await page.fill('[data-nrl-clubname]', 'Safari FC');
-    await setupStep(page, 2);
     await tap('[data-nrl-start]');
     await confirmStartingLeague(page);
     await page.locator('[data-expansion-work]').tap();
-    await page.waitForSelector('.nrl-tutorial-bubble[data-step="build"]');
+    await page.waitForSelector('[data-hud="advance"]');
     await page.waitForTimeout(700);
     // WebKit on Linux has no text autosizer and drops the property from computed
     // style, so read what the page's own <style> asks for.
@@ -52,36 +47,9 @@ export async function runSize(browser, W, H) {
       [...document.querySelectorAll('style')].some((st) => /html\s*\{[^}]*-webkit-text-size-adjust:\s*100%/.test(st.textContent ?? '')));
     return adjust ? [] : ['the page does not set html { -webkit-text-size-adjust: 100% }'];
   });
-  await step('tutorial-first-tap', () => reachProblems(page, ...TUT));
-  // #208: at the authored text size every step's copy fits without scrolling. Each
-  // step's text is put in the first tap's bubble in turn (one rule sizes them all here).
-  await step('tutorial-every-step-fits', () => page.evaluate(() => {
-    const text = document.querySelector('.nrl-tutorial-text');
-    const steps = window.__nrlTutorialText ?? [];
-    if (!text || !steps.length) return ['no tutorial copy to check (?e2e hook missing)'];
-    const original = text.textContent;
-    const out = [];
-    steps.forEach((copy, i) => {
-      text.textContent = copy;
-      if (text.scrollHeight > text.clientHeight + 1) out.push(`step ${i + 1} copy overflows (${text.scrollHeight} > ${text.clientHeight}px): "${copy.slice(0, 30)}…"`);
-    });
-    text.textContent = original;
-    return out;
-  }));
-  await step('tutorial-boosted', async (rec) => {
-    const px = await boostFonts(page, '.nrl-tutorial-bubble', BOOST);
-    rec.notes.push(`copy at ${Math.round(px)}px`);
-    const out = await reachProblems(page, ...TUT);
-    if (!(await fitsOrScrolls(page, '.nrl-tutorial-text'))) out.push('the copy is cut off and does not scroll inside the bubble');
-    return out;
-  });
-  await step('tutorial-skipped', async () => {
-    await tap('.nrl-tutorial-skip');
-    await page.waitForSelector('.nrl-tutorial', { state: 'detached' });
-  });
   // A sheet has no ✕ (Broadcast Quiet). No tab owns the Guide (it is in the ⚙ menu, #1377): on a
   // phone its way out is a dock tab, so the dock's CLUB must be whole and tappable beside it.
-  const GUIDE = ['.nrl-guide-modal', ['.nrl-guide-replay', '.nrl-nav [data-nav-more]', '.nrl-guide-tab']];
+  const GUIDE = ['.nrl-guide-modal', ['.nrl-nav [data-nav-more]', '.nrl-guide-tab']];
   // #1245: a rejected import can stay cached until a new URL is requested.
   // Fail the built Guide chunk once, then open it normally in the same page.
   if (W === 844 && H === 390 && !process.env.E2E_URL) {
@@ -123,14 +91,9 @@ export async function runSize(browser, W, H) {
     if (!(await scrolls(page, '.nrl-guide-body'))) out.push('the Guide page does not scroll under its header');
     return out;
   });
-  await step('replay-boosted', async () => {
-    await tap('.nrl-guide-replay');
-    await page.waitForSelector('.nrl-tutorial-bubble[data-step="build"]');
-    await boostFonts(page, '.nrl-tutorial-bubble', BOOST);
-    const out = await reachProblems(page, ...REPLAY);
-    await tap('.nrl-tutorial-skip');
-    await page.waitForSelector('.nrl-tutorial', { state: 'detached' });
-    return out;
+  await step('guide-close', async () => {
+    if (await page.locator('.nrl-guide-replay').count()) throw new Error('retired tutorial replay is still present');
+    await toGrounds(page);
   });
   // #203: the player page (Squad → a player) sits above the dock (there is no top bar
   // any more), with ◂ SQUAD (it has no ✕) and Renew / Sell / Release on screen; the

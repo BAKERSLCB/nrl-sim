@@ -14,7 +14,7 @@ import { runPlayerAssignments } from './e2e-webkit/screens/playerAssignments.mjs
 import { runOpenCupEntry } from './e2e-webkit/screens/openCupEntry.mjs';
 import { runLeagueSelection } from './e2e-webkit/screens/leagueSelection.mjs';
 import { runCounterText } from './e2e-webkit/match/counterText.mjs';
-import { runTrials } from './e2e-webkit/screens/trials.mjs';
+import { runOpeningRound } from './e2e-webkit/screens/openingRound.mjs';
 import { runPlayerSales } from './e2e-webkit/screens/playerSales.mjs';
 import { runExpansionIntro } from './e2e-webkit/screens/expansionIntro.mjs';
 import { runGrounds } from './e2e-webkit/screens/grounds.mjs';
@@ -33,16 +33,8 @@ import { runSponsors } from './e2e-webkit/screens/sponsors.mjs';
 // iPhone (touch, DPR 3, iOS user agent). Landscape at 956×330 (16 Pro Max with
 // Safari's address bar and tab strip) and 844×390 checks:
 //   - the page pins text-size-adjust to 100% (iOS Safari's landscape text boost off);
-//   - at the authored text size, every tutorial step's copy fits its bubble unscrolled (#208);
-//   - the first guided tap's bubble (#370) sits inside the viewport with Skip on
-//     screen and tappable; Skip works;
-//   - the same with every font in the bubble boosted 2.17× (what Safari's boost did
-//     on Leon's phone, issue #206; WebKit on Linux never boosts by itself): the copy
-//     scrolls inside the bubble and Skip / Next stay reachable;
 //   - the Guide reopened on its last page: that page's tab whole in the tab track (#611);
-//   - the Guide boosted the same way: the page scrolls, Replay and the dock's CLUB
-//     (a sheet's way out) reachable, and Replay brings the tutorial back with Skip
-//     and Next on screen;
+//   - the Guide at 2.17× font size still scrolls and leaves the dock reachable.
 //   - the player page (#203) above the dock: ◂ SQUAD, Renew / Sell / Release
 //     tappable, the dock's tabs uncovered; ◂ SQUAD goes back to Squad.
 // Then the landscape screens (#336, #344, #347): every nav screen and the main
@@ -123,7 +115,7 @@ import { runTryShot } from './e2e-webkit/match/tryShot.mjs';
 import { runFullTimeBeat } from './e2e-webkit/match/fullTimeBeat.mjs';
 import { runMatchIntro } from './e2e-webkit/match/matchIntro.mjs';
 import { runCornerScrumLab } from './e2e-webkit/match/cornerScrumLab.mjs';
-import { runRecruit, runRecruitTutorial } from './e2e-webkit/screens/recruit.mjs';
+import { runRecruit } from './e2e-webkit/screens/recruit.mjs';
 import { runBuildCards } from './e2e-webkit/screens/buildCards.mjs';
 import { runSignBuildReload } from './e2e-webkit/screens/signBuildReload.mjs';
 import { runRecruitCards } from './e2e-webkit/screens/recruitCards.mjs';
@@ -131,7 +123,6 @@ import { runRecruitSignBar } from './e2e-webkit/screens/recruitSignBar.mjs';
 import { runSheetNames } from './e2e-webkit/screens/sheetNames.mjs';
 import { runSquadCards, runSquadDialog } from './e2e-webkit/screens/squadCards.mjs';
 import { SCREEN_RUNS, runScreens, runLongNames } from './e2e-webkit/screens/screens.mjs';
-import { WALK_RUNS, runTutorialWalk } from './e2e-webkit/match/tutorialWalk.mjs';
 import { runDockTextSize } from './e2e-webkit/portrait/dockTextSize.mjs';
 import { runDecisionsTraits } from './e2e-webkit/screens/decisionsTraits.mjs';
 import { runPlaytest } from './e2e-webkit/match/playtest.mjs';
@@ -175,7 +166,7 @@ const SECTIONS = [
   ['runIndividualChallenges', (b) => runIndividualChallenges(b)],
   ['runEventOpportunities', (b) => runEventOpportunities(b)],
   ['runCounterText', (b) => runCounterText(b)],
-  ['runTrials', (b) => runTrials(b)],
+  ['runOpeningRound', (b) => runOpeningRound(b)],
   ['runExpansionIntro', (b) => runExpansionIntro(b)],
   ['runPlayerSales', (b) => runPlayerSales(b)],
   ['runWhatsNew', (b) => runWhatsNew(b)],
@@ -204,9 +195,7 @@ const SECTIONS = [
   ['runFullTimeBeat', (b) => runFullTimeBeat(b)],
   ['runMatchIntro', (b) => runMatchIntro(b)],
   ['runCornerScrumLab', (b) => runCornerScrumLab(b)],
-  ['runTutorialWalk', async (b) => { let f = 0; for (const run of WALK_RUNS) f += await runTutorialWalk(b, run); return f; }],
   ['runRecruit', (b) => runRecruit(b)],
-  ['runRecruitTutorial', (b) => runRecruitTutorial(b)],
   ['runRecruitCards', (b) => runRecruitCards(b)],
   ['runRecruitSignBar', (b) => runRecruitSignBar(b)],
   ['runSquadCards', (b) => runSquadCards(b)],
@@ -244,12 +233,12 @@ const SECTIONS = [
 const GROUPS = {
   match: [
     'runDecisionsTraits', 'runCardTray', 'runExpansionIntro', 'runSponsorCards', 'runPlaytest',
-    'runPauseSettings', 'runScrums', 'runLabReplay', 'runMatchWeather', 'runCallerC', 'runTryShot', 'runFullTimeBeat', 'runMatchIntro', 'runCornerScrumLab', 'runTutorialWalk', 'runSquadDialog',
+    'runPauseSettings', 'runScrums', 'runLabReplay', 'runMatchWeather', 'runCallerC', 'runTryShot', 'runFullTimeBeat', 'runMatchIntro', 'runCornerScrumLab', 'runSquadDialog',
     'runBuildCards', 'runClubSetup', 'runCoachName', 'runCoachCalls', 'runLabsControls',
     'runPlaybook', 'runMatchPlays', 'runGrandFinalWeek',
   ],
   text: [
-    'runLastMatchImpact', 'runRoguelite', 'runEventOpportunities', 'runCounterText', 'runTrials',
+    'runLastMatchImpact', 'runRoguelite', 'runEventOpportunities', 'runCounterText', 'runOpeningRound',
     'runPlayerSales', 'runManagementCards', 'runScouts', 'runClubOfferCards', 'runMissions',
     'runUnlocks', 'runScreens', 'runLargeTextTargets', 'runLadderForm',
   ],
@@ -257,7 +246,7 @@ const GROUPS = {
     'runWhatsNew',
     'runCardMotion', 'runCardWeek', 'runCardPlayReview', 'runRogueliteOpening', 'runLeagueSelection',
     'runOpenCupEntry', 'runWeekStart', 'runDrills', 'runKitBag', 'runSupporters',
-    'runSponsors', 'runRecruit', 'runRecruitTutorial', 'runRecruitCards', 'runRecruitSignBar', 'runFlow',
+    'runSponsors', 'runRecruit', 'runRecruitCards', 'runRecruitSignBar', 'runFlow',
     'runDifficulty',
   ],
   portrait: [
@@ -397,7 +386,7 @@ const plan = PROLOGUE_ONLY
     : CONTROLS_ONLY
     ? SECTIONS.filter(([n]) => n === 'runLabsControls')
     : SCREENS_ONLY
-      ? SECTIONS.filter(([n]) => ['runWhatsNew', 'runTutorialWalk', 'runScreens', 'runDockTextSize', 'runLargeTextTargets', 'runLongNames'].includes(n))
+      ? SECTIONS.filter(([n]) => ['runWhatsNew', 'runScreens', 'runDockTextSize', 'runLargeTextTargets', 'runLongNames'].includes(n))
       : GROUP
         ? SECTIONS.filter(([n]) => GROUPS[GROUP].includes(n))
         : SECTIONS;

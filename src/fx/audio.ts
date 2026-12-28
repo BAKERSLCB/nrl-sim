@@ -19,22 +19,25 @@ import { clubLoopOn } from '../systems/clubLoop';
 //  - The context starts suspended; initAudio() registers a one-time, self-removing
 //    pointer/key listener that resume()s it on the first user gesture.
 
-import { openAllUnlocks } from '../systems/unlocks';
 import { spendsPointsMyself, setSpendPointsMyself } from '../systems/training';
-import { callerCEnabled, commentaryMode, devSettingsEntryVisible } from '../labs/flags';
+import { openers, surnames } from './callerFinals';
+import { conversionClips, playClips, reactionClips } from './callerCPlay';
+import { devCalls } from './callerCGeneral';
+import { currentTrial } from '../labs/callerTrial';
+import { syncDevMarker } from '../labs/marker';
+import { callerCEnabled, commentaryMode, devCommentaryOn, devSettingsEntryVisible, setCommentaryMode } from '../labs/flags';
 import { unlockPhoneVoice } from './voiceCommentary';
 import { musicAllowed, writeSoundPrefs } from './titleMusic';
 import { bus, type Events } from '../core/events';
 import type { MatchEvent } from '../sim/events';
 import { applyMomentumEvent, decayMomentum } from '../sim/weather';
 import { getState, setState, setMatchSettings, type GameState } from '../core/state';
-import { el, button, openModal, closeModal, screenKey, segmented } from '../ui/dom';
+import { el, button, openModal, screenKey, segmented } from '../ui/dom';
 import { TEXT_SIZES, textSizeOf } from '../ui/textSize';
 import { haptic, hapticsAvailable } from '../ui/haptics';
 import { applyNamesFile, deleteRetiredClassicSave, downloadNames, downloadRetiredClassicSave, downloadSave, getActiveSlot, importIntoSlotForPlayer, listRetiredClassicSaves, pickSaveFile, save } from '../core/save';
 import { CLASSIC_RETIRED_TEXT, isClassicSave } from '../core/classicSave';
 import { BRAND } from '../brand';
-import { startTutorial } from '../ui/tutorial';
 import { leagueSeasonView } from '../systems/leagueSeasonView';
 import { canInstall, promptInstall } from './pwa';
 import { privacyLink } from '../ui/privacyLink';
@@ -43,12 +46,14 @@ import { careerNamespace } from '../core/storage/local';
 import { currentCareerMode } from '../labs/coordinateSwitch';
 import { withSlotWriter } from '../core/storage/writerSession';
 
+const devSupplementPaths = new Set([...devCalls, ...openers, ...surnames, ...playClips, ...conversionClips, ...reactionClips].map(key => key + '.m4a'));
+
 // ── Public sfx names (BAK-200) ─────────────────────────────────────────────
 
 export type SfxName =
   | 'click' | 'coin' | 'build' | 'tackle' | 'try' | 'groan'
   // The match (#635): the referee, the boot, the posts, a break, a big hit and the full-time stings.
-  | 'whistle' | 'whistleLong' | 'siren' | 'boot' | 'catch' | 'goal' | 'miss' | 'whoosh' | 'tackleBig'
+  | 'whistle' | 'whistleLong' | 'siren' | 'boot' | 'catch' | 'turf' | 'spill' | 'goal' | 'miss' | 'whoosh' | 'tackleBig'
   | 'stingWin' | 'stingDraw' | 'stingLoss'
   // A coach's call paid off (#639).
   | 'callPaid'
@@ -76,6 +81,8 @@ export interface SfxSample {
   files: readonly string[];
   /** Level under the master volume. The files are all cut to the same peak, so this is the whole mix. */
   gain: number;
+  /** Reuse the weight of the football recording for softer or glancing contact. */
+  rate?: number;
   /** The stands have one voice: a new reaction fades the last one out, so a skipped match is one roar, not six. */
   stands?: true;
 }
@@ -93,6 +100,8 @@ export const SFX_SAMPLES: Readonly<Record<SfxName, SfxSample>> = {
   boot: { files: takes('boot', 3), gain: 0.6 },
   // A kick taken on the full: the ball into hands and chest, softer than the boot that sent it.
   catch: { files: takes('catch', 3), gain: 0.45 },
+  turf: { files: takes('catch', 3), gain: 0.22, rate: 0.78 },
+  spill: { files: takes('catch', 3), gain: 0.32, rate: 1.24 },
   whoosh: { files: takes('whoosh', 2), gain: 0.4 },
   // The referee and the timekeeper.
   whistle: { files: ['whistle'], gain: 0.26 },
@@ -144,7 +153,7 @@ export interface SoundEvent {
 /**
  * Every sound a match event makes (#635), in order. `cheers` is whether a try for this event's side is
  * one the crowd cheers (see sfxForTry). The whistle kinds are the referee's: kick-off, half-time (and golden
- * point), full time, a man to the sin bin. A kick of any kind is a boot; the stands answer a kick at goal,
+ * point), full time, a man to the sin bin. The view plays the strike. The stands answer the goal ruling,
  * cheering ours going over and theirs missing, and groaning at the other two. An ordinary tackle is softer
  * than a big hit, which has its own heavier recordings.
  */
@@ -158,12 +167,10 @@ export function soundsForMatchEvent(ev: SoundEvent, cheers: boolean): SfxCue[] {
       return [{ name: 'tackleBig', vary: true }];
     case 'kickoff':
       return [{ name: 'whistle' }];
-    case 'kick':
-      return [{ name: 'boot', vary: true }];
     case 'conversion':
     case 'penalty-goal':
     case 'field-goal':
-      return [{ name: 'boot' }, { ...crowdForGoalKick(ev.detail === 'good', cheers), delay: 0.6 }];
+      return [crowdForGoalKick(ev.detail === 'good', cheers)];
     case 'half-time':
     case 'full-time':
       return [{ name: 'whistleLong' }, { name: 'siren', delay: 0.5 }];
@@ -513,7 +520,25 @@ export class AudioEngine {
   private readonly speechQueue: (() => void)[] = [];
   private readonly sampleQueue: (() => void)[] = [];
 
-  private async decodePilotClip(ctx: AudioContext, data: ArrayBuffer, signal?: AbortSignal): Promise<AudioBuffer | null> {
+  // Decode speech at the files' native rate. Otherwise a 48 kHz output device
+  // spends half as much again on every cached line. Playback stays on the live
+  // context, which resamples just the sounds currently playing.
+  private speechDecoder: BaseAudioContext | undefined;
+
+  private callerDecoder(ctx: AudioContext): BaseAudioContext {
+    if (this.speechDecoder) return this.speechDecoder;
+    this.speechDecoder = ctx;
+    if (devCommentaryOn() && ctx.sampleRate > 32000 && typeof OfflineAudioContext !== 'undefined') {
+      try {
+        this.speechDecoder = new OfflineAudioContext(1, 1, 32000);
+      } catch {
+        // Reserve at the live rate on devices without a separate decoder.
+      }
+    }
+    return this.speechDecoder;
+  }
+
+  private async decodePilotClip(ctx: BaseAudioContext, data: ArrayBuffer, signal?: AbortSignal): Promise<AudioBuffer | null> {
     if (this.decoding < 2) this.decoding++;
     else await new Promise<void>(ready => (signal ? this.speechQueue : this.sampleQueue).push(ready));
     try {
@@ -530,10 +555,19 @@ export class AudioEngine {
   async loadCommentaryClip(url: string, signal?: AbortSignal): Promise<AudioBuffer | null> {
     if (!this.ctx) return null;
     try {
+      const trial = currentTrial();
+      const prefix = import.meta.env.BASE_URL + 'audio/caller-c/';
+      if (trial && url.startsWith(prefix)
+        && !(devCommentaryOn() && devSupplementPaths.has(url.slice(prefix.length)))) {
+        const clip = trial.clips.get(url);
+        // decodeAudioData takes ownership. Keep the verified original for later matches.
+        return clip && !signal?.aborted ? await this.decodePilotClip(this.callerDecoder(this.ctx), clip.slice(0), signal) : null;
+      }
       const response = await fetch(url, signal ? { signal } : undefined);
       if (!response.ok) return null;
       const data = await response.arrayBuffer();
-      return callerCEnabled() ? await this.decodePilotClip(this.ctx, data, signal) : await this.ctx.decodeAudioData(data);
+      const decoder = url.startsWith(prefix) ? this.callerDecoder(this.ctx) : this.ctx;
+      return callerCEnabled() ? await this.decodePilotClip(decoder, data, signal) : await this.ctx.decodeAudioData(data);
     } catch {
       return null; // Missing media and interrupted loads leave the ticker (or the music cue) out.
     }
@@ -651,7 +685,7 @@ export class AudioEngine {
   }
 
   get commentarySampleRate(): number {
-    return this.ctx?.sampleRate ?? 0;
+    return this.ctx && !this.disposed ? this.callerDecoder(this.ctx).sampleRate : 0;
   }
 
   /** Schedule both parts on the audio clock. A frame or a timer between them would change the pause. */
@@ -721,7 +755,7 @@ export class AudioEngine {
     this.nextTake.set(name, take + 1);
     const src = this.ctx.createBufferSource();
     src.buffer = buffer;
-    if (opts.vary) src.playbackRate.value = pitchVariation(this.sfxCount++);
+    if (opts.vary || sample.rate) src.playbackRate.value = (sample.rate ?? 1) * (opts.vary ? pitchVariation(this.sfxCount++) : 1);
     const gain = this.ctx.createGain();
     gain.gain.value = sample.gain * (opts.gain ?? 1);
     src.connect(gain);
@@ -876,6 +910,10 @@ export class AudioEngine {
     this.playSfx('whistle');
   }
 
+  onKickContact(contact: Events['match:kick-contact']): void {
+    this.playSfx(contact.kind, contact.kind === 'turf' ? { gain: contact.strength } : { vary: true });
+  }
+
   /** A kick taken on the full. The crowd has nothing to say about it: its level follows the ball there slowly. */
   onKickCaught(): void {
     this.playSfx('catch', { vary: true });
@@ -936,6 +974,7 @@ export class AudioEngine {
   dispose(fade = 0): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.speechDecoder = undefined;
     for (const off of this.unsubs) off();
     this.unsubs = [];
     for (const t of this.timers) clearTimeout(t);
@@ -962,6 +1001,7 @@ export class AudioEngine {
     this.unsubs.push(bus.on('match:event', (ev) => this.onMatchEvent(ev)));
     this.unsubs.push(bus.on('match:penalty', () => this.onPenalty()));
     this.unsubs.push(bus.on('match:kick-caught', () => this.onKickCaught()));
+    this.unsubs.push(bus.on('match:kick-contact', contact => this.onKickContact(contact)));
     this.unsubs.push(bus.on('match:clean-break', () => this.onCleanBreak()));
     this.unsubs.push(bus.on('match:try-saved', ({ teamId }) => {
       const swell = this.cheersFor(teamId) ? CROWD_SWELL['clean-break'] : CROWD_SWELL['big-hit'];
@@ -1115,11 +1155,29 @@ export function _resetAudioForTest(): void {
   engine = null;
 }
 
+/** A 44px switch with what it does under its name. */
+const toggle = (name: string, hint: string, get: () => boolean, set: (on: boolean) => void, cls = ''): { row: HTMLElement; sync: () => void } => {
+  const box = el('input', { class: 'nrl-switch', attrs: { type: 'checkbox', 'aria-label': name } });
+  box.addEventListener('change', () => set(box.checked));
+  const row = el('label', { class: `nrl-audio-row nrl-settings-toggle${cls ? ` ${cls}` : ''}` },
+    box, el('span', { class: 'nrl-settings-text' }, el('b', { text: name }), ...(hint ? [el('small', { text: hint })] : [])));
+  return { row, sync: () => { box.checked = get(); } };
+};
+
+function callerSwitch() {
+  if (!devCommentaryOn()) return;
+  return toggle('Match commentary', 'Changes apply from the next match',
+    () => commentaryMode() === 'caller-c', on => {
+      setCommentaryMode(on ? 'caller-c' : 'off');
+      syncDevMarker();
+    });
+}
+
 /**
  * Build the Settings dialog (#349 E1) and return its opener, for the ⚙ menu's
  * Settings item and the match's pause sheet: sound, the
  * match settings (coach calls, rival matches on the engine, #350 X3: they were
- * on Fixtures), the tutorial's Replay, saves and the PWA Install. Every switch is
+ * on Fixtures), saves and the PWA Install. Every switch is
  * read from getState().settings when the dialog opens; sound flows through the
  * engine (which persists via setState), the match settings are saved at once.
  * No-op in non-browser envs. GitHub #9 / BAK-202 S6 + BAK-204 Install button.
@@ -1151,18 +1209,11 @@ export function initAudioUi(): () => void {
   });
   showVolume();
 
-  /** A 44px switch with what it does under its name. */
-  const toggle = (name: string, hint: string, get: () => boolean, set: (on: boolean) => void, cls = ''): { row: HTMLElement; sync: () => void } => {
-    const box = el('input', { class: 'nrl-switch', attrs: { type: 'checkbox', 'aria-label': name } });
-    box.addEventListener('change', () => set(box.checked));
-    const row = el('label', { class: `nrl-audio-row nrl-settings-toggle${cls ? ` ${cls}` : ''}` },
-      box, el('span', { class: 'nrl-settings-text' }, el('b', { text: name }), ...(hint ? [el('small', { text: hint })] : [])));
-    return { row, sync: () => { box.checked = get(); } };
-  };
   const setSetting = (patch: Partial<Pick<GameState['settings'], 'keyMoments' | 'weekSummary' | 'teamLetters' | 'textSize' | 'haptics'>>): void => {
     setState({ settings: { ...getState().settings, ...patch } });
     save(getState());
   };
+  const caller = callerSwitch();
   const mute = toggle('Mute', '', () => getState().settings.muted, (on) => eng.setMuted(on));
   const coachCalls = toggle('Coach calls', 'Nudge your side mid-match: hit-up, shift, kick early…',
     () => getState().settings.coachCalls !== false, (on) => { setMatchSettings({ coachCalls: on }); save(getState()); }, 'nrl-live-toggle');
@@ -1214,11 +1265,6 @@ export function initAudioUi(): () => void {
     window.addEventListener('beforeinstallprompt', () => setTimeout(syncInstallVisibility, 0));
     window.addEventListener('appinstalled', () => setTimeout(syncInstallVisibility, 0));
   }
-
-  const replayBtn = button('Replay tutorial', () => {
-    closeModal();
-    startTutorial(true);
-  }, { class: 'nrl-btn-outline' });
 
   const exportBtn = button('Export save', () => downloadSave(getState()), { class: 'nrl-btn-outline' });
   // Import replaces the slot being played and reloads, so it asks first, on its own row.
@@ -1285,23 +1331,6 @@ export function initAudioUi(): () => void {
     }, { class: 'nrl-btn-outline' }), button('Names file…', () => namesAsk(), { class: 'nrl-settings-names nrl-btn-outline' }));
   };
 
-  const openAllRow = el('div', { class: 'nrl-audio-row nrl-unlocks-row' });
-  const syncUnlocks = (): void => {
-    openAllRow.replaceChildren();
-    const { cardWeek, unlocks } = getState();
-    const available = !!unlocks && (!cardWeek || unlocks.screens !== undefined);
-    openAllRow.hidden = !available;
-    openAllRow.style.display = available ? '' : 'none';
-    if (!available) return;
-    openAllRow.append(button(cardWeek ? 'Open Club tiles now' : 'Open everything now', () => {
-      openAllRow.replaceChildren(
-        el('span', { text: cardWeek ? 'Open every Club tile now? Locked facilities still need blueprints.' : 'Open every facility and Club tile now?' }),
-        button('Confirm', () => { openAllUnlocks(); syncUnlocks(); }),
-        button('Cancel', syncUnlocks),
-      );
-    }, { class: 'nrl-unlocks-open' }));
-  };
-
   // SuperCOOKED 62: sound and the match switches on the left; text size, the weekly summary and the
   // save tools on the right. Every switch the game has stays, in the column it belongs to.
   const label = (text: string, cls = ''): HTMLElement => el('span', { class: `nrl-settings-label nrl-num${cls ? ` ${cls}` : ''}`, text });
@@ -1313,27 +1342,27 @@ export function initAudioUi(): () => void {
     el('div', { class: 'nrl-settings-cols' },
       el('div', { class: 'nrl-settings-col' },
         el('label', { class: 'nrl-audio-row nrl-audio-volume' }, el('b', { text: 'Volume' }), slider, volumeNum),
-        mute.row, coachCalls.row, liveRivals.row, keyMoments.row, spendPoints.row, teamLetters.row, ...(vibration ? [vibration.row] : [])),
+        mute.row, ...(caller ? [caller.row] : []), coachCalls.row, liveRivals.row, keyMoments.row, spendPoints.row, teamLetters.row, ...(vibration ? [vibration.row] : [])),
       el('div', { class: 'nrl-settings-col' },
         label('Text size', 'nrl-settings-textsize-label'),
         textSizeRow,
         weekSummary.row,
         // The launch demo's club is not a career to take away or swap out (#1321).
         ...(inFinalsTrial() ? [] : [label('Your save', 'nrl-settings-save-label'),
-          el('div', { class: 'nrl-audio-row nrl-audio-btnrow nrl-settings-pair' }, exportBtn, replayBtn), importRow]),
-        installRow, openAllRow, changesRow(), ...(shareStats ? [shareStats.row] : []), privacyLink()),
+          el('div', { class: 'nrl-audio-row nrl-audio-btnrow' }, exportBtn), importRow]),
+        installRow, changesRow(), ...(shareStats ? [shareStats.row] : []), privacyLink()),
     ),
     // #398: text only, so it costs the popup no row; under the right column, as in the mockup.
     el('p', { class: 'nrl-settings-disclaimer', text: BRAND.disclaimer }),
   );
 
   // Developer settings (was Labs: match controls, Leon, 30 Oct; #519). Load the sheet only when opened.
-  const labs = developerSettingsButton();
+  const labs = developerSettingsButton(undefined, true);
   const retiredSaves = el('section', { class: 'nrl-retired-saves' });
   content.append(retiredSaves);
   ensureAudioStyles();
   return () => {
-    syncUnlocks();
+    caller?.sync();
     labs.remove();
     if (devSettingsEntryVisible()) content.querySelector('.nrl-settings-col:last-child')?.append(labs);
     syncInstallVisibility();
@@ -1396,10 +1425,10 @@ function renderRetiredSaves(section: HTMLElement, onDelete?: () => void): void {
   }
 }
 
-function developerSettingsButton(onRemove?: () => void): HTMLButtonElement {
+function developerSettingsButton(onRemove?: () => void, inCareer = false): HTMLButtonElement {
   const labs = button('Developer settings', () => {
     void import('../labs/panel').then((m) => {
-      if (labs.isConnected) m.openLabsPanel(onRemove);
+      if (labs.isConnected) m.openLabsPanel(onRemove, inCareer && !inFinalsTrial());
     });
   }, { class: 'nrl-audio-row nrl-labs-open' });
   labs.style.minHeight = '44px';
@@ -1412,6 +1441,11 @@ export function openTitleSettings(onRemove?: () => void, onArchiveDelete?: () =>
   const content = el('div', { class: 'nrl-audio-settings' },
     el('div', { class: 'nrl-audio-title nrl-settings-head' }, el('h2', { text: 'Settings' })),
     el('p', { class: 'nrl-settings-text', text: 'Career options are in ⚙ ▸ Settings once a career is open.' }));
+  const caller = callerSwitch();
+  if (caller) {
+    caller.sync();
+    content.append(caller.row);
+  }
   if (devSettingsEntryVisible()) content.append(developerSettingsButton(onRemove));
   if (canInstall()) {
     const install = button('Install app', () => {
@@ -1494,7 +1528,7 @@ function ensureAudioStyles(): void {
 .nrl-retired-save > [role="status"]:empty { display: none; }
 @media (max-width: 560px) { .nrl-settings-disclaimer { margin-left: 0; } }
 /* 956x330, 844x390, 667x375: columns of three rows, so every switch and the Import question sit on screen unscrolled.
-   The hints go, which no longer fit. Each column one group, read down: sound and text size, the
+   Hide the hints to fit the switches. Each column one group, read down: sound and text size, the
    match switches, the in-match looks and the weekly summary, the save tools. */
 @media (max-height: 400px) {
   .nrl-dialog-region .nrl-settings-modal { width: min(100%, 940px); }

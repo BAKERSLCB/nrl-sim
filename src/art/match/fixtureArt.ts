@@ -58,7 +58,7 @@ export interface FixtureArt {
  */
 export function fixtureArtKey(offsetX: number, kits: FixtureKits, ground: GroundLook = CLASSIC_GROUND): string {
   const g = normalizeGround(ground);
-  return JSON.stringify([offsetX, kits.home, kits.away, g.stand, g.sponsor, g.canteen, g.fill]);
+  return JSON.stringify([offsetX, kits.home, kits.away, g]);
 }
 
 /**

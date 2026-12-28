@@ -11,11 +11,13 @@ import type { FrameStore } from './store';
 import { isCheer } from './finish';
 import { tee } from './moments';
 import { centreOffset, matchPose, type PitchPicture } from './pose';
+import { reactionStyle, type ReactionStyle } from './reactions';
 
 export type Size = 44 | 88;
 export interface Uniform {
   kit: Kit;
   look: ChibiLook;
+  reaction?: ReactionStyle;
   id: string;
   /** A short stand-in for id in frame keys. Equal ids share a tag; different ids never do. */
   tag: string;
@@ -36,7 +38,7 @@ export function uniform(side: Side, who: string, kit: Kit, look: ChibiLook): Uni
 
 export interface ClubCast {
   clubId: string;
-  squad: readonly Subject[];
+  squad: readonly (Subject & { age?: number })[];
 }
 
 export function matchCast(sheets: Record<Side, TeamSheet>, club?: ClubCast) {
@@ -55,7 +57,9 @@ export function matchCast(sheets: Record<Side, TeamSheet>, club?: ClubCast) {
       const look = player ? chibiLook({ ...entry, position: player.position }, cast) : cast(who);
       const position = player ? player.position : entry.position;
       const runner = position === 'hooker' || position === 'halfback' ? { ...look, runningRole: position } : look;
-      people.set(who, uniform(side, who, kits[side], runner));
+      const captain = entry.id !== undefined && sheet.captain === entry.id;
+      const reaction = reactionStyle(who, position, captain, player ? player.age : undefined);
+      people.set(who, { ...uniform(side, who, kits[side], runner), reaction });
     }
     return people;
   };
@@ -71,7 +75,7 @@ export function frameKey(person: Uniform, p: PitchPicture, half: number, size: S
   const left = p.left && (p.facing === 'back' || !!p.release);
   return person.tag + JSON.stringify([size, p.who, p.action, p.frame, p.strideFrame, p.facing, left,
     p.possession, p.movement, p.tired, p.lookUp, p.teeFlip, half, p.turn, p.release?.x, p.release?.y,
-    p.blink, p.breathe, p.stand, p.jump, p.stop, p.jink, p.lowEscape, p.followThrough, p.restartKick, p.kickLanding, p.runUp, p.scoreAge, p.scoreEntry, p.reducedDive, p.cheer, p.showBall, p.sole?.[0], p.sole?.[1]]);
+    p.blink, p.breathe, p.stand, p.ruck, p.signal, p.response, p.jump, p.stop, p.jink, p.burst, p.fendAim, p.lowEscape, p.followThrough, p.restartKick, p.kickLanding, p.runUp, p.scoreAge, p.finish, p.scoreEntry, p.reducedDive, p.cheer, p.showBall, p.sole?.[0], p.sole?.[1]]);
 }
 
 export function hand(person: Uniform, p: PitchPicture, half: number) {
@@ -96,9 +100,11 @@ export function drawFrame(person: Uniform, p: PitchPicture, half: number, size: 
   const mirrorPrint = p.facing === 'back' && p.left;
   const pose = matchPose(person.look, p, half);
   // Keep the card expression between reactions, including on a direct seek.
-  if (isCheer(p.action) || p.action === 'chestBump') pose.mouth = p.cheer === 'cupEar' ? 'parted' : 'smile';
-  else if (p.action === 'handsOnHead' || p.action === 'call') pose.mouth = 'parted';
-  else if (p.action === 'armsFolded' || p.action === 'handsOnHips') pose.mouth = 'closed';
+  if (!p.response) {
+    if (isCheer(p.action) || p.action === 'chestBump') pose.mouth = p.cheer === 'cupEar' ? 'parted' : 'smile';
+    else if (p.action === 'handsOnHead' || p.action === 'call') pose.mouth = 'parted';
+    else if (p.action === 'armsFolded' || p.action === 'handsOnHips') pose.mouth = 'closed';
+  }
   const { pixels } = drawCarry(person.look, {
     ...(heads && size === 88 ? { face: actorHead(heads, person, p, pose) } : {}),
     pose, kit: person.kit, resolution: size,

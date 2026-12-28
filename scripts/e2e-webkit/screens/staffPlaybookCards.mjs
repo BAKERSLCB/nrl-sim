@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, IPHONE_UA, OUT_ROOT, closeWeekSummary, confirmStartingLeague, log, toGrounds, openNav, reachProblems, setupStep } from '../common.mjs';
+import { BASE, IPHONE_UA, OUT_ROOT, closeWeekSummary, confirmStartingLeague, log, toGrounds, openNav, reachProblems, openAllForQA, waitForClubForm } from '../common.mjs';
 
 export async function runStaffPlaybookCards(browser) {
   const out = join(OUT_ROOT, 'webkit', 'staff-playbook-cards');
@@ -15,14 +15,12 @@ export async function runStaffPlaybookCards(browser) {
     const page = await ctx.newPage();
     page.setDefaultTimeout(10_000);
     try {
+      await page.addInitScript(openAllForQA);
       await page.goto(BASE);
-      await setupStep(page);
-      await page.locator('[data-nrl-open-all]').check();
+      await waitForClubForm(page);
       await page.locator('[data-nrl-start]').tap();
       await confirmStartingLeague(page);
       await page.locator('[data-expansion-work]').tap();
-      const skip = page.locator('.nrl-tutorial-skip');
-      if (await skip.count()) await skip.tap();
       await openNav(page, 'settings');
       await page.locator(`.nrl-settings-textsize [data-seg="${size}"]`).tap();
       await page.locator(`html[data-text-size="${size}"]`).waitFor();

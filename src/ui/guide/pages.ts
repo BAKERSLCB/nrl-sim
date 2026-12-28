@@ -15,10 +15,10 @@ import { NINES } from '../../match/league/rules';
 import { TACTIC_BLURB } from '../tacticsBlurbs';
 import { getState, type GameState } from '../../core/state';
 import { fmtMoney } from '../../utils/money';
-import { BOARD, DIFFICULTY, ECON, GROUNDS, LEAGUE, PRIZE, PROGRESSION } from '../../config';
+import { BOARD, ECON, GROUNDS, LEAGUE, PRIZE, PROGRESSION } from '../../config';
 import { activePack } from '../../content';
 import { AU_CAREER_PROFILE } from '../../content/career/au';
-import { INITIAL_CALENDAR, INITIAL_TRIAL_SLOTS } from '../../content/career/calendar';
+import { INITIAL_CALENDAR, ROUND_ONE_YEAR } from '../../content/career/calendar';
 import { inlineIqStat } from '../../content/pack';
 import { ATTACK_COACHES, ATTACK_SPECIALITIES, STAFF } from '../../systems/staff';
 import { playsOfFamily } from '../../data/plays';
@@ -41,7 +41,7 @@ import { fmtSupporters, signedSupporters, supporterChangeText, supporterDelta, s
 import { REP_BASELINE, REP_DECAY, REP_FINALS_WIN, REP_GRAND_FINAL_LOSS } from '../../systems/league';
 import { LOWER_LEAGUE_TITLE_REP_BONUS, PREMIERSHIP_REP_BONUS } from '../../systems/fixtures';
 import { REFRESH_NEW_FACES, REFRESH_PRICE_STEP } from '../../systems/recruitRefresh';
-import { MISSION_OFFER_RULES, MISSIONS } from '../../data/missions';
+import { MISSION_FIRST_WEEK, MISSION_OFFER_RULES, MISSIONS } from '../../data/missions';
 import { FINANCE_TIERS, GRANDSTAND_PURCHASE_PRICES, matchCashQuote, STAFF_APPOINTMENT_PRICES } from '../../data/financeRules';
 
 const percent = (x: number): string => `${Math.round(x * 100)}%`;
@@ -77,7 +77,7 @@ export function sponsorBullet(club: GameState | (Pick<GameState, 'reputation' | 
   const level = (club?.facilities ?? []).reduce((m, f) => (f.defId === 'sponsorBoard' ? Math.max(m, f.level) : m), 0);
   const tier = club && 'clubId' in club ? matchIncomeTier(club) : club?.capAccount?.tier ?? 'premier';
   const amount = fmtMoney(sponsorReturn(level || 1, 0, tier));
-  return `A Sponsor Board pays ${sponsorRates} of match base at levels 1 / 2 / 3 on played non-trial matches. ${level ? `Yours (level ${level}) pays` : 'A new one would pay'} ${amount} per eligible match. No income while idle.`;
+  return `A Sponsor Board pays ${sponsorRates} of match base at levels 1 / 2 / 3 on eligible matches. ${level ? `Yours (level ${level}) pays` : 'A new one would pay'} ${amount} per eligible match. No income while idle.`;
 }
 
 /**
@@ -105,7 +105,7 @@ export function setPlaysBullets(): string[] {
     `Take up to ${PLAYS.takeMax} into a match with PLAYS on the Lineup screen. From the play-the-ball or a tap restart, your half picks the one that suits, at most ${PLAYS.auto.perHalf} a half: the one he has left longest, then the one least likely to break down. Your order breaks ties.`,
     `Each play needs ${IQ_INLINE} from the men who run it; the Playbook shows who falls short. Short of it, a play breaks down more often: mostly a wasted tackle, now and then an intercept, and a kicking play can go straight to a defender.`,
     'A play of your own attack style breaks down less and pays off more when the squad fits the style; some defences read some plays (Slide reads the shifts).',
-    'Rivals bring their own, except in Card Week careers: none on Easy, one on Normal and up to three on Hard. Next match lists them under Plays.',
+    'Check Plays in Next match to see what the other side can run. Rivals leave their plays at home in Card Week careers.',
   ];
 }
 
@@ -139,7 +139,7 @@ const LOCAL = AU_CAREER_PROFILE.divisions.find((d) => d.id === AU_CAREER_PROFILE
 
 /** What the Physio Centre, Medical Bay, Academy and Scout Office do besides training: the club loop's lines keep these (#965). */
 const PHYSIO_LINE = `injuries heal a week faster. Medical Bay (${price('medicalBay')}): injuries heal faster by its level.`;
-const ACADEMY_LINE = `more and better juniors each pre-season. Scout Office (${price('scoutOffice')}): a better free-agent pool and signing fees 10% cheaper per level.`;
+const ACADEMY_LINE = `more and better juniors each season. Scout Office (${price('scoutOffice')}): a better free-agent pool and signing fees 10% cheaper per level.`;
 
 export const CLUB_PAGES: readonly GuidePage[] = [
   {
@@ -148,7 +148,7 @@ export const CLUB_PAGES: readonly GuidePage[] = [
     title: 'Your week',
     sections: [
       {
-        text: `A League career’s year is ${INITIAL_CALENDAR.length} calendar weeks: ${INITIAL_TRIAL_SLOTS.length} pre-season trials (try a lineup, earn a small match payment, no ladder points), ${LOCAL.regularRounds} league rounds, then finals for the top ${LOCAL.finalsSize}, with quiet weeks between. Play Week runs one week: training and injuries, income, any scheduled match and the rivals’, the ladder, the free-agent pool (it refreshes every 4 weeks), then an autosave.`,
+        text: `A new club plays Round 1 in Week 1. Play straight away or try Club ▸ Build and Squad ▸ Recruit first. Both are optional and neither adds weekly fees. A standard year has ${ROUND_ONE_YEAR.weeks} weeks with ${LOCAL.regularRounds} league rounds, five Cup dates and finals for the top ${LOCAL.finalsSize}. Play Week runs one week: training and injuries, income, any scheduled match and the rivals’, the ladder, the free-agent pool (it refreshes every 4 weeks), then an autosave.`,
       },
       {
         heading: 'Career path',
@@ -157,15 +157,15 @@ export const CLUB_PAGES: readonly GuidePage[] = [
       },
       {
         heading: 'Champions Series',
-        text: 'In a League career with Card Week off, win the Premier finals and confirm Premier again to face its strongest rival. Play at home in Week 1, away in Week 3 and at home in Week 4 if a decider is needed. The regular season opens in Week 5. Played Games 1 and 2 earn the usual trial payments in Weeks 1 and 4. Win twice to complete your career and earn a banner in History. Lose and you can qualify again.',
+        text: 'In a League career with Card Week off, win the Premier finals and confirm Premier again to face its strongest rival. After Round 1, play at home in Week 2, away in Week 3 and at home in Week 4 if a decider is needed. Games 1 and 2 each earn a quarter of match base, paid in Weeks 2 and 4. Round 2 starts in Week 5. Win twice to complete your career and earn a banner in History. Lose and you can qualify again.',
       },
       {
         heading: 'Career score',
         bullets: [
           'Season 5 is par at 10,000 points. Add 1,000 per season earlier or take off 1,000 per season later. A 2–0 sweep adds 50.',
           'Add 50 for each finals title at a new highest league, up to 150. The first Open Cup, Break the Line and Invitational wins add 100, 50 and 100 respectively.',
-          'Starting difficulty adds 0 on Easy, 100 on Normal or 200 on Hard. The first Series win locks the score in History and on your save slot.',
-          'Keep Playing resumes the same club in Week 4 after a sweep, or Week 5 after a decider. The Week 4 trial payment is still due after a sweep. Back to Title keeps the save ready to continue.',
+          'The score includes your starting bonus, worth 100 points for a new club. The first Series win locks the score in History and on your save slot.',
+          'Keep Playing resumes the same club in Week 4 after a sweep, or Week 5 after a decider. The Week 4 payment is still due after a sweep. Back to Title keeps the save ready to continue.',
         ],
       },
       {
@@ -196,17 +196,17 @@ export const CLUB_PAGES: readonly GuidePage[] = [
         get bullets(): string[] {
           return [
             `Played matches pay a guaranteed base: Local ${fmtMoney(FINANCE_TIERS.local.matchBase)}, Championship ${fmtMoney(FINANCE_TIERS.championship.matchBase)}, Premier ${fmtMoney(FINANCE_TIERS.premier.matchBase)}. Home venue income adds ${homeRate}% of that base, plus ${grandstandRates} with a Grandstand at levels 1 / 2 / 3. Crowds remain a visual measure of supporters and form, not an extra ticket payment.`,
-            `Wins add ${matchCashQuote({ ...matchRates, result: 'win' }).performance}% of the base; draws add ${matchCashQuote({ ...matchRates, result: 'draw' }).performance}%. Trials pay ${matchCashQuote({ ...matchRates, kind: 'trial' }).base}% of the base only. Byes, unplayed fixtures and idle weeks earn nothing.`,
+            `Wins add ${matchCashQuote({ ...matchRates, result: 'win' }).performance}% of the base; draws add ${matchCashQuote({ ...matchRates, result: 'draw' }).performance}%. In a 21-week year, playing Round 1 adds a one-off 50% of the base. Byes, unplayed fixtures and idle weeks earn nothing.`,
             sponsorBullet(),
-            `Finals prize money at the rollover: ${fmtMoney(PRIZE.PER_FINALS_WEEK)} for every finals week played, ${fmtMoney(PRIZE.GRAND_FINAL)} more for a grand final and ${fmtMoney(PRIZE.PREMIERSHIP)} for the premiership. Easy pays ${percent(DIFFICULTY.easy.prize)} of that and Hard ${percent(DIFFICULTY.hard.prize)}; Normal pays it as written.`,
-            `The board pays ${fmtMoney(BOARD.GRANT_PER_MET)} for every objective met (Easy ${percent(DIFFICULTY.easy.prize)}, Hard ${percent(DIFFICULTY.hard.prize)}); some event cards pay too.`,
+            `Finals prize money at the rollover: ${fmtMoney(PRIZE.PER_FINALS_WEEK)} for every finals week played, ${fmtMoney(PRIZE.GRAND_FINAL)} more for a grand final and ${fmtMoney(PRIZE.PREMIERSHIP)} for the premiership.`,
+            `The board pays ${fmtMoney(BOARD.GRANT_PER_MET)} for every objective met. Some event cards pay too.`,
           ];
         },
       },
       {
         heading: 'Going out',
         bullets: [
-          'A signing fee: one year’s wage up front, or a quarter of that for an Academy prospect. A Scout Office takes 10% off the fee per level. The salary then sits on the cap, not the bank, and difficulty does not scale either number.',
+          'A signing fee: one year’s wage up front, or a quarter of that for an Academy prospect. A Scout Office takes 10% off the fee per level. The salary then counts towards your cap.',
           'Releasing a player: a quarter of the salary still to run, and never more than one year’s salary. It is refused when the cash is short. The signing fee is not refunded.',
           `Building and upgrading take cash. ${facilityFees}`,
           `Keeping a player costs a signing-on fee: ${Math.round(RENEWAL_FEE_RATE * 100)}% of the yearly pay he wants, for each season of the new deal. His new salary starts when the current deal ends.`,
@@ -230,7 +230,7 @@ export const CLUB_PAGES: readonly GuidePage[] = [
       {
         heading: 'Player development',
         bullets: [
-          `Weekly training gives ${PROGRESSION.WEEKLY_XP} base XP. A match adds ${PROGRESSION.STARTER_XP} for a starter or ${PROGRESSION.BENCH_XP} for a bench player, with extra XP for tries, line breaks and player of the match. Injuries reduce weekly training XP.`,
+          `Weekly training gives ${PROGRESSION.WEEKLY_XP} base XP. In a 21-week year league rounds add 49 for a starter or 26 for a bench player. In a Series year league rounds add 41 or 21. Other paid appearances add 40 or 20, with extra XP for tries, line breaks and player of the match. Injuries reduce weekly training XP.`,
           `Every ${PROGRESSION.XP_PER_LEVEL} XP raises the player’s level and earns ${PROGRESSION.POINTS_PER_LEVEL} stat point. Spend a point to raise one of the four ratings by 1, up to that player’s ceiling. A player can reach Level 2 with Speed 50 and raise it to 51 by spending the point there.`,
           'The Stats tab shows Development and XP. Standard League banks new points by default: spend them in Squad ▸ Stat points. Card Week uses the squad’s Training focus to spend them. Use Spend points myself in Settings to choose how points are spent. The Card Week summary shows rating gains and points ready to spend.',
           'Younger players earn XP faster. Workhorse and Young Gun boost XP. From age 31, a player’s Speed and Stamina can fall if those ratings are shown for his position.',
@@ -267,7 +267,7 @@ export const CLUB_PAGES: readonly GuidePage[] = [
           'Scouting discovers up to 12 unsigned players every 4 weeks; it does not replace the people already in the world. Earlier Academy prospects and your club’s released or expired players remain accessible. Rivals recruit from that same population and need cash and salary-cap room. A signing costs one year’s wage up front (a quarter for an Academy prospect’s first signing). A Scout Office takes 10% off the fee per level.',
           'You see a rival’s or free agent’s potential as a range of stars, like ★★★ to ★★★★½. Each Scout Office level narrows it and level 3 shows it exactly. From age 31 the range is never wider than half a star. Your own players, anyone who has played for you and Academy prospects always show it exactly.',
           `The pool sits around the league: at a new club its players are about ${LEAGUE.MEAN - LEAGUE.POOL_BELOW} overall, with a star now and then. More supporters, a Scout Office and an Academy lift it.`,
-          'Each pre-season the Academy brings 3 prospects aged 17–19 into the pool, 4 with an Academy built and 5 at level 3; from level 2 they arrive as Young Guns.',
+          'Each new season the Academy brings 3 prospects aged 17–19 into the pool, 4 with an Academy built and 5 at level 3; from level 2 they arrive as Young Guns.',
           'There is no minimum squad. A new club starts small, and you sign as many players as you want to cover injuries and expiring contracts. If you are short, the match still goes ahead: a man down, or with an empty bench. Nobody is signed for you: injuries and bans do not create replacements.',
         ],
       },
@@ -322,7 +322,7 @@ export const CLUB_PAGES: readonly GuidePage[] = [
       {
         heading: 'Reading the opposition',
         bullets: [
-          'Every rival plays a style. On Easy it keeps its own squad style. On Normal and Hard rivals read your last three league plans, never your upcoming pick; Hard also weighs your squad fit and can react to the plan seen in the first half. Vary your plans to keep them guessing.',
+          'Every rival plays a style. Rivals can read your last three league plans. They can’t see your upcoming pick. Vary your plans to keep them guessing.',
           'The next-match card says how they play (“They play Expansive · Rush”); the ladder tags each club (EXP·RSH) and a rival’s squad page names it.',
         ],
       },
@@ -373,12 +373,12 @@ export const CLUB_PAGES: readonly GuidePage[] = [
         heading: 'Supporters and the board',
         bullets: [
           `A new club has ${supportersText(REP_BASELINE)} supporters, and home crowds follow the count. Supporters move with the finish: the top four gain (${signedSupporters(4)} for first, down to ${signedSupporters(1)}), the bottom four lose (${signedSupporters(-1)} to ${signedSupporters(-4)}), each finals win adds ${fmtSupporters(supporterDelta(REP_FINALS_WIN))} and a lost grand final ${fmtSupporters(supporterDelta(REP_GRAND_FINAL_LOSS))}. The count then settles ${percent(REP_DECAY)} of the way back toward ${supportersText(REP_BASELINE)}, so a club has to keep earning them.`,
-          `The board sets objectives each season (a ladder finish, beating a rival, or building) and keeps 5 points of patience: a missed objective costs one, a clean sweep earns one back, and zero means the sack. The ladder finish comes first: meet it and the other goals cost no patience, and you can’t be sacked that season. Reaching the grand final, or winning the premiership, meets the ladder finish from any place on the table. Cash is not an objective. A building goal asks only for facilities the cash can pay for when the goals are set, at the cheapest build price, and it is left off when the cash cannot buy one. Each one met pays ${fmtMoney(BOARD.GRANT_PER_MET)} and ${supporterChangeText(BOARD.REP_PER_MET)}. Easy pays ${percent(DIFFICULTY.easy.prize)} of the grant and Hard ${percent(DIFFICULTY.hard.prize)}. "The board wants", at the top of Season ▸ Ladder and on Staff & Board, shows how each objective stands: tap one for where you are.`,
+          `The board sets objectives each season (a ladder finish, beating a rival, or building) and keeps 5 points of patience: a missed objective costs one, a clean sweep earns one back, and zero means the sack. The ladder finish comes first: meet it and the other goals cost no patience, and you can’t be sacked that season. Reaching the grand final, or winning the premiership, meets the ladder finish from any place on the table. Cash is not an objective. A building goal asks only for facilities the cash can pay for when the goals are set, at the cheapest build price, and it is left off when the cash cannot buy one. Each one met pays ${fmtMoney(BOARD.GRANT_PER_MET)} and ${supporterChangeText(BOARD.REP_PER_MET)}. "The board wants", at the top of Season ▸ Ladder and on Staff & Board, shows how each objective stands: tap one for where you are.`,
         ],
       },
       {
         heading: 'Rivals',
-        text: `Rival squads age and develop. Each club’s rating comes from its best nine. At the start of a new season, rivals renew or release players. Clubs with cash and salary-cap room can sign free agents to fill gaps, one signing each at a time. In the top league the Big Three get first go, and each title you win there makes them aim ${BIG_THREE_CHASE.STEP} points higher next season, up to ${BIG_THREE_CHASE.LIMIT}. A card tells you before the season starts. Rivals play a little above their rating on Hard and below it on Easy.`,
+        text: `Rival squads age and develop. Each club’s rating comes from its best nine. At the start of a new season, rivals renew or release players. Clubs with cash and salary-cap room can sign free agents to fill gaps, one signing each at a time. In the top league the Big Three get first go, and each title you win there makes them aim ${BIG_THREE_CHASE.STEP} points higher next season, up to ${BIG_THREE_CHASE.LIMIT}. A card tells you before the season starts.`,
       },
     ],
   },
@@ -399,9 +399,9 @@ export const CLUB_PAGES: readonly GuidePage[] = [
             `Training buildings listed in Build boost weekly and match XP. Each gives +${percent(PROGRESSION.FACILITY_XP_BONUS)} at level 1, with a combined cap of +${percent(PROGRESSION.FACILITY_XP_CAP)}.`,
             coachsOfficeBullet(),
             `Physio Centre (${price('physioCentre')}): boosts XP, and ${PHYSIO_LINE}`,
-            `Canteen (${price('canteen')}): morale. Sponsor Board (${price('sponsorBoard')}, one only): ${sponsorRates} of the match base on played non-trial matches at levels 1 / 2 / 3.`,
+            `Canteen (${price('canteen')}): morale. Sponsor Board (${price('sponsorBoard')}, one only): ${sponsorRates} of the match base on eligible matches at levels 1 / 2 / 3.`,
             `Academy (${price('academy')}): boosts XP, with ${ACADEMY_LINE}`,
-            `Grandstand (one only): build for ${fmtMoney(GRANDSTAND_PURCHASE_PRICES[0])}, then upgrade for ${fmtMoney(GRANDSTAND_PURCHASE_PRICES[1])} and ${fmtMoney(GRANDSTAND_PURCHASE_PRICES[2])}. Seats ${seats(1)}, ${seats(2)} or ${seats(3)} and adds ${grandstandRates} of the base at played home matches (excluding trials).`,
+            `Grandstand (one only): build for ${fmtMoney(GRANDSTAND_PURCHASE_PRICES[0])}, then upgrade for ${fmtMoney(GRANDSTAND_PURCHASE_PRICES[1])} and ${fmtMoney(GRANDSTAND_PURCHASE_PRICES[2])}. Seats ${seats(1)}, ${seats(2)} or ${seats(3)} and adds ${grandstandRates} of the base at played home matches (league and Cup).`,
           ];
         },
       },
@@ -445,7 +445,7 @@ export const CLUB_LOOP_GUIDE = {
     return {
       heading: 'Missions',
       bullets: [
-        'Now and then a job turns up for one of your players. Season ▸ Events lists who’s away, the jobs on offer and how long each stays open (three weeks), the Skills Camp and Big Mick’s contests, and what came back. Jobs turn up from Round 1; you can’t go looking for them.',
+        `Now and then a job turns up for one of your players. Season ▸ Events lists who’s away, the jobs on offer and how long each stays open (three weeks), the Skills Camp and Big Mick’s contests, and what came back. Jobs can turn up from Week ${MISSION_FIRST_WEEK}. You can’t go looking for them.`,
         `Only one of your best nine can go, and the cost is going without him: he misses every match in the weeks he’s away and earns no XP for them. ${r.name}: ${r.weeks} week, free, back with ${fmtMoney(r.reward.kind === 'cash' ? r.reward.amount : 0)}. ${b.name}: ${b.weeks} weeks for ${b.cost.smarts ?? 0} Electrolytes, needs a Scout Office and can also turn up when someone’s out for three weeks or more, back with a recruit in the position you ask for, who lands on the Recruit list.`,
         `${l.name}: once a sponsor with a longer bar (${lunchNames}) is half won over with ${lunchSteps} or more steps to go, it asks to meet the star. Your best fit player goes for ${l.weeks} week, for the Snags of one sit-down with that sponsor, and its bar moves ${lunchSteps} steps when he’s back. It needs a Sponsor Board with a free sign space, comes once for each sponsor and no sooner than ${MISSION_OFFER_RULES.longLunch.gapWeeks} weeks after the last lunch offer. While he’s at lunch that sponsor takes no sit-downs. If the board is full when he’s back, the bar stops one step short and waits.`,
         `${t.name}: the week after an outreach day, the local primary asks for a first-grader. One of your best nine goes for ${t.weeks} week for ${t.cost.snags ?? 0} Snags and brings back ${tellSupporters} supporters, with any milestone they reach. It needs a Canteen. With no minimum squad he can go even if it leaves you short, and you play a man down.`,
@@ -461,7 +461,7 @@ export const CLUB_LOOP_GUIDE = {
     return {
       heading: 'Protein, Electrolytes, Snags and drills',
       bullets: [
-        'Each week that settles (trials, rests and byes included), every building type pays its currency once, at its best level: a second copy adds nothing. Building or upgrading changes the next week’s pay, not one already paid. Buildings give no XP bonus in this career.',
+        'Each week, even on a bye, each building type pays at its best level. Buildings produce double in Weeks 4, 9, 14 and 19 of a 21-week year, or Week 14 of a Series year. A second copy adds nothing. Building or upgrading changes the next week’s pay, not one already paid. Buildings give no XP bonus in this career.',
         ...Object.entries(CURRENCY_ROLE).map(([key, role]) => `${CURRENCY_LABEL[key as keyof typeof CURRENCY_LABEL]}: ${role}`),
         ...makers.map(loopBuildingLine),
         'Spend Protein and Electrolytes from Training ▸ Drills: one drill, one to three players, one price. Younger players gain more, and a player near his ceiling gains less.',
@@ -502,7 +502,7 @@ export const CLUB_LOOP_GUIDE = {
         'A sit-down costs Snags and fills one step of a sponsor\'s bar; the last step signs it. One sit-down a week across all of them, and every step needs a free sign space. There\'s no cash cost and it can\'t fail. A part-filled bar keeps.',
         'Some open at a supporter milestone and three want to see something first. A quest has no deadline and can\'t be failed, and its row shows the count.',
         `Who, how they open, the bar, what they pay and the perk: ${all.map(d => `${d.name} (${unlock(d)}; ${d.sitDowns} × ${d.price} Snags; ${pays(d)}; ${gives(d)})`).join('. ')}.`,
-        'A signed sponsor pays from the next match that kicks off: league rounds, finals and Open Cup ties, not trials, byes or forfeits. The match report names each payment and the Sponsors screen totals the season. Perks start at once, and the drill prices and outreach gains quoted elsewhere in this Guide are the usual ones, before any perk.',
+        'A signed sponsor pays from the next match that kicks off: league rounds, finals and Open Cup ties, excluding byes and forfeits. The match report names each payment and the Sponsors screen totals the season. Perks start at once, and the drill prices and outreach gains quoted elsewhere in this Guide are the usual ones, before any perk.',
         'The first sponsors signed hold the sign spaces. If the board goes, or comes back smaller, the ones past the last space stop paying and their perks stop until there\'s room again. Nobody is lost, and gear a sponsor handed over stays in the kit bag.',
         'A signed sponsor stays signed until you take its sign down: pick it and TAKE SIGN DOWN. It\'s free, any week. Its cash and perk stop at once, and a signed sponsor waiting without a space goes up in its place. Its gear stays in the kit bag, its unlock stays done and a Long Lunch already had stays had. Want it back? Sit-downs again from an empty bar, and no second lot of gear.',
       ],
@@ -553,14 +553,16 @@ function leagueCareerPage(page: GuidePage, state: GameState | null): GuidePage {
   const tie = definition.drawnKnockout === 'higher-seed' ? 'the higher seed advances' : 'the saved tie draw decides who advances';
   const rewards = `${titleCashRule} Played finals still earn ordinary match income. Titles do not grant salary-cap capacity.`;
   if (page.id === 'week') return { ...page, sections: [
-    { text: `This saved year has ${view.calendar.slots.length} weeks, including trials, competition dates and quiet weeks. Play Week advances one calendar interval: training, recovery and any scheduled matches, followed by an autosave. Quiet weeks still count toward the year and contracts; they earn no match income. Salaries sit on the cap and are not weekly cash deductions.` },
+    { text: `This saved year has ${view.calendar.slots.length} weeks, including competition dates and quiet weeks. Play Week advances one calendar interval: training, recovery and any scheduled matches, followed by an autosave. Quiet weeks still count toward the year and contracts; they earn no match income. Salaries sit on the cap and are not weekly cash deductions.` },
     { heading: 'Your dates', text: dates },
     { heading: 'Choosing next season', text: 'Choose a league before play begins. At the end of the full calendar, review the completed year and deliberately choose any earned league. Time stays paused at that choice; confirming runs ageing, contracts and the new schedule once. League choice never lowers the club’s attained capacity.' },
     ...(state.cardWeek ? [{
       heading: 'Card week',
       text: 'Card faces show the family, type, tier (Common, Rare or Gold) and play price. Family colours match across your picks, hand and active cards. On Club and Squad, use the tray to open a pick, play from your hand or see what’s In play.',
     }] : []),
-    ...page.sections.slice(1),
+    ...page.sections.slice(1).map(section => section.heading === 'Champions Series' && view.calendar.slots.length === INITIAL_CALENDAR.length
+      ? { ...section, text: 'Win the Premier finals and confirm Premier again to face its strongest rival. Play at home in Week 1, away in Week 3 and at home in Week 4 if a decider is needed. Games 1 and 2 each earn a quarter of match base, paid in Weeks 1 and 4. Round 1 starts in Week 5. Win twice to complete your career and earn a banner in History. Lose and you can qualify again.' }
+      : section),
   ] };
   if (page.id === 'events') return { ...page, sections: [...page.sections, { heading: 'In a League career', text: 'Cards follow the saved calendar. A card about the next match waits for a real fixture, never a rest week, and a player away at Skills Camp or booked for an event is never its subject. A ban counts down on fixtures played. The trip away is offered when the season closes. The Open Cup, Skills Camp and Big Mick’s events are offered on their own screens.' }] };
   if (page.id === 'money') return { ...page, sections: page.sections.map(section => section.heading === 'Coming in'

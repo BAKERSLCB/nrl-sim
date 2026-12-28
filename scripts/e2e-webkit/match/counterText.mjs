@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { confirmStartingLeague, BASE, OUT_ROOT, IPHONE_UA, closeWeekSummary, openNav, log, skipFromPill, setupStep } from '../common.mjs';
+import { confirmStartingLeague, BASE, OUT_ROOT, IPHONE_UA, closeWeekSummary, openNav, log, skipFromPill, waitForClubForm } from '../common.mjs';
 
 // Try successive seeds until a real match produces a loss with the Compressed counter in its report.
 const SEEDS = Array.from({ length: 25 }, (_, i) => 475 + i);
@@ -47,11 +47,10 @@ async function playCounterText(browser, out, width, height, textSize, seed) {
     page.on('pageerror', e => rec.problems.push(e.message));
     try {
       await page.goto(BASE);
-      await setupStep(page);
+      await waitForClubForm(page);
       await page.locator('[data-nrl-start]').tap();
       await confirmStartingLeague(page);
       await page.locator('[data-expansion-work]').tap();
-      await page.locator('.nrl-tutorial-skip').tap();
       await page.evaluate(([size, seed]) => {
         window.__restoreNow();
         const s = window.__nrlState();

@@ -1,18 +1,9 @@
 // #482, #831, #1075: season-one League CLUB tiles play-through (the Office before #1377); screenshots live in the CI artifact.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { confirmStartingLeague, leagueUnlockProgress, playSkippedWeek, BASE, OUT_ROOT, IPHONE_UA, buildListView, closeWeekSummary, toGrounds, setupStep, openNav, openLeaguePanel } from '../common.mjs';
+import { confirmStartingLeague, leagueUnlockProgress, playSkippedWeek, BASE, OUT_ROOT, IPHONE_UA, buildListView, closeWeekSummary, toGrounds, waitForClubForm, openNav, openLeaguePanel } from '../common.mjs';
 
-const HOME_LOCK = 'Opens after your first home game once the trials are done';
-
-async function completedHomeTrial(page) {
-  return page.evaluate(() => {
-    const s = window.__nrlState();
-    return (s.competitions?.instances ?? []).some(i => i.season === s.season
-      && i.definition.id.endsWith(':trials')
-      && i.fixtures.some(f => f.homeId === s.clubId && f.status === 'completed' && f.result));
-  });
-}
+const HOME_LOCK = 'Opens after your first home game';
 
 export async function runOfficeUnlocks(browser) {
   const out = join(OUT_ROOT, 'webkit', 'office-unlocks');
@@ -28,7 +19,6 @@ export async function runOfficeUnlocks(browser) {
     await page.addInitScript(buildListView); // reads the List rows
     const shot = async (tag) => {
       await page.setViewportSize({ width, height });
-      // CLUB's tiles (#1377: the tutorial's first tap leaves them up when it is skipped).
       await openNav(page, 'office');
       const tiles = await page.locator('.nrl-nav-sheet [data-screen]').evaluateAll((nodes) => nodes.map((b) => ({ id: b.dataset.screen, locked: b.getAttribute('aria-disabled') === 'true', text: b.textContent, opacity: getComputedStyle(b).opacity })));
       record.rounds.push({ tag, tiles });
@@ -84,12 +74,10 @@ export async function runOfficeUnlocks(browser) {
     };
     try {
       await page.goto(BASE);
-      await setupStep(page);
-      await page.locator('[data-nrl-difficulty-easy]').tap();
+      await waitForClubForm(page);
       await page.locator('[data-nrl-start]').tap();
       await confirmStartingLeague(page);
       await page.locator('[data-expansion-work]').tap();
-      await page.locator('.nrl-tutorial-skip').tap();
       await page.waitForFunction(() => !!window.__nrlState);
       const start = await shot('start');
       const staff = start.find(t => t.id === 'staff');
@@ -122,19 +110,12 @@ export async function runOfficeUnlocks(browser) {
 
       // Staff opens on league rounds played (#844).
       let homeSeen = false;
-      let homeTrialSeen = false;
       for (let i = 0; i < 30 && (await leagueUnlockProgress(page)).round < 12; i++) {
         const before = await leagueUnlockProgress(page);
         console.log(`Office ${width}x${height} playing week ${before.week} (league round ${before.round})`);
         await playSkippedWeek(page);
         const progress = await leagueUnlockProgress(page);
         const state = await page.evaluate(() => window.__nrlState());
-        if (!homeTrialSeen && await completedHomeTrial(page)) {
-          if (progress.home) record.problems.push('competitive home game preceded the home trial check');
-          await shot('home-trial');
-          await checkCoachsOffice('home-trial', false);
-          homeTrialSeen = true;
-        }
         if (!homeSeen && progress.home) {
           await shot('first-home');
           await checkCoachsOffice('first-home', true);
@@ -160,7 +141,6 @@ export async function runOfficeUnlocks(browser) {
       if (staffGoals.join() !== ladderGoals.join()) record.problems.push(`Staff & Board's goals (${staffGoals}) differ from the Ladder's (${ladderGoals})`);
       await page.screenshot({ path: join(out, `${width}x${height}-staff-goals.png`) });
       await toGrounds(page);
-      if (!homeTrialSeen) record.problems.push('never completed a home trial');
       if (!homeSeen) record.problems.push('never completed a competitive home game');
       // The guide lines remain readable in News (the ✉ inbox, #1378) after a run.
       await openNav(page, 'news');

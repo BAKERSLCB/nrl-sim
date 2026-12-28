@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { confirmStartingLeague, BASE, OUT_ROOT, IPHONE_UA, log, setupStep } from '../common.mjs';
+import { confirmStartingLeague, BASE, OUT_ROOT, IPHONE_UA, log, checkPublicClubForm } from '../common.mjs';
 
 export async function runClubSetup(browser) {
   const out = join(OUT_ROOT, 'webkit', 'club-setup');
@@ -31,11 +31,7 @@ export async function runClubSetup(browser) {
       await ground.fill('Test Oval');
       await page.locator('[data-nrl-coachname]').fill('Coach Test');
       await page.screenshot({ path: join(out, `${tag}-club.png`) });
-      await setupStep(page);
-      await click('[data-nrl-edit]');
-      if (await club.inputValue() !== 'Test Club' || await ground.inputValue() !== 'Test Oval') throw new Error('Edits lost on Back');
-      await setupStep(page);
-      await page.screenshot({ path: join(out, `${tag}-start.png`) });
+      await checkPublicClubForm(page);
       await click('[data-nrl-start]');
       await confirmStartingLeague(page, click);
       await click('[data-expansion-work]');

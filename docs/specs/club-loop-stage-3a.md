@@ -124,9 +124,10 @@ for every League slot that settles, in the same change as the weekly pay.
 
 - **An offer stays open for three weeks:** the week it turns up and the next two.
   If nobody is sent by then it lapses, with a News line. It will turn up again.
-- **The season.** Offers turn up from Week 5 (Round 1). No offer turns up that could
-  not be finished before the finals: the last week a one-week mission can leave is
-  Week 23, and a two-week mission Week 22. An open offer lapses at that point.
+- **The season.** Offers turn up from Week 5. Everyone must return before the finals.
+  In a 21-week year a one-week trip can leave through Week 19 and a two-week
+  trip through Week 18. In a Series year those dates are Weeks 22 and 21. An open offer lapses at that point.
+  Scale random offer chances by the old number of possible departure weeks divided by the new number (19/15 for a one-week trip and 18/14 for a two-week trip in the standard year). Keep gaps and triggered offers unchanged.
 - **One of each.** A mission is not offered again while its offer is open or while
   it is out.
 - **A warning before it lapses.** The existing reminder for closing events

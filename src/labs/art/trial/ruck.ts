@@ -1,6 +1,7 @@
 import { ruckPoseAt, readyPoseAt } from '../../../art/match/ruck';
 import { CENTRE, FOOT, PAINT_FOOT } from '../../../art/prototype/player';
-import type { PlayerPicture } from '../../../match/view/playerPicture';
+import type { Snapshot, PlayerSnap } from '../../../match/core/snapshot';
+import type { PitchPicture } from './pose';
 import { profileTuck } from './plant';
 import { stance, type CarryPose } from '../chibi/carry';
 import type { ChibiLook } from '../chibi/identity';
@@ -46,8 +47,26 @@ const rake = [
   [108, 120, 104, 111, -10], [100, 120, 100, 108, -6], [91, 120, 99, 105, 0],
 ] as const;
 
+/** Before the heel the hooker has empty hands and both markers must get
+ * there under their own steam. Never freeze a running player onto his mark. */
+export function ruckPicture(p: PitchPicture, player: PlayerSnap, s: Snapshot): PitchPicture {
+  const pace = s.ruckPace;
+  if (s.phase?.kind !== 'ruck' || player.binned || player.absent || player.interchanging) return p;
+  if (pace && (p.action === 'ptb' || p.action === 'dummyHalf')) return { ...p, ruck: pace };
+  if (!player.ruckRole || p.possession || (p.action !== 'idle' && p.action !== 'ready')
+    || (p.strideFrame ?? -1) >= 0 || !s.ball.holder) return p;
+  const near = Math.hypot(player.x - s.ball.x, player.y - s.ball.y);
+  if (player.ruckRole === 'scoop' && near <= 4 && player.side === s.ball.holder.side) {
+    return { ...p, action: 'ready', frame: 0, ruck: 'scoop' };
+  }
+  if (player.ruckRole === 'marker' && near <= 5 && player.side !== s.ball.holder.side) {
+    return { ...p, action: 'ready', frame: pace === 'quick' ? 0 : 1, ruck: 'marker' };
+  }
+  return p;
+}
+
 /** Sample the same six-beat game timeline used by the shared match artwork. */
-export function ruckPose(a: ChibiLook, p: PlayerPicture): CarryPose | undefined {
+export function ruckPose(a: ChibiLook, p: PitchPicture): CarryPose | undefined {
   if (p.action !== 'ptb' && p.action !== 'dummyHalf' && p.action !== 'ready') return;
 
   const sample = p.action === 'ready' ? readyPoseAt(p.frame) : ruckPoseAt(p.action, p.frame);
@@ -55,19 +74,25 @@ export function ruckPose(a: ChibiLook, p: PlayerPicture): CarryPose | undefined 
   const gathering = p.action === 'dummyHalf', ready = p.action === 'ready';
   const end = stance(a, false, p.facing);
   if (p.facing === 'side') profileTuck(end);
-  const rise = gathering ? [0, .08, .27, .53, .82, 1][p.frame] ?? 0 : 0;
+  // The pickup and pass remain at their original endpoints.
+  const lift = p.ruck === 'quick' ? [0, .19, .5, .79, .94, 1]
+    : p.ruck === 'slow' ? [0, .04, .16, .38, .71, 1] : [0, .08, .27, .53, .82, 1];
+  const rise = gathering ? lift[p.frame] ?? 0 : 0;
   const blend = (start: P, to: P): P => [
     start[0] + rise * (to[0] - start[0]), start[1] + rise * (to[1] - start[1]),
   ];
   // Transfer weight between the planted boots, then rise as the ball clears.
   const readyRise = ready && p.frame >= 2;
   const brace = ready ? (p.frame < 1 ? -4 : readyRise ? 2 : 4) : 0;
-  const sink = ready && !readyRise ? 3 : 0;
+  const waiting = p.ruck === 'scoop';
+  const set = p.ruck === 'marker';
+  const sink = waiting ? 15 : set ? 8 : ready && !readyRise ? 3 : 0;
   const hip = ready ? sum(end.hip, brace, readyRise ? 8 : p.frame < 1 ? 14 : 12)
     : blend(sum(point(source.hip), 0, -6 - 2 * a.stature), end.hip);
   // Fold at the hips over the mark, then straighten as the heel sweeps back.
   // The receiver stays lower than the markers until the ball reaches his hands.
-  const reach = ready ? 0 : gathering ? 8 * (1 - rise) : [3, 8, 12, 9, 4, 0][p.frame] ?? 0;
+  const effort = p.ruck === 'quick' ? [3, 12, 16, 8, 1, 0] : p.ruck === 'slow' ? [3, 5, 7, 12, 9, 0] : [3, 8, 12, 9, 4, 0];
+  const reach = waiting ? 12 : ready ? 0 : gathering ? 8 * (1 - rise) : effort[p.frame] ?? 0;
   const shoulder = sum(stancePoint(source.shoulder), reach + brace, -5 - 2 * a.stature + reach * .45 + sink);
   const neck = blend(sum(shoulder, 0, -8), end.neck);
   const carryShoulder = sum(neck, -16, 10);
@@ -81,9 +106,9 @@ export function ruckPose(a: ChibiLook, p: PlayerPicture): CarryPose | undefined 
   // Pull the hands apart before the studs make contact. At dummy half
   // both palms cup the ball, then the outside elbow clears the rising knee.
   const clear = p.action === 'ptb' ? p.frame - 3 : -1;
-  const nearWrist = ready ? sum(point(sample.near), -11 + brace, readyRise ? 6 : 3)
+  const nearWrist = waiting ? sum(hip, -3, 21) : set ? sum(neck, -35, 18) : ready ? sum(point(sample.near), -11 + brace, readyRise ? 6 : 3)
     : clear >= 0 ? sum(neck, -6 - 4 * clear, 23 + 2 * clear) : sum(centre, -13, 5);
-  const farWrist = ready ? sum(point(sample.far), (p.facing === 'side' ? 21 : 7) + brace, readyRise ? 2 : -8)
+  const farWrist = waiting ? sum(hip, 23, 18) : set ? sum(neck, 42, 18) : ready ? sum(point(sample.far), (p.facing === 'side' ? 21 : 7) + brace, readyRise ? 2 : -8)
     : clear >= 0 ? sum(neck, 32, 18 + 5 * clear)
     : gathering ? sum(centre, 14, 0) : sum(centre, 12, -4);
   const q: CarryPose = {

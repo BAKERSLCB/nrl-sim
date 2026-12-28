@@ -1,3 +1,4 @@
+import { appearanceBase, regularWeeks } from '../../systems/training';
 import { currentRound } from '../../core/season';
 import { bus, type Events } from '../../core/events';
 import { FINANCE_LINES, getState, loadState, type FinanceLine, type GameState, type Objective, type Player, type PlacedFacility } from '../../core/state';
@@ -153,14 +154,14 @@ const snapOf = (p: Player): Snap => ({
 const awarded = (base: number, p: Pick<Snap, 'age' | 'traits'>, facilities: readonly PlacedFacility[]): number =>
   Math.max(0, base) * ageMod(p.age) * traitMult({ traits: p.traits } as Player) * facilityXpMultiplier(facilities);
 
-function matchBase(id: string, ownId: string, result: MatchResult, home: TeamSheet, away: TeamSheet): number {
+function matchBase(id: string, ownId: string, result: MatchResult, home: TeamSheet, away: TeamSheet, weeks?: number): number {
   const own = home.clubId === ownId ? home : away;
   const starters = new Set((own.roster ?? []).map(p => p.id).filter((x): x is string => !!x));
   const bench = new Set((own.bench ?? []).map(p => p.id).filter((x): x is string => !!x));
   if (!starters.has(id) && !bench.has(id)) return 0;
   const tally = foldEvents(result.events, own).get(id);
   const potm = playerOfTheMatch(result, home, away);
-  return (starters.has(id) ? PROGRESSION.STARTER_XP : PROGRESSION.BENCH_XP)
+  return appearanceBase(starters.has(id), weeks)
     + (tally?.tries ?? 0) * PROGRESSION.TRY_XP + (tally?.lineBreaks ?? 0) * PROGRESSION.LINE_BREAK_XP
     + (potm && potm.teamId === own.clubId && potm.playerId === id ? PROGRESSION.POTM_XP : 0);
 }
@@ -196,7 +197,7 @@ export function observeCareer(rating: (s: GameState) => number) {
   let active: Events['match:started'] | undefined;
   let expected: { season: number; round: number; tactics: TeamTactics } | undefined;
   let matched = false;
-  let weekMatch: { ownId: string; result: MatchResult; home: TeamSheet; away: TeamSheet } | null = null;
+  let weekMatch: { weeks: number | undefined; ownId: string; result: MatchResult; home: TeamSheet; away: TeamSheet } | null = null;
   let opened: { season: number; week: number; preseason: number; squad: Snap[]; facilities: PlacedFacility[]; money: number } | null = null;
   let weekStartMoney: number | null = null;
   let weekForced = 0;
@@ -268,7 +269,7 @@ export function observeCareer(rating: (s: GameState) => number) {
         tactics: { ...(own.tactics ?? DEFAULT_TACTICS) }, opponent: { ...(opponent.tactics ?? DEFAULT_TACTICS) },
         takenPlays: [...(own.plays ?? [])], scoreFor: ours, scoreAgainst: theirs, opponentName: opponent.name, callsMade,
       });
-      weekMatch = { ownId: own.clubId, result, home: active.home, away: active.away };
+      weekMatch = { weeks: regularWeeks(s), ownId: own.clubId, result, home: active.home, away: active.away };
       matched = true; active = undefined;
     }),
     bus.on('ui:notify', e => {
@@ -350,7 +351,7 @@ export function observeCareer(rating: (s: GameState) => number) {
         }
         if (b) {
           xpTraining += awarded(PROGRESSION.WEEKLY_XP * injuryMult({ injuredWeeks: b.injuredWeeks } as Player), b, snap.facilities);
-          if (weekMatch) xpMatch += awarded(matchBase(p.id, weekMatch.ownId, weekMatch.result, weekMatch.home, weekMatch.away), b, snap.facilities);
+          if (weekMatch) xpMatch += awarded(matchBase(p.id, weekMatch.ownId, weekMatch.result, weekMatch.home, weekMatch.away, weekMatch.weeks), b, snap.facilities);
         }
         const mark = cohort.get(p.id);
         if (mark) {

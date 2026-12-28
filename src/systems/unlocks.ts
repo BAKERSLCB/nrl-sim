@@ -103,7 +103,7 @@ export function registerUnlockSystem(): void {
   });
 }
 
-/** The existing Settings opt-out from staged unlocks. No immediate save or notification. */
+/** The Developer Settings opt-out from staged unlocks. No immediate save or notification. */
 export function openAllUnlocks(): void {
   const { cardWeek, unlocks } = getState();
   setState({ unlocks: cardWeek && unlocks ? { facilities: unlocks.facilities } : undefined });

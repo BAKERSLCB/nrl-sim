@@ -23,7 +23,7 @@ require 'xcodeproj'
 ROOT = File.expand_path('../../ios/App', __dir__)
 PROJECT = File.join(ROOT, 'App.xcodeproj')
 NAME = 'BigCoachWidgets'
-BUNDLE_ID = 'au.com.supercooked.bigrugbycoach.dev.widgets'
+BUNDLE_ID = '$(BIGCOACH_BUNDLE_ID).widgets'
 DEPLOYMENT = '16.2'
 
 project = Xcodeproj::Project.open(PROJECT)
@@ -45,6 +45,12 @@ def synced_group(project, parent, path)
   group
 end
 
+# Keep a regenerated project on the test identity until the paid team is confirmed.
+project.build_configurations.each do |config|
+  config.build_settings['BIGCOACH_BUNDLE_ID'] ||= 'au.com.supercooked.bigrugbycoach.dev'
+  config.build_settings['BIGCOACH_APP_GROUP'] ||= 'group.au.com.supercooked.bigrugbycoach.dev'
+end
+
 # --- The extension target -------------------------------------------------------------
 ext = project.new_target(:app_extension, NAME, :ios, DEPLOYMENT, nil, :swift)
 ext.build_configurations.each do |config|
@@ -59,7 +65,7 @@ ext.build_configurations.each do |config|
   s['GENERATE_INFOPLIST_FILE'] = 'YES'
   s['INFOPLIST_FILE'] = "#{NAME}/Info.plist"
   s['INFOPLIST_KEY_CFBundleDisplayName'] = 'Big Coach'
-  s['MARKETING_VERSION'] = '1.0'
+  s['MARKETING_VERSION'] = '1.0.0'
   s['CURRENT_PROJECT_VERSION'] = '1'
   s['APPLICATION_EXTENSION_API_ONLY'] = 'YES'
   s['SKIP_INSTALL'] = 'YES'
@@ -109,6 +115,7 @@ build_file.settings = { 'ATTRIBUTES' => ['RemoveHeadersOnCopy'] }
 app_entitlements = app_group.new_reference('App.entitlements')
 app_entitlements.last_known_file_type = 'text.plist.entitlements'
 app.build_configurations.each do |config|
+  config.build_settings['PRODUCT_BUNDLE_IDENTIFIER'] = '$(BIGCOACH_BUNDLE_ID)'
   config.build_settings['CODE_SIGN_ENTITLEMENTS'] = 'App/App.entitlements'
 end
 
