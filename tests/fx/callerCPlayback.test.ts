@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { bus } from '../../src/core/events';
 import { createNewGame } from '../../src/core/state';
+import { CallerCGeneral } from '../../src/fx/callerCGeneral';
 import { VoiceCommentary } from '../../src/fx/voiceCommentary';
 
 import { conversionBanter, conversionClips, matchBanter, matchCalls, playClips, reactionClips, regularEvents } from '../../src/fx/callerCPlay';
@@ -420,4 +421,31 @@ it('stays quiet on a missing cover call and keeps the straight step', async () =
   expect(audio.playCommentaryClip).not.toHaveBeenCalled();
   voice.offer('step', '', { reaction: 'step' }); voice.flush();
   expect(audio.playCommentaryClip.mock.calls[0]?.[0]).toEqual(buffer(matchCalls(7).get('step')!));
+});
+
+it('still speaks the ordinary step after a step joke was spent during a silent seek', async () => {
+  vi.stubEnv('VITE_APP_ENV', 'dev');
+  vi.stubEnv('VITE_DEV_COMMENTARY', '1');
+  voice = new VoiceCommentary('caller-c', audio, [], false, undefined, undefined, 7);
+  await vi.waitFor(() => expect(load.mock.calls.some(([url]) => url.includes('/step-'))).toBe(true));
+  const general = new CallerCGeneral(7, 9, voice.banter);
+  const picture = {
+    tick: 200, events: [], score: { home: 0, away: 0 },
+    clock: { half: 1, minute: 1, seconds: 0, finished: false, siren: false },
+  };
+  expect(general.choose('step', picture)).toEqual({ reaction: 'step' });
+  voice.offer('step', '', general.choose('step', { ...picture, tick: 600 }));
+  voice.flush();
+  expect(audio.playCommentaryClip.mock.calls[0]?.[0]).toEqual(buffer(matchCalls(7).get('step')!));
+});
+
+it.each(['try', 'line-break'])('keeps the %s call when the selected coaching clip fails', async key => {
+  vi.stubEnv('VITE_APP_ENV', 'dev');
+  vi.stubEnv('VITE_DEV_COMMENTARY', '1');
+  const loader = vi.fn(async (url: string) => url.includes('/coach-') ? null : load(url));
+  voice = new VoiceCommentary('caller-c', { ...audio, loadCommentaryClip: loader }, [], false, undefined, undefined, 7);
+  await vi.waitFor(() => expect(loader.mock.calls.some(([url]) => url.includes('/coach-'))).toBe(true));
+  voice.offer(key, '', { payoff: true });
+  voice.flush();
+  expect(audio.playCommentaryClip.mock.calls[0]?.[0]).toEqual(buffer(key === 'try' ? 'try' : 'break'));
 });

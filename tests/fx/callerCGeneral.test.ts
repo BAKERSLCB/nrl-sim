@@ -343,25 +343,51 @@ it('only rewards a run-down when that contact ends in a stop', () => {
   expect(result('tackle')).toBe('tackle');
   expect(trial.choose(trial.eventKey(chase, 'run-down'), early)).toBeUndefined();
   expect(result('break-tackle')).toBe('break-tackle');
+  expect(result('tackle')).toBe('tackle');
+  trial.eventKey(chase, 'run-down');
   expect(result('tackle', 81)).toBe('tackle');
   expect(result('tackle')).toBe('tackle:cover');
+  expect(result('tackle')).toBe('tackle');
+  trial.eventKey(chase, 'run-down');
   expect(result('big-hit')).toBe('tackle:cover');
 });
 
 it.each(['step', 'tackle:try-saver', 'tackle:ankle-tap', 'tackle:cover'])(
   'shares the half with other jokes, protects key moments and never repeats %s', key => {
     const event = 'conversion:good';
+    const ordinary = {};
     const trial = new CallerCGeneral(7, 9, { event });
     expect(new CallerCGeneral(7, 9).choose(key, early)).toBeUndefined();
-    expect(trial.choose(key, early, undefined, 'straight')).toBeUndefined();
-    expect(trial.choose(key, frame(2, 14, 6))).toBeUndefined();
+    expect(trial.choose(key, early, ordinary, 'straight')).toBe(ordinary);
+    expect(trial.choose(key, frame(2, 14, 6), ordinary)).toBe(ordinary);
     for (const kind of ['injury', 'penalty', 'sin-bin', 'scuffle', 'coach-call', 'handover', 'try', 'line-break']) {
-      expect(trial.choose(key, frame(1, 1, 0, [{ kind, tick: 200, text: '' }]))).toBeUndefined();
+      expect(trial.choose(key, frame(1, 1, 0, [{ kind, tick: 200, text: '' }]), ordinary)).toBe(ordinary);
     }
     expect(trial.choose(key, early)).toEqual({ reaction: key === 'step' ? 'step' : 'cover' });
     expect(trial.choose(scrum, early, undefined, 'cheeky')).toBeUndefined();
     expect(trial.choose(event, early)).toBeUndefined();
     expect(trial.choose('line-break', early, paid)).toBeUndefined();
-    expect(trial.choose(key, second)).toBeUndefined();
+    expect(trial.choose(key, second, ordinary)).toBe(ordinary);
     expect(trial.choose('line-break', second, paid)).toBe(paid);
   });
+
+it('retains the original coach eligibility with a straight scrum trial or a live play at the siren', () => {
+  for (const options of [undefined, { event: 'conversion:good' }]) {
+    const trial = new CallerCGeneral(7, 9, options);
+    expect(trial.choose('line-break', early, paid, 'straight')).toBe(paid);
+    const siren = { ...second, clock: { ...second.clock, siren: true } };
+    const late = new CallerCGeneral(7, 9, options);
+    expect(late.choose('step', siren)).toBeUndefined();
+    expect(late.choose('try', siren, paid)).toBe(paid);
+  }
+});
+
+it('preserves the tackle-zero cause when a cover stop ends an advantage', () => {
+  const trial = new CallerCGeneral(7, 9, { event: 'conversion:good' });
+  const event = { tick: 20, text: '', side: 'home' as const };
+  trial.eventKey({ ...event, kind: 'advantage', detail: 'knock-on' }, 'advantage');
+  trial.eventKey({ ...event, kind: 'run-down' }, 'run-down');
+  const contact = { startedTick: 20, carrier: { side: event.side, slot: 1, who: 'runner' }, defenders: [], outcome: 'tackle' as const };
+  expect(trial.eventKey({ ...event, tick: 29, kind: 'tackle', contact }, 'tackle')).toBe('tackle:cover');
+  expect(trial.eventKey({ ...event, tick: 29, kind: 'advantage-over', detail: 'tackle-zero' }, 'advantage-over')).toBe('zero:knock-on');
+});

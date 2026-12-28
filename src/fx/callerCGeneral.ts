@@ -131,11 +131,6 @@ export class CallerCGeneral {
   /** Tackle zero replaces the cause in the settlement event. Rebuild it on silent seeks too. */
   eventKey(event: SimEvent, key: string, picture?: Pick<Snapshot, 'clock' | 'players'>): string {
     const { kind, side, detail } = event;
-    // Reaching the runner starts a contest. Only the same contact ending
-    // in a completed tackle earns a call, even when replaying a silent seek.
-    if (kind === 'run-down') this.chaseTick = event.tick;
-    if ((kind === 'tackle' || kind === 'big-hit') && event.contact?.startedTick === this.chaseTick
-      && event.contact.outcome === kind) return 'tackle:cover';
     // Leave room for the return and a named line break. A routine kick-off
     // catch or a sidestep through the last defenders would spend that gap.
     if (kind === 'kickoff' || kind === 'kick' || kind === 'drop-out') this.fromKickoff = kind === 'kickoff';
@@ -150,6 +145,15 @@ export class CallerCGeneral {
       if (detail === 'tackle-zero' && prior && prior.side === side) return 'zero:' + prior.cause;
     } else if (kind === 'scrum' || kind === 'penalty' || kind === 'try' || kind === 'half-time') {
       this.handling = undefined;
+    }
+    // Reaching the runner starts a contest. Settle it once, after any ruling
+    // bookkeeping, including when reconstructing the match on a silent seek.
+    if (kind === 'run-down') this.chaseTick = event.tick;
+    else if (event.contact?.startedTick === this.chaseTick && event.contact.outcome) {
+      this.chaseTick = -1;
+      if ((kind === 'tackle' || kind === 'big-hit') && event.contact.outcome === kind) return 'tackle:cover';
+    } else if (kind === 'try' || kind === 'half-time' || kind === 'set-start' || kind === 'penalty') {
+      this.chaseTick = -1;
     }
     return key;
   }
@@ -200,12 +204,15 @@ export class CallerCGeneral {
     if (!reaction && !conversion && !scrum && (!cue?.payoff || cue.milestone || cue.story)) return cue;
     const { clock, score, tick, events } = picture;
     const joke = reaction ?? (conversion ? 'conversion' : scrum ? 'scrum' : 'payoff');
-    if (trial === 'straight' || !clock || !score || clock.siren || clock.finished || clock.half > 2
+    // Only the optional reading is gated. Playback can still use the event
+    // key and its ordinary cue. Leave the original coach eligibility intact.
+    if ((reaction || conversion) && (trial === 'straight' || clock?.siren || clock?.finished)) return cue;
+    if (!clock || !score || clock.half > 2
       || clock.half === this.lastHalf || this.used.has(joke)
       || (2 * this.halfMinutes - clock.minute <= CLOSE_LATE_MINUTES && Math.abs(score.home - score.away) <= CLOSE_MARGIN)
-      || events.some(e => callerInterruption(e.kind))) return;
-    if (reaction && events.some(e => e.kind === 'try' || e.kind === 'line-break' || e.kind === 'handover')) return;
-    if (scrum && !trial && variantIndex(3, this.seed, key, tick, 0) !== 0) return;
+      || events.some(e => callerInterruption(e.kind))) return reaction ? cue : undefined;
+    if (reaction && events.some(e => e.kind === 'try' || e.kind === 'line-break' || e.kind === 'handover')) return cue;
+    if (scrum && (trial === 'straight' || (!trial && variantIndex(3, this.seed, key, tick, 0) !== 0))) return;
     this.lastHalf = clock.half;
     this.used.add(joke);
     if (reaction) return { reaction };
