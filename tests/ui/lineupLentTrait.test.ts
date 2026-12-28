@@ -47,7 +47,7 @@ describe("the Lineup's lent-trait label", () => {
     expect(card.querySelector('[data-lent-trait="bigBoot"]')).not.toBeNull();
     const label = card.getAttribute('aria-label')!;
     expect(label).not.toMatch(/null/);
-    expect(label).toMatch(/^\S.*fit \d+%\./);
+    expect(label).toMatch(/^\S.*, Injury risk: (low|moderate|high)\./);
     expect(label).toContain(". Wearing Kev's Last Pair. Big Boot II, lent by Kev's Last Pair");
   });
 
