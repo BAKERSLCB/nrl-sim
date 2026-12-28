@@ -201,24 +201,27 @@ export function buildCrowdAtlas(shirts: readonly number[], view: CrowdView): { b
 }
 
 /** Deterministic shirt index for a seat, weighted by its bay. */
-export function shirtForSeat(seat: Pick<CrowdSeat, 'r' | 'bay'>): number {
+export function shirtForSeat(seat: Pick<CrowdSeat, 'r' | 'bay' | 'neutral'>): number {
   const weights: Record<CrowdBay, readonly number[]> = {
     // homeJ, homeT, awayJ, awayT, white, grey, denim, black
     home: [0.56, 0.2, 0.04, 0.02, 0.06, 0.04, 0.05, 0.03],
     away: [0.08, 0.03, 0.5, 0.2, 0.06, 0.04, 0.05, 0.04],
     mixed: [0.34, 0.12, 0.22, 0.08, 0.07, 0.06, 0.06, 0.05],
   };
-  const w = weights[seat.bay];
+  // At a neutral final, mirror the two clubs' shirts in the second half of
+  // each terrace. The same number of uncommitted supporters sit among them.
+  const mirror = seat.neutral && seat.bay === 'away';
+  const w = weights[mirror ? 'home' : seat.bay];
   let acc = 0;
   for (let i = 0; i < w.length; i++) {
     acc += w[i]!;
-    if (seat.r < acc) return i;
+    if (seat.r < acc) return mirror && i < 4 ? i ^ 2 : i;
   }
   return 0;
 }
 
 /** Deterministic cast member for a seat: its shirt, on one of the faces that wear it. */
-export function memberForSeat(seat: Pick<CrowdSeat, 'r' | 'bay'>): number {
+export function memberForSeat(seat: Pick<CrowdSeat, 'r' | 'bay' | 'neutral'>): number {
   const shirt = shirtForSeat(seat);
   const faces = FACES[shirt]!.length;
   const first = CAST.findIndex((m) => m.shirt === shirt);

@@ -39,7 +39,7 @@ function events(home: TeamSheet, away: TeamSheet, seeds: number | readonly numbe
     const sim = new LiveSim(home, away, s);
     for (let i = 0; i < n; i++) {
       sim.step();
-      out.push(...sim.snapshot().events);
+      out.push(...sim.tickEvents);
     }
   }
   return out;

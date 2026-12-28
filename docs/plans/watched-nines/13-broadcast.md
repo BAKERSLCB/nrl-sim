@@ -24,3 +24,7 @@ Group events from the same passage. Prefer one strong clip over four labels for 
 **Done when** a phone viewer can move from live play to replay and back, make a coaching decision and reach full time without missing a live tick. Watch, skip and resume agree on the result. The current rollout only tackles the chase and expanded highlights.
 
 [All 16 plans](README.md) · [First ten changes](README.md#first-ten-changes)
+
+## 27 December 2026 · first replay choices implemented for [#2008](https://github.com/ch-leon/nrl-sim/issues/2008)
+
+Hold the [defensive replay](06-defence.md) until play breaks. End the eight-second clip at most six seconds beyond the win so even a long return leaves room to see how he got there. Early in the match, only use the ticks available. Skip, seek and restore cannot bank the offer. Keep the live clock, score and decisions where the coach left them. A collapsible view and a full-time desk remain open.

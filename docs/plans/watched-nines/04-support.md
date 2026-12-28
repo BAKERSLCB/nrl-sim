@@ -18,3 +18,11 @@ Give a sweeping fullback a glance at the short runner. Let a half point across t
 **Done when** the same opening can lead to the pass or the carrier keeping it. Test a covered winger, a receiver ahead of the ball, a player leaving the field, an actual pass intercepted, an overlap closing and a last defender turning. Pause and seek should reproduce the gestures without knowledge of the next tick.
 
 [All 16 plans](README.md) · [First ten changes](README.md#first-ten-changes)
+
+## Implementation · 27 December 2026
+
+[First pass #2005](https://github.com/ch-leon/nrl-sim/issues/2005) uses the ordinary backwards pass window and the players' current availability. The nearest open, moving runner can ask for part of a second. He looks back when the ball is behind his shoulder on screen. A defender inside the threat can point with either arm. When the line has been broken, a defender actually chasing from behind leans into his stride until he gets within tackling range. The running legs keep their ground contacts.
+
+The decision uses the current snapshot. A pass, a scripted play, a tackle, a whistle or a fresh assignment owns its own pose. Reduce Motion and the smaller comparison artwork omit these gestures. The watched view reads retreat eligibility without updating it. [Tests](../../../tests/labs/trial/signals.test.ts) compare a watched and unwatched passage, actual painted players, a seek, a covered lane and both screen directions.
+
+On rules revision 64, try `?artTrial=88#lab?seed=1&tick=129`. Toby Cobbleton asks over his shoulder and Levi Fonoti points across. Watch Cash Leggett chase at tick 268. On seed 5 at tick 130, Wiremu Goalby asks and Taj Quartermaine points across. The marking distance follows the live pass rule. In seed 5, Wade Trylingham stays quiet at 4194 when Nash Fonoti is less than five metres away.

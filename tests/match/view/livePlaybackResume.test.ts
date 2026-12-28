@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { bus } from '../../../src/core/events';
+import { bus, type Events } from '../../../src/core/events';
 import { createNewGame } from '../../../src/core/state';
 import { AudioEngine } from '../../../src/fx/audio';
 import { attachMatchFx } from '../../../src/fx/particles';
 import type { VoiceCommentary } from '../../../src/fx/voiceCommentary';
 import type { SimEvent } from '../../../src/match/core/snapshot';
 import { sideSheet } from '../../../src/match/balance/measure';
-import type { CallInput } from '../../../src/match/league/calls';
+import { callResultText, type CallInput } from '../../../src/match/league/calls';
 import { runMatch } from '../../../src/match/league/match';
 import { NINES } from '../../../src/match/league/rules';
 import { LivePlayback, type LivePlaybackOptions, type LivePlaybackScene, type SkipJob } from '../../../src/match/view/livePlayback';
@@ -163,11 +163,14 @@ const RESUME_SEED = 1;
 it('restores a late match quietly, then delivers the same live events, commentary and result', async () => {
   const calls: CallInput[] = [];
   const uninterrupted: MatchEvent[] = [];
-  const finals = vi.fn();
+  const finals = vi.fn<(e: Events['match:finished']) => void>();
   bus.on('match:finished', finals);
   const save = vi.fn<NonNullable<LivePlaybackOptions['onProgress']>>(() => true);
   const watchedSpeech = voice();
-  const baselineOpts = options(RESUME_SEED, { coachSide: 'home', calls, speed: 4, onProgress: save, voice: watchedSpeech.handle });
+  const watchedCall = vi.fn<NonNullable<LivePlaybackOptions['onCallResult']>>();
+  const baselineOpts = options(RESUME_SEED, {
+    coachSide: 'home', calls, speed: 4, onProgress: save, voice: watchedSpeech.handle, onCallResult: watchedCall,
+  });
   const baseline = new LivePlayback(scene(), baselineOpts);
   const minuteAt = () => {
     const { half, seconds } = baseline.controlPicture.clock!;
@@ -206,7 +209,16 @@ it('restores a late match quietly, then delivers the same live events, commentar
   watchedSpeech.offer.mockClear();
   watchUntil(baseline, () => false);
   expect(finals).toHaveBeenCalledTimes(1);
-  const baselineFinal = finals.mock.lastCall![0].result;
+  const { result: baselineFinal, whatWon } = structuredClone(finals.mock.lastCall![0]);
+  // A call settled before the save belongs on both reports, once, even though
+  // rebuilding the match must not show its live notification a second time.
+  expect(watchedCall).toHaveBeenCalledTimes(1);
+  const [hitUp] = watchedCall.mock.lastCall!;
+  expect(hitUp.call).toBe('hit-up');
+  expect(whatWon?.coaching).toEqual([expect.objectContaining({
+    side: 'home', paid: hitUp.paid, how: hitUp.how, text: callResultText(hitUp).replace(': ', ' · '),
+  })]);
+  expect(whatWon!.coaching![0]!.tick).toBeLessThan(savedTick);
   finals.mockClear();
   offBaseline();
   baseline.destroy();
@@ -305,7 +317,7 @@ it('restores a late match quietly, then delivers the same live events, commentar
   expect(speech.offer.mock.calls).toEqual(watchedSpeech.offer.mock.calls);
   resumed.update(100);
   expect(finals).toHaveBeenCalledTimes(1);
-  expect(finals).toHaveBeenCalledWith({ beatMs: expect.any(Number), fixture, result: baselineFinal });
+  expect(finals).toHaveBeenCalledWith({ beatMs: expect.any(Number), fixture, result: baselineFinal, whatWon });
   expect(word('.nrl-mo-score')).toBe(`${baselineFinal.homeScore} – ${baselineFinal.awayScore}`);
   expect(playSfx).toHaveBeenCalled();
   expect(onProgress).toHaveBeenCalled();
@@ -331,7 +343,11 @@ it.each(['local', 'worker'] as const)('keeps %s Skip available after resume', as
   expect(calls).toEqual([{ tick: 1, side: 'home', call: 'specials-held' }, expect.objectContaining({ side: 'home', call: 'hit-up' })]);
   expect(calls[1]!.tick).toBeLessThan(resumeAt);
   watched.destroy();
-  const result = runMatch(home, away, { seed, weather: 'clear', goldenPoint: true, calls: [...calls] });
+  const { whatWon, ...result } = runMatch(home, away, {
+    seed, weather: 'clear', goldenPoint: true, calls: [...calls], includeWhatWon: true,
+  });
+  expect(whatWon?.coaching).toEqual([expect.objectContaining({ side: 'home', paid: true, how: 'gain' })]);
+  expect(whatWon!.coaching![0]!.tick).toBeLessThan(resumeAt);
   expect(result.calls?.made[0]).toBe(1);
   const posted = vi.fn();
   const finished = vi.fn();
@@ -354,7 +370,7 @@ it.each(['local', 'worker'] as const)('keeps %s Skip available after resume', as
   expect(pb.finished).toBe(true);
   expect([...recorded, ...posted.mock.calls.map(([event]) => event)]).toEqual(result.events);
   expect(finished).toHaveBeenCalledTimes(1);
-  expect(finished).toHaveBeenCalledWith({ fixture, result, skipped: true });
+  expect(finished).toHaveBeenCalledWith({ fixture, result, skipped: true, whatWon });
   expect(word('.nrl-mo-score')).toBe(`${result.homeScore} – ${result.awayScore}`);
   expect(skipElsewhere).toHaveBeenCalledTimes(route === 'worker' ? 1 : 0);
   // Skip hands the coach's specials back to the rule (specials.md), so the worker plays them as the rule would.

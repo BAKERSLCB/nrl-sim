@@ -282,6 +282,8 @@ export class LiveSim extends LivePositioning implements MatchSim {
     const pace = ph.kind === 'ruck' && !ph.handover ? ph.pace : null;
     const waiting = ph.kind === 'ruck' && !ph.handover && ph.stage === 'ptb' && ph.contactStartedTick !== undefined;
     const scoop = waiting && this.dummyHalf(this.attacking);
+    const open = ph.kind === 'play' && b.kind === 'held' && !this.pendingGoal && !this.pendingKick
+      && this.players[b.by]!.side === this.attacking;
     const players: PlayerSnap[] = this.players.map((p) => {
       const pending = this.pendingKick && this.players[this.pendingKick.kicker] === p ? this.pendingKick : null;
       const goal = this.pendingGoal && this.players[this.pendingGoal.kicker] === p ? this.pendingGoal : null;
@@ -293,6 +295,12 @@ export class LiveSim extends LivePositioning implements MatchSim {
           : goal || this.goalUp || ph.kind === 'conversion' ? 'drop' : 'punt',
         ...(pending?.kickoff || restartKicker === p ? { restartDir: this.dirOf(p.side) } : {}),
       } : undefined;
+      // Read the retreat record directly. retreatLine() also records a crossing,
+      // so calling it from a picture would change the headless match.
+      const freeRun = open && this.onField(p) && p.subFor === null && !this.locked(p)
+        && (p.side === this.attacking ? this.tick >= p.busyUntil
+          : this.tick >= p.cooldownUntil && (!this.retreat || this.retreat.side !== p.side
+            || this.retreat.eligible.get(p) === p.key || this.retreat.markers.get(p) === p.key));
       const step = p.visualStep;
       const miss = p.visualMiss;
       // The last few frames return to the moving player. Never cover a new assignment.
@@ -308,6 +316,7 @@ export class LiveSim extends LivePositioning implements MatchSim {
         x: p.body.pos.x,
         y: p.body.pos.y,
         pose: p.pose,
+        ...(freeRun ? { freeRun: true } : {}),
         ...(waiting && (scoop === p || this.retreat?.markers.get(p) === p.key)
           ? { ruckRole: scoop === p ? 'scoop' as const : 'marker' as const } : {}),
         headX: p.body.heading.x,
@@ -394,6 +403,7 @@ export class LiveSim extends LivePositioning implements MatchSim {
       ...(conversion ? { conversion } : {}),
       ...(this.touchJudges ? { touchJudges: this.touchJudges } : {}),
       ...(exits ? { interchangeExits: exits } : {}),
+      ...(this.injuredOnBench ? { injuredOnBench: this.injuredOnBench } : {}),
       ...(advantage ? { advantage: { side: advantage.side, dir: this.dirOf(advantage.side) } } : {}),
       label: `${this.names[this.attacking]} ball · ${state} · ${this.points.home}–${this.points.away} · ${clockText(this.half, this.clockTicks * TICK_S)}${this.siren && (kind === 'play' || kind === 'tackle' || kind === 'ruck') ? ' · siren' : ''} · ${legs}${short}`,
       events: this.events,
@@ -402,6 +412,15 @@ export class LiveSim extends LivePositioning implements MatchSim {
       score: { ...this.points },
       phase: { kind: ph.kind, since: this.phaseSince, ...(this.golden ? { golden: true } : {}) },
     };
+    const error = this.visualScrumError;
+    if (error && ph.kind === 'scrum' && ph.stage === 'form' && ph.t0 === error.tick) {
+      const man = this.at(error.player.side, error.player.slot);
+      const captain = this.onFieldCaptain(man.side);
+      const free = (p: Player) => this.onField(p) && p.subFor === null && !p.hurt && !this.locked(p) && this.tick >= p.busyUntil;
+      if (captain && captain !== man && man.key === error.player.who && free(man) && free(captain)) {
+        snap.scrumError = { player: { ...error.player }, captain: { side: captain.side, slot: captain.slot, who: captain.key } };
+      }
+    }
     const take = this.visualInterception;
     if (take && this.tick - take.tick < INTERCEPT_TICKS && ph.kind === 'play' && b.kind === 'held') {
       const h = this.players[b.by]!;
@@ -419,6 +438,7 @@ export class LiveSim extends LivePositioning implements MatchSim {
           ? [{ ...cue.players[0] }, { ...cue.players[1] }] : [{ ...cue.players[0] }] };
       }
     }
+    if (open) snap.openRun = { dir: this.dir, through: this.lineBrokenBy === this.attacking };
     if (pace) snap.ruckPace = pace;
     const w = ph.kind === 'tackle' ? ph.wrestle : null;
     if (ph.kind === 'ruck' && ph.decision && this.tick < ph.decision.until && this.ruckReceiver(ph)) {
@@ -455,6 +475,15 @@ export class LiveSim extends LivePositioning implements MatchSim {
       const heldUp = contact.outcome === 'held-up' && this.tick < contact.releaseTick! && c
         && (ph.kind === 'set-piece' || ph.kind === 'half-time' || ph.kind === 'full-time')
         && contact.defenders.every(d => this.at(d.side, d.slot).key === d.who);
+      // The first defender is the man the held-up call names. Let him
+      // acknowledge it once he is up and only during this restart.
+      if (contact.outcome === 'held-up' && ph.kind === 'set-piece' && ph.t0 === contact.resolvedTick &&
+          contact.releaseTick !== undefined && this.tick >= contact.releaseTick) {
+        const saved = contact.defenders[0];
+        const man = saved && players.find(p => p.side === saved.side && p.slot === saved.slot && p.who === saved.who);
+        if (man && !man.binned && !man.interchanging && (man.pose === 'run' || man.pose === 'idle') &&
+            (man.side !== ball.holder?.side || man.slot !== ball.holder.slot)) man.heldUpRelease = contact.releaseTick;
+      }
       if (holding || escaping || offloading || heldUp) snap.contact = { ...contact,
         phaseTick: ph.kind === 'ruck' || ph.kind === 'tackle' ? ph.t0 : contact.resolvedTick ?? contact.startedTick,
         ...(ph.kind === 'ruck' && ph.stage !== 'dh' ? { releaseTick: ph.stage === 'down' ? ph.t0 + ph.down : ph.t0 } : {}),

@@ -22,3 +22,15 @@ Show a trained speedster's chase or a stronger prop's drive using actual pace an
 **Done when** a coach can find an actual training moment, a successful call and a failed one. Test a rival, duplicate surnames, a changed lineup, a recalled play, no lesson, a skipped fixture and a mid-match restore. No made-up credit or repeated award.
 
 [All 16 plans](README.md) · [First ten changes](README.md#first-ten-changes)
+
+## 27 December 2026 · first change implemented for [#2009](https://github.com/ch-leon/nrl-sim/issues/2009)
+
+On a short phone, try the Larger text setting with a long surname. Every call, verdict and team score must be readable by scrolling, with Back to Club in reach. The round label must wrap inside the report column. Leave the full-time card alone.
+
+Open Match Report after making a call. **Your calls** picks one that paid off and one that fell short, when both exist. Show them in match order. Prefer a named move and a player we can identify to a routine restart. A shift that earned four metres can still fall short. Keep the call judge's actual verdict, even in a win. An existing special or set-play card can carry the time of the coach's call when it describes that same outcome.
+
+The judge can settle a hit-up several ticks after the tackle animation starts. At the start of that ruck look up the carrier's ID on the frozen side, including the bench. A surname, shirt number and last line of commentary cannot identify him. Omit the name if the evidence ends at team level. A whistle can wipe a passage after the judgement. Drop that passage. The report reads the same channel on watch, skip and resume. No new entry goes in the save or the official result.
+
+The mentoring line still needs an accepted first use. A successful Offload call means he got the pass away. Only a confirmed catch by the intended teammate can earn the **Offload King** lesson. Read the receiver on his own sheet and the beaten defender on the other one. A later lineup cannot rewrite the match. If those sheets are unavailable, keep the saved lesson without a second name.
+
+If both lines describe a single offload, join them on the lesson. The side, pupil, receiver and arrival tick of the particular pass must all match. Two passes in the same minute, or even the same second, can be different plays. See the career reload, timing and namesake checks in `miniMissionMentoring.test.ts` and `callMoments.test.ts`.

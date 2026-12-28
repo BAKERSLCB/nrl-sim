@@ -65,12 +65,38 @@ describe('the breaks use the club game’s players', () => {
   });
 
   it('a man held up over the line, once the ball is on its restart mark', () => {
-    const found = ticks(3, s => s.contact?.outcome === 'held-up' && s.ball.holder?.slot !== s.contact.carrier.slot);
+    const clips = ticks(3, s => s.contact?.outcome === 'held-up' ||
+      s.players.some(p => p.heldUpRelease === s.tick - 4));
+    const found = clips.filter(([, s]) => s.contact?.outcome === 'held-up' && s.ball.holder?.slot !== s.contact.carrier.slot);
     expect(found.length).toBeGreaterThan(0);
     const draw = drawer();
     for (const [prev, s] of found) expect(draw(prev, s)).toBe('trial');
     // The siren holds the picture there while the pile's clock runs on.
     const [prev, s] = found[0]!;
     for (const held of [2, 4.5]) expect(draw(prev, s, held)).toBe('trial');
+    const saves = clips.filter(([, snap]) => snap.players.some(p => p.heldUpRelease === snap.tick - 4));
+    expect(saves.length).toBeGreaterThan(0);
+    const preference = { matches: false };
+    vi.stubGlobal('window', { matchMedia: () => preference });
+    try {
+      const drawSave = drawer();
+      const frames = vi.mocked(Tiles.prototype.prepare);
+      for (const [before, snap] of saves) {
+        const man = snap.players.find(p => p.heldUpRelease !== undefined)!;
+        const award = clips.find(([, award]) => award.contact?.releaseTick === man.heldUpRelease)?.[1];
+        expect(man).toMatchObject(award!.contact!.defenders[0]!);
+        expect(man.heldUpRelease).toBeGreaterThan(award!.tick);
+        expect(award!.players.every(p => p.heldUpRelease === undefined)).toBe(true);
+        const raising = (prev: Snapshot, reduce: boolean) => {
+          preference.matches = reduce;
+          frames.mockClear();
+          expect(drawSave(prev, snap)).toBe('trial');
+          return frames.mock.calls.filter(([, , pic]) => pic.signal === 'saveFist').map(([, , pic]) => pic.who);
+        };
+        expect(raising(before, false)).toEqual([man.who]);
+        expect(raising(snap, true)).toEqual([]);
+        expect(raising(snap, false)).toEqual([man.who]);
+      }
+    } finally { vi.unstubAllGlobals(); }
   });
 });

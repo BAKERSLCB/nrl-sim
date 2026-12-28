@@ -23,3 +23,11 @@ Give players recognisable habits by choosing between compatible versions using s
 **Done when** a viewer can distinguish a step, a bump, a fend and a late escape without reading text. Compare the same sequence in each direction, at ×1 and ×2, including a normal tackle. Check the ball, both boots, the defender's recovery and a seek midway through the move.
 
 [All 16 plans](README.md) · [First ten changes](README.md#first-ten-changes)
+
+## Implementation · 27 December 2026
+
+[First pass #2006](https://github.com/ch-leon/nrl-sim/issues/2006) deepens the plant on the actual step and brings the free knee through the gap. A fend now remembers the direction of contact. The runner reaches towards the beaten defender's shirt, including when the tackle comes from behind. The defender carries the first part of his momentum into the palm, then recoils away. A late wrestle escape has a longer strain against the grip than an instant bump.
+
+The ball stays on the carrying stride. Only the active pair, matched by player and tick, share the reach. The motion preference keeps the simpler step and palm. [Step](../../../tests/labs/trial/jinkMotion.test.ts), [palm](../../../tests/labs/trial/miss.test.ts) and [contact](../../../tests/labs/trial/collisions.test.ts) checks cover the supporting foot, the free wrist and the release.
+
+On rules revision 64, start at `?artTrial=88#lab?seed=1&tick=437` for Nash Fonoti's fend. Hunter Faleolo bumps through Cruz Goalby at 2190. Xavier Stampton plants for a step at 4068. Watch a couple of strides either side and then seek straight back. Check the supporting foot and the defender's shoulder at the same instant.

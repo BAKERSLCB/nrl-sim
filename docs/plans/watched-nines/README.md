@@ -1,6 +1,6 @@
 # Watching your Nines side
 
-**27 December 2026 · Agreed direction, first ten in development.** [Tracker #2003](https://github.com/ch-leon/nrl-sim/issues/2003) · [Roadmap](../../hub/roadmap.md) · [Existing player art](../2026-12-chibi-art-and-animation.md)
+**28 December 2026 · Watching the first ten changes.** [Tracker #2003](https://github.com/ch-leon/nrl-sim/issues/2003) · [Roadmap](../../hub/roadmap.md) · [Existing player art](../2026-12-chibi-art-and-animation.md)
 
 The winger has one hand up. Your half shows the ball and goes himself. The fullback gets across and saves it. Watch again. Were you screaming for the pass before the half even turned? That's the test. You should be able to read a choice, see what it cost and recognise your own players in the passage.
 
@@ -22,6 +22,22 @@ These are sixteen design briefs. Each describes a first useful change, a directi
 | 10 | Which call or piece of training showed up, and how did it end? | [Coaching #2009](https://github.com/ch-leon/nrl-sim/issues/2009) |
 
 The camera and spectators share the same clean break, so 7 and 9 travel together. Review each change against its own issue. Leave rule changes, new saves and wider season features for separate decisions.
+
+## Find the play
+
+These Match Lab examples use the default sides, clear weather, 88 px players and rules revision 64. Start a few ticks early at ×1. To see the contact again, pause and step forward. One tick is a twentieth of a second.
+
+| Lab seed | Tick | Where to look |
+|---|---|---|
+| 1 | 129, 268 | Watch Toby Cobbleton ask over his shoulder and Levi Fonoti point. On the break, find Cash Leggett in pursuit. |
+| 1 | 313, 1581 | Compare how much time the markers have on the slow and quick play-the-ball. |
+| 1 | 437, 503 | Follow Nash Fonoti's free hand on the fend. On the next drive watch the boots and the defender's grip. |
+| 1 | 2190, 4068 | Hunter Faleolo gets through a shoulder. Xavier Stampton changes direction off a planted foot. |
+| 2 | 275, 289 | Watch the held-up decision, then look for the first defender once the pile clears. |
+| 2 | 2102, 5389 | Nate Hetaraka dives near the camera. Wade Trylingham finishes at the opposite flag. |
+| 1 | 5787 | Compare a grounding at the posts with both corner finishes. |
+
+In a **watched career**, keep the speed at ×1 or ×2. On a clean break, check the last defender, then the front row and bench. Wait for a stoppage to replay a confirmed stop. Try a hit-up and a shift, then look for the verdicts in Match Report. A call must have a recorded result to appear. Training credit also needs the right pupil and a confirmed action.
 
 ## Sixteen plans
 

@@ -2,6 +2,14 @@
 
 Take a photo from the same corner in seasons one, five and ten. The shape of the hill and the home colours should be familiar. The queue at the canteen ought to be a fair bit longer.
 
+## The first signs · 28 December 2026
+
+[Issue #2031](https://github.com/ch-leon/nrl-sim/issues/2031) builds on [the saved stadium](https://github.com/ch-leon/nrl-sim/pull/827). Find the club scarf on the hill rail and along the far touchline. The ground name starts on posts, rises above the Bleachers and moves onto the roof of the Covered Stand and Club Grandstand. The home gate fills the available places at each level. A quiet week can leave a lot of bare seats.
+
+On the road, the host’s name and colours come from its club and kit. Rivals have no saved ground name or attendance figure, so the same club name goes on the stand and the existing league picture supplies the crowd. A missing ground name follows that same rule. The boards fit 24 letters, fold accents for the pixel font and shorten longer names. There’s no lettering where the font can’t render a name.
+
+Only a fixture marked neutral gets two equal scarves, split supporter bays and no home flags. Its ground follows the competition tier where known. The [Big Tin Lid](https://github.com/ch-leon/nrl-sim/issues/954) keeps its existing home scoreboard spot after the winning season. The signs claim no honours. The extra scenery below is still a proposal.
+
 ## First useful build
 
 Map the existing club, venue capacity, match attendance and fixture ownership into a consistent dressing for the home end. Start with the home ground before and after one real upgrade, including an away visit to that club. Use the stadium, surrounds, scoreboard and flags painters. Leave the playing surface, camera anchors and collision boundaries alone. Treat these as art directions until the club economy maps to them.

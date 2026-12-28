@@ -6,6 +6,7 @@ import { createNewGame } from '../../../src/core/state';
 import { sideSheet } from '../../../src/match/balance/measure';
 import { TICK_S } from '../../../src/match/core/engine';
 import { LiveSim } from '../../../src/match/league/live';
+import type { CallInput } from '../../../src/match/league/calls';
 import type { SimEvent } from '../../../src/match/core/snapshot';
 import { MatchRecorder, runMatch } from '../../../src/match/league/match';
 import { LivePlayback, type LivePlaybackOptions, type LivePlaybackScene } from '../../../src/match/view/livePlayback';
@@ -144,6 +145,41 @@ it('rebuilds the same proof through watching, a worker, Skip and silent replay f
     } finally { off(); pb.destroy(); }
   }
 },15000);
+
+it('keeps paid and failed calls beside the same result on watch, resume and Skip (#2009)', async () => {
+  createNewGame('Call review', 2);
+  const home = sheet('H'), away = sheet('A');
+  const seed = 7, calls: CallInput[] = [];
+  const sim = new LiveSim(home, away, seed, { calls, weather: 'clear' });
+  while (!sim.finished) {
+    for (const call of ['shift-left', 'rush'] as const) {
+      if (!sim.callRefusal('home', call)) calls.push({ tick: sim.tick + 1, side: 'home', call });
+    }
+    sim.step();
+  }
+  const job = { home, away, opts: { seed, weather: 'clear' as const, calls } };
+  const plain = playMatchJob(structuredClone(job));
+  const { whatWon, ...result } = playMatchJob(structuredClone({ ...job, opts: { ...job.opts, includeWhatWon: true } }));
+  expect(result).toEqual(plain);
+  expect(whatWon?.coaching?.some(c => c.paid)).toBe(true);
+  expect(whatWon?.coaching?.some(c => !c.paid)).toBe(true);
+  expect(whatWon?.coaching?.some(c => c.playerId && c.player === 'Same Name')).toBe(true);
+  for (const mode of ['watch', 'resume', 'skip', 'worker']) {
+    const seen: unknown[] = [];
+    const off = bus.on('match:finished', event => { seen.push([event.result, event.whatWon]); });
+    const pb = new LivePlayback(fakeScene(), { home, away, seed, fixture, calls: structuredClone(calls),
+      speed: 8, weather: 'clear', overlay: null, closeUpDone: () => {},
+      ...(mode === 'resume' ? { resumeAt: whatWon!.coaching![0]!.tick + 2 } : {}),
+      ...(mode === 'worker' ? { skipElsewhere: async (next: MatchJob) => structuredClone(playMatchJob(structuredClone(next))) } : {}),
+    });
+    try {
+      if (mode === 'skip' || mode === 'worker') pb.skip();
+      else for (let i = 0; i < 40000 && !pb.finished; i++) pb.update(40);
+      await vi.waitFor(() => expect(seen.length, mode).toBe(1));
+      expect(seen[0], mode).toEqual([plain, whatWon]);
+    } finally { off(); pb.destroy(); }
+  }
+}, 30_000);
 
 it('films the first act that stood, and names a missed kick or forward pass for what it was', () => {
   const home = sheet('H',true);

@@ -29,6 +29,8 @@ import Phaser from 'phaser';
 import { CameraController } from '../world/camera';
 import { cssZoom, screenDensity } from '../world/viewport';
 import { toFieldPt } from '../match/core/field';
+import { chaseFrame } from '../match/view/chase';
+import { frontRow, watchChase } from './matchChaseCrowd';
 import { bus } from '../core/events';
 import { button, getRoot, mount } from '../ui/dom';
 import { haptic } from '../ui/haptics';
@@ -359,6 +361,7 @@ export class MatchScene extends Phaser.Scene {
   // Crowd.
   private crowdBobs: { bob: Phaser.GameObjects.Bob; seat: CrowdSeat; member: number; side: 'home' | 'away' | null; y: number; flag?: Phaser.GameObjects.Bob; flagY?: number }[] = [];
   private crowdTick = 0;
+  private watchingChase = false;
   private mood: CrowdMood = { home: 0, away: 0 };
   private moodUntil = { home: 0, away: 0 };
   private groanMood = { home: 0, away: 0 };
@@ -398,6 +401,7 @@ export class MatchScene extends Phaser.Scene {
   private autoZoom: number | null = MATCH_ZOOM;
   /** A kick in the air: where the camera holds and at what zoom (N15.3), or null to follow the ball. */
   private kickFrame: Frame | null = null;
+  private chaseView: { started: number; age: number; width: number; height: number; zoom: number } | null = null;
   /** The frame is a try scorer's celebration (#1568). */
   private shotOn = false;
   /** The uprights and crossbars. */
@@ -447,6 +451,8 @@ export class MatchScene extends Phaser.Scene {
     this.moodUntil = { home: 0, away: 0 };
     this.groanMood = { home: 0, away: 0 };
     this.groanUntil = { home: 0, away: 0 };
+    this.watchingChase = false;
+    this.chaseView = null;
     this.riseMood = this.riseUntil = this.upMood = this.crowdBusyAt = this.waveNext = 0;
     this.waveFrom = null;
     this.finished = false;
@@ -578,6 +584,7 @@ export class MatchScene extends Phaser.Scene {
       look: looks,
       toWorld: (fx, fy) => this.fieldToWorld(fx, fy),
       shadowKey: props.shadow,
+      chase: () => this.playback?.chase ?? null,
       offsetX: this.offsetX,
       carrierDepth: (side, slot) => this.players[side][slot]?.sprite.depth ?? null,
       tags: teamTags(this.home.name, this.away.name),
@@ -810,7 +817,20 @@ export class MatchScene extends Phaser.Scene {
     const scorer = scored && this.players[scored.side][scored.slot];
     const feet = scorer ? { x: scorer.sprite.x, y: scorer.groundY } : null;
     const shot = feet && shotFrame(feet, viewport, this.viewZoom(ZOOM_DEFAULT));
-    this.kickFrame = cameraFrame(replayFrame, shot ?? kick, this.autoZoom === null);
+    const chase = this.playback?.chase;
+    if (!chase && this.watchingChase) this.poseCrowd(); // clear even on a pause or motion change
+    // A stride at the edge of the frame can otherwise switch zoom twice in
+    // one tick. Only widen during this run. A resize or a seek can start fresh.
+    const prior = this.chaseView;
+    const held = prior && chase && prior.started === chase.started && prior.age <= chase.age &&
+      prior.width === viewport.width && prior.height === viewport.height;
+    const wide = chase && !replayFrame && !shot && !kick && this.autoZoom !== null && !this.camController?.isPanning()
+      ? chaseFrame(chase, p => {
+        const man = this.players[p.side][p.slot];
+        return man ? { x: man.sprite.x, y: man.groundY } : null;
+      }, (x, y) => this.fieldToWorld(x, y), viewport, held ? prior.zoom : this.viewZoom(ZOOM_DEFAULT)) : null;
+    this.chaseView = wide && chase ? { ...viewport, zoom: wide.zoom, started: chase.started, age: chase.age } : null;
+    this.kickFrame = cameraFrame(replayFrame, shot ?? kick ?? wide, this.autoZoom === null);
     this.shotOn = shot !== null && this.kickFrame === shot;
     this.clearPosts(this.shotOn ? feet : null, delta);
     if (this.shotOn) this.kickBackUntil = 0;
@@ -1153,7 +1173,8 @@ export class MatchScene extends Phaser.Scene {
         } else this.hype(side, 0.7, 1800);
         break;
       case 'break':
-        this.hype(side, 0.35, 1200);
+        // The live ground reads the actual chase. The raw count includes half breaks.
+        if (!this.playback) this.hype(side, 0.35, 1200);
         break;
       case 'big-hit':
         this.hype(side, 0.3, 900);
@@ -1191,10 +1212,19 @@ export class MatchScene extends Phaser.Scene {
     this.mood.up = this.upMood;
     this.mood.rise = this.riseMood;
     const reduced = !!this.crowdMotion?.matches;
+    const chase = !reduced && this.playback?.chase;
+    if (chase) this.crowdBusyAt = now;
     this.stepWave(now, reduced);
+    this.poseCrowd(chase ? frontRow(chase) : undefined);
+  }
+
+  private poseCrowd(row?: ReturnType<typeof frontRow>): void {
+    this.watchingChase = !!row;
+    const reduced = !!this.crowdMotion?.matches;
     const homeFlags = this.mood.home >= 0.5;
     for (const c of this.crowdBobs) {
-      const pose = crowdPose(c.seat.r, c.side, this.crowdTick, this.mood, c.seat.along ?? -1);
+      const ordinary = crowdPose(c.seat.r, c.side, this.crowdTick, this.mood, c.seat.along ?? -1);
+      const pose = row ? watchChase(row, c.seat, c.side, ordinary) : ordinary;
       const lift = poseLift(pose);
       c.bob.setFrame(crowdFrameName(c.member, POSE_FRAME[pose]));
       c.bob.y = c.y - lift;

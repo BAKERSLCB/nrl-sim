@@ -16,7 +16,7 @@ import { cardWeekPlayLine, showCardWeekPlay } from '../../match/league/cardWeekP
 import { bus } from '../../core/events';
 import { getState, type Fixture, type GameState } from '../../core/state';
 import { foldEvents } from '../../systems/matchEventStats';
-import { lessonReport } from '../../systems/miniMissions/evidence';
+import { calledLesson, lessonReport } from '../../systems/miniMissions/evidence';
 import { leagueIntervalInProgress, leagueIntervalStart, matchLessonUses } from '../../core/time';
 import type { MatchCashQuote } from '../../data/financeRules';
 import { competitionRewardPromiseId } from '../../data/competitionRewards';
@@ -973,8 +973,15 @@ export function initMatchReport(opts: ReportOpts = {}): () => void {
       const uses = matchLessonUses(state,fixture,accepted.instance.season);
       const lessons = uses.filter(l => 'pupil' in l);
       const walls = uses.filter(l => 'player' in l);
-      if (lessons.length) report.lessons = lessons.map(lessonReport);
-      if (walls.length) report.walls = walls.map(lessonReport);
+      if (lessons.length) report.lessons = lessons.map(l => {
+        const line = lessonReport(l, sheets ?? undefined);
+        const card = report.whatWon;
+        const call = calledLesson(l, sheets, card?.calls);
+        if (!call || !card?.calls) return line;
+        card.calls = card.calls.filter(c => c !== call);
+        return line + ' · Your call paid off';
+      });
+      if (walls.length) report.walls = walls.map(l => lessonReport(l));
     }
     // The isolated calendar keeps its existing report copy, but its Cup
     // rounds still have a saved stage and must never use the legacy round fallback.
@@ -1124,7 +1131,8 @@ export const REPORT_CSS = `
 .nrl-rp-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 10px; }
 /* A narrow sheet: the result goes under the title, not over the numbers beside it. */
 .nrl-rp-head { flex-wrap: wrap; gap: 4px 10px; }
-.nrl-rp-title { white-space: nowrap; font-family: var(--nrl-f-display); font-size: 1.375rem; letter-spacing: -0.02em; text-transform: uppercase; color: var(--nrl-text); }
+.nrl-rp-head .nrl-rp-tag { display: block; max-width: 100%; padding-block: 5px; white-space: normal; overflow-wrap: anywhere; text-wrap: balance; }
+.nrl-rp-title { font-family: var(--nrl-f-display); font-size: 1.375rem; letter-spacing: -0.02em; text-transform: uppercase; color: var(--nrl-text); }
 .nrl-rp-round { font-size: 0.8125rem; font-weight: 600; color: var(--nrl-text-2); }
 .nrl-rp-team {
   flex: 0 0 auto; display: grid; grid-template-columns: 6px minmax(0, 1fr) auto; column-gap: 12px; align-items: center;
@@ -1174,7 +1182,17 @@ export const REPORT_CSS = `
 .nrl-rp-stats .nrl-mo-stat-bar { height: 5px; gap: 2px; }
 .nrl-btn.nrl-rp-all { margin-top: auto; align-self: flex-start; min-height: 44px; padding: 0 14px; border-radius: 10px; font-size: 0.875rem; }
 @media (max-height: 340px) { .nrl-rp-stats, .nrl-rp-stats .nrl-mo-stattable { gap: 8px; } }
-@media (max-width: 720px) { .nrl-report { grid-template-columns: minmax(0, 1fr) 270px; gap: 14px; } .nrl-rp-stats { padding-left: 14px; } }
+/* Give the call, the player's name and both scores room alongside the numbers. */
+@media (max-width: 720px) {
+  .nrl-report { grid-template-columns: minmax(0, 1fr) clamp(204px, 40%, 270px); gap: 12px; }
+  .nrl-rp-stats { padding-left: 12px; }
+  .nrl-rp-stats .nrl-mo-statrow { grid-template-columns: 4ch minmax(0, 1fr) 4ch; column-gap: 6px; }
+}
+@media (max-height: 390px) {
+  html[data-text-size] .nrl-modal-backdrop.nrl-report-backdrop { padding: var(--nrl-safe-t) var(--nrl-safe-r) var(--nrl-safe-b) var(--nrl-safe-l); }
+  html[data-text-size] .nrl-report-backdrop .nrl-modal.nrl-report-modal { padding: 7px 12px; }
+  html[data-text-size] .nrl-rp-left { gap: 5px; }
+}
 @media (max-width: 560px) {
   .nrl-impact-report .nrl-rp-head { flex-wrap: wrap; }
   .nrl-impact-report .nrl-btn.nrl-rp-back { max-width: 100%; height: auto; min-height: 44px; white-space: normal; }

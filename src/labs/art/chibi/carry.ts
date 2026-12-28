@@ -59,7 +59,7 @@ export type CarryPose = ReturnType<typeof stance> & {
   backswing?: number;
   freeAngle?: number;
   nearAngle?: number;
-  nearHand?: 'fist' | 'palm';
+  nearHand?: 'fist' | 'palm' | 'point';
   farHand?: 'fist' | 'palm' | 'point' | 'signal';
   ballAngle?: number;
   /** Keep both arms visible for two-handed gathers and the touch judge's flag carry. */
@@ -229,6 +229,7 @@ export function drawCarry(a: ChibiLook, {
     if (possession) ball(out, centre, pose?.ballAngle ?? -43);
     forearm(out, carry.elbow, carry.wrist, c, a);
     if (pose?.nearHand === 'fist') fist(out, carry.wrist, pose.nearAngle ?? 176, c);
+    else if (pose?.nearHand === 'point') pointingHand(out, carry.wrist, pose.nearAngle ?? 0, c);
     else grasp(out, carry.wrist, c, pose?.nearAngle ?? -6);
   }
   // Turn about the foot point before reduction. Otherwise equally close shades

@@ -35,8 +35,10 @@ export function collisionFinish(state: ContactAnimation): CollisionFinish | unde
       load: sample([.72, 1, .48, 0], age), shrug: sample([.24, .67, 1, .84, .60, .36, .14, 0], age),
       recoil: sample([.18, .51, .88, 1, .96, .90, .83, .76], age) };
   }
-  return { kind: 'break', age, drag: sample([1, .88, .58, .15, 0], age),
-    tear: sample([.13, .37, .75, 1, .84, .57, .28, 0], age) };
+  // A runner fighting free spends the first two beats straining into
+  // the hold. The shoulder pops out after the immediate bump has peaked.
+  return { kind: 'break', age, drag: sample([1, .97, .79, .22, 0], age),
+    tear: sample([0, .12, .46, 1, .94, .71, .31, 0], age) };
 }
 
 export function collisionWeight(finish: CollisionFinish, carrier: boolean): number {
@@ -131,7 +133,8 @@ function breakPose(pose: ContactPose, f: Extract<CollisionFinish, { kind: 'break
   const weight = collisionWeight(f, true);
   // The carrier is already driving forward while the hands are still on him.
   // He rips his free elbow back and high as the lead knee comes through.
-  const drive = hinge(carrier, add(carrier.pose.hip, 6.5 + 3 * tear, -5.5 - 1.25 * tear), 39, weight, 1);
+  const drive = hinge(carrier, add(carrier.pose.hip, 6.5 + 3 * tear - 3 * drag, -5.5 - 1.25 * tear + 1.5 * drag),
+    39 - 18 * drag, weight, 1);
   const runner = weight ? counterarm(stride(drive, [3.5 * tear, -4 * tear], [-3.5 * weight, -drag]), -1,
     7.5 + 3.5 * tear, 5 - 11 * tear, weight) : carrier;
   const defenders = pose.defenders.map((d, i) => {

@@ -275,17 +275,17 @@ export function initMatchArtAhead(host: ArtAheadHost): () => void {
     const textures = host.textures();
     for (const p of fixtureArtPieces(art)) if (p.texKey && textures?.exists(p.texKey)) textures.remove(p.texKey);
   };
-  let queued = false;
+  let queued: ReturnType<typeof setTimeout> | undefined;
   /** The rings and light maps last warmed for. */
   let warmedFor = '';
   const look = (): void => {
     // Not during a multi-week run, nor under a match: there the fixture is the one on
     // screen (its art already taken) and the worker would compete with Skip's.
     if (advanceInProgress() || host.busy()) {
-      setTimeout(look, 1000);
+      queued = setTimeout(look, 1000);
       return;
     }
-    queued = false;
+    queued = undefined;
     const state = getState();
     const fixture = nextSeasonFixture(state);
     if (!fixture) return;
@@ -315,15 +315,15 @@ export function initMatchArtAhead(host: ArtAheadHost): () => void {
     whenIdleSoon(next);
   };
   const soon = (): void => {
-    if (queued) return;
-    queued = true;
-    setTimeout(look, 0);
+    if (queued !== undefined) return;
+    queued = setTimeout(look, 0);
   };
   const offs = [bus.on('week:advanced', soon), bus.on('state:changed', soon)];
   warmMatchArt();
   soon();
   return () => {
     offs.forEach((off) => off());
+    clearTimeout(queued); // A delayed retry must not replace the next host's painting.
     uploadAhead = null;
     dropUploads = null;
   };

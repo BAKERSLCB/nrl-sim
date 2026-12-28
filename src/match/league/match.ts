@@ -8,6 +8,7 @@ import { applyMomentumEvent, decayMomentum } from '../../sim/weather';
 import { MAX_MATCH_TICKS } from '../core/engine';
 import type { Side, SimEvent, Snapshot } from '../core/snapshot';
 import type { CallInput } from './calls';
+import type { CallFrame } from './callMoments';
 import { featuredPlay, recordMissionPlay, toMatchEvent, type MatchEventFrame } from './events';
 import { WhatWonTally } from './whatWon';
 import type { PlanChange } from './breaks';
@@ -80,8 +81,8 @@ export class MatchRecorder {
   readonly missionEvidence: MissionEvidence[] = [];
   private featured?: FeaturedPlay;
   constructor(private readonly ids: Record<Side, string>, private readonly mission?: MissionFixture,
-    sheets?: Readonly<Record<Side, TeamSheet>>) {
-    this.tally = new WhatWonTally(sheets);
+    sheets?: Readonly<Record<Side, TeamSheet>>, ai?: readonly Side[]) {
+    this.tally = new WhatWonTally(sheets, ai);
   }
 
   /** A tick's sim events, read off the snapshot taken after it: the contract events they make. */
@@ -110,7 +111,10 @@ export class MatchRecorder {
   }
 
   /** Every tick, the match clock: the momentum line takes a reading each minute. */
-  clock(matchSeconds: number): void {
+  clock(matchSeconds: number, calls?: CallFrame): void {
+    // Even a tick without commentary can settle a call. Skip and resume
+    // read the same verdicts as the screen, without replaying the pop-up.
+    if (calls) this.tally.calls.read(matchSeconds, calls);
     const m = Math.floor(matchSeconds / 60);
     if (m > this.minute) {
       this.minute = m;
@@ -164,14 +168,14 @@ export function runMatch(home: TeamSheet, away: TeamSheet, opts: RunMatchOptions
     ...(opts.difficultyEdge ? { difficultyEdge: opts.difficultyEdge } : {}),
     ...(opts.ratingSpread !== undefined ? { ratingSpread: opts.ratingSpread } : {}),
   });
-  const rec = new MatchRecorder({ home: home.clubId, away: away.clubId }, home.mission ?? away.mission, { home, away });
+  const rec = new MatchRecorder({ home: home.clubId, away: away.clubId }, home.mission ?? away.mission, { home, away }, opts.aiCoach);
   while (!sim.finished) {
     if (sim.tick >= MAX_MATCH_TICKS) throw new Error(`runMatch: seed ${opts.seed} did not finish in ${MAX_MATCH_TICKS} ticks`);
     sim.step();
     const es = sim.tickEvents;
     const seconds = sim.matchSeconds;
     if (es.length) rec.add(es, sim.eventFrame(), seconds);
-    rec.clock(seconds);
+    rec.clock(seconds, opts.includeWhatWon ? sim : undefined);
   }
   const result = rec.result(sim);
   const clock = opts.includeFinalClock ? sim.matchClock : undefined;

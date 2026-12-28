@@ -166,3 +166,56 @@ describe('whatWonItEl', () => {
     expect(whatWonItEl({ won: [], cost: [] })).toBeNull();
   });
 });
+
+describe('Your calls (#2009)', () => {
+  const first = { tick: 800, side: 'away' as const, minute: 0, second: 38, how: 'kick', paid: true, text: 'Long kick +32m' };
+  const miss = { ...first, tick: 900, minute: 1, second: 3, paid: false, how: 'intercept', text: 'Shift right · intercepted' };
+  const win = { ...first, tick: 1300, minute: 1, second: 24, how: 'line-break', play: 'block-play' as const,
+    text: 'Block play · line break!', player: 'Mo Kali', playerId: 'mk' };
+  const awayCtx = { ids: { home: 'rival', away: 'player' } };
+  it('gives the away coach one success and one miss, in order, without inventing a winner', () => {
+    const w: Won = { traits: [], specials: [], coaching: [
+      first, { ...first, paid: false, text: 'Long kick +8m' }, miss, win, { ...win, side: 'home', player: 'Impostor' },
+    ] };
+    expect(buildWhatWonIt(w, awayCtx)).toEqual({ won: [], cost: [], calls: [miss, win] });
+    expect(buildWhatWonIt(w, { ids: { home: 'one', away: 'two' } })).toBeUndefined();
+    expect(buildWhatWonIt({ ...w, coaching: [first] }, ctx)).toBeUndefined();
+  });
+
+  it('times the matching set play once, leaves a separate miss and keeps the original evidence intact', () => {
+    const w: Won = { traits: [], specials: [], coaching: [win, miss], plays: [{
+      side: 'away', play: 'block-play', player: 'Mo Kali', playerId: 'mk', launched: 1, cameOff: 1, breaks: 1, tries: 0,
+    }] };
+    const r = buildWhatWonIt(w, awayCtx)!;
+    expect(r.calls).toEqual([miss]);
+    expect(r.won[0]!.verdict).toMatch(/1 line break · your call at 1:24/);
+    expect(buildWhatWonIt(w, awayCtx)).toEqual(r);
+    const other = buildWhatWonIt({ ...w, coaching: [{ ...win, playerId: 'namesake' }] }, awayCtx)!;
+    expect(other.won[0]!.verdict).not.toContain('your call');
+    expect(other.calls).toHaveLength(1);
+  });
+
+  it('credits the first success once when the same player delivers in both halves', () => {
+    const s = special({ playerId: 'st', byCoach: true });
+    const c = { ...first, side: 'home' as const, playerId: 'st', player: 'Sione Taufa', how: 'bust',
+      special: 'posts-charge' as const, text: 'Posts charge · busted through' };
+    const w: Won = { traits: [], specials: [s, { ...s }], coaching: [
+      c, { ...c, tick: 4900, minute: 3, second: 40 },
+    ] };
+    const r = buildWhatWonIt(w, ctx)!;
+    expect(r.calls).toBeUndefined();
+    expect(r.won).toHaveLength(1);
+    expect(r.won[0]!.verdict).toBe('Came off · your call at 0:38');
+    expect(w.coaching).toHaveLength(2);
+  });
+
+  it('leaves a successful special on its own card and keeps a player-called one separate', () => {
+    const c = { ...first, side: 'home' as const, playerId: 'st', player: 'Sione Taufa', how: 'bust',
+      special: 'posts-charge' as const, text: 'Posts charge · busted through' };
+    const w: Won = { traits: [], specials: [special({ playerId: 'st', byCoach: true })], coaching: [c] };
+    const r = buildWhatWonIt(w, ctx)!;
+    expect(r.calls).toBeUndefined();
+    expect(r.won[0]!.verdict).toBe('Came off · your call at 0:38');
+    expect(buildWhatWonIt({ ...w, specials: [special({ playerId: 'st' })] }, ctx)!.calls).toEqual([c]);
+  });
+});

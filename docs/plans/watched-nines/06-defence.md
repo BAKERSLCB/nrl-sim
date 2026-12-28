@@ -23,3 +23,9 @@ Keep a separate full-time slot for the best defensive passage. The winner should
 **Done when** a scoreless stop earns its own watchable reaction and replay. Check [#1425](https://github.com/ch-leon/nrl-sim/issues/1425) for transitions and [the broadcast plan](13-broadcast.md) for selection and replay controls.
 
 [All 16 plans](README.md) · [First ten changes](README.md#first-ten-changes)
+
+## 27 December 2026 · first change implemented for [#2008](https://github.com/ch-leon/nrl-sim/issues/2008)
+
+An intercept or strip needs the actual new carrier. A charge-down gets credit for blocking the kick regardless of who picks it up. A run-down only counts when that same defender completes the tackle on that same runner. The first grab can still end in a bust or a try. In a double steal the later win gets the label. A score, 40/20 or an existing save gets first dibs.
+
+On a held-up decision, look for the first defender in the referee's call. Once his time on the turf ends he lifts a fist, then drops it as he runs. The hand is free for twelve ticks at most. His feet keep moving. There is no gesture during the wrestle, after a change of player, on the ball or with Reduce Motion. Check the names and the return to live play in `highlights.test.ts`, `tackleHold.test.ts` and the trial art tests. The full-time defensive reel is still a future change.

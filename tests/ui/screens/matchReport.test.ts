@@ -467,6 +467,18 @@ describe('What won it (#1585)', () => {
     } finally { closeModal(); vi.unstubAllGlobals(); }
   });
 
+  it('shows both judgements with no empty award section or rival calls (#2009)', () => {
+    const modal = open({ ...base, whatWon: { traits: [], specials: [], coaching: [
+      { side: 'home', tick: 64, minute: 0, second: 3, paid: true, how: 'strip', text: 'Rush · won the ball', player: 'Max Ward' },
+      { side: 'away', tick: 120, minute: 0, second: 6, paid: true, how: 'intercept', text: 'Hold · won the ball' },
+      { side: 'home', tick: 1400, minute: 1, second: 4, paid: false, how: 'gain', text: 'Shift left +3m' },
+    ] } });
+    try {
+      expect(modal.words()).toMatch(/Your calls.*0:03.*Rush · won the ball.*Max Ward.*Paid off.*1:04.*Shift left \+3m.*Fell short/);
+      expect(modal.words()).not.toMatch(/What won it|What cost it|Hold · won the ball/);
+    } finally { closeModal(); vi.unstubAllGlobals(); }
+  });
+
   it('shows the coach’s special, then the top trait, and the rival’s special as What cost it', () => {
     const r = buildMatchReport({ ...base, whatWon: won }, fixture, names, null, [], undefined, undefined, sheets);
     expect(r.whatWon!.won.map((x) => x.kind)).toEqual(['special', 'trait']);

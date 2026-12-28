@@ -56,17 +56,21 @@ export function missFrame(m: MissSnap, time: number, screenDir: number, actual: 
   const step = m.move === 'step';
   const incoming = screenHeading(m.approachX, m.approachY, screenDir);
   const run = screenHeading(m.runX, m.runY, screenDir);
-  const travel = step ? incoming : run;
-  const left = step ? incoming.x < 0 : run.x > 0;
-  const back = step ? incoming.y < -.28 : run.y > .28;
+  // The tackler may be pursuing from behind. He faces the runner, rides
+  // with him through the plant, then recoils away from the actual palm.
+  const push = !step && (m.fendX || m.fendY) ? screenHeading(m.fendX ?? 0, m.fendY ?? 0, screenDir) : run;
+  const left = step ? incoming.x < 0 : push.x > 0;
+  const back = step ? incoming.y < -.28 : push.y > .28;
   const anchor = toFieldPt(m), origin = project(anchor.fx, anchor.fy);
   const short = duration <= 15, big = reaction === 'glass' || reaction === 'crater';
   const stride = step ? (big ? 9 : short ? 10 : 19) : (short ? 13 : 22);
   const slide = stride * (1 - (1 - limit(age / (big ? 3 : short ? 5 : 8))) ** 2);
   const recover = limit((age - duration + 5) / 5);
   const follow = recover * recover * (3 - 2 * recover);
-  const x = origin.x + travel.x * slide;
-  const y = origin.y + travel.y * slide * .8;
+  const press = step ? 0 : Math.min(8, slide);
+  const travel = step ? incoming : push;
+  const x = origin.x + run.x * press + travel.x * (slide - press);
+  const y = origin.y + (run.y * press + travel.y * (slide - press)) * .8;
   return {
     reaction, left, back, fend: !step, frame: Math.round(40 * age / duration),
     x: Math.round(x + (actual.x - x) * follow), y: Math.round(y + (actual.y - y) * follow),

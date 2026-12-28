@@ -748,6 +748,7 @@ export abstract class LiveBase {
     d.visualMiss = {
       move, tick: this.tick, x: d.body.pos.x, y: d.body.pos.y,
       approachX: approach.x, approachY: approach.y,
+      ...(move === 'fend' ? { fendX: d.body.pos.x - c.body.pos.x, fendY: d.body.pos.y - c.body.pos.y } : {}),
       runX: c.body.heading.x, runY: c.body.heading.y,
       carrier: { side: c.side, slot: c.slot, who: c.key },
       speed: Math.hypot(c.body.vel.x, c.body.vel.y),
@@ -936,7 +937,7 @@ export abstract class LiveBase {
   protected abstract penalize(spot: Vec, why: string, culprit: Player, kind: 'offside' | 'high' | 'kickoff', trait?: string): boolean;
   /** Tell the cameras where the wiped passage began, on the whistle that ended it. */
   protected markCalledBack(from: number, first: number): void {
-    if (!this.observing) return;
+    // The full-time call report needs this even without a mission to film.
     // After the siren there's no scrum: the recall ends the half.
     const whistle = this.events.slice(first).find(e => e.kind === 'scrum' || e.kind === 'penalty' && e.recalled
       || e.kind === 'half-time' || e.kind === 'golden-point' || e.kind === 'full-time');

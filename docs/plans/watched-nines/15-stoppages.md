@@ -6,6 +6,14 @@ After a dropped bomb the fullback has his head down. His captain goes across, gi
 
 Reserve the first pass for two moments with clear owners and spare time. Let an outgoing substitute acknowledge the incoming player if they actually pass each other. Let the captain offer an encouragement after an error when both players are free and close. Use the real interchange IDs and captain on the field. A missed meeting becomes a glance or a nod. Do not move either player's match position to stage a handshake.
 
+## First pass · 28 December 2026 · [#2033](https://github.com/ch-leon/nrl-sim/issues/2033)
+
+When the ref calls play back after a handling error, the skipper can put a palm out and get a nod from the bloke who dropped it. The match remembers who made the mistake through advantage and checks who's leading the side as the scrum forms. Both must be free, within six metres and able to see each other. The exchange lasts at most a second and ends when the scrum binds.
+
+At the gate the man coming off can wave back once his replacement is visible. An injury, a forced swap away from the gate or a change in the sheds gets no wave. Both scenes use the existing 88 px match art and leave the players' feet, the clock and the next decision alone. Reduce Motion leaves them out. The other moments below remain ideas for later.
+
+Try `?artTrial=88#lab?seed=2&tick=3741` with the default sides for the skipper's gesture. For the wave, start the same match with `?artTrial=88#lab?seed=2&legs=late` and look towards the benches during the early interchanges.
+
 | Window | Later possibilities | End immediately on |
 |---|---|---|
 | Before kickoff | Captain leads out, rookie looks up, prop loosens shoulders, kicker settles | Skip or real restart |

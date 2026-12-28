@@ -7,6 +7,8 @@ import { advanceWeek, clearHeldWeek } from '../../src/core/time';
 import { runMatch } from '../../src/match/league/match';
 import { applyTuning } from '../../src/match/league/tuning';
 import { initMatchReport } from '../../src/ui/screens/matchReport';
+import { calledLesson, lessonReport, type UsedLesson } from '../../src/systems/miniMissions/evidence';
+import type { TeamSheet } from '../../src/sim/events';
 import { getState, setState } from '../../src/core/state';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { renamePlayersPatch } from '../../src/systems/rename';
@@ -127,6 +129,11 @@ it('records the first verified match once, including report and player history a
     tap('[data-report]');
     expect(body().querySelectorAll('[data-lesson-report]')).toHaveLength(1);
     expect(q('[data-lesson-report]')?.textContent).toMatch(/Toby Wexbury.*Offload King.*Sully Muddock/);
+    const pass = result.missionEvidence![0]!;
+    if (pass.skill !== 'offloadKing') throw new Error('Expected the verified catch');
+    const receiver = [...(own.roster ?? []), ...(own.bench ?? [])].find(p => p.id === pass.receiverId);
+    expect(receiver?.name).toBeTruthy();
+    expect(q('[data-lesson-report]')?.textContent).toContain(`offload to ${receiver!.name}`);
     closeModal();
     const s = reload();
     body().classList.remove(MATCH_ACTIVE_CLASS);
@@ -152,3 +159,31 @@ it('records the first verified match once, including report and player history a
     expect(q('[data-lesson-report]')).toBeNull();
   } finally { body().classList.remove(MATCH_ACTIVE_CLASS); off(); offReport(); }
 },10000);
+
+it('uses the receiver or defender from the right bench in this fixture only (#2009)', () => {
+  const ids = { season: 2, week: 5, competitionId: 'cup', fixtureId: 'cup5', teamId: 'player' };
+  const own = { clubId: 'player', roster: [{ id: 'p', name: 'Toby Ward' }], bench: [{ id: 'b', name: 'Sam Ward' }],
+    mission: { ...ids, lessons: ['offloadKing', 'finisher'].map(skill => ({ actorId: 'p', skill, teacher: 'Mick', pupil: 'Toby' })) } } as TeamSheet;
+  const other = { clubId: 'rival', name: 'Reds', bench: [{ id: 'd', name: 'Leo Ward' }] } as TeamSheet;
+  const kickOff = { home: other, away: own };
+  const first = { ...ids, minute: 2, second: 4, tick: 3000, opponent: 'Reds', actorId: 'p' };
+  const pass: UsedLesson = { season: 2, week: 3, xp: 50, runKey: 'a', skill: 'offloadKing',
+    pupil: { id: 'p', name: 'Toby Ward' }, teacher: { id: 't', name: 'Mick' },
+    firstUse: { ...first, skill: 'offloadKing', kind: 'offload', receiverId: 'b' } };
+  expect(lessonReport(pass, kickOff)).toContain('2:04 · offload to Sam Ward');
+  const call = { side: 'away' as const, playerId: 'p', how: 'offload', text: 'Offload · got it away', paid: true,
+    tick: 2990, minute: 2, second: 4, offload: { receiverId: 'b', arrivesTick: 3000 } };
+  expect(calledLesson(pass, kickOff, [call])).toBe(call);
+  for (const different of [{ side: 'home' as const }, { playerId: 'b' }, { paid: false }, { tick: 3100 },
+    { offload: { ...call.offload, receiverId: 'd' } }, { offload: { ...call.offload, arrivesTick: 3001 } }]) {
+    expect(calledLesson(pass, kickOff, [{ ...call, ...different }])).toBeUndefined();
+  }
+  expect(lessonReport(pass)).toContain('offload to support');
+  expect(lessonReport(pass, { home: other, away: { ...own, bench: [] } })).toContain('offload to support');
+  expect(lessonReport(pass, { home: other, away: { ...own, mission: { ...own.mission!, fixtureId: 'other' } } })).toContain('offload to support');
+  for (const kind of ['step', 'fend', 'break-tackle'] as const) {
+    const move: UsedLesson = { ...pass, skill: 'finisher', firstUse: { ...first, kind, skill: 'finisher', defenderId: 'd' } };
+    expect(lessonReport(move, kickOff)).toContain('Leo Ward');
+    expect(lessonReport(move, { home: { ...other, bench: [] }, away: own })).not.toContain('Leo Ward');
+  }
+});

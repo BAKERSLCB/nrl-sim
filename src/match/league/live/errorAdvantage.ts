@@ -1,5 +1,5 @@
 import { SET_TACKLES } from '../../../config';
-import type { Side } from '../../core/snapshot';
+import type { ContactPlayer, Side } from '../../core/snapshot';
 import type { Vec } from '../../core/vec';
 import { ERROR_ADVANTAGE } from '../errorAdvantage';
 import type { ScrumCause } from '../scrum';
@@ -7,6 +7,8 @@ import { LiveClock } from './clock';
 import { other, type Player } from './types';
 
 interface HandlingAdvantage {
+  /** Presentation only. The man who made the error, before anyone takes his place. */
+  offender: ContactPlayer;
   side: Side;
   since: number;
   mark: Vec;
@@ -17,11 +19,13 @@ interface HandlingAdvantage {
 
 export abstract class LiveErrorAdvantage extends LiveClock {
   protected errorAdvantage: HandlingAdvantage | null = null;
+  protected visualScrumError: { tick: number; player: ContactPlayer } | undefined = undefined;
 
   protected beginErrorAdvantage(offender: Player, mark: Vec, cause: ScrumCause): void {
     const side = other(offender.side);
     const landing = this.ball.kind === 'flight' ? this.ball.t0 + this.ball.ticks : this.tick;
-    this.errorAdvantage = { side, since: this.tick, mark: { ...mark }, cause, looseUntil: landing + ERROR_ADVANTAGE.looseTicks, collected: null };
+    this.errorAdvantage = { side, since: this.tick, mark: { ...mark }, cause, looseUntil: landing + ERROR_ADVANTAGE.looseTicks, collected: null,
+      offender: { side: offender.side, slot: offender.slot, who: offender.key } };
     this.looseFor = null;
     this.events.push({ tick: this.tick, kind: 'advantage', side, detail: cause, text: `Advantage to ${this.names[side]} after the ${cause}` });
   }
@@ -32,6 +36,7 @@ export abstract class LiveErrorAdvantage extends LiveClock {
     this.errorAdvantage = null;
     const first = this.events.length;
     this.startScrum(a.side, a.mark, a.cause);
+    if (this.phase.kind === 'scrum') this.visualScrumError = { tick: this.tick, player: a.offender };
     this.markCalledBack(a.since, first);
     return true;
   }

@@ -2,6 +2,14 @@
 
 The rookie is still jumping when the veteran half has turned back to halfway. The prop who flattened their centre wants everyone to know. The captain has gone to get the bloke who dropped the previous pass.
 
+## First pass · 28 December 2026
+
+In the [#2030](https://github.com/ch-leon/nrl-sim/issues/2030) build, follow the same teammate through a try, an error and a held-up call with names hidden. One throws his palms up, grabs his head after a spill and raises both fists after the save. Another taps his chest, puts his hands on his hips after the mistake and brings one fist in after the save. The scorer keeps all eight of his own reactions.
+
+The 88 px match art picks once for each player on the sheet, including reserves. The named captain and veterans aged 30 or over take the quieter part. Players aged 21 or under get the bigger gestures. When age is unavailable or in between, the player's role and stable identity decide. Exhausted players give a nod. A spent defender already bent over catching his breath after a save stays there. Reduce Motion keeps the existing pictures. No extra time, rolls, saved attributes or changes to the highlight rate.
+
+The existing [save cue](06-defence.md) still waits for the named tackler to let go. The outgoing player's mistake clears at interchange. The two-player scenes in [stoppages](15-stoppages.md) are separate work. The looks below remain ideas for later.
+
 ## First useful build
 
 Begin with three paired reactions after a try, a mistake and a save. Use age, captaincy, role and stable player identity where available. Pick a small repertoire for each player and use the same identity on a replay and after an interchange. Keep existing scorer actions, the eight cheering options and the face recognisable. Use a quiet alternative when the player is exhausted or needed for the restart.

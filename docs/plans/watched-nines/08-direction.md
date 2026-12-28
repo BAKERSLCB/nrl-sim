@@ -21,3 +21,11 @@ For a Wrecking Ball carry use the short pass, first hit, second join and last dr
 **Done when** an actual clean break shows who can stop it without losing the runner on either touchline. Test clear grass, a catch from behind, a pass and a half break. Check ×1, ×2, ×4, a narrow landscape screen, switching Reduce Motion mid-chase and skipping into the next decision. No camera hunting or new time penalty.
 
 [All 16 plans](README.md) · [First ten changes](README.md#first-ten-changes)
+
+## Implementation · 27 December 2026
+
+[First pass #2007](https://github.com/ch-leon/nrl-sim/issues/2007) follows a confirmed clean break at the coach's chosen ×1 or ×2. The match view follows the same carrier by shirt and identity, keeps a defender who can still get there and leaves up to nine metres ahead. A pursuer behind the runner has to be facing the chase. On a short phone the ball gets the first claim on space.
+
+A run can widen once per necessary zoom step. It stays wide through the last stride. An early 667 × 320 check caught the camera switching back twice as a pair of boots crossed the edge. Holding the widest framing removes that twitch. Manual control, replay, a kick, the try shot and Reduce Motion take precedence. A pass, a change of possession, contact or the end of open play clears the shot. The view adds no pauses or speed changes.
+
+[Camera and ground tests](../../../tests/match/view/chase.test.ts) · [Seek, resume, speed, replay and skip](../../../tests/match/view/livePlaybackKeyMoments.test.ts)

@@ -16,6 +16,10 @@ Extend the current ground lighting, atmosphere and impact turf. Tie the material
 
 Wear must follow real play. If a replay cannot reconstruct an old scuff exactly, start with a deterministic pitch by period and leave local persistent scuffs for a later version. Clear fixture effects on the next game. Reduce Motion retains lighting and surface distinctions with no distracting spray.
 
+## Fixture lighting
+
+Career finals have their own round numbers. Use the finals stage to turn the lights on for those games, including a Round 2 grand final. Older saves continue to use the rounds after the regular season. The pitch, shadows and art prepared before kick-off all use the same fixture lighting ([#2035](https://github.com/ch-leon/nrl-sim/issues/2035)).
+
 ## Separate rules work
 
 [#1613](https://github.com/ch-leon/nrl-sim/issues/1613) tracks the existing look. [#661](https://github.com/ch-leon/nrl-sim/issues/661) deals with wind and handling changes. A kick cannot drift away from its recorded landing point. Prove any proposed change to trajectory, footing, spills or stamina in the existing balance harness and take it through rules review first.

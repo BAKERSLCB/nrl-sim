@@ -134,7 +134,7 @@ try {
   // tackler already has a separate sprite and only the carrier stays hidden.
   const actual=await (await career.waitForFunction(()=>{
     const s=window.__nrlGame?.scene.getScene('Match'), state=s?.playback?.view?.contactState;
-    if(!state || state.kind==='break' || !state.joined.length || !s.playback.runner.cur.ball.holder) return false;
+    if(!state || state.phase==='ptb' || state.kind==='break' || !state.joined.length || !s.playback.runner.cur.ball.holder) return false;
     s.playback.runner.pause();
     const actors=Object.entries(s.players).flatMap(([side,team])=>team.map((a,slot)=>({id:side+'-'+slot,sprite:a.sprite})));
     return {players:actors.filter(a=>a.sprite.visible).map(a=>a.sprite.texture.key),pair:s.contact.sprite.texture.key,
@@ -149,8 +149,60 @@ try {
   assert.ok(actual.players.length > 0);
   assert.ok(actual.players.every(k=>/^lab-chibi-(home|away|miss)-\d+~/.test(k)),actual.players.join(', '));
   await career.screenshot({path:`${out}/career-mobile.png`});
+  await checkCallReport(career);
   await career.close();
   assert.deepEqual(errors,[]);
-  await writeFile(`${out}/report.json`,JSON.stringify({moments,errors,textureCount:first.textures,paused:true,replayed:true,mobile:true,restarted:true,career:true},null,2));
-  console.log('PASS: actual contact participants/outcomes, one ball, pause, replay, phone, bounded cache/textures, scene restart and career match.');
+  await writeFile(`${out}/report.json`,JSON.stringify({moments,errors,textureCount:first.textures,paused:true,replayed:true,mobile:true,restarted:true,career:true,callReport:true},null,2));
+  console.log('PASS: actual contact participants/outcomes, one ball, pause, replay, phone, bounded cache/textures, scene restart, career match and call report.');
 } finally {await browser.close();}
+
+// Use the watched team's real calls and Skip. Check the report with Larger text
+// and landscape safe areas, where the round could reach into possession.
+async function checkCallReport(page) {
+  await page.evaluate(() => {
+    const p = window.__nrlGame.scene.getScene('Match').playback;
+    const side = p.opts.coachSide;
+    let calls = 0;
+    for (let i = 0; i < 4200 && !p.sim.finished; i++) {
+      if (p.scrumDecision) p.leaveScrumToHalfback();
+      if (p.restartKickPrompt) p.chooseRestartKick('kickoff-long', 'middle');
+      const attack = ['hit-up', 'shift-left', 'shift-right'][calls % 3];
+      for (const call of [attack, 'rush', 'hold']) {
+        if (!p.callRefusal(side, call) && !p.call(side, call)) { calls++; break; }
+      }
+      p.runner.step();
+    }
+    p.skip();
+  });
+  await page.locator('.nrl-mo-ft [data-report]').click({timeout: 60000});
+  await page.locator('[data-call-result]').first().waitFor();
+  await page.setViewportSize({width: 667, height: 320});
+  await page.evaluate(() => {
+    const root = document.documentElement;
+    root.dataset.textSize = 'larger';
+    root.style.setProperty('--nrl-text-scale', '1.3');
+    for (const [side, pad] of Object.entries({l: 28, r: 28, b: 12})) root.style.setProperty('--nrl-safe-' + side, pad + 'px');
+  });
+  const problems = await page.evaluate(async () => {
+    await document.fonts.ready;
+    const failed = [];
+    const box = s => document.querySelector(s).getBoundingClientRect();
+    const scroll = box('.nrl-rp-scroll');
+    if (box('.nrl-rp-head .nrl-rp-tag').right > scroll.right + 1) failed.push('result overlaps stats');
+    const scores = document.querySelectorAll('.nrl-report .nrl-rp-pts');
+    if (scores.length !== 2) failed.push('missing score');
+    for (const item of document.querySelectorAll('.nrl-report [data-call-result], .nrl-report .nrl-rp-pts')) {
+      item.scrollIntoView({block: 'center', behavior: 'instant'});
+      await new Promise(resolve => requestAnimationFrame(resolve));
+      const b = item.getBoundingClientRect();
+      if (b.top < scroll.top - 1 || b.bottom > scroll.bottom + 1 || b.left < scroll.left - 1 ||
+          b.right > scroll.right + 1 || item.scrollWidth > item.clientWidth + 1) failed.push(item.innerText);
+    }
+    document.querySelector('.nrl-rp-scroll').scrollTop = 0;
+    return failed;
+  });
+  await page.screenshot({path: `${out}/career-calls.png`});
+  assert.deepEqual(problems, []);
+  await page.locator('.nrl-rp-back').click();
+  await page.locator('.nrl-report').waitFor({ state: 'detached' });
+}
