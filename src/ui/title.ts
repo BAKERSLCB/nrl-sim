@@ -397,6 +397,9 @@ ${MOTION_CSS}
 
 // The commercial entries' row (#364), added to the sheet with the commercial flag on only.
 const TITLE_COMMERCIAL_CSS = `
+/* Keep the demo label inside its column on short phones, even at Larger text. */
+.nrl-title-brand:has([data-nrl-prologue-entry]) { min-width: 7rem; }
+.nrl-title-brand [data-nrl-prologue-entry] { white-space: normal; text-wrap: balance; }
 .nrl-title-buy { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 6px; }
 .nrl-title-buy .nrl-title-btn { flex: 1 1 auto; }
 `;
