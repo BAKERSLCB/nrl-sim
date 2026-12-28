@@ -1,4 +1,3 @@
-import { recordWeek } from '../core/financeWeeks';
 import type { GameState } from '../core/state';
 import { completedLeagueFinal, leagueCloseFacts, leagueHistoryFacts, leagueTitlePrize } from '../data/leagueCareer';
 import { competitionLadder } from './competitionCalendar';
@@ -69,10 +68,7 @@ export function closeLeagueSeason(state: GameState, previousMissions = state.min
       own.leagueId)
     : undefined;
   const titlePrize = award ? { ...award, prizeBefore: next.finance.find(f => f.season === state.season)?.prize ?? 0 } : undefined;
-  if (titlePrize?.amount) {
-    const financeWeeks = recordWeek(next.financeWeeks, { season: state.season, week: state.week, line: 'prize' }, titlePrize.amount);
-    next = creditPlayerPrize({ ...next, financeWeeks }, state.season, titlePrize.amount);
-  }
+  if (titlePrize?.amount) next = creditPlayerPrize(next, state.season, titlePrize.amount);
   if (outcome.premiership) next = grantClubGear(next, 'scrumCap');
   const series = championsSeriesResult(c.instances.find(i => i.season === state.season && isChampionsSeries(i)), state.clubId);
   const academy = academySeasonReview(next);

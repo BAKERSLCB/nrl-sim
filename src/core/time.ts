@@ -634,7 +634,6 @@ function finishLeagueInterval(interval: LeagueInterval, settled: GameState, paus
     const back = returns.returned;
     let weeks = next.financeWeeks;
     const season = settled.season;
-    if (trialGrant) weeks = recordWeek(weeks, { season, week, line: 'grant' }, trialGrant);
     if (boot.amount) weeks = recordWeek(weeks, { season, week, line: 'other' }, boot.amount);
     if (aired) weeks = recordWeek(weeks, { season, week, line: 'events' }, aired);
     if (back?.reward?.kind === 'cash') weeks = recordWeek(weeks, { season: back.season, week, line: 'other' }, back.reward.amount);
