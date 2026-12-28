@@ -708,3 +708,4 @@ Every balance run, newest last. Each folder has the plan, the raw results and `r
 | 20261227-200643-standard | standard | 2d2632e | main | [report](runs/20261227-200643-standard/report.md) |
 | 20261227-211232-standard | standard | 06cc5cd | main | [report](runs/20261227-211232-standard/report.md) |
 | 20261228-015648-standard | standard | b18594f | main | [report](runs/20261228-015648-standard/report.md) |
+| 20261228-061649-standard | standard | eaef693 | main | [report](runs/20261228-061649-standard/report.md) |
