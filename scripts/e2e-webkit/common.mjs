@@ -71,6 +71,13 @@ export function unlockDevSettings() {
   localStorage.setItem('nrl-sim-dev-settings-unlocked', '1');
 }
 
+/** In the page, flush pending saves and return before the walk interacts again.
+ * A lone pagehide leaves the game loop and audio asleep. */
+export function checkpointAndReturn() {
+  window.dispatchEvent(new Event('pagehide'));
+  window.dispatchEvent(new Event('pageshow'));
+}
+
 export const argv = process.argv.slice(2);
 const sizeArg = argv.includes('--size') ? argv[argv.indexOf('--size') + 1] : process.env.E2E_SIZES;
 export const SIZES = (sizeArg ?? '956x330 844x390').split(/\s+/).filter(Boolean).map((s) => s.split('x').map(Number));

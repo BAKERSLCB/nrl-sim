@@ -54,19 +54,24 @@ async function checkTitle(page) {
   await page.locator('[data-nrl-clubname], [data-nrl-prologue-name]').first().tap();
   await page.waitForFunction(() => window.song?.currentTime > 0.2);
   for (const history of [false, true]) {
-    const pausedAt = await page.evaluate(history => {
+    const event = history ? 'pagehide' : 'visibilitychange';
+    const { paused, time: pausedAt } = await page.evaluate(history => {
       if (history) window.dispatchEvent(new Event('pagehide'));
       else window.switchApps(true);
-      return window.song.currentTime;
+      return { paused: window.song.paused, time: window.song.currentTime };
     }, history);
+    assert.ok(paused, `Title song did not pause on ${event}`);
     await page.waitForTimeout(500);
-    assert.ok(await page.evaluate(t => window.song.paused && Math.abs(window.song.currentTime - t) < 0.01, pausedAt),
-      'Title music kept playing off-screen');
+    const later = await page.evaluate(() => ({ paused: window.song.paused, time: window.song.currentTime }));
+    assert.ok(later.paused, `Title song restarted after ${event}`);
+    // On pause WebKit can revise the reported position backwards (observed
+    // 313 ms to 245 ms). Only forward progress means playback continued.
+    assert.ok(later.time - pausedAt < 0.01, `Title clock advanced after ${event} from ${pausedAt} to ${later.time}`);
     await page.evaluate(history => {
       if (history) window.dispatchEvent(new Event('pageshow'));
       else window.switchApps(false);
     }, history);
-    await page.waitForFunction(t => window.song.currentTime > t + 0.1, pausedAt);
+    await page.waitForFunction(t => !window.song.paused && window.song.currentTime > t + 0.1, later.time);
   }
   console.log('Title song paused and resumed on both visibility and page transitions');
 }
