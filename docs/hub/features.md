@@ -1,6 +1,6 @@
 # Features
 
-Last updated: 2026-12-28
+Last updated: 2026-12-29
 
 What's in the game, with the PR that added each.
 
@@ -71,6 +71,8 @@ What's in the game, with the PR that added each.
 - Android test APK ([PR](https://github.com/ch-leon/nrl-sim/pull/394)); CI ([PR](https://github.com/ch-leon/nrl-sim/pull/442))
 
 ## Recently added
+
+- **Separate iPhone installs.** Debug and TestFlight use different save containers, widget groups and links for club widgets and match Live Activities. [Internal build and phone checks](../ios-release.md#2-build-a-free-internal-testflight-candidate) ([#1678](https://github.com/ch-leon/nrl-sim/issues/1678)).
 
 - **Season's red dot means something's on offer.** It goes out once you've booked or entered an event, and no longer stays lit for a goal on the go or for finals.
 

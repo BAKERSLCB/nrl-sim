@@ -12,11 +12,12 @@ The app is wrapped with [Capacitor](https://capacitorjs.com/), the same as the
 inside a thin native shell. The web/PWA build, the GitHub Pages deploy and the Android
 APK are unchanged.
 
-> **Identity.** Keep the test ID `au.com.supercooked.bigrugbycoach.dev` while testing.
+> **Debug only.** Keep `au.com.supercooked.bigrugbycoach.dev` for direct development installs.
+> For TestFlight use the [internal Release instructions](ios-release.md#2-build-a-free-internal-testflight-candidate).
 > Xcode supplies the iPhone identity and shared group. The App plugin reads the
 > installed ID and marketing version for update checks. The `.dev` ID skips
 > the lookup. Changing IDs gives the new install its own save container.
-> See the [release checklist](ios-release.md) before changing either target.
+> Debug keeps `bigcoach://`. Release uses `au.straightcooked.bigrugbycoach://` for the same club and match links.
 
 ## Build it
 
@@ -217,11 +218,11 @@ Activities switched off for the app (Settings > Big Coach > Live Activities), no
 shows and the game plays as before.
 
 **Where it lives.** The extension is the `BigCoachWidgets` target
-(`ios/App/BigCoachWidgets/`, bundle id `au.com.supercooked.bigrugbycoach.dev.widgets`,
+(`ios/App/BigCoachWidgets/`, Debug bundle ID `au.com.supercooked.bigrugbycoach.dev.widgets`,
 embedded in the app). The app's side is the `LiveMatch` plugin
 (`ios/App/App/LiveActivity/LiveMatchPlugin.swift`), driven from the game by
 `src/native/liveMatch.ts` (iPhone build only). The shape both share is
-`ios/App/Shared/MatchActivityAttributes.swift`. Both targets are in the App Group
+`ios/App/Shared/MatchActivityAttributes.swift`. Both Debug targets use the App Group
 `group.au.com.supercooked.bigrugbycoach.dev`, which the club widgets use (see Widgets).
 The three folders are synchronised with the disk: a Swift file or an asset catalogue
 dropped into one is in its target at the next build, with no project edit. The target
