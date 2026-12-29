@@ -668,7 +668,11 @@ the trip labels in `src/ui/playerReservations.ts`; the Events rows in
   target ±22) is not shown. `changed` shows the new preview with its message and asks
   again; a hold, a failed save or a refusal closes the dialog and puts its message
   under the header. Nothing is spent until Confirm saves.
-- **Away.** The player's name with CALL HOME, then the mission and "Back for Week N".
+- **Away now.** Season ▸ Events and Missions list current trips from `clubReservations`,
+  including Skills Camp, contests and rep duty alongside a mission. A booking stays
+  under **Booked** until departure, even in the week it is due. Returned players
+  leave the list. Only a mission shows CALL HOME beside the player's name, then
+  the mission and "Back for Week N".
   CALL HOME opens its own confirm from `captureCallHomePreview`: back for Week N (this
   one), brings back nothing, and the Smarts paid "not refunded".
 - **The camp and contests** are the Events list's own rows (`eventOpportunities`) for
