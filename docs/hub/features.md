@@ -73,12 +73,15 @@ What's in the game, with the PR that added each.
 ## Recently added
 
 - **Tidier backs, and a new face on New Club.** From behind, a player's empty arms no longer show on top of his jersey and shorts, on New Club and in matches. A bearded bloke with a mullet now wears your colours on New Club.
+- **Know where a rival recruit fits.** A rival wants out now shows his projected place in your current side, including the bench or reserves ([#2066](https://github.com/ch-leon/nrl-sim/issues/2066)).
 - **Take the books with you.** Finance → Ledger keeps the last six weeks with money movements in each saved career. Older careers start recording with their next transaction ([#2062](https://github.com/ch-leon/nrl-sim/issues/2062)).
 - **Play Week never goes quiet on you.** If the club saved while you were asked about a waiting decision, **Advance, answer later** closed the question and the week didn't play. Now it plays, or asks again when there is something new to decide. [#1829](https://github.com/ch-leon/nrl-sim/issues/1829)
 - **Know what just opened.** Put up a building and a card says what you can now do, such as the Coach's Office's four match calls and its kicking drill, with one button that takes you there. **Undo build** sits on the same card. Cards also say when new buildings can go up, when set plays, events and Camp Week open, when the Coach's Office opens more calls, when a man in your nine has a special to call, when your first sponsor comes knocking and when you can raise the salary cap. After a week there's only ever one, so they don't pile up. [Now open cards](../specs/reward-moments.md#now-open)
 - **Hire a coach and buy his plays in one place.** MATCHDAY ▸ Plays shows the four attack coaches, then the plays your coach teaches, with the ones you own at the top. A play you buy goes straight into the match if one of your three places is free. **Change coach** lets him go and keeps the plays.
 - **Staff is a tab in Squad**, beside Recruit. The board's goals are at the top of SEASON ▸ Ladder. The Staff & Board tile and the separate Playbook screen are gone.
 - **Your crowd gets behind you at home.** In Management careers, playing at home now lifts each of your starters' four main stats: +1 to start, +2 from 1,800 supporters and +3 from 3,000. Rivals get +1 at their ground. The next-match card shows it on the home side's line. Between level sides, +1 is worth about 5 more wins in 100. [How it works](../specs/BAK-208-tuning.md#the-home-crowds-lift)
+
+- **Read a facility’s weekly output on a phone.** The current and next levels show the full amount and resource. Open the building just after placing it and you can still tap Undo. [#2064](https://github.com/ch-leon/nrl-sim/issues/2064)
 
 - **Season's red dot means something's on offer.** It goes out once you've booked or entered an event, and no longer stays lit for a goal on the go or for finals.
 

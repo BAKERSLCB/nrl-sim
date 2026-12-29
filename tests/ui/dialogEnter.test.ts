@@ -95,7 +95,7 @@ describe('the entrance rules (#606)', () => {
   });
 
   it('the facility popup, opened with cut, keeps the one rise it had', () => {
-    const card = BUILD_CSS.slice(BUILD_CSS.indexOf('.nrl-facility-backdrop .nrl-modal.nrl-facility-modal {'));
+    const card = BUILD_CSS.slice(BUILD_CSS.indexOf('.nrl-modal-backdrop .nrl-modal.nrl-facility-modal {'));
     expect(card.slice(0, card.indexOf('}'))).toContain('animation: nrl-sheet-up var(--nrl-dur-sheet) var(--nrl-ease-out);');
   });
 
