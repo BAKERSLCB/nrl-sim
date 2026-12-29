@@ -8,7 +8,7 @@ import { appearanceFor } from '../../src/art/prototype/player';
 import { bus } from '../../src/core/events';
 import { exportSave, importSave } from '../../src/core/save';
 import { getState, loadState } from '../../src/core/state';
-import { drawFrame, matchCast } from '../../src/labs/art/trial/frame';
+import { drawFrame, matchCast, uniform } from '../../src/labs/art/trial/frame';
 import { kitPreviewRenderer } from '../../src/labs/art/trial/kitPreview';
 import { resolveLineup } from '../../src/systems/lineup';
 import { lineupAbsences } from '../../src/systems/playerAvailability';
@@ -29,6 +29,23 @@ describe('match kit previews (#1415)', () => {
       expect(new Set(fronts).size).toBe(KIT_PATTERNS.length);
       const kit = buildKit(shirt, trim, 'hoops');
       expect(render(look, kit, 10, 'back')).not.toBe(render(look, kit, 11, 'back'));
+    }
+  });
+
+  it('keeps a hanging sleeve behind the shirt from the back', () => {
+    const plain = buildKit(0x16a0b8, 0x1a1a2e, 'plain');
+    for (const position of ['prop', 'halfback', 'winger'] as const) {
+      const player = uniform('home', 'x', plain, appearanceFor('forward', position));
+      const b = drawFrame(player, { who: 'x', action: 'idle', frame: 0, strideFrame: -1, facing: 'back', left: false, possession: false }, 0, 88);
+      // Shirt either side of the spine, across the shoulder blades.
+      let near = 0, far = 0;
+      for (let y = 34; y < 42; y++) for (let x = 0; x < b.w; x++) {
+        const { color, alpha } = b.get(x, y);
+        const teal = (color & 255) > 100 && (color & 255) > 2 * (color >> 16);
+        if (alpha && teal) x < 39.5 ? near++ : far++;
+      }
+      // The sleeve used to take about a tenth of the shirt from the near side.
+      expect(near / far, position).toBeGreaterThan(0.93);
     }
   });
 

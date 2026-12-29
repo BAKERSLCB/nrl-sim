@@ -208,12 +208,17 @@ export function drawCarry(a: ChibiLook, {
   // Keep the grip behind the shirt. Only the returning elbow clears the ribs.
   const tucked = facing === 'back' && possession && !pose?.nearHand;
   if (tucked) tuckedArm(out, carry, c, a, pose?.backswing);
+  // From behind, the back of the shirt covers the inside of a sleeve that hangs at his side.
+  // An arm reaching across him stays on top, or his hand would float on the shirt.
+  const underShirt = facing === 'back' && !tucked
+    && carry.elbow[0] <= carry.shoulder[0] - 3 && carry.wrist[0] <= carry.shoulder[0] + 5;
+  if (underShirt) upperArm(out, carry.shoulder, carry.elbow, c, a);
   jersey(out, hip, neck, c, a, facing, pose?.twist, pose?.tilt);
   if (pose?.tilt && facing === 'back' && a.number !== undefined) {
     tiltedNumber(out, [(neck[0] + hip[0]) / 2, (neck[1] + hip[1]) / 2], a.number, c.top[2], left, pose.tilt);
   }
   if (pose?.freeArmOverShirt) freeArm(c);
-  if (!tucked) upperArm(out, carry.shoulder, carry.elbow, c, a);
+  if (!tucked && !underShirt) upperArm(out, carry.shoulder, carry.elbow, c, a);
 
   const turned = pose?.look ? 'side' : facing;
   const behind = pose?.look === 'behind';
