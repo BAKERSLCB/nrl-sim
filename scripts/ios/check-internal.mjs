@@ -12,7 +12,11 @@ const browser = await chromium.launch({
   channel: process.env.CHROMIUM_PATH ? undefined : 'chrome',
 });
 try {
-  for (const [width, height, query] of [[844, 390, ''], [568, 320, '?commercial=1&labs=1&e2e#lab']]) {
+  for (const [width, height, seeded, query] of [
+    [844, 390, false, ''],
+    [667, 375, true, ''],
+    [568, 320, true, '?commercial=1&labs=1&e2e#lab'],
+  ]) {
     const ctx = await browser.newContext({ viewport: { width, height }, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
     const external = [];
     const errors = [];
@@ -25,9 +29,12 @@ try {
       const path = resolve(root, url.pathname === '/' ? 'index.html' : '.' + url.pathname);
       return path.startsWith(root + sep) ? route.fulfill({ path }) : route.abort();
     });
-    if (query) await ctx.addInitScript(() => {
+    if (seeded) await ctx.addInitScript(() => {
       localStorage.setItem('nrl-sim-dev-settings-unlocked', '1');
-      localStorage.setItem('nrl-sim-labs', JSON.stringify({ visible: true, on: { experiments: true } }));
+      localStorage.setItem('nrl-sim-dev-prologue-mode', '1');
+      localStorage.setItem('nrl-sim-labs', JSON.stringify({
+        visible: true, on: { experiments: true }, hintsSeen: [], overrides: { 'open-screens': true },
+      }));
     });
     // Simulate only the installed identity. The Apple lookup will fail offline.
     await ctx.addInitScript(id => {
@@ -49,10 +56,14 @@ try {
     await page.goto(origin + '/' + query);
     await checkPublicClubForm(page);
     await assertFree();
-    if (query) {
+    if (seeded) {
       await page.locator('[data-nrl-back]').tap();
       const logo = page.locator('.nrl-title-brand > :first-child');
+      await logo.waitFor();
+      await assertFree();
+      const started = Date.now();
       for (let i = 0; i < 5; i++) await logo.tap();
+      assert.ok(Date.now() - started < 2000, 'Five taps must fit the developer unlock window');
       await page.locator('[data-nrl-settings]').first().tap();
       await page.locator('[data-privacy-link]').first().waitFor();
       await assertFree();
@@ -71,7 +82,7 @@ try {
     }
     assert.deepEqual(errors, []);
     assert.deepEqual(external, ['https://itunes.apple.com/lookup?bundleId=' + id + '&country=au']);
-    console.log(width, height, query || 'New club → reload → Continue', 'passed');
+    console.log(width, height, seeded ? query || 'stored developer settings' : 'New club → reload → Continue', 'passed');
     await ctx.close();
   }
 } finally {
