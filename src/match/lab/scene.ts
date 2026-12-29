@@ -129,7 +129,10 @@ export class LabScene extends MatchScene {
       artStep?.();
       if (this.view) this.kicks.observe(r.prev, r.cur, this.view, !r.onEvents);
       // Runner clears onEvents for seek/skip, but still rebuilds the art on every tick.
-      if (r.playing && r.onEvents) this.kickSounds.step(r.prev, r.cur);
+      if (r.playing && r.onEvents) {
+        this.kicks.slowDrop(r.tick, r);
+        this.kickSounds.step(r.prev, r.cur);
+      }
     };
     // A link can start halfway through a kick. Observe the strike before painting the paused frame.
     const openedBookmark = this.controller.loadBookmark();
@@ -266,7 +269,7 @@ export class LabScene extends MatchScene {
   }
 
   protected override kickFraming(view: { width: number; height: number }, base: number): Frame | null {
-    return this.kickLayer?.framing(this.kicks.kick, (x, y) => this.fieldToWorld(x, y), view, base, this.kickMargins) ?? null;
+    return this.kickLayer?.framing(this.kicks.kick, (x, y) => this.fieldToWorld(x, y), view, base, this.kickMargins, this.kicks.drop) ?? null;
   }
 
   /** For a wide conversion the kicker and the posts can be more than a screen apart.
@@ -344,7 +347,7 @@ export class LabScene extends MatchScene {
     }
     // A link can land on the catch or rebound without ever painting a frame in flight.
     const kick = this.kicks.kick;
-    const frameKick = r.cur.ball.flight?.via === 'kick' || r.cur.conversion || kick?.downTick === r.tick ||
+    const frameKick = this.kicks.drop || r.cur.ball.flight?.via === 'kick' || r.cur.conversion || kick?.downTick === r.tick ||
       (kick?.reboundUntil ?? -1) >= r.tick;
     const panel = frameKick || this.popups?.active ? document.querySelector('.nrl-lab') : null;
     const compact = panel?.matches('[data-collapsed]:not([data-corner], [data-preview])');

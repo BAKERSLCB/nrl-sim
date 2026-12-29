@@ -73,7 +73,10 @@ describe('trial kick at the boot', () => {
         expect(drop[0].centre[0]).toBeLessThan(CENTRE * 4);
         expect(drop[0].centre[1]).toBeLessThan(drop[1].centre[1]);
         expect(drop[1].centre[1]).toBeLessThan(drop[2].centre[1]);
-        expect(drop[2].centre[1]).toBeLessThan(contact.centre[1]);
+        if (action === 'dropKick') {
+          expect(drop[2].centre[1] + 18).toBe(4 * FOOT);
+          expect(drop[2].centre[1]).toBeGreaterThan(contact.centre[1]);
+        } else expect(drop[2].centre[1]).toBeLessThan(contact.centre[1]);
         expect(drop[2].carry.wrist[1]).toBeLessThan(drop[2].centre[1] - 10);
         expect(drop.every(q => q.far.ankle[0] === contact.far.ankle[0] && q.far.ankle[1] === contact.far.ankle[1])).toBe(true);
       }

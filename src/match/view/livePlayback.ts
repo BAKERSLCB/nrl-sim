@@ -474,7 +474,10 @@ export class LivePlayback {
       this.commentator.ball(this.runner.cur.ball, this.runner.cur.tick);
       const silent = !!this.skipping || !this.runner.onEvents;
       if (this.skipping !== 'finish') this.kicks.observe(this.runner.prev, s, this.view, silent);
-      if (!silent) this.kickSounds.step(this.runner.prev, s);
+      if (!silent) {
+        this.kicks.slowDrop(s.tick, this.runner);
+        this.kickSounds.step(this.runner.prev, s);
+      }
       // Every tick, so a break ends on its tackle however many ticks a frame steps.
       if (!this.skipping) this.keyMoments.phase(this.sim.phaseKind);
       if (this.callerGeneral) {
@@ -1322,7 +1325,7 @@ export class LivePlayback {
    */
   kickFraming(view: { width: number; height: number }, base: number): Frame | null {
     if (this.replay) return null;
-    return this.kickLayer.framing(this.liveKick, (fx, fy) => this.scene.fieldToWorld(fx, fy), view, base);
+    return this.kickLayer.framing(this.liveKick, (fx, fy) => this.scene.fieldToWorld(fx, fy), view, base, FRAME_MARGIN, this.kicks.drop);
   }
 
   /** The camera on the reactions at full time (#1728), or null before it. The men stand still for them, so it is worked out once for a screen. */
