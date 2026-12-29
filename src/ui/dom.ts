@@ -2154,6 +2154,7 @@ body.nrl-match-active .nrl-update-toast { display: none; }
 /* SuperCOOKED 53: the week in small mono caps, then flat rows, each with a dot in its kind's colour. */
 .nrl-news h3 { margin: 0; padding: 8px 2px 4px; font-family: var(--nrl-f-num); font-size: 0.625rem; font-weight: 500; letter-spacing: 0.16em; text-transform: uppercase; color: var(--nrl-muted); }
 .nrl-news-week:first-child h3 { padding-top: 0; }
+.nrl-news-retention { margin-bottom: 6px; color: var(--nrl-text-2); line-height: 1.35; }
 .nrl-news-list { overflow-y: visible; }
 .nrl-news-item {
   display: flex;
