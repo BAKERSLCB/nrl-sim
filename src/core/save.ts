@@ -37,7 +37,7 @@ import { savedSupporterCount } from '../systems/supporters';
 import { backfillCareerCompletion } from '../systems/careerScore';
 import { ACADEMY_CLUB_SAVE_VERSION, BOOT_DEAL_SAVE_VERSION, CAREER_SCORE_SAVE_VERSION, CLUB_LOOP_SAVE_VERSION, ECONOMY_SINKS_SAVE_VERSION, TITLE_SQUAD_SAVE_VERSION, COMPETITION_CAP_REWARD_SAVE_VERSION, FIXED_GROUNDS_SAVE_VERSION, GEAR_SAVE_VERSION, HEAD_TO_HEAD_CHALLENGE_SAVE_VERSION, LEAGUE_TITLE_PRIZE_SAVE_VERSION, MICK_DERBY_SAVE_VERSION, MINI_MISSIONS_SAVE_VERSION, MISSIONS_SAVE_VERSION, ROGUELITE_OPENING_SAVE_VERSION, SPONSORS_SAVE_VERSION, SUPPORTERS_SAVE_VERSION } from './saveVersions';
 import { hasBootDealFields, hasCompetitionCapRewardFields, hasEconomySinkFields, hasGearFields, hasLeagueTitlePrizeFields, hasMissionFields, hasSponsorFields, hasSupporterFields, hasTitleSquadFields, hasV33Fields, isCardWeek, isCardWeekV36, LEGACY_CARD_OFFER_SIZE, validDeckForWrite, validateInput, validateCurrent, WEEKLY_IMPORT_NOTICE, type SaveRepair } from './saveValidation';
-import { emptyFinance, getState, openClubLoop, openGear, openMiniMissions, openMissions, openOutreach, openSponsors, openSupporters, SAVE_VERSION, setState, stateInstallation } from './state';
+import { emptyFinance, getState, hasCareer, openClubLoop, openGear, openMiniMissions, openMissions, openOutreach, openSponsors, openSupporters, SAVE_VERSION, setState, stateInstallation } from './state';
 import { fromLegacy, isTraitId, traitLevel, type TraitInstance } from '../data/traits';
 import { withRivalSquads } from '../systems/rivals';
 import { autoPick } from '../systems/lineup';
@@ -1164,13 +1164,14 @@ export function saveIfChanged(state: GameState, verifyPayload = true): boolean {
   return persistIfChanged(state, verifyPayload);
 }
 
-type QuitSaveResult =
+type CareerCheckpointResult =
   | { kind: 'saved' }
   | { kind: 'blocked'; message: string }
   | { kind: 'reopen'; canReopen: () => boolean };
 
-/** Checkpoint the open career, or offer recovery if its week has been quarantined. */
-export function saveForQuit(): QuitSaveResult {
+/** Verify the open career is safe to leave, or identify recovery for a quarantined week. */
+export function checkpointCareerForReload(): CareerCheckpointResult {
+  if (!hasCareer()) return { kind: 'saved' };
   const slot = activeSlot;
   const namespace = careerNamespace();
   const installation = stateInstallation();
@@ -1200,7 +1201,7 @@ export function saveForQuit(): QuitSaveResult {
     if (retryPendingLeagueSave() || !current()) return failure;
     return saveIfChanged(getState()) && current() ? { kind: 'saved' } : failure;
   } catch (error) {
-    console.warn('nrl-sim: quit checkpoint failed', error);
+    console.warn('nrl-sim: career checkpoint failed', error);
     return failure;
   }
 }

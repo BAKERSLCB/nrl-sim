@@ -10,6 +10,7 @@
 // screen. History reopens the review of any season that has one. The
 // builders are pure and unit-tested; the DOM renders them. No Phaser.
 
+import { careerRow, retiredMoment } from '../careerMoments';
 import { inFinalsTrial } from '../../prologue/finalsTrial';
 import { EXPANSION_COPY } from '../expansionCopy';
 import { academyClubUnlocked } from '../../core/rogueliteProfile';
@@ -273,7 +274,13 @@ export function openSeasonReview(entry: SeasonRecord, opts: {
     club.append(line('Money', `${fmtMoneyInOut(r.money)}${books ? ` · closed on ${fmtMoney(books.closing)}` : ''}`, moneyLineBad(books?.closing) ? 'nrl-review-bad' : ''));
   }
   if (r.retired && r.retired.length > 0) {
-    club.append(line('Retired', r.retired.flatMap((p, i) => [...(i ? [', '] : []), ...nameCount(p.name, p.age)])));
+    const plain: typeof r.retired = [];
+    for (const person of r.retired) {
+      const moment = retiredMoment(state, entry, person);
+      if (moment) club.append(careerRow(moment));
+      else plain.push(person);
+    }
+    if (plain.length) club.append(line('Retired', plain.flatMap((p, i) => [...(i ? [', '] : []), ...nameCount(p.name, p.age)])));
   }
   if (r.juniors) club.append(line('Academy', `${r.juniors} prospect${r.juniors === 1 ? '' : 's'} in the free-agent pool`));
   if (r.movers && r.movers.length > 0) club.append(line('Rivals', fmtMovers(r.movers)));

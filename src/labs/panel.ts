@@ -40,7 +40,7 @@ export function fieldSelectionModel(selected: FieldLength = DEFAULT_FIELD_LENGTH
 export function overridesModel(on: (id: string) => boolean) {
   return [{
     id: OPEN_SCREENS, label: 'Open every Club screen',
-    note: 'Staff & Board, Contracts and Finance open now instead of at their round. On this browser only; never saved.',
+    note: 'Staff, Contracts and Finance open now instead of at their round. On this browser only; never saved.',
     on: on(OPEN_SCREENS),
     smallPrint: 'Turning it off locks them again. Anything you hire, sign or buy meanwhile stays in your career.',
   }, {

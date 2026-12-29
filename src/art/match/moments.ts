@@ -45,9 +45,9 @@ export const KICK_POSES = {
     knee: [[20, 32], [21, 32], [23, 32], [24, 31], [23, 32], [23, 31]],
     ball: [[23, 24], [23, 27], [23, 29], [23, 29], [23, 29], [23, 24]] },
   dropKick: { crouch: [0, 1, 1, 1, 1, 0], lean: [0, 0, 1, 0, 0, 0],
-    foot: [[16, 35], [18, 35], [22, 34], [27, 30], [25, 32], [24, 35]],
-    knee: [[20, 31], [21, 31], [22, 32], [24, 28], [23, 30], [23, 31]],
-    ball: [[23, 24], [24, 28], [24, 30], [24, 30], [24, 30], [23, 24]] },
+    foot: [[16, 35], [14, 32], [15, 31], [28, 30], [28, 26], [26, 30]],
+    knee: [[20, 31], [19, 32], [20, 32], [24, 28], [25, 26], [23, 31]],
+    ball: [[23, 24], [24, 25], [25, 30], [25, 27], [25, 27], [23, 24]] },
   teeKick: { crouch: [0, 0, 1, 0, 1, 0], lean: [0, 1, 2, -1, 0, 0],
     foot: [[17, 35], [19, 34], [24, 33], [28, 31], [25, 33], [24, 35]],
     knee: [[20, 31], [22, 31], [24, 30], [25, 28], [23, 31], [23, 31]],
@@ -147,6 +147,10 @@ export function momentPoseAt(action: MomentAction, frame: number, possession = f
     ball = key.ball[f]!;
     near = possession ? add(ball, 4, 2) : ([[27, 25], [28, 22], [27, 20], [29, 18], [27, 23], [25, 27]] as const)[f]!;
     far = possession ? add(ball, 0, 2) : ([[13, 27], [12, 25], [11, 23], [10, 22], [12, 25], [15, 27]] as const)[f]!;
+    if (action === 'dropKick') {
+      tilt = [0, 12, 18, 10, -12, 0][f]!;
+      if (f === 2) { near = [29, 24]; far = [10, 23]; }
+    }
   } else if (action === 'highReach' || action === 'airCatch') {
     const beat = HIGH_TAKE[Math.min(f, 3) + (action === 'airCatch' ? 3 : 0)]!;
     const farHand = action === 'airCatch' && !possession ? add(beat.far, -2 * Math.min(3, f), 0) : beat.far;
@@ -225,7 +229,8 @@ export function drawMomentPlayer(look: Appearance, kit: Kit, action: MomentActio
     out.set(farPalm[0] + 1, farPalm[1] - 1, look.skin);
   }
   const teed = action === 'goalRoutine' || action === 'teeKick';
-  if (possession && !teed && action !== 'highReach') out.blit(ballPixels(), Math.round(ball[0]), Math.round(ball[1]));
+  const dropped = possession && action === 'dropKick' && frame === 2;
+  if (possession && !dropped && !teed && action !== 'highReach') out.blit(ballPixels(), Math.round(ball[0]), Math.round(ball[1]));
   arm(add(p.shoulder, reach ? 5 : 3, reach ? -2 : 1), near, false, reach || (!possession && action === 'groundPickup' && frame === 1));
   if (reach) sleeve(1, kit.jersey);
   if (action === 'dive' && frame >= 2 && frame <= 4) {
@@ -238,13 +243,14 @@ export function drawMomentPlayer(look: Appearance, kit: Kit, action: MomentActio
     : action === 'groundPickup' ? [.5, 0, 0, .5, 1, 1][f]! : action === 'quickTap' ? [1, .5, 0, .5, 1, 1][f]! : 1;
   const framed = standFrame(out, Math.round(look.stature * upright));
   // On the ground, after the legs take his height: the tee, and through the routine the ball stood on it.
+  if (dropped) framed.blit(UPRIGHT_BALL, ball[0], FOOT - 6);
   if (teed) framed.blit(action === 'goalRoutine' ? TEED_BALL : TEE, TEE_X, FOOT - 8);
   return framed;
 }
 
 /** A small kicking tee, and the ball stood up on it (#669): drawn with its foot on the ground row, the ball 5 px wide. */
 const TEE_BASE = ['.ohtdo.', 'ostttso'];
-function teeSprite(withBall: boolean): PixelBuffer {
+function teeSprite(withBall: boolean, withTee = true): PixelBuffer {
   const b = new PixelBuffer(7, 9);
   if (withBall) b.sprite([
     '..ooo..',
@@ -258,8 +264,9 @@ function teeSprite(withBall: boolean): PixelBuffer {
     o: OUTLINE, w: 0xfff9e7, W: 0xffffff, l: 0xa39475, n: 0xdadcd4,
     g: 0x309960, G: 0x80ce6b, a: 0x187357,
   });
-  b.sprite(TEE_BASE, { o: OUTLINE, h: 0xffd363, t: 0xf08a24, d: 0xda601e, s: 0xaa421c }, 0, 7);
+  if (withTee) b.sprite(TEE_BASE, { o: OUTLINE, h: 0xffd363, t: 0xf08a24, d: 0xda601e, s: 0xaa421c }, 0, 7);
   return b;
 }
+const UPRIGHT_BALL = teeSprite(true, false);
 export const TEE = teeSprite(false);
 export const TEED_BALL = teeSprite(true);

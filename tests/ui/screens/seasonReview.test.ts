@@ -95,6 +95,25 @@ describe('buildSeasonReview', () => {
     expect(r.reputation).toEqual({ from: 30, to: 30 });
   });
 
+  it('counts mixed awards when an old recipient was renamed and another player now has his old name', () => {
+    const s = fresh();
+    const [bob, otherBob, ann, ...rest] = s.squad;
+    const legacyState = {
+      ...s,
+      squad: [{ ...bob!, name: 'Bob' }, { ...otherBob!, name: 'James' }, { ...ann!, name: 'Ann' }, ...rest],
+      potmTally: { season: 1, counts: { Bob: 2 } },
+    };
+    const before = snapshotBeforeRollover(legacyState);
+    const after = {
+      ...legacyState, season: 2, week: 1,
+      squad: [{ ...bob!, name: 'Charles' }, { ...otherBob!, name: 'Bob' }, { ...ann!, name: 'Ann' }, ...rest],
+      potmTally: { ...legacyState.potmTally, byPlayer: {
+        [otherBob!.id]: { name: 'Bob', count: 2 }, [ann!.id]: { name: 'Ann', count: 3 },
+      } },
+    };
+    expect(buildSeasonReview(before, after).potm).toEqual({ total: 7 });
+  });
+
   it('names at most the biggest movers', () => {
     const s = fresh();
     const rivals = s.league.clubs.map((c, i) => (c.id === 'player' ? c : { ...c, strength: c.strength + (i % 2 ? 3 : -3) }));
@@ -159,6 +178,15 @@ describe('a season through the real hooks', () => {
   it('stamps the review on the season’s record and, headless, still ends the season with the toast', () => {
     setState(createNewGame('Hooked FC', 21));
     initLeague(getState());
+    const opening = getState();
+    setState({ potmTally: {
+      season: opening.season,
+      counts: { Bob: 2 },
+      byPlayer: {
+        bob: { name: 'Bob', count: 2 },
+        ann: { name: 'Ann', count: 3 },
+      },
+    } });
     registerAllSystems();
     const off = initSeasonEndFeedback();
     const toasts: string[] = [];
@@ -170,6 +198,12 @@ describe('a season through the real hooks', () => {
     expect(entry).toBeDefined();
     const r = entry.review!;
     expect(r).toBeDefined();
+    expect(r.potm).toEqual({ total: 7 });
+    expect(getState().potmTally).toEqual({
+      season: 1,
+      counts: { Bob: 2 },
+      byPlayer: { bob: { name: 'Bob', count: 2 }, ann: { name: 'Ann', count: 3 } },
+    });
     expect(r.board!.objectives.length).toBeGreaterThan(0);
     expect(r.board!.met + r.board!.missed).toBe(r.board!.objectives.length);
     expect(r.board!.patience).toBe(s.boardPatience);

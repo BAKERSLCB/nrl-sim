@@ -1,3 +1,4 @@
+import { careerPortrait, type CareerMoments, type CareerMoment } from '../careerMoments';
 import { renderPlanFit, PLAN_FIT_CSS } from '../planFit';
 import { halfTimeNumbers } from '../matchupRead';
 import type { RosterEntry } from '../../sim/events';
@@ -23,6 +24,7 @@ import type { RosterEntry } from '../../sim/events';
 // teardown when leaving), which hands the dock back.
 import { SET_TACKLES } from '../../config';
 import type { ReplayCall } from '../../match/view/highlights';
+import { finishBand } from '../../match/view/finishCrowd';
 import { newReplayOffer, stepReplayOffer, type ReplayOffer } from '../../match/view/replay';
 import type { ClockSnap, Side } from '../../match/core/snapshot';
 import { el, button, mount, ensureStyles, getRoot, segmented, type Segmented } from '../dom';
@@ -1335,6 +1337,7 @@ export interface MatchOverlayHandle {
 }
 
 export interface MatchOverlayOptions {
+  career?: CareerMoments;
   home: TeamSheet;
   away: TeamSheet;
   /** The recorded match (the classic replay); a live match has none until full time (#73). */
@@ -1419,6 +1422,12 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
     return { label: `${who} ${scrum ? 'feed' : 'ball'}`, mine, scrum };
   };
   const halfEl = el('span', { class: 'nrl-mo-half', text: '1H' });
+  const clockBox = el('span', { class: 'nrl-mo-clockbox' }, clockEl, halfEl);
+  const lightClock = (band: ReturnType<typeof finishBand>): void => {
+    if (band === (clockBox.dataset.finish ?? null)) return;
+    if (band) clockBox.dataset.finish = band;
+    else delete clockBox.dataset.finish;
+  };
   // The score in words, for a screen reader (and the e2e's read of it).
   const scoreEl = el('span', { class: 'nrl-mo-score nrl-mo-sr', text: '0 – 0' });
   // The team-colour split under the score bug is the momentum line (#366): who is on top, the last few minutes.
@@ -1428,7 +1437,7 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
   const board = el(
     'button',
     { class: 'nrl-mo-scoreboard', attrs: { type: 'button', 'aria-expanded': 'false', 'aria-controls': 'nrl-mo-stats', title: 'Match stats' } },
-    el('span', { class: 'nrl-mo-bug' }, homeCell.cell, el('span', { class: 'nrl-mo-clockbox' }, clockEl, halfEl), awayCell.cell),
+    el('span', { class: 'nrl-mo-bug' }, homeCell.cell, clockBox, awayCell.cell),
     momentum.row,
     scoreEl,
   );
@@ -1516,6 +1525,8 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
   const bar = el('div', { class: 'nrl-mo-bar' }, slots.coach, playback);
 
   // ── Key-moment banner under the score bug.
+  const nextMoment = opts.career?.reader();
+  let portrait: HTMLElement | undefined;
   const bannerHead = el('span', { class: 'nrl-mo-banner-head' });
   const bannerWho = el('span', { class: 'nrl-mo-banner-who' });
   const bannerSub = el('span', { class: 'nrl-mo-banner-sub' });
@@ -1616,8 +1627,15 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
   let queued: (() => void) | null = null;
   let flushScheduled = false;
 
+  const clearPortrait = (): void => {
+    if (!portrait) return;
+    portrait.remove();
+    portrait = undefined;
+    delete banner.dataset.careerMoment;
+  };
   const hideBanner = (): void => {
     banner.hidden = true;
+    clearPortrait();
     showReminder();
     banner.classList.remove('nrl-mo-banner-in');
     bannerWasTry = false;
@@ -1629,12 +1647,18 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
     if (bannerTimer) clearTimeout(bannerTimer);
     bannerTimer = setTimeout(hideBanner, ms);
   };
-  const showMoment = (t: BannerText): void => {
-    bannerHead.textContent = t.head;
-    bannerWho.textContent = t.who;
+  const showMoment = (t: BannerText, moment?: CareerMoment): void => {
+    clearPortrait();
+    if (moment) {
+      portrait = careerPortrait(moment);
+      banner.prepend(portrait);
+      banner.dataset.careerMoment = moment.kind;
+    }
+    bannerHead.textContent = moment?.label ?? t.head;
+    bannerWho.textContent = moment?.player.name ?? t.who;
     bannerSub.textContent = t.sub;
     banner.dataset.tone = t.tone;
-    banner.classList.toggle('nrl-mo-banner-try', t.head === 'TRY' || t.head === 'PLAY CALLED');
+    banner.classList.toggle('nrl-mo-banner-try', !!moment || t.head === 'TRY' || t.head === 'PLAY CALLED');
     banner.classList.toggle('nrl-mo-banner-hit', t.head === 'PLAY CALLED');
     banner.classList.toggle('nrl-mo-banner-long', t.head.length > 6);
     // Restart the slide-in.
@@ -1647,14 +1671,14 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
     void node.offsetWidth;
     node.classList.add('nrl-mo-scored');
   };
-  const showBanner = (b: ScoreBanner): void => {
+  const showBanner = (b: ScoreBanner, moment?: CareerMoment): void => {
     if (b.conversion && bannerWasTry && !banner.hidden) {
       // The conversion straight after the try: it joins the try's banner.
       bannerSub.querySelector('.nrl-mo-banner-extra')?.remove();
       bannerSub.append(el('span', { class: 'nrl-mo-banner-extra', text: ` · ${b.points > 0 ? `converted +${b.points}` : 'conversion missed'}` }));
     } else {
       const isTry = b.headline === 'TRY!' || b.headline === 'BONUS TRY!'; // a bonus try's conversion folds in too (#77)
-      showMoment(isTry && tryPlay ? withPlayCredit(bannerText(b), b.team, tryPlay) : bannerText(b));
+      showMoment(isTry && tryPlay ? withPlayCredit(bannerText(b), b.team, tryPlay) : bannerText(b), moment);
       if (isTry) tryPlay = null;
       bannerWasTry = isTry;
     }
@@ -1700,9 +1724,16 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
     const redrawMomentum = tallyEvent(ev, clockMin);
     render();
     if (redrawMomentum) drawMomentum();
+    const moment = nextMoment?.(ev);
     const b = scoreBanner(ev, homeId, [home.name, away.name]);
     if (b) {
-      queue(() => showBanner(b));
+      queue(() => showBanner(b, moment));
+    } else if (moment?.kind === 'hundred') {
+      queue(() => {
+        showMoment({ head: moment.label, who: moment.player.name, sub: moment.club, tone: 'score' }, moment);
+        bannerWasTry = false;
+        holdBanner(BANNER_MS.try);
+      });
     } else if (ev.kind === 'sin-bin') {
       const team = ev.teamId === homeId ? home.name : away.name;
       queue(() => {
@@ -1742,6 +1773,9 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
       showMoment({ head: 'GOLDEN POINT', who: 'Next score wins', sub: '', tone: 'score' });
       bannerWasTry = false;
       holdBanner(BANNER_MS.try);
+    }
+    if (finalClock === null && !root.classList.contains('nrl-mo-replaying')) {
+      lightClock(finishBand(half, 2 * halfMinutes * 60 - matchSeconds, state.homeScore - state.awayScore));
     }
     clockText.set(formatClockSeconds(matchSeconds, half === 'gp' ? 60 : 2 * halfMinutes));
     halfText.set(half === 1 ? '1H' : half === 2 ? '2H' : 'GP');
@@ -1806,7 +1840,10 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
     setClock,
     restore(batches, clock, restoredCalls): void {
       liveClock = true;
-      for (const batch of batches) for (const ev of batch.events) tallyEvent(ev, batch.minute);
+      for (const batch of batches) for (const ev of batch.events) {
+        nextMoment?.(ev);
+        tallyEvent(ev, batch.minute);
+      }
       calls = { made: { ...restoredCalls.made }, paid: { ...restoredCalls.paid } };
       const half = clock.half === 1 ? 1 : clock.half === 2 ? 2 : 'gp';
       if (half === 'gp') goldenAnnounced = true;
@@ -1851,6 +1888,7 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
     },
     setReplaying(on: boolean): void {
       root.classList.toggle('nrl-mo-replaying', on);
+      if (on) lightClock(null);
       replayTag?.remove();
       replayTag = null;
       statsNote.hidden = !on;
@@ -1906,6 +1944,7 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
     tackle.fullTime();
     halfText.set('FT');
     finalClock = clockEl.textContent ?? '';
+    lightClock(null);
     root.classList.add('nrl-mo-final');
     document.body?.classList.add(MATCH_FINAL_CLASS);
   });
@@ -2051,6 +2090,19 @@ body.nrl-match-active .nrl-dock-wrap { display: none; }
 .nrl-mo-clockbox { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 0 12px; color: var(--nrl-text); }
 .nrl-mo-clock { font-family: var(--nrl-f-num); font-size: 0.9375rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .nrl-mo-half { font-family: var(--nrl-f-num); font-size: 0.5625rem; letter-spacing: 0.14em; color: var(--nrl-muted); }
+/* The minute, thirty and ten. Static marks flank the half without moving the scores. */
+.nrl-mo-clockbox[data-finish] { color: var(--nrl-accent); --marks: 3px; }
+.nrl-mo-clockbox[data-finish="thirty"] { --marks: 8px; }
+.nrl-mo-clockbox:is([data-finish="last"], [data-finish="golden"]) {
+  color: var(--nrl-on-accent); background: var(--nrl-accent); --marks: 13px;
+}
+.nrl-mo-clockbox[data-finish] .nrl-mo-half { position: relative; color: inherit; font-weight: 800; }
+.nrl-mo-clockbox[data-finish] .nrl-mo-half::before, .nrl-mo-clockbox[data-finish] .nrl-mo-half::after {
+  content: ''; position: absolute; width: var(--marks); height: 6px; top: calc(50% - 3px);
+  background: repeating-linear-gradient(to right, currentColor 0 3px, transparent 3px 5px);
+}
+.nrl-mo-clockbox[data-finish] .nrl-mo-half::before { right: calc(100% + 4px); }
+.nrl-mo-clockbox[data-finish] .nrl-mo-half::after { left: calc(100% + 4px); }
 @media (max-width: 720px) {
   .nrl-mo-code, .nrl-mo-team[data-side="away"] .nrl-mo-code, .nrl-mo-pts, .nrl-mo-clockbox { padding-inline: 6px; }
 }

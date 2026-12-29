@@ -174,7 +174,7 @@ export function buildFacility(defId: FacilityDefId, x: number, y: number): Place
   const placed = addFacility(defId, x, y, 1, price);
   if (placed) {
     offerBuild(placed, price);
-    bus.emit('facility:built', undefined);
+    bus.emit('facility:built', placed);
   }
   return placed;
 }
@@ -191,7 +191,10 @@ export function upgradeFacility(facilityId: string): boolean {
   const balance = s.money - cost;
   setState({ facilities: s.facilities.map((f) => f.id === facilityId ? { ...f, level: nextLevel, constructionSpend: (f.constructionSpend ?? 0) + cost } : f), money: balance });
   bus.emit('money:changed', { delta: -cost, reason: `upgrade:${facility.defId}`, balance });
-  bus.emit('ui:notify', { text: `${def.name} upgraded to L${nextLevel}!`, kind: 'success' });
+  // The Coach's Office says it on its own card, with the calls it opened (ui/nowOpen.ts).
+  const carded = facility.defId === 'coachsOffice' && s.settings.coachCalls !== false && !s.cardWeek;
+  bus.emit('ui:notify', { text: `${def.name} upgraded to L${nextLevel}!`, kind: 'success', ...(carded ? { quiet: true } : {}) });
+  bus.emit('facility:upgraded', getState().facilities.find((f) => f.id === facilityId)!);
   return true;
 }
 

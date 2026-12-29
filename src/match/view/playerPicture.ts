@@ -15,6 +15,7 @@ import { callingPass, receivingPass, type ReceivePicture } from './handling';
 import { playerMotion, movementStride, type MotionContext } from './playerMotion';
 import { highCatch, type HighCatchLift, type HighCatchPicture } from './bombContest';
 import { CHEER_BASE, scorerCheer, type TryCheer } from './tryCheer';
+import type { TryReply } from './tryReply';
 
 export interface PlayerPicture {
   /** Terminal tee-kick body can turn while the empty tee stays on its original posts side. */
@@ -31,6 +32,10 @@ export interface PlayerPicture {
   lookUp?: 1 | 2;
   /** The try scorer's twist on his reaction (#1615, tryCheer.ts): drawn by the match art over `action`. */
   cheer?: TryCheer;
+  /** Points, then cups an ear at an opponent who got him earlier. */
+  reply?: true;
+  /** A glance back without changing the defender's running line. */
+  glance?: 'ahead' | 'behind';
   who: string; action: LivePlayerAction; frame: number; facing: Facing; left: boolean; possession: boolean;
 }
 
@@ -68,7 +73,7 @@ export interface PictureContext extends MotionContext {
   /** Who has the ball and where (a reaction gives way to it when the man with it is close, #667). */
   carrier?: { side: Side; x: number; y: number };
   /** A try (#668): the scoring side, ticks since, and the mates the view draws gathering round the scorer. */
-  tryScene?: { side: Side; age: number; mob: Map<string, { moving: boolean; left: boolean }> };
+  tryScene?: { side: Side; age: number; mob: Map<string, { moving: boolean; left: boolean }>; reply?: TryReply };
   /** A bomb in the air (#671): the few men under it, looking up. */
   eyesUp?: EyesUp;
   highCatch?: HighCatchPicture;
@@ -274,6 +279,14 @@ export function playerPicture(p: PlayerSnap, previous: PlayerSnap, tick: number,
   }
   let slump = false;
   const scene = ctx.tryScene;
+  const reply = scene?.reply;
+  const answering = reply && possession && tryAge >= 20 && (p.pose === 'celebrate' || p.pose === 'dive');
+  if (answering) {
+    facing = reply.scorerFaces;
+    action = 'point';
+    cheer = 'cupEar';
+    frame = clampFrame((tryAge - 20) / 3);
+  }
   const member = scene?.mob.get(`${p.side}/${p.slot}`);
   if (member && p.celebrationTick !== undefined && tryAge < 0 && !possession) {
     if (member.moving) {
@@ -288,6 +301,12 @@ export function playerPicture(p: PlayerSnap, previous: PlayerSnap, tick: number,
     else slump = action === 'run';
   }
   const off = ctx.walkOff?.get(`${p.side}/${p.slot}`);
+  if (scene && reply?.defender === p && action === 'handsOnHips') {
+    facing = reply.defenderFaces;
+    if (scene.age >= 30) action = 'armsFolded';
+  }
+  const glance = scene && reply?.defender === p && scene.age >= 23 && scene.age < 33 && action === 'run'
+    ? (reply.defenderFaces.left === facing.left ? 'ahead' as const : 'behind' as const) : undefined;
   // Whoever holds the ball jogs with it tucked away. The club game has no run with a ball in it, and one man
   // it cannot draw puts the whole field in the plain figures.
   if (off?.action) { action = off.action === 'run' && possession ? 'carry' : off.action; frame = off.frame; gait = off.gait; slump = off.slump; if (off.left !== undefined) facing = { ...facing, left: off.left }; }
@@ -373,6 +392,7 @@ export function playerPicture(p: PlayerSnap, previous: PlayerSnap, tick: number,
     action = 'intercept'; frame = Math.min(2, catchAge) + (laneLeft !== facing.left ? 3 : 0);
   }
   // Only while nothing later has taken the picture over (a walk-off, a shot at goal).
-  const twist = cheer && CHEER_BASE[cheer] === action ? { cheer } : {};
+  const twist = cheer && CHEER_BASE[cheer] === action ? { cheer, ...(answering ? { reply: true as const } : {}) }
+    : glance && action === 'run' && !off?.action ? { glance } : {};
   return { who: p.who ?? `${p.side}/${p.slot}`, action, frame, lift, ...twist, ...(strideFrame === undefined ? {} : { strideFrame }), ...(movement ? { movement } : {}), ...(teeFlip ? { teeFlip: true as const } : {}), ...(tired ? { tired } : {}), ...(lookUp ? { lookUp } : {}), ...facing, possession };
 }

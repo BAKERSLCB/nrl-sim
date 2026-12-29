@@ -62,3 +62,9 @@ Open `?artTrial=88#lab?seed=31&tick=547` with the default sides and settings. Mu
 Open the link directly at tick 567 and compare it with a pause there. Wheel or pinch during the flight to check manual framing. In a watched match, replay a kick and check the live clock and fade resume where they stopped. The replay can show the catch or crossing on its last frame without extending the clip or repeating a contact sound.
 
 With the regular Lab tools collapsed, a kicker may start or walk more than a screen away from the posts. The camera keeps his whole body in picture through the strike and follow-through. The posts can go out of view during the approach. Follow the ball off the boot as the camera eases towards the flags and look for both judges at the decision. The shot leaves room for a phone notch on either side and keeps the call clear of the bottom edge. A drag or manual zoom takes priority. [Phone check #2093](https://github.com/ch-leon/nrl-sim/issues/2093).
+
+## Field goals
+
+Start seed 40 at tick 4730 for a successful shot or seed 192 at tick 5657 for a miss. At ×1 and ×4, watch for the upright drop, a strike on the rise and a high follow-through. The camera follows the ball to the posts. Reduce Motion keeps the wide view and skips the slow beat.
+
+The field goal picture uses the kick’s sideways aim at the plane of the posts, four fifths of the way through the flight. This keeps angled shots on the correct side of the upright. The original kick determines the height, timing and ruling. A charge-down still goes straight into the rebound.

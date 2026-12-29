@@ -93,7 +93,7 @@ These are historical notes. Use the [roadmap](roadmap.md) for the current plan a
   ([PR #515](https://github.com/ch-leon/nrl-sim/pull/515)); matches without plays are
   unchanged. Phase 2, the club screens, is merged too
   ([PR #516](https://github.com/ch-leon/nrl-sim/pull/516)): hire an attack coach, buy
-  plays in the Office Playbook and take up to three into a match from Lineup. This took
+  plays on Matchday ▸ Plays and take up to three into a match. This took
   the save to version 23. A side runs plays only if it took some in, and career
   rivals bring theirs on Normal and Hard (#1821). Card Week and Roguelite rivals bring none
   ([#326](https://github.com/ch-leon/nrl-sim/issues/326)).
