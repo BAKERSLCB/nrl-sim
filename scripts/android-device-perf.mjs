@@ -363,6 +363,8 @@ function pageSetup(careerDate) {
   new MutationObserver(() => {
     document.querySelector('.nrl-mo-restart [data-restart-lane="middle"]')?.click();
     document.querySelector('.biff[data-mode=intro] [data-hb-skip], .biff[data-mode=result] [data-hb-continue]')?.click();
+    // A win, a miss or a "Now open" card holds the dock until closed.
+    document.querySelector('[data-reward-close]')?.click();
   }).observe(document, { childList: true, subtree: true, attributeFilter: ['data-mode'] });
 }
 

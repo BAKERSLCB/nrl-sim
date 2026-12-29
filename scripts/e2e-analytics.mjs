@@ -32,7 +32,7 @@ import { gunzipSync } from 'node:zlib';
 import { join } from 'node:path';
 import { chromium } from 'playwright-core';
 import { webkit } from 'playwright-core-webkit';
-import { skipFromPill, toGrounds } from './e2e-webkit/common.mjs';
+import { openNav, skipFromPill, toGrounds } from './e2e-webkit/common.mjs';
 import { waitForClubForm } from './e2e-webkit/newClub.mjs';
 import { HOST, requireFreePort, startPreview } from './lib/previewServer.mjs';
 
@@ -200,6 +200,9 @@ async function main() {
         if (await match.isVisible()) break;
         await prompts.first().click();
       }
+      // The first match's intro can still cover the skip pill on a slow phone.
+      const introSkip = page.locator('[data-intro-skip]');
+      await page.addLocatorHandler(introSkip, () => introSkip.tap());
       await skipFromPill(page);
       await page.locator('[data-back-to-club]:visible').first().waitFor({ timeout: 60_000 });
       for (let i = 0; i < 40 && !seen.events.some(e => e.event === 'match_finished'); i++) await wait(500);
@@ -284,17 +287,11 @@ async function main() {
           return setItem.call(this, key, value);
         };
       });
-      // Play Week opens the match; the career saves when the skipped match is settled.
-      await page.click('.nrl-dock [data-hud="advance"]');
-      const prompts = page.locator('[data-skip-events]:visible, [data-ask-proceed]:visible, [data-confirm-advance]:visible');
-      const match = page.locator('.nrl-mo-controls [data-skip-pill]');
-      for (let i = 0; i < 5; i++) {
-        await match.or(prompts).first().waitFor({ timeout: 30_000 });
-        if (await match.isVisible()) break;
-        await prompts.first().click();
-      }
-      await skipFromPill(page);
-      await page.locator('[data-back-to-club]:visible').first().waitFor({ timeout: 60_000 }).catch(() => null);
+      // Force a real save without waiting for a random fixture or match overlay.
+      await openNav(page, 'kit');
+      const name = page.locator('[data-club-rename]');
+      await name.fill('Storage Test FC');
+      await name.locator('..').locator('.nrl-rename-save').tap();
       const writes = () => seen.events.filter((e) => e.event === '$exception' && e.properties?.failure_operation === 'save_write');
       for (let i = 0; i < 30 && !writes().length; i++) await wait(500);
       await page.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); window.dispatchEvent(new Event('pagehide')); });

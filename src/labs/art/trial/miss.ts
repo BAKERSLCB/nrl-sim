@@ -18,6 +18,8 @@ export interface MissFrame {
   y: number;
   ground: boolean;
   highlight?: boolean;
+  /** Direction of the escaping runner in this defender's unflipped tile. */
+  chase?: -1 | 1;
 }
 
 /** Keep the low cut and downward palm paired with the corresponding landing. */

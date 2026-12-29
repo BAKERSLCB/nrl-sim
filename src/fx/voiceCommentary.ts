@@ -1,3 +1,4 @@
+import { contactEvents } from './callerCPlay';
 import { bus } from '../core/events';
 import { getState, type Fixture } from '../core/state';
 import { watchTitle, type CallerTitle } from './callerCTitle';
@@ -5,7 +6,7 @@ import { hasCallerClip } from './callerCAssets';
 import type { FinalsCalls } from './callerFinals';
 import type { CallerName } from './callerC';
 import { commentaryNicknames, isCommentaryName } from '../data/commentaryNames';
-import { awardClip, callerInterruption, callerRoutine, type CallerLine } from './callerCGeneral';
+import { JOKE_GAP_MS, awardClip, callerInterruption, callerRoutine, type CallerLine } from './callerCGeneral';
 import { CallerCCache } from './callerCCache';
 import type { AudioEngine } from './audio';
 import { commentaryClipFor, commentaryClips, type CommentaryClipId } from './commentaryClips';
@@ -41,6 +42,9 @@ type Call = {
   phaseStart?: number;
   choice?: 'kick' | 'run';
   joke?: boolean;
+  followUp?: AudioBuffer;
+  situational?: boolean;
+  interruptsContact?: boolean;
   award?: 'penalty' | 'turnover';
   aside?: string;
   play: (end: () => void) => (() => void) | null;
@@ -71,6 +75,8 @@ export class VoiceCommentary {
   private volume: number;
 
   private readonly caller?: CallerCCache;
+  private lastWasContact = false;
+  private nextJoke = 0;
   private nextRoutine = 0;
   private nextBreak = 0;
   private lastBreakWasOne = false;
@@ -154,7 +160,19 @@ export class VoiceCommentary {
       if (this.active?.call.priority === 1 || this.active?.call.joke) this.stop();
       if (this.pending?.priority === 1 || this.pending?.joke) this.pending = undefined;
     }
+    const now = performance.now();
+    // The picture can run at 2× or skip forward. The listener still gets
+    // twenty real seconds between starts, even across a speed change.
+    if (now < this.nextJoke && (cue.opener || cue.reaction || cue.conversionJoke || cue.scrumJoke || cue.payoff || cue.situation)) {
+      if (cue.opener === 'shelf') return;
+      const { conversionJoke, scrumJoke, payoff, reaction, situation, ...straight } = cue;
+      cue = straight;
+    }
     const isBreak = key === 'line-break';
+    const urgent = isBreak || key === 'caller:last';
+    // If the next play has already produced a big moment, finish the
+    // decision without adding a late joke, even when the break is on cooldown.
+    if (urgent && this.active?.call.followUp) delete this.active.call.followUp;
     // A later piece of colour in the same frame must never replace a break,
     // a decision or a score. Unloaded clips leave no work for a later frame.
     const reaction = cue.reaction && cache.banter?.[cue.reaction];
@@ -164,9 +182,9 @@ export class VoiceCommentary {
     if (!score && !isBreak && !routine) return;
     const priority = score ? 2 : 1;
     if (!score && (this.speed >= 4 || this.pending?.priority === 2)) return;
-    // Explain a referee's decision before more chatter, even just after a routine call.
-    const now = performance.now();
-    if (!score && !award && (this.pending?.award || now < this.nextRoutine
+    // Decisions bypass routine spacing. A break or last tackle may also cut short colour.
+    const interruptsContact = urgent && (this.lastWasContact || this.active?.call.situational === true);
+    if (!score && !award && (this.pending?.award || (!interruptsContact && now < this.nextRoutine)
       || (isBreak && now < this.nextBreak) || now < (this.repeatAfter.get(repeatKey) ?? 0))) return;
     const limit = durationLimit(priority, this.speed);
     // Keep the score at fast speeds, even if a short joke would also fit.
@@ -184,13 +202,16 @@ export class VoiceCommentary {
       ? cache.selectRoutine(routine, limit)
       : cache.select(isBreak, line, limit));
     if (!selection) return;
+    // The score or ruling must finish first. A cold extra never silences it.
+    const extra = cue.situation && cache.selectRoutine(cue.situation, limit);
     let aside = cue.award;
     if (routine === 'scrum-joke' && cue.scrumJoke) aside = aside ? aside + '\n' + cue.scrumJoke : cue.scrumJoke;
     if (isBreak && cue.name && !hasCallerClip(cue.name) && isCommentaryName(cue.name)) {
       aside = commentaryNicknames[cue.name] + (line.one ? ' · One to beat!' : ' · Straight through!');
     }
     this.pending = {
-      priority, seconds: selection.seconds,
+      priority, seconds: selection.seconds, interruptsContact,
+      ...(extra ? { followUp: extra.phrase } : {}),
       ...(routine === 'shape' ? { choice: 'kick' as const } : routine === 'running' ? { choice: 'run' as const } : {}),
       ...(award ? { award: key.startsWith('penalty') ? 'penalty' as const : 'turnover' as const } : {}),
       joke: !!banter || routine === 'shelf' || routine === 'scrum-joke' || (!!payoff && this.speed < 4),
@@ -198,6 +219,7 @@ export class VoiceCommentary {
       ...(!score && phaseStart !== undefined ? { phaseStart } : {}),
       play: end => {
         const cancel = this.audio.playCommentaryClip(selection.phrase, end, selection.name, selection.gap);
+        if (cancel) this.lastWasContact = contactEvents.has(key);
         if (cancel && !score) {
           const started = performance.now();
           this.nextRoutine = started + ROUTINE_GAP_MS;
@@ -236,13 +258,29 @@ export class VoiceCommentary {
     if (call.phaseStart !== undefined && call.phaseStart !== phaseStart) return;
     // One frame can step through both wind-up and contact without changing phase.
     if (call.choice && call.choice !== choice) return;
-    if (this.active && this.active.call.priority >= call.priority) return;
+    if (this.active && (this.active.call.priority > call.priority || (this.active.call.priority === call.priority && !call.interruptsContact))) return;
     this.stop();
-    const end = (): void => {
+    this.start(call, showAside);
+  }
+
+  private start(call: Call, showAside?: (line: string) => () => void) {
+    const finish = () => {
       if (this.active?.call === call) this.finishAudio();
+    };
+    const end = () => {
+      if (this.active?.call !== call) return;
+      finish();
+      const clip = call.followUp;
+      if (!clip || this.pending || this.speed >= 4 || document.hidden || !this.audio.commentaryVolume
+        || performance.now() < this.nextJoke) return;
+      this.start({
+        priority: 1, seconds: clip.duration, joke: true, situational: true,
+        play: done => this.audio.playCommentaryClip(clip, done),
+      });
     };
     const cancel = call.play(end);
     if (!cancel) return;
+    if (call.joke) this.nextJoke = performance.now() + JOKE_GAP_MS;
     if (call.aside && showAside) {
       const remove = showAside(call.aside);
       const clear = () => {
@@ -254,7 +292,7 @@ export class VoiceCommentary {
       this.clearAside = clear;
     }
     // Cap even a phone voice that never fires its end/error callback or starts late.
-    this.active = { call, cancel, timeout: setTimeout(end, (call.seconds + 0.2) * 1000) };
+    this.active = { call, cancel, timeout: setTimeout(finish, (call.seconds + 0.2) * 1000) };
     this.audio.duckCrowdForCommentary(true);
   }
 

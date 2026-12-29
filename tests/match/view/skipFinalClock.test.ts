@@ -1,6 +1,7 @@
 import { replayBeforeRunningLines } from '../../helpers/runningLines';
 import { afterEach, expect, it, vi } from 'vitest';
 import { bus, type Events } from '../../../src/core/events';
+import type { ClockSnap } from '../../../src/match/core/snapshot';
 import type { MatchRunReply } from '../../../src/match/league/match';
 import { NINES } from '../../../src/match/league/rules';
 import { LivePlayback, type LivePlaybackScene } from '../../../src/match/view/livePlayback';
@@ -133,13 +134,19 @@ it('keeps the full-time clock and period through local and worker Skip', async (
       const finishes: Events['match:finished'][] = [];
       const offEvent = bus.on('match:event', event => events.push(event));
       const offFinished = bus.on('match:finished', end => finishes.push(end));
-      const pb = new LivePlayback(scene(), {
+      // The officials and turf read the clock from the drawn snapshot, even if Skip
+      // left the runner at the tick when the coach pressed the button.
+      const surface = scene();
+      let onPitch: ClockSnap | undefined;
+      surface.officials = { spot: () => null, draw: (_, cur) => { onPitch = cur.clock; } };
+      const pb = new LivePlayback(surface, {
         home, away, seed: match.seed, goldenPoint: true, fixture, overlay, weather: 'clear',
         calls: [], speed: 8, closeUpDone() {}, ...(mode === 'worker Skip' ? { skipElsewhere: worker.send } : {}),
       });
 
       try {
         playUntil(pb, () => !!at?.(pb));
+        const parked = { ...pb.controlPicture.clock };
         if (at) {
           expect(at(pb)).toBe(true);
           expect(pb.finished).toBe(false);
@@ -155,6 +162,7 @@ it('keeps the full-time clock and period through local and worker Skip', async (
         }
         const lastClock = clock.mock.lastCall;
         pb.update(100);
+        if (mode === 'worker Skip') expect(pb.controlPicture.clock).toEqual(parked);
         expect(pb.finished).toBe(true);
         expect(finishes).toHaveLength(1);
         expect(events.filter(ev => ev.kind === 'full-time')).toHaveLength(1);
@@ -162,7 +170,7 @@ it('keeps the full-time clock and period through local and worker Skip', async (
         const dom = document.body as unknown as OverlayNode;
         const read = (selector: string) => dom.querySelectorAll(selector)[0]?.textContent;
         return {
-          display: { clock: read('.nrl-mo-clock'), label: read('.nrl-mo-half'), score: read('.nrl-mo-score'), lastClock },
+          display: { clock: read('.nrl-mo-clock'), label: read('.nrl-mo-half'), score: read('.nrl-mo-score'), lastClock, onPitch },
           result: finishes[0]?.result,
         };
       } finally {
@@ -176,6 +184,8 @@ it('keeps the full-time clock and period through local and worker Skip', async (
     const watched = await finish('watch');
     expect(watched.display).toMatchObject({ clock: match.clock, label: 'FT', score: match.score });
     expect(watched.display.lastClock?.[1]).toBe(match.period);
+    expect(watched.display.onPitch?.half).toBe(match.period === 'gp' ? 3 : 2);
+    if (match.seed === 0) expect(await finish('worker Skip', pb => pb.half === 1)).toEqual(watched);
     for (const at of atEachPhase) {
       expect(await finish('local Skip', at)).toEqual(watched);
       const skipped = await finish('worker Skip', at);
@@ -186,7 +196,7 @@ it('keeps the full-time clock and period through local and worker Skip', async (
     if (match.seed === 61) {
       worker.omitNextClock();
       const legacy = await finish('worker Skip', beforeGoldenPoint);
-      expect(legacy.display).toMatchObject({ clock: '03:35', label: 'FT', score: match.score });
+      expect(legacy.display).toMatchObject({ clock: '03:35', label: 'FT', score: match.score, onPitch: { half: 2 } });
       expect(legacy.result).toEqual(watched.result);
     }
   }

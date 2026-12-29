@@ -237,9 +237,9 @@ export const OFFICE_ID = 'office';
  * (club-dock.md rule 4). main.ts registers them; the dock lights the tab for any of them.
  */
 export const TAB_HOLDS: Readonly<Record<'squad' | 'training' | 'lineup' | 'events', readonly string[]>> = {
-  squad: ['recruit'],
+  squad: ['recruit', 'staff'],
   training: ['drills', 'kitbag'],
-  lineup: ['plan', 'plays', 'calls', 'playbook'],
+  lineup: ['plan', 'plays', 'calls'],
   events: ['missions', 'fixtures', 'ladder', 'history'],
 };
 

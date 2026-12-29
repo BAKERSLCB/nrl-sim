@@ -34,6 +34,11 @@ export function callNames(calls: readonly CoachCall[]): string[] {
   return calls.flatMap((c) => (both && c === 'shift-right' ? [] : both && c === 'shift-left' ? ['Shift'] : [CALL_LABEL[c]]));
 }
 
+/** The calls a Coach's Office opens at `level`, by name. */
+export function officeCallNames(level: number): string[] {
+  return callNames(CALLS.unlocks[level] ?? []);
+}
+
 /** The level the club needs next and what it unlocks, or null at the top level. */
 export function nextUnlock(level: number): { level: number; calls: CoachCall[] } | null {
   const next = clampLevel(level) + 1;
@@ -85,12 +90,12 @@ export interface CoachCallsPage {
   groups: CallGroup[];
   /** One attack and one defence call a set, and which calls don't use it up. */
   limitLine: string;
-  /** Where set plays come from (#326): not the Coach's Office but the Playbook. */
+  /** Where set plays come from (#326): not the Coach's Office but MATCHDAY ▸ Plays. */
   playsLine: string;
 }
 
-/** The Coach calls page's footnote (#326): set plays are called from the tray like calls, but bought on the Playbook. */
-export const SET_PLAYS_FOOTNOTE = 'Set plays come from the Playbook';
+/** The Coach calls page's footnote (#326): set plays are called from the tray like calls, but bought on MATCHDAY ▸ Plays. */
+export const SET_PLAYS_FOOTNOTE = 'Set plays come from Matchday ▸ Plays';
 
 /** Tackle n of the set as the player counts it (the sim counts tackles done, from 0). */
 const tackle = (done: number): number => done + 1;

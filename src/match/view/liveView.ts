@@ -5,12 +5,13 @@
 // so it is unit-tested with fake actors.
 import { toFieldPt } from '../core/field';
 import { flightLift } from '../core/ball';
-import type { PlayerSnap, Snapshot, Side } from '../core/snapshot';
+import type { PlayerSnap, Snapshot, Side, SimEvent } from '../core/snapshot';
 import { lerp, type Vec } from '../core/vec';
 import type { PlayerAnim } from '../../art/match/players';
 import { PICKUP_BALL_X } from '../../art/match/moments';
 import { pictureContext, playerPicture, strideFor, tiredLevel, type PictureContext, type PlayerPicture } from './playerPicture';
 import { tryScene, type TryScene } from './tryMob';
+import { TryReplies } from './tryReply';
 import { breakMan, breakScene } from './walkOff';
 import { runOnScene, type RunOn } from './runOn';
 import { screenFacing } from './screenFacing';
@@ -21,6 +22,7 @@ import { contactLayout, type ContactLayout, type ContactPoint } from './contactL
 import { highCatch, type HighCatchLift } from './bombContest';
 import { aerialBallPoint, BALL_CENTRE_Y, LIFT_PX_PER_M, plantWeight } from './aerialBall';
 import { kickTurn, type KickTurn } from './kickMotion';
+import { kickEnd } from './kickEnd';
 import { reducedMotionQuery } from './impact';
 
 export interface ActorView {
@@ -100,6 +102,12 @@ const CADENCE_SPEED = 7;
 const PICKUP_RISE_TICKS = 5;
 
 export class LiveView {
+  private readonly replies = new TryReplies();
+
+  /** Stepped through silent seeks and restores too, even if the arrival frame is skipped. */
+  watchTry(s: Snapshot, history: readonly SimEvent[]): void {
+    this.replies.step(s, history, this.screenDir);
+  }
   private readonly s: ViewSurface;
   private readonly motionQuery = reducedMotionQuery();
   /** +1 when increasing x moves right on screen. */
@@ -154,6 +162,10 @@ export class LiveView {
     const offset = (scene: TryScene | null, c: PlayerSnap) => scene?.offsets.find(o => o.side === c.side && o.slot === c.slot) ?? { dx: 0, dy: 0 };
     if (mobNow) {
       ctx.tryScene = { side: mobNow.side, age: mobNow.age, mob: new Map() };
+      if (!this.motionQuery?.matches) {
+        const reply = this.replies.picture(cur, mobNow.scorer);
+        if (reply) ctx.tryScene.reply = reply;
+      }
       for (const o of mobNow.offsets) ctx.tryScene.mob.set(`${o.side}/${o.slot}`, { moving: false, left: false });
     }
     // The whistle (#675): the walk-off, the huddle before golden point and the kick-off after a break.
@@ -164,6 +176,9 @@ export class LiveView {
     const age = pickup ? drawn - pickup.tick : 0;
     const incoming = prev.ball.flight;
     const lastHop = (incoming?.grubber || incoming?.rebound) && incoming.arrivesTick === cur.tick ? incoming : undefined;
+    // The next holder is already on a goal or on-full award. Finish the
+    // incoming flight before giving him the ball, just as on a last hop.
+    const ruling = consecutive && a < 1 && kickEnd(cur, incoming) ? incoming : undefined;
     const pickupFrom = lastHop ? lastHop.to
       : !incoming && prev.ball.lift === 0 ? prev.ball : undefined;
     const reaching = !!pickup && age < 0 && cur.tick === pickup.tick && prev.tick === pickup.tick - 1 && !prev.ball.holder
@@ -214,9 +229,7 @@ export class LiveView {
       }
       // A sin-binned man sits in his side's bin (#642); everyone else is where the sim (and a try's mob) has him.
       const picture = actor.paint ? playerPicture(c, p, cur.tick, cur.ball.holder, this.screenDir, ctx) : undefined;
-      if (lastHop && consecutive && a < 1 && !pickup && picture?.possession) {
-        // A 40/20 places the ball at the tap on this tick. Let the last hop
-        // finish at the line before the man at the restart holds it.
+      if ((lastHop || ruling) && consecutive && a < 1 && !pickup && picture?.possession) {
         picture.possession = false;
         reachingForBall = true;
       }
@@ -325,7 +338,7 @@ export class LiveView {
       this.s.contact.paint(this.contactState, layout, contactFacing);
     }
     const pb = prev.ball;
-    const cb = cur.ball;
+    const cb = ruling ? { ...cur.ball, ...ruling.to, lift: 0, holder: null } : cur.ball;
     // The ball put on a mark (a set piece's restart) snaps the same way.
     const ballPlaced = Math.hypot(cb.x - pb.x, cb.y - pb.y) > BALL_SNAP_M;
     const ba = ballPlaced ? 1 : a;
@@ -416,7 +429,7 @@ export class LiveView {
         // A dropped pass was on its way to a pair of hands: ease off that line instead of jumping to the bounce's.
         const dropped = consecutive && incoming?.via === 'pass' && incoming.arrivesTick === cur.tick ? this.freeCentre(prev) : undefined;
         const before = dropped && snap(project(pb));
-        const hand = this.handAt(prev.tick) * (1 - a) + (cb.flight?.grubber ? 0 : this.handAt(cur.tick) * a);
+        const hand = ruling ? 0 : this.handAt(prev.tick) * (1 - a) + (cb.flight?.grubber ? 0 : this.handAt(cur.tick) * a);
         this.s.ball.place(bw.x + hand, bw.y, lift, bw.y + 2, dropped && before ? {
           ...motion, offsetX: (dropped.x - before.x) * (1 - a),
           offsetY: (dropped.y - (before.y - Math.round(pb.lift * LIFT_PX_PER_M) + BALL_CENTRE_Y)) * (1 - a),

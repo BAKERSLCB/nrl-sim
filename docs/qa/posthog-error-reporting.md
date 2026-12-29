@@ -5,6 +5,26 @@ which builds send them, and how to check that they arrive. The code is in `src/a
 (`index.ts`, `exceptions.ts`, `handledFailures.ts`) and `src/core/saveFailures.ts`; the
 offline browser check is `npm run e2e:analytics` (`scripts/e2e-analytics.mjs`).
 
+## Withdrawal during a network failure (#455)
+
+Run `npm run e2e:analytics` and then `node scripts/e2e-analytics-withdrawal.mjs`
+with the same output directory. To exercise a local Android QA build, pass its
+fake-token dist directory as the script argument. Use a made-up public token
+only. The withdrawal check serves local files and intercepts every external
+request. A failed consent write must leave the SDK unloaded, including after a
+refusal in another tab and a storage clear. For a stored yes the test first
+requires a synthetic handled exception, then
+withdraws sharing after failure, during a held request or from another tab.
+Reconnect, unload and reload must generate no further attempts.
+
+The SDK still constructs events and exceptions. Its cookieless mode ignores
+SDK opt-out, and shutdown flushes queued requests. The game instead returns
+null from the SDK hook after one abortable EU request for each allowed,
+sanitized event. Failed reports can be lost even while opted in. There is no
+background retry or unload beacon. Withdrawal cannot retract bytes already
+sent. Cross-tab cancellation requires working shared storage and its events.
+Recheck ingestion and alerting separately in an authorised test project.
+
 ## Environments
 
 Reports go to the same EU project as the anonymous events ([deployment.md](../deployment.md#analytics-posthog-eu-anonymous))

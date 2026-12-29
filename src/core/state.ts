@@ -635,12 +635,14 @@ export interface GameState {
    * weekSummary: the weekly summary card after each advance (#368); on when absent.
    * tutorialDone: retained for save compatibility. The guided tour has been retired.
    * hintsSeen: screens whose hint has shown. Absent on old saves with hints disabled.
+   * openingsSeen: the features whose "Now open" card has shown, or that opened before there was one (ui/nowOpen.ts).
+   *   Absent until the first week settles.
    * textSize: the UI's text size (#371: ui/textSize.ts); absent reads as 'normal'.
    * teamLetters: each side's letter over its players on the pitch (#371); off when absent.
    * haptics: the buzz under a tap (ui/haptics.ts); on when absent.
    * (An old save's liveMatch flag is ignored: every match is live since BAK-207 Phase 4.)
    */
-  settings: { muted: boolean; volume: number; tutorialDone: boolean; difficulty: Difficulty; coachCalls?: boolean; liveRivals?: boolean; playbackSpeed?: 1 | 2 | 4 | 8; keyMoments?: boolean; weekSummary?: boolean; hintsSeen?: string[]; textSize?: TextSize; teamLetters?: boolean; haptics?: boolean;
+  settings: { muted: boolean; volume: number; tutorialDone: boolean; difficulty: Difficulty; coachCalls?: boolean; liveRivals?: boolean; playbackSpeed?: 1 | 2 | 4 | 8; keyMoments?: boolean; weekSummary?: boolean; hintsSeen?: string[]; openingsSeen?: string[]; textSize?: TextSize; teamLetters?: boolean; haptics?: boolean;
     /** SuperCOOKED §7 #1: level points bank on the player page for the coach to spend; off (unset), the training focus spends them as they are earned. */
     spendPointsMyself?: boolean };
   history: SeasonRecord[];

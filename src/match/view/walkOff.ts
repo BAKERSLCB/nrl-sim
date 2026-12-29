@@ -116,8 +116,11 @@ export function fullTimeBeat(speed: number): number {
  * the ball on the ground, at full time with the final score. Nothing of the play they were
  * in is left on them, so nobody celebrates mid-tackle.
  */
-export function whistlePicture(s: Snapshot, score: Record<Side, number>): Snapshot {
+export function whistlePicture(s: Snapshot, score: Record<Side, number>): Snapshot & { skippedPlayers?: true } {
   return {
+    // Worker Skip supplies a result but no final team sheet. Keep the group
+    // picture without singling out a man who might have come off since.
+    ...(s.phase?.kind !== 'full-time' && { skippedPlayers: true as const }),
     tick: s.tick, label: '', events: [], score: { ...score },
     ...(s.clock ? { clock: { ...s.clock, finished: true } } : {}),
     ...(s.touchJudges ? { touchJudges: s.touchJudges } : {}),

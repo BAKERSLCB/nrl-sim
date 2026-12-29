@@ -200,6 +200,8 @@ it('renders choice buttons with their price, default and Welfare Manager risk', 
     const [view] = decisionViews(getState());
     const choose = vi.fn();
     const card = decisionCard(view!, choose) as unknown as StubNode;
+    // The deadline alone: the menu already shows the season and week.
+    expect(card.querySelector('.nrl-event-meta')?.textContent).toBe(deadlineText(view!));
     const [go, cancel] = card.querySelectorAll('[data-event-choice]');
     expect(go!.tagName).toBe('BUTTON');
     expect(go!.getAttribute('data-family')).toBe('Special');
@@ -279,6 +281,43 @@ describe('the red PLAY WEEK opens the decisions at once (#1378)', () => {
     askBeforeAdvance(1, proceed);
     expect(body().querySelector('[data-advance-ask]')).not.toBeNull();
     expect(body().querySelector('[data-ask-proceed]')!.textContent).toBe('Advance, answer later');
+    body().querySelector('[data-ask-proceed]')!.click();
+    expect(proceed).toHaveBeenCalledOnce();
+  });
+
+  // #1829: a save behind the ask closed it and dropped the tap, without a word.
+  it('Advance, answer later still advances when something saved behind the ask', async () => {
+    const { askBeforeAdvance } = await import('../../src/ui/decisions');
+    expect(plantPending('fanDay')).toBe(true);
+    const proceed = vi.fn();
+    askBeforeAdvance(1, proceed);
+    setState({ settings: { ...getState().settings } });
+    body().querySelector('[data-ask-proceed]')!.click();
+    expect(proceed).toHaveBeenCalledOnce();
+    expect(dom.dialogOpen()).toBe(false);
+  });
+
+  it('asks again when the save put another decision in front of the coach', async () => {
+    const { askBeforeAdvance } = await import('../../src/ui/decisions');
+    expect(plantPending('fanDay')).toBe(true);
+    const proceed = vi.fn();
+    askBeforeAdvance(1, proceed);
+    const { season, week, eventDeck } = getState();
+    setState({ eventDeck: { ...eventDeck, pending: [...eventDeck.pending,
+      { id: 'baliTrip-late', cardId: 'baliTrip', season, week, expiresAt: absWeek(season, week) + 3 }] } });
+    body().querySelector('[data-ask-proceed]')!.click();
+    expect(proceed).not.toHaveBeenCalled();
+    expect(body().querySelectorAll('[data-ask-row]')).toHaveLength(2);
+    body().querySelector('[data-ask-proceed]')!.click();
+    expect(proceed).toHaveBeenCalledOnce();
+  });
+
+  it('plays on when the save left nothing to ask', async () => {
+    const { askBeforeAdvance } = await import('../../src/ui/decisions');
+    expect(plantPending('fanDay')).toBe(true);
+    const proceed = vi.fn();
+    askBeforeAdvance(1, proceed);
+    setState({ eventDeck: { ...getState().eventDeck, pending: [] } });
     body().querySelector('[data-ask-proceed]')!.click();
     expect(proceed).toHaveBeenCalledOnce();
   });

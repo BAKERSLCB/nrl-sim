@@ -407,12 +407,12 @@ export async function runLeagueSelection(browser) {
       assert(await celebration.locator('[data-minor-reward="goldLaces"] [data-gear-icon="goldLaces"]').count(), 'Celebration omits the Kit Bag reward');
       await shot('minor-premiership');
       await celebration.getByRole('button', { name: 'Back to club' }).tap();
-      // Week Start follows the celebration. The finals card heads SEASON ▸ Fixtures (#1378),
-      // and SEASON wears its dot.
+      // Week Start follows the celebration. The finals card heads SEASON ▸ Fixtures (#1378).
+      // Nothing there is on offer, so finals alone don't light SEASON's dot.
       const weekStart = page.locator('[data-week-start]');
       await weekStart.waitFor({ state: 'visible' });
       await weekStart.waitFor({ state: 'detached' });
-      assert(await page.locator('.nrl-nav [data-screen="events"] .nrl-nav-dot').count(), 'SEASON has no dot with finals on');
+      assert(!/final/i.test(await page.locator('.nrl-nav [data-screen="events"]').getAttribute('aria-label') ?? ''), 'Finals lit SEASON\'s dot');
       await openNav(page, 'fixtures');
       const finals = page.locator('[data-fixtures-finals]');
       await finals.waitFor({ state: 'visible' });
