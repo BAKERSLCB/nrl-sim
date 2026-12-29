@@ -817,7 +817,7 @@ function nextMatchCard(state: GameState, card: HTMLElement = el('div', { class: 
   const sideRow = (side: PreviewSide, name: Node, attr: string): HTMLElement => el(
     'div', { class: 'nrl-next-side', attrs: { [attr]: '' } },
     el('span', { class: 'nrl-next-swatch', attrs: { style: `background:${side.colors[0]};border-color:${side.colors[1]}` } }),
-    el('div', { class: 'nrl-next-side-text' }, el('div', {}, name), el('div', { class: 'nrl-next-meta', text: `${fmtSideLine(side)}${crowd && (side === p.you) === p.home ? ` · crowd +${crowd}` : ''}` })),
+    el('div', { class: 'nrl-next-side-text' }, el('div', {}, name), el('div', { class: 'nrl-next-meta', text: `${fmtSideLine(side)}${crowd && (side === p.you) === p.home ? ` · crowd\u00a0+${crowd}` : ''}` })),
     // The squares say what they are (#349 X5).
     el('span', { class: 'nrl-next-form' }, el('small', { class: 'nrl-label', text: 'Last 5' }), formCells(side.form)),
   );
