@@ -1398,7 +1398,7 @@ function cardFaceView(state: GameState, card: OfferedCard, index: number, level:
     if (typeof def.role !== 'string' && !expansionAllowed(0, def.id)) {
       view.staff.teaches = true;
       view.staff.plays = playsOfFamily(def.role.attackCoach).filter(p => !ownsPlay(state, p.id)).map(p => p.name);
-      view.hint = 'Learn a play in the Playbook or from a coach card. Equip it in Lineup.';
+      view.hint = 'Learn a play on Matchday, Plays or from a coach card. Take it in there.';
     }
   }
   if (card.kind === 'setPlay') {

@@ -1,19 +1,22 @@
 .nrl-ft-ladder { display: none; }
 
 @media (orientation: landscape) and (min-width: 720px) and (min-height: 280px) {
-  .nrl-mo-ft:has(> .nrl-ft-ladder) { gap: 16px; overflow: hidden; }
-  .nrl-mo-ft:has(> .nrl-ft-ladder) > .nrl-ft-card {
-    flex: 0 1 450px;
-    min-width: 0;
+  /* Reserve the second track during the score lead, before the panel exists. */
+  .nrl-mo-ft[data-ladder]:not([hidden]) {
+    display: grid;
+    grid-template-columns: minmax(0, 450px) minmax(238px, 306px);
+    grid-template-rows: minmax(0, 1fr);
+    gap: 16px;
+    overflow: hidden;
   }
-  .nrl-mo-ft:has(> .nrl-ft-ladder) .nrl-ft-title { letter-spacing: .12em; }
-  .nrl-mo-ft:has(> .nrl-ft-ladder) .nrl-ft-score { gap: 12px; }
-  /* Smaller beside the ladder; a long name wraps as on the card alone, never clamped (#1713). */
-  .nrl-mo-ft:has(> .nrl-ft-ladder) .nrl-ft-club { font-size: .9375rem; }
+  .nrl-mo-ft[data-ladder] .nrl-ft-title { letter-spacing: .12em; }
+  .nrl-mo-ft[data-ladder] .nrl-ft-score { gap: 8px; }
+  /* Leave room for complete words as the card narrows beside the ladder. */
+  .nrl-mo-ft[data-ladder] .nrl-ft-pts { font-size: min(2.5rem, 9cqw); }
+  .nrl-mo-ft[data-ladder] .nrl-ft-club { font-size: min(.9375rem, 3.9cqw); letter-spacing: .02em; }
   .nrl-ft-ladder {
     display: block;
-    flex: 0 1 306px;
-    min-width: 238px;
+    min-width: 0;
     box-sizing: border-box;
     max-height: 100%;
     overflow: auto;

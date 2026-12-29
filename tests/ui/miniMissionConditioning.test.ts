@@ -174,14 +174,15 @@ it('asks before the first point and the fractional drill that reduce the remaini
   expect(active().reward).toContain('+5 Stamina');
   closeModal();
   openDrillsScreen(undefined,'stairwellOfRegret');
-  tap(`[data-drill-player="${id}"]`);
-  expect(q('[data-drills-status]')?.words()).toMatch(/Stamina.*\+5 → \+4\./);
   tap('[data-drills-run]');
+  tap(`[data-drill-player="${id}"]`);
+  expect(q('[data-drill-pick-status]')?.words()).toMatch(/Stamina.*\+5 → \+4\./);
+  tap('[data-drill-start]');
   expect(q('.nrl-confirm-line')?.words()).toContain('+5 → +4.');
   tap('[data-confirm="no"]');
   expect(toby().stats.stamina).toBe(63);
   expect(getState().clubLoop.electrolytes).toBe(50);
-  tap('[data-drills-run]');
+  tap('[data-drill-start]');
   tap('[data-confirm="yes"]');
   expect(active().reward).toMatch(/\+4\.\d+ Stamina/);
   closeModal();

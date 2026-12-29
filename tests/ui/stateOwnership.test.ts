@@ -7,7 +7,7 @@ import { closeModal, closeScreen, openScreen, openModal, activeScreen } from '..
 import { initMatchReport } from '../../src/ui/screens/matchReport';
 import { openLineupScreen } from '../../src/ui/screens/lineup';
 import { openPlayerPage } from '../../src/ui/screens/player';
-import { openPlaybookScreen } from '../../src/ui/screens/playbook';
+import { openPlaysScreen } from '../../src/ui/screens/playbook';
 import * as portraits from '../../src/art/portrait';
 import { openKitDesigner } from '../../src/ui/screens/kit';
 import { openFacilityPopup } from '../../src/ui/screens/build';
@@ -81,14 +81,13 @@ describe('screens call their owners without reapplying effects', () => {
     expect(notify).not.toHaveBeenCalled(); expect(currentOffer()).toBeNull();
   });
 
-  it('the Playbook pick saves once and does not toast or charge again', () => {
+  it('the Plays pick saves once and does not toast or charge again', () => {
     setState({ playbook: { owned: ['block-play'] } });
     const before = getState().money;
     const notify = vi.fn(); const movement = vi.fn();
     bus.on('ui:notify', notify); bus.on('money:changed', movement);
-    openPlaybookScreen();
-    tap('[data-play-card="block-play"]');
-    tap('[data-play-take="block-play"]');
+    openPlaysScreen();
+    tap('[data-play="block-play"]');
     expect(getState().lineup.plays).toEqual(['block-play']); expect(getState().money).toBe(before);
     expect(saves.save).toHaveBeenCalledTimes(1);
     expect(notify).not.toHaveBeenCalled(); expect(movement).not.toHaveBeenCalled(); expect(currentOffer()).toBeNull();

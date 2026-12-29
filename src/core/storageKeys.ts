@@ -30,6 +30,8 @@ export const UPDATE_DISMISSED_KEY = 'nrlsim.dismissedUpdate';
 export const SHARE_STATS_KEY = 'nrlsim.shareStats';
 /** The last mute and volume the game used, for the title song before a career loads (#977). */
 export const SOUND_PREFS_KEY = 'nrlsim.soundPrefs';
+/** Opt in to 30 fps during live matches on this device. Never in a career. */
+export const BATTERY_SAVER_KEY = 'nrlsim.batterySaver';
 /** 'on' shows the match intros in a browser driven by automation, which goes without them otherwise (matchIntro.ts). */
 export const MATCH_INTRO_KEY = 'nrlsim.matchIntro';
 /** The match opener played last on this device, so the next match gets another (src/ui/openers/beats.ts). Never in a career. */

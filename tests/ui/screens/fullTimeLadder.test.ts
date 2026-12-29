@@ -158,7 +158,7 @@ describe('full-time ladder presentation', () => {
     };
     const report = buildMatchReport(result, fixture, { player: state.clubName, [rival.id]: rival.name }, null);
     document.body.classList.add('nrl-match-active');
-    return showFullTime(finals ? { ...report, finals } : report, result, fixture, {}, undefined, readFullTimeLadder(state), beatMs);
+    return showFullTime(finals ? { ...report, finals, regularLeagueMatch: false } : report, result, fixture, {}, undefined, readFullTimeLadder(state), beatMs);
   }
 
   describe('the beat before the card (#1728)', () => {
@@ -192,6 +192,7 @@ describe('full-time ladder presentation', () => {
 
     it('keeps a final\'s moment for the card, so it is not spent behind the beat', () => {
       const card = showScoreCard(2000, { round: 'Grand Final', outcome: 'Premiers', won: true, endsSeason: true });
+      expect(card.hasAttribute('data-ladder')).toBe(false);
       const moment = card.querySelector('[data-finals-result]')!;
       vi.advanceTimersByTime(1999);
       expect(moment.hasAttribute('data-season-revealed')).toBe(false);
@@ -209,6 +210,7 @@ describe('full-time ladder presentation', () => {
   it('keeps the score and actions visible for three seconds before revealing the ladder', () => {
     const card = showScoreCard();
     bus.emit('week:advanced', { week: 2, season: 1 });
+    expect(card.hasAttribute('data-ladder')).toBe(true);
     expect(card.querySelector('.nrl-ft-pts')?.getAttribute('aria-label')).toBe('24 to 0');
     expect(card.querySelector('[data-report]')).toBeTruthy();
     expect(card.querySelector('[data-back-to-club]')).toBeTruthy();

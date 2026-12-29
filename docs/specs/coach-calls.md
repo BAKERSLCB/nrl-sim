@@ -269,7 +269,7 @@ grey footer. The unlocks stay exactly as they are; what changed is display only:
   place in the 5 rows / 6 buttons; locked ones that don't fit are the footer's "+3 locked:
   Coach's Office 2". Only calls that fit the moment show: no late-set kicks on tackle 1, no
   penalty pair without a penalty.
-- **The Coach calls page** (Office ▸ Coach calls, beside Staff & Board; `coachCallsPageData` in
+- **The Coach calls page** (MATCHDAY ▸ Game plan ▸ Coach calls; `coachCallsPageData` in
   `src/ui/coachCallsText.ts`). Every call grouped by the level that unlocks it, each group
   locked or unlocked for the club, what each does and when it can be made, worded from the knobs
   `callRefusal` reads (CALLS, GOALS, SET_TACKLES and the 40/20's lines, now `FORTY_TWENTY_FROM_M`

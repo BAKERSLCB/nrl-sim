@@ -20,8 +20,10 @@
 //   • drawGlow / drawRainStreaks / drawLeaf / drawGust — tiny white textures
 //     (tinted at runtime).
 import { PixelBuffer, mix, noise2 } from '../pixel';
-import { isoUnproject } from './iso3d';
-import { FLOODLIGHT_TOWERS, stadiumWorldBounds, type WorldRect } from './stadium';
+import { isoProject, isoUnproject } from './iso3d';
+import { FLOODLIGHT_TOWERS, normalizeGround, RING, stadiumWorldBounds, standProfile, venueBoard, type GroundLook, type WorldRect } from './stadium';
+import { NAMEBOARD_W } from './venue';
+import { HONOUR_W, kiosk, membersGate } from './venueLife';
 import { FIELD_LONG, FIELD_WIDE } from '../../scenes/matchField';
 import { SEASON_ROUNDS } from '../../config';
 import type { WeatherKind } from '../../core/state';
@@ -186,8 +188,61 @@ export interface Lightmap {
   scale: number;
 }
 
+/** Only the places with lights affect the map. A new name, year or queue
+ * in the same place can keep it. An empty hill has no barbecue. */
+export function venueLightKey(ground?: GroundLook): string {
+  if (!ground?.signs) return '';
+  const look = normalizeGround(ground);
+  const open = (!look.stand || !!look.canteen) && !!look.fill;
+  return [ground.signs.kind, look.stand, look.canteen, !!look.premierSeason, open].join('|');
+}
+
+/** Little pools of light on the existing map, following each fascia's 2:1
+ * slope. Fade the spill out before the pitch, allowing for linear filtering. */
+function lightVenue(map: Lightmap, offsetX: number, g: AtmosphereGrade, look: GroundLook): void {
+  const { buf, rect, scale } = map;
+  const warm = mix(g.pool, 0xffefd8, 0.38);
+  function strip(gx: number, gy: number, z: number, halfWidth: number, halfHeight: number, strength: number, colour = warm) {
+    const p = isoProject(gx, gy, z, offsetX);
+    const across = halfWidth + 22;
+    const x0 = Math.max(0, Math.floor((p.x - rect.x - across) / scale));
+    const x1 = Math.min(buf.w, Math.ceil((p.x - rect.x + across) / scale));
+    for (let x = x0; x < x1; x++) {
+      const wx = rect.x + (x + 0.5) * scale;
+      const base = p.y + (wx - p.x) / 2;
+      const along = 1 - smoothstep(halfWidth - 4, across, Math.abs(wx - p.x));
+      const y0 = Math.max(0, Math.floor((base - rect.y - halfHeight - 22) / scale));
+      const y1 = Math.min(buf.h, Math.ceil((base - rect.y + halfHeight + 22) / scale));
+      for (let y = y0; y < y1; y++) {
+        const wy = rect.y + (y + 0.5) * scale;
+        const off = isoUnproject(wx, wy, offsetX).gy;
+        const verge = smoothstep(scale / 16, scale / 16 + 1.2, Math.max(-off, off - FIELD_WIDE));
+        const up = 1 - smoothstep(halfHeight, halfHeight + 22, Math.abs(wy - base));
+        buf.set(x, y, colour, strength * along * up * verge);
+      }
+    }
+  }
+  const profile = standProfile(look);
+  if (look.signs?.kind === 'host') {
+    const name = venueBoard(profile);
+    strip(name.gx, name.gy, name.z + 11, NAMEBOARD_W / 2, 10, 0.65);
+    if (!look.stand && look.fill) strip(1, -3, 14, 74, 25, 0.39);
+  }
+  if (profile.far !== null) {
+    const gate = membersGate(look.stand, profile);
+    strip(gate.centre, gate.front, gate.top + 5, gate.half * 32, 15, 0.67);
+    if (look.premierSeason) strip(gate.centre, (gate.front + gate.back) / 2, gate.roof + 15, HONOUR_W / 2, 9, 0.78);
+  }
+  if (look.canteen && look.fill) {
+    const { little, hatch, sign } = kiosk(look.canteen, FIELD_WIDE + RING);
+    strip(sign.gx, sign.gy, sign.z + 9, 22, 11, 0.75);
+    strip(-3.5, hatch, 5, little ? 34 : 49, 35, 0.47);
+    strip(-3.68, hatch + 0.28, 9, 34, 16, 0.8, 0xffd38a);
+  }
+}
+
 /** Low-res light map over the whole painted stadium (one pixel per `scale`²). */
-export function buildLightmap(offsetX: number, g: AtmosphereGrade, scale = 8): Lightmap {
+export function buildLightmap(offsetX: number, g: AtmosphereGrade, scale = 8, ground?: GroundLook): Lightmap {
   const rect = stadiumWorldBounds(offsetX);
   const w = Math.ceil(rect.width / scale);
   const h = Math.ceil(rect.height / scale);
@@ -198,7 +253,9 @@ export function buildLightmap(offsetX: number, g: AtmosphereGrade, scale = 8): L
       buf.set(x, y, lightAt(rect.x + (x + 0.5) * scale, wy, offsetX, g));
     }
   }
-  return { buf, rect, scale };
+  const map = { buf, rect, scale };
+  if (ground?.signs && g.lighting !== 'day') lightVenue(map, offsetX, g, normalizeGround(ground));
+  return map;
 }
 
 /** Light maps built last, kept for the next match (about 60 KB each). */
@@ -209,13 +266,14 @@ const lightmaps = new Map<string, Lightmap>();
  * buildLightmap, kept: the next fixture's are built in an idle slice during the week
  * (matchArtAhead.ts), so the match's start only uploads one. Read-only: never write into it.
  */
-export function cachedLightmap(offsetX: number, g: AtmosphereGrade, scale = 8): Lightmap {
-  const key = `${offsetX}|${scale}|${g.lighting}|${g.pool}|${g.edge}|${g.falloff}`;
+export function cachedLightmap(offsetX: number, g: AtmosphereGrade, scale = 8, ground?: GroundLook): Lightmap {
+  const venue = g.lighting === 'day' ? '' : venueLightKey(ground);
+  const key = `${offsetX}|${scale}|${g.lighting}|${g.pool}|${g.edge}|${g.falloff}|${venue}`;
   let lm = lightmaps.get(key);
   if (lm) {
     lightmaps.delete(key);
   } else {
-    lm = buildLightmap(offsetX, g, scale);
+    lm = buildLightmap(offsetX, g, scale, ground);
     while (lightmaps.size >= LIGHTMAPS_KEPT) lightmaps.delete(lightmaps.keys().next().value!);
   }
   lightmaps.set(key, lm);

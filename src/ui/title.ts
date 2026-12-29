@@ -27,7 +27,7 @@ import { defaultKitDesign, kitFromDesign, type Kit } from '../art/match/kit';
 import { kitPreviewArt } from '../art/kitPreview';
 import { appearanceFor } from '../art/prototype/player';
 import { startTitleMusic, stopTitleMusic } from '../fx/titleMusic';
-import { CAPTAIN_ID, OPENING_CATALOGUE } from '../content/career/playerCatalogue';
+import { KIT_MODEL, OPENING_CATALOGUE } from '../content/career/playerCatalogue';
 import { profileAppearanceKey } from '../data/playerAppearance';
 import { LINEUP_SLOTS } from '../systems/lineup';
 import { LOOKS, drawPlayerFrame } from '../art/match/players';
@@ -920,11 +920,11 @@ export function showTitleFlow(root: HTMLElement, error?: string | { retrySlot: n
       const jersey = mk('img', 'nrl-title-jersey');
       jersey.setAttribute('alt', 'Your jersey');
       const previewArt = kitPreviewArt();
-      const captain = previewArt && OPENING_CATALOGUE.find((player) => player.id === CAPTAIN_ID);
-      // Use the opening captain in his natural slot to model the new kit.
-      const sample = captain && {
-        look: appearanceFor(profileAppearanceKey(captain.id), captain.position),
-        number: LINEUP_SLOTS.indexOf(captain.position) + 1,
+      const model = previewArt && OPENING_CATALOGUE.find((player) => player.id === KIT_MODEL.id);
+      // One player from the opening catalogue models the new kit, in the number for his position.
+      const sample = model && {
+        look: { ...appearanceFor(profileAppearanceKey(model.id), model.position), skin: KIT_MODEL.skin },
+        number: LINEUP_SLOTS.indexOf(model.position) + 1,
       };
       const jerseyBack = mk('img', 'nrl-title-jersey');
       if (sample) {

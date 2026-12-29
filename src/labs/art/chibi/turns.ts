@@ -4,6 +4,7 @@ import { drawBrows, facialHair, capColours, capPattern, jawTools } from './featu
 import { type Colour, PixelBuffer, ink, chalk, cloth, dye as ramp, tools, mix } from './ink';
 import { newCut, rearCut, underCap } from './cuts';
 import { eyelids, finishFace, noseSide, partBeard, swollenEar } from './face';
+import { reactionEyes, reactionMouth, type MatchMouth, type ReactionEyes } from './emotion';
 import { hasRearCut, isWholeRearCut, rearHair, rearScalp } from './rearHair';
 
 /** Clippered at the temple, so the profile's sideburn stays close to the skin. */
@@ -140,7 +141,7 @@ export function otherHair(b: PixelBuffer, a: ChibiLook, c: Colour, sway: number,
 
 // A turned face has one big eye. The brow and the point of the nose carry
 // the same expression as the three-quarter portrait.
-export function profile(b: PixelBuffer, a: ChibiLook, c: Colour, blink = false, mouth?: ChibiLook['restingMouth'], brace = false, sway = 0) {
+export function profile(b: PixelBuffer, a: ChibiLook, c: Colour, blink = false, mouth?: MatchMouth, brace = false, sway = 0, eyes?: ReactionEyes) {
   const { g, f, l, r } = jawTools(b, a, 'side');
   const [d, s, m, h, u] = c.skin,
     [ed, lo, mid, hi] = c.hair;
@@ -186,12 +187,15 @@ export function profile(b: PixelBuffer, a: ChibiLook, c: Colour, blink = false, 
     r(chalk, 43, 35, 2, 2);
     eyelids(b, a, c, true);
   }
-  if (!a.reference && a.features) drawBrows(b, a, c, true);
+  if (eyes) reactionEyes(b, a, c, true, eyes, blink);
+  else if (!a.reference && a.features) drawBrows(b, a, c, true);
   else f(ed, 32, 30, 35, 27, 39, 27, 47, 30, 49, 29, 48, 33, 44, 33, 37, 29);
   l(m, 35, 43, 41, 44, 44, 43);
   if (brace && !a.reference) {
     g(0x832b42, 0x501c2b, 37, 51, 41, 47, 49, 47, 51, 51, 48, 50, 41, 50);
     l(chalk, 40, 49, 43, 48, 48, 48);
+  } else if (mouth === 'roar' || mouth === 'grit' || mouth === 'frown') {
+    reactionMouth(b, a, c, true, mouth);
   } else if (mouth === 'closed') {
     l(0x421e2a, 38, 51, 41, 49, 50, 49);
     l(0x421e2a, 40, 51, 43, 50, 50, 50);

@@ -53,19 +53,17 @@ export async function runStaffPlaybookCards(browser) {
       await page.locator('[data-staff-card="welfare"]').tap();
       await check('.nrl-staff', '[data-staff-action="welfare"]');
       await page.screenshot({ path: join(out, `staff-${label}.png`) });
-      await page.locator('.nrl-staff [data-seg="board"]').tap();
-      await page.locator('.nrl-staff-board .nrl-board-patience').waitFor();
-      await toGrounds(page);
-      await open('staff');
-      await page.locator('[data-hire-attack="direct"]').tap();
-      await page.locator('[data-staff-action="direct"]').tap();
-      await page.locator('[data-staff-card="attackCoach"]').waitFor();
       await toGrounds(page);
 
-      await open('playbook');
+      await open('plays');
+      await page.locator('[data-hire-attack="direct"]').tap();
+      await check('.nrl-playbook', '[data-staff-action="direct"]');
+      await page.screenshot({ path: join(out, `coaches-${label}.png`) });
+      await page.locator('[data-staff-action="direct"]').tap();
+      await page.locator('[data-plays-coach="direct"]').waitFor();
       await page.locator('[data-play-card="block-play"]').tap();
       await check('.nrl-playbook', '[data-play-buy="block-play"]');
-      await page.screenshot({ path: join(out, `playbook-${label}.png`) });
+      await page.screenshot({ path: join(out, `plays-${label}.png`) });
       log(`ok  staff/playbook cards ${label}`);
     } catch (err) {
       log(`FAIL staff/playbook cards ${label} — ${err.message}`);

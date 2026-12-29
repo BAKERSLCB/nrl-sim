@@ -186,6 +186,26 @@ describe('the match-day ground at every level (#824)', () => {
     expect(crowdSeats(usual).length).toBeLessThan(crowdSeats(groundForMatch(sellOut, home)).length);
   });
 
+  it('queues for pies by the real gate, independent of stand capacity and receipts (#2060)', () => {
+    const state = buildNewGameState('Pies', 7);
+    const queue = (level: 0 | 1 | 2 | 3, reputation: number) =>
+      groundForMatch(withStand({ ...state, reputation }, level, 0, 1), home);
+    const ordinary = levels.map(n => queue(n, 30));
+    expect(ordinary.map(g => g.queue)).toEqual([3, 3, 3, 3]);
+    expect(new Set(ordinary.map(g => g.fill)).size).toBe(4);
+    expect(queue(3, 0).queue).toBe(1);
+    expect(queue(3, 100).queue).toBe(7);
+    expect(queue(0, 100).queue).toBe(4); // the hill only admits 2,000
+    const closed = { ...state, eventDeck: { ...state.eventDeck, flags: [closedGatesFlag(state.season, home.round)] } };
+    expect(groundForMatch(withStand(closed, 3, 1, 3), home).queue).toBeUndefined();
+    expect(groundForMatch(withStand(state, 3, 1, 0), home).queue).toBeUndefined();
+    expect(groundForMatch(withStand(state, 3, 1, 3), away).queue).toBeUndefined();
+    const legacy = withStand({ ...state, clubName: '東京', reputation: 30 }, 3, 0, 1);
+    Reflect.deleteProperty(legacy, 'history');
+    Reflect.deleteProperty(legacy, 'groundName');
+    expect(groundForMatch(legacy, home)).toMatchObject({ queue: 3, signs: { kind: 'host', club: '', ground: '' } });
+  });
+
   it('the Sponsor Board and the Canteen show at their own levels, apart from the stand', () => {
     const state = buildNewGameState('Signs', 7);
     for (const n of [1, 2, 3] as const) {

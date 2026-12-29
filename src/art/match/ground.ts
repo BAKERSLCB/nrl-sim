@@ -14,6 +14,7 @@ import { facilityLevel, homeGate } from '../../systems/economy';
 import { leagueTitleRewards } from '../../systems/leagueTitleRewards';
 import { CLASSIC_GROUND, type GroundLook } from './stadium';
 import { venueLetters } from './venue';
+import { pieQueueLength } from './venueLife';
 
 /** How an away ground reads, by the home club's league. Fill is the picture, not the gate. */
 const AWAY_GROUND: Record<FinanceTier, GroundLook> = {
@@ -43,12 +44,17 @@ function isClubHome(state: GameState, fixture: Fixture): boolean {
   return fixture.homeId === state.clubId && !isNeutral(state, fixture);
 }
 
-/** Before it was won, the Lid stays out of historical fixture views. */
-export function premierTrophyAtMatch(state: GameState, fixture: Fixture): boolean {
-  if (!isClubHome(state, fixture)) return false;
-  const { trophySeason } = leagueTitleRewards(state);
+/** Show the year beside the Lid only in home fixtures played after the winning season. */
+function premierSeasonAtMatch(state: GameState, fixture: Fixture): number | undefined {
   const season = state.competitions?.instances.find(instance => instance.id === fixture.competitionId)?.season;
-  return trophySeason !== undefined && season !== undefined && trophySeason < season;
+  if (!season || !Number.isSafeInteger(season) || !state.history?.length || !isClubHome(state, fixture)) return;
+  const { trophySeason } = leagueTitleRewards(state);
+  if (trophySeason === undefined || !Number.isSafeInteger(trophySeason) || trophySeason <= 0 || trophySeason >= season) return;
+  return trophySeason;
+}
+
+export function premierTrophyAtMatch(state: GameState, fixture: Fixture): boolean {
+  return premierSeasonAtMatch(state, fixture) !== undefined;
 }
 
 /** The ground drawn for `fixture` from the saved club. The same save draws the same ground. */
@@ -70,12 +76,20 @@ export function groundForMatch(state: GameState, fixture: Fixture | undefined): 
   const gate = homeGate(state, fixture);
   const fill = gate.capacity > 0 ? gate.attendance / gate.capacity : 0;
   const ground = venueLetters(state.groundName);
+  const stand = facilityLevel(state, 'grandstand');
+  const canteen = facilityLevel(state, 'canteen');
+  // The same gate spread over more seats still buys just as many pies.
+  const queue = canteen ? pieQueueLength(gate.attendance) : 0;
+  const premierSeason = stand ? premierSeasonAtMatch(state, fixture) : undefined;
   return {
-    stand: facilityLevel(state, 'grandstand'),
+    stand,
     sponsor: facilityLevel(state, 'sponsorBoard'),
-    canteen: facilityLevel(state, 'canteen'),
+    canteen,
     fill,
-    ...(home || ground ? { signs: { kind: 'host', club: home, ground } } : {}),
+    ...(queue ? { queue } : {}),
+    ...(premierSeason !== undefined ? { premierSeason } : {}),
+    // Keep the home end and colours even if neither name fits the pixel alphabet.
+    signs: { kind: 'host', club: home, ground },
   };
 }
 

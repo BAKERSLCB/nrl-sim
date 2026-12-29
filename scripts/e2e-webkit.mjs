@@ -58,8 +58,8 @@ import { runSponsors } from './e2e-webkit/screens/sponsors.mjs';
 // landscape sizes. Last, the ladder's form column after five rounds at every text size (#426,
 // see runLadderForm). Then the Coach calls page, from MATCHDAY ▸ Game plan and from the Coach's Office's
 // Build tile (see runCoachCalls; --coach-calls-only runs just that). Then set plays' club
-// screens at phone landscape (#326: Playbook, the attack coach on Staff & Board, the
-// Lineup's Plays sheet; see runPlaybook; --playbook-only runs just that). Then the match's
+// screens at phone landscape (#326: MATCHDAY ▸ Plays, its attack coach and his plays, and
+// SQUAD ▸ Staff; see runPlaybook; --playbook-only runs just that). Then the match's
 // coach tray with and without plays at 844×390, 667×375 and 568×320 (#326 phase 3, see
 // runMatchPlays; --match-plays-only runs just that). Then Developer settings at phone landscape, its
 // playtest career through a real match and back (#519, see runDevSettings), and the title-logo
