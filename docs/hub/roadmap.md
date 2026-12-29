@@ -276,6 +276,8 @@ a full match, navigation and lag on the phone before expanding.
 
 **[Caller C career stories](../specs/caller-c-career-stories.md) · 27 December 2026 · Dev playtest [#1912](https://github.com/ch-leon/nrl-sim/issues/1912).**
 The [normal dev site](../specs/caller-c-commentary.md#ordinary-dev-visits) starts with **Match commentary** on. Listen for Caller C in the opening finals. The [pacing trial](https://github.com/ch-leon/nrl-sim/issues/1987) uses the existing cuts more often during sets. Check whether long gaps and repeated calls still stand out on a phone, and whether testers can explain a change of possession.
+Test [situational banter](../specs/caller-c-commentary.md#situational-banter) at 1× and 2× on a phone. Listen for the ruling before the joke and whether the spacing feels right in a one-sided game.
+
 The [contact and pressure trial](../specs/caller-c-commentary.md#contact-and-pressure) covers big hits, completed offloads and attacking rucks inside the ten. Listen on dev for the gap between an offload and the next named break, especially at 2×. Check how often the jokes land with a full list of surnames.
 
 The [match banter trial](../specs/caller-c-commentary.md#match-banter) adds a dozen reactions to cover defence, footwork and successful coaching calls. Listen on a phone for the balance with conversion jokes and whether you can still hear who broke the line.

@@ -1,3 +1,4 @@
+import { situationPicks } from './callerCSituations';
 import { variantIndex } from '../match/view/commentary';
 
 // Event keys are the live ticker's settled outcomes, never a prediction from the
@@ -103,8 +104,9 @@ export function matchBanter(seed: number) {
   const [contactEvent, jokes] = options[variantIndex(options.length, seed, 'contact-event', 0, 0)]!;
   return {
     ...conversionBanter(seed),
+    situations: situationPicks(seed),
     // Rotate who gets first use of the remaining decoded space on larger team sheets.
-    firstReaction: variantIndex(3, seed, 'first-reaction', 0, 0),
+    firstReaction: variantIndex(5, seed, 'first-reaction', 0, 0),
     contactEvent,
     contact: pick(jokes, 'contact-banter'),
     cover: pick(cover, 'cover-banter'),

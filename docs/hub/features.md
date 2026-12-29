@@ -132,6 +132,8 @@ What's in the game, with the PR that added each.
 - **One screen to start a club.** Name your club, coach and ground, choose your colours and tap **Start career**. New clubs use Normal Management. Buildings and Club tiles open through play. [Developer Settings](../specs/1313-roguelite-start.md) holds the optional Roguelite switch, unlock shortcuts and legacy difficulties.
 - **One test purchase per storefront.** Both offers show a single full-game unlock for the current platform. Testing remains free. [Launch conditions](marketing.md#pricing).
 
+- **“Another knock-on! Who brought the soap?”** On [dev](https://nrl-sim-dev.pages.dev/), Caller C can crack up to three jokes per half. [Eight new lines](../specs/caller-c-commentary.md#situational-banter) cover repeat knock-ons, a runaway score, missed sitters and three penalties on the trot.
+
 - **“Lovely offload! Gift wrapped, too!”** On [dev](https://nrl-sim-dev.pages.dev/), Caller C picks up big hits, offloads that find a teammate and pressure inside the ten. Listen at 1× or 2× for [21 new readings](../specs/caller-c-commentary.md#contact-and-pressure).
 
 - **“What a stop! Save that bloke a pie.”** On [dev](https://nrl-sim-dev.pages.dev/) at 1× or 2×, Caller C sometimes tips his hat to a cover tackle, a sidestep or a coach whose set play came off. [Hear when he chips in](../specs/caller-c-commentary.md#match-banter).
