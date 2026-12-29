@@ -27,6 +27,7 @@ import { RENEWAL_FEE_RATE } from '../../data/financeRules';
 import { sponsorReturn } from '../../systems/economy';
 import { matchIncomeTier } from '../../systems/matchIncome';
 import { leagueSeasonView } from '../../systems/leagueSeasonView';
+import { activeBoardObjectives } from '../../systems/boardEligibility';
 import { officeUnlockLine } from '../coachCallsText';
 import { LEAGUE_TITLE_CASH } from '../../data/leagueCareer';
 import { CURRENCY_LABEL, CURRENCY_ROLE, FACILITY_CATALOG, type FacilityDefId } from '../../data/facility';
@@ -373,7 +374,7 @@ export const CLUB_PAGES: readonly GuidePage[] = [
         heading: 'Supporters and the board',
         bullets: [
           `A new club has ${supportersText(REP_BASELINE)} supporters, and home crowds follow the count. Supporters move with the finish: the top four gain (${signedSupporters(4)} for first, down to ${signedSupporters(1)}), the bottom four lose (${signedSupporters(-1)} to ${signedSupporters(-4)}), each finals win adds ${fmtSupporters(supporterDelta(REP_FINALS_WIN))} and a lost grand final ${fmtSupporters(supporterDelta(REP_GRAND_FINAL_LOSS))}. The count then settles ${percent(REP_DECAY)} of the way back toward ${supportersText(REP_BASELINE)}, so a club has to keep earning them.`,
-          `The board sets objectives each season (a ladder finish, beating a rival, or building) and keeps 5 points of patience: a missed objective costs one, a clean sweep earns one back, and zero means the sack. The ladder finish comes first: meet it and the other goals cost no patience, and you can’t be sacked that season. Reaching the grand final, or winning the premiership, meets the ladder finish from any place on the table. Cash is not an objective. A building goal asks only for facilities the cash can pay for when the goals are set, at the cheapest build price, and it is left off when the cash cannot buy one. Each one met pays ${fmtMoney(BOARD.GRANT_PER_MET)} and ${supporterChangeText(BOARD.REP_PER_MET)}. "The board wants", at the top of Season ▸ Ladder and on Staff & Board, shows how each objective stands: tap one for where you are.`,
+          `The board sets objectives each season (a ladder finish, beating a rival, or building) and keeps 5 points of patience: a missed objective costs one, a clean sweep earns one back, and zero means the sack. The ladder finish comes first: meet it and the other goals cost no patience, and you can’t be sacked that season. Reaching the grand final, or winning the premiership, meets the ladder finish from any place on the table. Cash is not an objective. A building goal counts distinct facilities you can afford and place on open plots when the goals are set. Spending that cash afterwards does not change the target. Each one met pays ${fmtMoney(BOARD.GRANT_PER_MET)} and ${supporterChangeText(BOARD.REP_PER_MET)}. "The board wants", at the top of Season ▸ Ladder and on Staff & Board, shows how each objective stands: tap one for where you are.`,
         ],
       },
       {
@@ -574,7 +575,7 @@ function leagueCareerPage(page: GuidePage, state: GameState | null): GuidePage {
     { heading: 'Permanent league access', text: `${view.goal} A title in a league below your highest unlocked one is worth ${supporterChangeText(LOWER_LEAGUE_TITLE_REP_BONUS)}, not the usual ${signedSupporters(PREMIERSHIP_REP_BONUS)}. A cancelled, withdrawn or missing final does not award a title. There is no automatic promotion or relegation.` },
     { heading: 'Minor premiership', text: 'Finish first on the regular-season ladder to earn the Minor Premiership Shield in History. With Card Week off, the first one also unlocks Gold Laces in your Kit Bag.' },
     { heading: 'Rewards and the board', text: `${rewards} The board’s saved objectives use this league’s field. Results move supporters and patience; missing an objective costs one patience, a clean sweep earns one back, and zero means dismissal. Meet the ladder finish and the other goals cost no patience, and you can’t be sacked that season. Reaching this league’s final, or winning the title, meets the ladder finish from any place.` },
-    { heading: 'Your current objectives', bullets: state.objectives.map(o => o.text) },
+    { heading: 'Your current objectives', bullets: activeBoardObjectives(state).map(o => o.text) },
     page.sections[page.sections.length - 1]!,
   ] };
   if (page.id === 'nines') return { ...page, sections: page.sections.map((section, index) => index === 0

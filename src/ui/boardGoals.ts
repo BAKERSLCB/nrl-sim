@@ -9,7 +9,7 @@
 import { bus } from '../core/events';
 import type { GameState, Objective } from '../core/state';
 import { BOARD } from '../config';
-import { FINALS_OBJECTIVE_CLAUSE, RISK_WORD, ladderStanding, objectiveRisk, type ObjectiveRisk } from '../systems/board';
+import { activeBoardObjectives, FINALS_OBJECTIVE_CLAUSE, RISK_WORD, ladderStanding, objectiveRisk, type ObjectiveRisk } from '../systems/board';
 import { runwayWeeks } from '../systems/runway';
 import { strikeText } from '../systems/cardWeek';
 import { academyGoalPinned } from '../core/rogueliteProfile';
@@ -89,7 +89,7 @@ function goalName(o: Objective): string {
  * objectiveRisk's at the money readout's runway, as boardChip reads it. Pure.
  */
 export function boardGoals(state: GameState, runway: number | null = runwayWeeks(state)): BoardGoal[] {
-  return state.objectives.map((o) => {
+  return activeBoardObjectives(state).map((o) => {
     const risk = objectiveRisk(o, state, runway);
     const judged: BoardGoalState | null = o.status === 'met' ? 'met' : o.status === 'missed' ? 'missed' : null;
     return { objective: o, risk, state: judged ?? risk, name: goalName(o), line: boardObjectiveLine(state, o, risk, runway), more: goalMore(state, o, runway) };
@@ -105,7 +105,7 @@ export function staffTileStatus(state: GameState, runway: number | null = runway
   const chip = boardChip(state, runway);
   const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
   if (chip) return { text: `${cap(chip.short)} · ${RISK_WORD[chip.risk].toLowerCase()}`, attn: true };
-  const goals = state.objectives;
+  const goals = activeBoardObjectives(state);
   if (goals.length === 1) return { text: `${cap(BOARD_SHORT[goals[0]!.kind](goals[0]!.target))} · on track` };
   if (goals.length > 1) return { text: 'All goals on track' };
   const p = state.boardPatience;
