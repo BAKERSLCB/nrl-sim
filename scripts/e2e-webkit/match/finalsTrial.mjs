@@ -13,7 +13,33 @@ const RUN = 'nrl-sim-grand-final-week';
 const CLUB = 'nrl-sim-finals:nrl-sim-save-slot-1';
 const LIVE = 'nrl-sim-finals:nrl-live-match-1';
 
+// The demo shares the Careers screen with the slot controls (#2064). A button's
+// box can fit while its no-wrap label paints over Import save.
+async function compactCareers(browser, url) {
+  const page = await browser.newPage({ viewport: { width: 533, height: 320 }, hasTouch: true, isMobile: true, userAgent: IPHONE_UA });
+  try {
+    await page.goto(url);
+    await page.locator('[data-nrl-back]').tap();
+    const demo = page.locator('[data-nrl-prologue-entry]');
+    await demo.waitFor();
+    await page.evaluate(async () => {
+      document.documentElement.style.setProperty('--nrl-text-scale', '1.3');
+      document.documentElement.dataset.textSize = 'larger';
+      await document.fonts.ready;
+    });
+    await page.locator('[data-nrl-import]').scrollIntoViewIfNeeded();
+    await page.screenshot({ path: join(OUT_ROOT, 'webkit', 'finals-trial', 'careers-533-larger.png') });
+    for (const button of await page.locator('.nrl-title-main-slots button:visible').all()) {
+      assert.ok(await button.evaluate(b => b.scrollWidth <= b.clientWidth + 1 && b.scrollHeight <= b.clientHeight + 1), await button.innerText());
+      await button.tap({ trial: true });
+    }
+    await demo.tap();
+    await page.locator('[data-nrl-prologue-name]').waitFor();
+  } finally { await page.close(); }
+}
+
 export async function playFinalsTrial(browser, url) {
+  await compactCareers(browser, url);
   let failures = 0;
   for (const { width, height, seed, answer, fight, selection } of [
     { width: 844, height: 390, seed: '11111111', answer: 1, fight: 'skip', selection: 'keep' },

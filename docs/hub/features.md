@@ -72,6 +72,7 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Careers on a small phone.** Grand Final Week wraps inside its button, keeping Import save clear at Larger text. [#2064](https://github.com/ch-leon/nrl-sim/issues/2064)
 - **See what you’re typing.** When the phone keyboard leaves little room in New Club, the name you’re editing and any warning take the space above it. Tap Next to move from club to coach to ground, then Done to see the kit and colours again ([#2097](https://github.com/ch-leon/nrl-sim/issues/2097)).
 
 - **Tidier backs, and a new face on New Club.** From behind, a player's empty arms no longer show on top of his jersey and shorts, on New Club and in matches. A bearded bloke with a mullet now wears your colours on New Club.
