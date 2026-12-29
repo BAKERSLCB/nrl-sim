@@ -480,7 +480,10 @@ export class LivePlayback {
       if (this.callerGeneral) {
         const cur = this.runner.cur;
         const action = this.callerGeneral.action(cur, this.sim.tackleCount, this.sim.openPlayChoice);
-        if (action && !this.skipping) opts.voice?.offer(action, '', undefined, cur.phase?.since);
+        if (action) {
+          const cue = this.callerGeneral.choose(action, cur, undefined, opts.callerScrum);
+          if (!silent) opts.voice?.offer(action, '', cue, cur.phase?.since);
+        }
       }
       this.finishHighlights();
       this.passVerdicts();

@@ -2,6 +2,20 @@ import { variantIndex } from '../match/view/commentary';
 
 // Event keys are the live ticker's settled outcomes, never a prediction from the
 // kick animation. Choose one reading per event for the whole fixture.
+const contactCalls = {
+  'caller:hit': ['hit-wall', 'hit-driven', 'hit-solid', 'hit-stopped'],
+  'caller:offload': ['pop-away', 'pop-support', 'pop-alive', 'pop-hands'],
+  'caller:pressure': ['close-ten', 'close-press', 'close-near', 'close-hold'],
+} as const;
+
+const contactJokes = {
+  'caller:hit': ['hit-headset', 'hit-change', 'hit-chair'],
+  'caller:offload': ['pop-wrap', 'pop-spare', 'pop-sleeves'],
+  'caller:pressure': ['close-chalk', 'close-key', 'close-feet'],
+} as const satisfies Record<keyof typeof contactCalls, readonly string[]>;
+
+export const contactEvents: ReadonlySet<string> = new Set(Object.keys(contactCalls));
+export const contactJokeClips = Object.values(contactJokes).flat();
 const regular = {
   'set-start:caught': ['safe', 'fields', 'taken'],
   dart: ['scoot', 'himself'],
@@ -11,6 +25,7 @@ const regular = {
   'six-again': ['reset'],
   'scrum-win:steal': ['tighthead'],
   fend: ['palm'],
+  ...contactCalls,
 } as const;
 
 export const regularEvents: ReadonlySet<string> = new Set(Object.keys(regular));
@@ -77,14 +92,21 @@ const cover = ['cover-snag', 'cover-shower', 'cover-pie', 'cover-rest'] as const
 const step = ['step-box', 'step-dance', 'step-map', 'step-ticket'] as const;
 const coach = ['coach-laminate', 'coach-pen', 'coach-calendar', 'coach-bus'] as const;
 export const reactionClips = [...cover, ...step, ...coach] as const;
-export type ReactionClip = typeof reactionClips[number];
+export type ReactionClip = typeof reactionClips[number] | typeof contactJokeClips[number];
 
 /** The coach line replaces the old payoff in the same slot, including the original in rotation. */
 export function matchBanter(seed: number) {
   const pick = <T extends string>(keys: readonly T[], kind: string) =>
     keys[variantIndex(keys.length, seed, kind, 0, 0)]!;
+  // Only one of these three moments earns a second reading in a fixture.
+  const options = Object.entries(contactJokes);
+  const [contactEvent, jokes] = options[variantIndex(options.length, seed, 'contact-event', 0, 0)]!;
   return {
     ...conversionBanter(seed),
+    // Rotate who gets first use of the remaining decoded space on larger team sheets.
+    firstReaction: variantIndex(3, seed, 'first-reaction', 0, 0),
+    contactEvent,
+    contact: pick(jokes, 'contact-banter'),
     cover: pick(cover, 'cover-banter'),
     step: pick(step, 'step-banter'),
     coach: pick([...coach, 'payoff'], 'coach-banter'),

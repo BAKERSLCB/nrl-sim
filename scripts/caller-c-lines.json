@@ -1072,5 +1072,154 @@
       "bytes": 13110,
       "sha256": "516ec6f1c38b8629d1a818484a68cf7b9f42ee32d40c357e72386bb0b8bfc28e"
     }
+  ],
+  "contact": [
+    {
+      "key": "hit-wall",
+      "text": "Straight into a wall!",
+      "seconds": 1.297,
+      "bytes": 6542,
+      "sha256": "52732ed0943fbd646156f7b84a2b88bd9ed6f897224531b381d816f01e992d9c"
+    },
+    {
+      "key": "hit-driven",
+      "text": "Driven backwards!",
+      "seconds": 1.146,
+      "bytes": 5713,
+      "sha256": "bcc7507c56909711fd4557049f8bd7518b03ef3c713454e101a0611cae1593ed"
+    },
+    {
+      "key": "hit-solid",
+      "text": "Solid contact!",
+      "seconds": 1.147,
+      "bytes": 5857,
+      "sha256": "231227a9433a693b525fcf86f25842d0e277dd0995e984563c8b52e767582f04"
+    },
+    {
+      "key": "hit-stopped",
+      "text": "Stopped in his tracks!",
+      "seconds": 1.429,
+      "bytes": 7025,
+      "sha256": "b7327124f6b5bd4a5c35ae6eb98850ea838a916565a63bc5595bdc2673951132"
+    },
+    {
+      "key": "pop-away",
+      "text": "Gets the offload away!",
+      "seconds": 1.438,
+      "bytes": 6981,
+      "sha256": "05da106890427243e950e44dac0d233ddcfd1fb3127ea9ea30da155b16aa62b0"
+    },
+    {
+      "key": "pop-support",
+      "text": "Support takes the offload!",
+      "seconds": 1.687,
+      "bytes": 8121,
+      "sha256": "c623b25933ab9b6681e20a5c2f4d575466261d86f54279f1fd777a19d34c5e36"
+    },
+    {
+      "key": "pop-alive",
+      "text": "Keeps it alive!",
+      "seconds": 1.068,
+      "bytes": 5519,
+      "sha256": "25e609e381daabf4d3bea4b99ba71e921536adf5fffc54ca9ecdae59c32ab464"
+    },
+    {
+      "key": "pop-hands",
+      "text": "Lovely hands in traffic!",
+      "seconds": 1.613,
+      "bytes": 7663,
+      "sha256": "a036acebd02d9289dc21873b3a1fa5010582eb350ff51923319e9fa3494e0315"
+    },
+    {
+      "key": "close-ten",
+      "text": "Inside the ten!",
+      "seconds": 1.198,
+      "bytes": 5948,
+      "sha256": "ab9ccc1b54806a7a7463afd50ec30a4b494a6ea0bcff0dbb82fa0fc131753e35"
+    },
+    {
+      "key": "close-press",
+      "text": "Pressure on the line!",
+      "seconds": 1.529,
+      "bytes": 7429,
+      "sha256": "5cf34f3bbe04da8d71a553ff2b7abe5d43163328c8d5196f03ab77d7a53dd88b"
+    },
+    {
+      "key": "close-near",
+      "text": "They’re right up close!",
+      "seconds": 1.386,
+      "bytes": 6808,
+      "sha256": "271d9f5d3e356afaf1b867c8f1b166104c2998927434dc969cf7977f07ff3216"
+    },
+    {
+      "key": "close-hold",
+      "text": "Can they hold ’em out?",
+      "seconds": 1.386,
+      "bytes": 6823,
+      "sha256": "cf2c3d2ff32c33bb1a6a8f34e49a5af5559aba78a4d2caf30646e8588fb9aa87"
+    },
+    {
+      "key": "hit-headset",
+      "text": "Big hit! Even my headset moved!",
+      "seconds": 2.471,
+      "bytes": 11381,
+      "sha256": "337bf6e7080b51968227bb4b8c7bc062b70689217b12bdc2bd9b759745dfa31b"
+    },
+    {
+      "key": "hit-change",
+      "text": "What a shot! There goes the loose change!",
+      "seconds": 2.708,
+      "bytes": 13182,
+      "sha256": "1782ad86b0088a2e823ff7ce9ab0cf45ef8cd86efde69f3da75bf58faa748871"
+    },
+    {
+      "key": "hit-chair",
+      "text": "Big tackle! I felt that through the chair!",
+      "seconds": 2.936,
+      "bytes": 13147,
+      "sha256": "2cddf5d889b12605b3e71fd87591c45c4dc48c596547df282f4afde51bae15f2"
+    },
+    {
+      "key": "pop-wrap",
+      "text": "Lovely offload! Gift wrapped, too!",
+      "seconds": 2.528,
+      "bytes": 11682,
+      "sha256": "947cd7a07e48319a344e28fac5bb34a6c5f861deb31f13b6bfab2366f0f3ee54"
+    },
+    {
+      "key": "pop-spare",
+      "text": "Offload! Has he got a spare pair of hands?",
+      "seconds": 2.966,
+      "bytes": 13333,
+      "sha256": "3a03e4fa27faa022182a46c485a1ff79d3f5bb966562e7f2a2e3085af98335ec"
+    },
+    {
+      "key": "pop-sleeves",
+      "text": "How’d he get that away? Check his sleeves!",
+      "seconds": 2.788,
+      "bytes": 12523,
+      "sha256": "65f9a0b1b7af27350771b82a113e545ac2dcc07d63bace867339a146c8081bb9"
+    },
+    {
+      "key": "close-chalk",
+      "text": "They’re close! You can smell the chalk!",
+      "seconds": 2.548,
+      "bytes": 11639,
+      "sha256": "60f3829fdc13c4705e430ebccbfb7903d985f3c947eb02fb0d010c9652929aaa"
+    },
+    {
+      "key": "close-key",
+      "text": "They’re knocking! Someone hide the spare key!",
+      "seconds": 2.704,
+      "bytes": 12302,
+      "sha256": "36a202f7bb8c615208bc85fc4be7a95332d34a60445083b653fc9c941da2042e"
+    },
+    {
+      "key": "close-feet",
+      "text": "Right on the doorstep! Wipe your feet, fellas!",
+      "seconds": 3.027,
+      "bytes": 13553,
+      "sha256": "d5d1824cc447d714ba0d4c806c48806d34e8cc5dc10aca68a1ae9f4fcadb8f9c"
+    }
   ]
 }

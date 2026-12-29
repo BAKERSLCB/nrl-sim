@@ -59,7 +59,7 @@ export type CallerRoutine = Opener | AwardClip | typeof devCalls[number] | 'two'
 export type CallerLine = CallerCue & {
   opener?: Opener;
   conversionJoke?: true;
-  reaction?: 'step' | 'cover';
+  reaction?: 'step' | 'cover' | 'contact';
   scrumJoke?: string;
   award?: string;
 };
@@ -118,12 +118,13 @@ function defendersAhead(event: Pick<SimEvent, 'side' | 'slot'>, { clock, players
 
 /** The joke budget follows match events, even on a silent seek. Only the audio layer reads real time. */
 export class CallerCGeneral {
-  private readonly used = new Set<'payoff' | 'scrum' | 'conversion' | 'step' | 'cover'>();
+  private readonly used = new Set<'payoff' | 'scrum' | 'conversion' | 'step' | 'cover' | 'contact'>();
   private kickoffHalf = 0;
   private lastHalf = 0;
 
-  constructor(private readonly seed: number, private readonly halfMinutes: number, private readonly banter?: { event: string }) {}
+  constructor(private readonly seed: number, private readonly halfMinutes: number, private readonly banter?: { event: string; contactEvent?: string }) {}
 
+  private coverTick = -1;
   private chaseTick = -1;
   private fromKickoff = false;
   private handling: { side: Side; cause: 'knock-on' | 'forward-pass' } | undefined;
@@ -151,7 +152,10 @@ export class CallerCGeneral {
     if (kind === 'run-down') this.chaseTick = event.tick;
     else if (event.contact?.startedTick === this.chaseTick && event.contact.outcome) {
       this.chaseTick = -1;
-      if ((kind === 'tackle' || kind === 'big-hit') && event.contact.outcome === kind) return 'tackle:cover';
+      if ((kind === 'tackle' || kind === 'big-hit') && event.contact.outcome === kind) {
+        this.coverTick = event.tick;
+        return 'tackle:cover';
+      }
     } else if (kind === 'try' || kind === 'half-time' || kind === 'set-start' || kind === 'penalty') {
       this.chaseTick = -1;
     }
@@ -159,23 +163,48 @@ export class CallerCGeneral {
   }
 
   private decisionPhase = -1;
+  private offload: { tick: number; side: Side; slot: number } | undefined;
 
   /** Only offer the live moment. Playback spaces calls that actually started. */
-  action({ phase, clock, tick, ball, events, attacking }: Snapshot, tackles: number, choice?: 'kick' | 'run') {
+  action(picture: Snapshot, tackles: number, choice?: 'kick' | 'run') {
+    const { phase, clock, tick, ball, events, attacking } = picture;
+    const expected = this.offload;
+    if (expected && tick >= expected.tick) this.offload = undefined;
     // Consume even a silent or interrupted decision. Never call it on a later frame.
     const decision = phase?.kind === 'play' && choice && this.decisionPhase !== phase.since;
     if (decision) this.decisionPhase = phase.since;
     if (!clock || clock.siren || clock.finished || clock.half > 2 || events.some(e => callerInterruption(e.kind))) return;
     if (decision) return choice === 'kick' ? 'caller:shape' : 'caller:running';
+    const contact = this.banter?.contactEvent && !events.some(e => e.recalled
+      || e.kind === 'try' || e.kind === 'line-break' || e.kind === 'error' || e.kind === 'handover'
+      || e.kind === 'intercept' || e.kind === 'six-again' || e.kind === 'strip' || e.kind === 'advantage');
+    // A release can still go forward, be intercepted or be dropped. Wait for
+    // the target to actually hold this pass, away from a potential named break.
+    if (contact && expected?.tick === tick && ball.holder?.side === expected.side && ball.holder.slot === expected.slot
+      && (defendersAhead(expected, picture, 3) ?? 0) > 3) return 'caller:offload';
     if (phase?.kind === 'ruck' && phase.since === tick && tackles < SET_TACKLES) {
       if (tackles === SET_TACKLES - 1) return 'caller:last';
       if (attacking) {
         const out = direction(attacking, clock.half) === 1 ? FIELD_LENGTH - ball.x : ball.x;
+        if (contact && out > 0 && out < 10 && tackles !== 2) return 'caller:pressure';
         if (Math.abs(out - 20) <= 1) return 'caller:twenty';
       }
       if (tackles === 2) return 'caller:two';
     }
+    // The tackle count advances when the runner is put down. Leave the
+    // penultimate tackle free for the upcoming last-tackle call.
+    if (contact && tackles !== SET_TACKLES - 2 && this.coverTick !== tick
+      && events.some(e => e.kind === 'big-hit' && e.contact?.outcome === 'big-hit')
+      && !events.some(e => e.kind === 'run-down')) return 'caller:hit';
     const pass = ball.flight;
+    if (this.banter?.contactEvent && pass?.startedTick === tick && events.some(e => e.kind === 'offload')) {
+      const target = pass.receiver;
+      if (contact && pass.via === 'pass' && target && events.some(e => e.kind === 'offload' && e.side === target.side
+        && e.contact?.offload?.arrivesTick === pass.arrivesTick)) {
+        this.offload = { tick: pass.arrivesTick, side: target.side, slot: target.slot };
+      }
+      return;
+    }
     if (pass?.via !== 'pass' || pass.startedTick !== tick
       || !pass.source || !pass.receiver || pass.source.player.side !== pass.receiver.side) return;
     const distance = Math.hypot(pass.to.x - pass.from.x, pass.to.y - pass.from.y);
@@ -200,7 +229,8 @@ export class CallerCGeneral {
     const scrum = key === 'scrum:knock-on';
     const conversion = key === this.banter?.event;
     const cover = key === 'tackle:try-saver' || key === 'tackle:ankle-tap' || key === 'tackle:cover';
-    const reaction = this.banter && (cover ? 'cover' : key === 'step' ? 'step' : undefined);
+    const reaction = key === this.banter?.contactEvent ? 'contact'
+      : this.banter && (cover ? 'cover' : key === 'step' ? 'step' : undefined);
     if (!reaction && !conversion && !scrum && (!cue?.payoff || cue.milestone || cue.story)) return cue;
     const { clock, score, tick, events } = picture;
     const joke = reaction ?? (conversion ? 'conversion' : scrum ? 'scrum' : 'payoff');
