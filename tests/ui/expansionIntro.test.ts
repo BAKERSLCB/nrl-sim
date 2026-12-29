@@ -73,3 +73,11 @@ it('leaves an impossible legacy building target out of the opening summary', () 
   expect(line).toContain(valid.text);
   expect(line).not.toContain('Have 99 facilities built');
 });
+
+it('omits the opening objectives line when only an impossible legacy target remains', () => {
+  const impossible = { id: 'old-build', kind: 'build' as const, text: 'Have 99 facilities built', target: 99, status: 'pending' as const };
+  const lines = expansionIntroLines(getState(), [impossible]);
+  expect(lines).toHaveLength(2);
+  expect(lines.join(' ')).not.toContain('what the board wants');
+  expect(lines.join(' ')).not.toContain(impossible.text);
+});
