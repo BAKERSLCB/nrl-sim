@@ -9,7 +9,7 @@ be generated at build time rather than committed.
 
 ## Proposed solution
 Add `vite-plugin-pwa` (dev dependency) configured with the `generateSW` strategy and
-`registerType:'autoUpdate'`, precaching all build output (HTML/JS/CSS incl. the Phaser chunk,
+`registerType:'prompt'`, precaching the app shell (HTML/JS/CSS incl. the Phaser chunk,
 which is large — raise `maximumFileSizeToCacheInBytes`). A Web App Manifest (name, icons, theme
 colour, standalone display, landscape orientation) is emitted by the plugin. Icons (192/512
 PNG) are produced by a tiny zero-dependency Node script `scripts/gen-icons.mjs` run via a
@@ -29,7 +29,8 @@ toast. Registration is handled by the plugin's injected code, invoked from `main
 ## Key interfaces & behaviour
 ```ts
 // src/fx/pwa.ts
-export function initPwa(): void;              // wires beforeinstallprompt + iOS toast, once
+export function initPwa(): void;              // captures install offers and checks for updates
+export function maybeShowIosHint(): void;      // called once the club is ready, after opening week
 export function canInstall(): boolean;        // a deferred prompt is available
 export function promptInstall(): Promise<'accepted' | 'dismissed' | 'unavailable'>;
 export function isStandalone(): boolean;      // display-mode:standalone || navigator.standalone
@@ -39,7 +40,7 @@ export function isIosSafari(): boolean;
 `vite.config.ts`:
 ```ts
 VitePWA({
-  registerType: 'autoUpdate',
+  registerType: 'prompt',
   strategies: 'generateSW',
   manifest: {
     name: 'NRL Sim', short_name: 'NRLSim',
@@ -64,14 +65,26 @@ RGBA pixel buffer, encodes PNG manually: 8-byte signature, `IHDR`, `IDAT` (filte
 - `window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; })`.
 - Install button (in settings popup) calls `promptInstall()` → `deferred.prompt()`, awaits
   `userChoice`, clears `deferred`. Hide the button unless `canInstall()`.
-- iOS: if `isIosSafari() && !isStandalone()` and not shown before (localStorage flag
-  `nrlsim.iosInstallHintShown`), show a one-time toast: "Tap Share → Add to Home Screen".
+- `maybeShowIosHint()` offers a one-time **Tap Share → Add to Home Screen** toast on iOS
+  Safari outside standalone mode. The club invokes it after opening week.
+
+## Applying web updates
+
+The web app checks for updates from the title and club screens. Players can accept an
+update from the bar or Guide. A worker may activate across tabs. Each tab needs its own
+consent before reloading. The update bar and any accepted reload wait until the match
+screen closes.
+
+Immediately before reloading, the game uses the same verified career checkpoint as
+**Save & quit**. A write must read back successfully. If the week is still held, the slot
+is occupied in another tab, or the save cannot be verified, the game stays open with
+**Retry update** and **Keep playing**. A quarantined week can be reopened through the
+separate **Save & quit** recovery confirmation. An empty title screen can reload without
+saving a career. [#2123](https://github.com/ch-leon/nrl-sim/issues/2123)
 
 ## Edge cases & risks
 - Phaser bundle exceeds Workbox default 2MB precache limit → set `maximumFileSizeToCacheInBytes`.
 - iOS Safari fires no `beforeinstallprompt`; rely on the manual toast + Apple meta tags.
-- `autoUpdate` can swap the SW mid-session; acceptable for a save-on-localStorage game, but
-  avoid prompting reload during an active match — safe because state persists via save system.
 - Dev mode: keep PWA disabled in `serve` (`devOptions.enabled:false`) to avoid caching churn.
 - Icon script must emit spec-valid PNG (correct CRCs) or install silently fails.
 

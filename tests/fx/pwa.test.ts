@@ -1,4 +1,5 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
+import { leagueSlotState } from '../helpers/leagueSlot';
 
 // This suite runs under the Vitest node runtime, but the project's tsconfig type
 // set is ['vitest/globals'] (no @types/node), so we must not statically import
@@ -243,9 +244,12 @@ describe('service worker update consent', () => {
     const matches = new Set<() => void>();
     let matchActive = false;
     let promptReload: (() => void) | undefined;
+    let promptLater: (() => void) | undefined;
+    const syncUpdate = vi.fn();
     vi.stubGlobal('window', { addEventListener() {}, location: { reload } });
     vi.stubGlobal('navigator', { serviceWorker: workers, userAgent: '' });
     vi.stubGlobal('location', { search: '' });
+    vi.stubGlobal('document', { querySelector: () => null });
     vi.doMock('virtual:pwa-register', () => ({ registerSW: register }));
     vi.doMock('../../src/ui/updatePrompt', async (importOriginal) => {
       const original = await importOriginal<typeof import('../../src/ui/updatePrompt')>();
@@ -259,7 +263,11 @@ describe('service worker update consent', () => {
       });
       return {
         ...original,
-        domUpdateHooks: (onReload: () => void) => hooks(() => { promptReload = onReload; }),
+        showUpdateToast: (onReload: () => void, onLater: () => void) => {
+          promptReload = onReload;
+          promptLater = onLater;
+        },
+        syncUpdateToast: syncUpdate,
         whenNoMatch: (show: () => void) => original.scheduleUpdatePrompt(hooks(show)),
       };
     });
@@ -280,6 +288,8 @@ describe('service worker update consent', () => {
         if (dispatch) workers.dispatchEvent(new Event('controllerchange'));
       },
       get promptReload() { return promptReload; },
+      get promptLater() { return promptLater; },
+      syncUpdate,
       setMatchActive(active: boolean) {
         matchActive = active;
         for (const cb of [...matches]) cb();
@@ -342,15 +352,122 @@ describe('service worker update consent', () => {
     expect(tab.activateWaitingWorker).not.toHaveBeenCalled();
   });
 
+  it.each(['reject', 'ignore'] as const)('keeps unsaved progress when writes %s and rechecks it when the player retries', async failure => {
+    const tab = await openTab();
+    const career = await openTestCareer();
+    career.changeSettings();
+    career.setWriteFailure(failure);
+    tab.notifyWaiting();
+    tab.promptReload?.();
+    tab.activateWorker();
+
+    expect(tab.reload).not.toHaveBeenCalled();
+    expect(tab.syncUpdate).toHaveBeenLastCalledWith({ pending: false, problem: expect.stringContaining('storage') });
+    expect(career.hasPreviousSave()).toBe(true);
+    expect(career.getState().settings.teamLetters).toBe(true);
+    tab.promptLater?.();
+    expect(tab.reload).not.toHaveBeenCalled();
+    expect(tab.updateReady()).toBe(true);
+
+    career.setWriteFailure();
+    tab.reload.mockImplementation(() => {
+      expect(career.loadCareer()).toMatchObject({status: 'ok', state: { settings: { teamLetters: true } }});
+    });
+    tab.reloadForUpdate();
+    expect(tab.reload).toHaveBeenCalledOnce();
+    expect(tab.activateWaitingWorker).toHaveBeenCalledOnce();
+  });
+
+  it('keeps a held week when a worker activated elsewhere and retries only after the week finishes', async () => {
+    const tab = await openTab();
+    const career = await openTestCareer();
+    await career.enterLeague();
+    const { advanceWeek, registerTickHook, weekHeld } = await import('../../src/core/time');
+    let release: (() => void) | undefined;
+    registerTickHook('test-hold', 0, ctx => { release = ctx.hold?.(); }, { trials: true });
+    advanceWeek();
+    expect(weekHeld()).toBe(true);
+    career.changeSettings();
+    career.write.mockClear();
+
+    tab.activateWorker();
+    expect(career.write).not.toHaveBeenCalled();
+    expect(tab.reload).not.toHaveBeenCalled();
+    tab.reloadForUpdate();
+    expect(tab.syncUpdate).toHaveBeenLastCalledWith({ pending: false, problem: expect.stringContaining('Finish the current week') });
+    expect(career.write).not.toHaveBeenCalled();
+    expect(career.hasPreviousSave()).toBe(true);
+
+    release?.();
+    expect(weekHeld()).toBe(false);
+    expect(tab.reload).not.toHaveBeenCalled();
+    tab.reloadForUpdate();
+    expect(tab.reload).toHaveBeenCalledOnce();
+    expect(tab.activateWaitingWorker).not.toHaveBeenCalled();
+    expect(career.loadCareer()).toMatchObject({status: 'ok', state: { settings: { teamLetters: true } }});
+  });
+
   it('defers a consented reload if a match starts before the worker takes control', async () => {
     const tab = await openTab();
+    const career = await openTestCareer();
     tab.notifyWaiting();
     tab.promptReload?.();
     tab.setMatchActive(true);
     tab.activateWorker();
     tab.notifyControlling();
+    career.changeSettings();
+    career.setWriteFailure('ignore');
     expect(tab.reload).not.toHaveBeenCalled();
+    expect(career.write).not.toHaveBeenCalled();
+
     tab.setMatchActive(false);
+    expect(tab.reload).not.toHaveBeenCalled();
+    expect(career.hasPreviousSave()).toBe(true);
+    expect(tab.syncUpdate).toHaveBeenLastCalledWith({ pending: false, problem: expect.stringContaining('storage') });
+    career.setWriteFailure();
+    tab.reloadForUpdate();
     expect(tab.reload).toHaveBeenCalledOnce();
   });
 });
+
+async function openTestCareer() {
+  const save = await import('../../src/core/save');
+  const { loadState, getState, setState } = await import('../../src/core/state');
+  const { slotKey } = await import('../../src/core/storageKeys');
+  const key = slotKey(1);
+  const bytes = new Map<string, string>();
+  let fail: 'reject' | 'ignore' | undefined;
+  const write = vi.fn((value: string) => {
+    if (fail === 'reject') throw new Error('quota');
+    if (fail !== 'ignore') bytes.set(key, value);
+  });
+  save.__setStorage({
+    getItem: k => bytes.get(k) ?? null,
+    setItem: (k, value) => { if (k === key) write(value); else bytes.set(k, value); },
+    removeItem: k => void bytes.delete(k),
+  });
+  loadState(await leagueSlotState());
+  save.save(getState());
+  let initial = bytes.get(key);
+  write.mockClear();
+  return {
+    ...save,
+    getState,
+    write,
+    async enterLeague() {
+      const { acceptLeagueEntry, previewLeagueEntry } = await import('../../src/systems/leagueEntry');
+      const opening = getState();
+      const leagueId = opening.competitions!.world!.profile.startingDivisionId;
+      const preview = previewLeagueEntry(opening, leagueId);
+      if (!preview.ok) throw new Error(preview.message);
+      const result = acceptLeagueEntry(opening, { leagueId, previewKey: preview.preview.previewKey });
+      if (!result.ok) throw new Error(result.message);
+      loadState(result.state);
+      save.save(getState());
+      initial = bytes.get(key);
+    },
+    setWriteFailure: (failure?: typeof fail) => { fail = failure; },
+    hasPreviousSave: () => bytes.get(key) === initial,
+    changeSettings: () => setState({ settings: { ...getState().settings, teamLetters: true } }),
+  };
+}

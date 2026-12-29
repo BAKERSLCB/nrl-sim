@@ -5,7 +5,8 @@
 //     prompted, not forced (N7, GitHub #181): a new build waits until the player
 //     taps Reload on the "New version ready" bar (src/ui/updatePrompt.ts). The
 //     worker may activate across tabs, but each tab needs its own consent to
-//     reload. The bar and reload both wait for any active match to finish,
+//     reload. The bar and reload wait for any active match to finish, then
+//     reload checks the current career save,
 //   * checks for a new build every UPDATE_CHECK_MS and whenever the app comes
 //     back to the foreground (main deploys after every merge),
 //   * captures `beforeinstallprompt` so we can offer an Install button
@@ -27,7 +28,8 @@
 declare const __NRL_NATIVE__: boolean | undefined;
 
 import { bus } from '../core/events';
-import { domUpdateHooks, scheduleUpdatePrompt, whenNoMatch } from '../ui/updatePrompt';
+import { showUpdateToast, syncUpdateToast, whenNoMatch, type UpdateStatus } from '../ui/updatePrompt';
+import { checkpointCareerForReload } from '../core/save';
 import { browserStorage } from '../core/storage/local';
 import { IOS_INSTALL_HINT_KEY } from '../core/storageKeys';
 import { MATCH_PREVIEW } from '../match/preview';
@@ -49,6 +51,19 @@ let deferredPrompt: BeforeInstallPromptEvent | null = null;
 let initialised = false;
 /** Applies a downloaded update in this tab. */
 let applyUpdate: (() => Promise<void>) | null = null;
+
+let status: UpdateStatus | null = null;
+
+function setUpdateStatus(next: UpdateStatus): void {
+  status = next;
+  syncUpdateToast(next);
+}
+
+function dismissWebUpdate(): void {
+  if (!status || status.pending) return;
+  document.querySelector('[data-nrl-update]')?.remove();
+  setUpdateStatus({ pending: false });
+}
 
 /** A new build is available to this tab. */
 export function updateReady(): boolean {
@@ -128,11 +143,10 @@ export function captureInstallPrompt(): void {
 }
 
 /**
- * Idempotently wire install-prompt capture, SW registration and the iOS hint.
- * Safe to call in any environment; no-ops without a DOM. `holdIosHint` defers
- * the hint (main.ts keeps it out of opening week).
+ * Idempotently capture the install prompt and start checking for updates on the title screen.
+ * Safe to call in any environment; no-ops without a DOM.
  */
-export function initPwa(opts: { holdIosHint?: (show: () => void) => void } = {}): void {
+export function initPwa(): void {
   if (MATCH_PREVIEW) return;
   if (initialised || typeof window === 'undefined') return;
   initialised = true;
@@ -143,8 +157,6 @@ export function initPwa(opts: { holdIosHint?: (show: () => void) => void } = {})
   // build/dev graph, so guard against environments (Vitest) where it cannot be
   // resolved.
   void registerServiceWorker();
-
-  (opts.holdIosHint ?? ((show) => show()))(maybeShowIosHint);
 
   // `?e2e` (scripts/e2e-season.mjs): let the playthrough raise the update bar
   // without deploying a build, so it can check the bar waits for full time.
@@ -159,7 +171,15 @@ export function initPwa(opts: { holdIosHint?: (show: () => void) => void } = {})
 function onUpdateAvailable(apply: () => Promise<void>): void {
   if (applyUpdate === apply) return;
   applyUpdate = apply;
-  scheduleUpdatePrompt(domUpdateHooks(reloadForUpdate));
+  setUpdateStatus({ pending: false });
+  offerUpdateBar();
+}
+
+function offerUpdateBar(): void {
+  whenNoMatch(() => {
+    showUpdateToast(reloadForUpdate, dismissWebUpdate);
+    if (status) syncUpdateToast(status);
+  });
 }
 
 /**
@@ -197,7 +217,21 @@ async function registerServiceWorker(): Promise<void> {
     const { registerSW } = await import('virtual:pwa-register');
     let acceptedHere = false;
     let updateActivated = false;
-    const reloadWhenSafe = () => whenNoMatch(() => window.location.reload());
+    const blockReload = (problem: string) => {
+      acceptedHere = false;
+      setUpdateStatus({ pending: false, problem });
+      offerUpdateBar();
+    };
+    const reloadWhenSafe = () => whenNoMatch(() => {
+      // Activation can complete later, and play might have changed the career since consent.
+      const result = checkpointCareerForReload();
+      if (result.kind === 'saved') {
+        window.location.reload();
+        return;
+      }
+      blockReload(result.kind === 'blocked' ? result.message :
+        'The week could not finish. Use Save & quit if you need to reopen your last save.');
+    });
 
     const offerUpdate = () => onUpdateAvailable(apply);
     const onControllerChange = () => {
@@ -215,8 +249,14 @@ async function registerServiceWorker(): Promise<void> {
       // Another tab may have activated the update before its event reaches us.
       onControllerChange();
       acceptedHere = true;
+      setUpdateStatus({ pending: true });
       if (updateActivated) reloadWhenSafe();
-      else await update();
+      else {
+        try { await update(); }
+        catch {
+          if (!updateActivated) blockReload('The update could not start. Try again.');
+        }
+      }
     };
     const update = registerSW({
       immediate: true,
@@ -243,8 +283,8 @@ export function wantsIosHint(native = isNativeApp()): boolean {
   return !native && isIosSafari() && !isStandalone();
 }
 
-function maybeShowIosHint(): void {
-  if (!wantsIosHint()) return;
+export function maybeShowIosHint(): void {
+  if (MATCH_PREVIEW || !wantsIosHint()) return;
   try {
     const storage = browserStorage();
     if (storage?.getItem(IOS_INSTALL_HINT_KEY)) return;

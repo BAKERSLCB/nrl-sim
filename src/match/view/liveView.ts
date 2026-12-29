@@ -5,12 +5,13 @@
 // so it is unit-tested with fake actors.
 import { toFieldPt } from '../core/field';
 import { flightLift } from '../core/ball';
-import type { PlayerSnap, Snapshot, Side } from '../core/snapshot';
+import type { PlayerSnap, Snapshot, Side, SimEvent } from '../core/snapshot';
 import { lerp, type Vec } from '../core/vec';
 import type { PlayerAnim } from '../../art/match/players';
 import { PICKUP_BALL_X } from '../../art/match/moments';
 import { pictureContext, playerPicture, strideFor, tiredLevel, type PictureContext, type PlayerPicture } from './playerPicture';
 import { tryScene, type TryScene } from './tryMob';
+import { TryReplies } from './tryReply';
 import { breakMan, breakScene } from './walkOff';
 import { runOnScene, type RunOn } from './runOn';
 import { screenFacing } from './screenFacing';
@@ -101,6 +102,12 @@ const CADENCE_SPEED = 7;
 const PICKUP_RISE_TICKS = 5;
 
 export class LiveView {
+  private readonly replies = new TryReplies();
+
+  /** Stepped through silent seeks and restores too, even if the arrival frame is skipped. */
+  watchTry(s: Snapshot, history: readonly SimEvent[]): void {
+    this.replies.step(s, history, this.screenDir);
+  }
   private readonly s: ViewSurface;
   private readonly motionQuery = reducedMotionQuery();
   /** +1 when increasing x moves right on screen. */
@@ -155,6 +162,10 @@ export class LiveView {
     const offset = (scene: TryScene | null, c: PlayerSnap) => scene?.offsets.find(o => o.side === c.side && o.slot === c.slot) ?? { dx: 0, dy: 0 };
     if (mobNow) {
       ctx.tryScene = { side: mobNow.side, age: mobNow.age, mob: new Map() };
+      if (!this.motionQuery?.matches) {
+        const reply = this.replies.picture(cur, mobNow.scorer);
+        if (reply) ctx.tryScene.reply = reply;
+      }
       for (const o of mobNow.offsets) ctx.tryScene.mob.set(`${o.side}/${o.slot}`, { moving: false, left: false });
     }
     // The whistle (#675): the walk-off, the huddle before golden point and the kick-off after a break.

@@ -127,6 +127,7 @@ export class LabScene extends MatchScene {
     const artStep = r.onStep;
     r.onStep = () => {
       artStep?.();
+      this.view?.watchTry(r.cur, r.history);
       if (this.view) this.kicks.observe(r.prev, r.cur, this.view, !r.onEvents);
       // Runner clears onEvents for seek/skip, but still rebuilds the art on every tick.
       if (r.playing && r.onEvents) {

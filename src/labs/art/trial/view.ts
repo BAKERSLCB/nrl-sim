@@ -401,7 +401,7 @@ class Drawing {
           if (age !== undefined && this.reduced && this.scene.wetPitch) {
             this.turf.slide(r.actor.sprite.x, r.actor.groundY, r.picture!.left ? -1 : 1, age, true);
           } else if (age !== undefined && !this.reduced) {
-            const dir = r.picture!.left ? -1 : 1;
+            const dir = (r.picture!.slideLeft ?? r.picture!.left) ? -1 : 1;
             const travel = tryDiveTravel(age);
             const x = r.actor.sprite.x + dir * travel;
             const y = r.actor.groundY + dir * this.screenDir * travel * .5;

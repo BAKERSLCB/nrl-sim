@@ -85,7 +85,7 @@ import { advanceUntilAsked, askBeforeAdvance, pendingDecisionCount, playWeekDue 
 import { initAudio, initAudioUi } from './fx/audio';
 import { textSizeSync } from './ui/textSize';
 import { wireHaptics } from './ui/haptics';
-import { captureInstallPrompt, initPwa } from './fx/pwa';
+import { initPwa, maybeShowIosHint } from './fx/pwa';
 import { guardGameLoop } from './ui/gameLoop';
 import { initLandscapeGuard } from './ui/orientation';
 import { densityScaleConfig, trackDensity } from './world/density';
@@ -177,7 +177,7 @@ async function boot(): Promise<void> {
     bootLab(playerArt);
     return;
   }
-  captureInstallPrompt();
+  initPwa();
   let syncLoop: (() => void) | undefined;
   initLandscapeGuard({
     onBlock: () => {
@@ -651,11 +651,8 @@ async function boot(): Promise<void> {
   if (COMMERCIAL_AVAILABLE && inFinalsTrial()) initFinalsGuide(id => nav.open(id));
   initFirstVisitHints();
   if (!getState().competitions?.leagueCareer) afterGuidance();
-  initPwa({ holdIosHint: show => {
-    const state = getState();
-    if (inFinalsTrial() || (state.season === 1 && state.week === 1)) return;
-    show();
-  } });
+  const { season, week } = getState();
+  if (!inFinalsTrial() && (season !== 1 || week !== 1)) maybeShowIosHint();
 
   // A live match in progress when the app was closed (#73): the save is from the
   // week before it, so advancing again rebuilds the same match, which picks up

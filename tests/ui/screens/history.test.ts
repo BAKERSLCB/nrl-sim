@@ -142,6 +142,12 @@ describe('the History table (3l)', () => {
     // Before the extended record (v4) and the review (v12): dashes, and the rules it was played under.
     expect(historyRowView(s3, state)).toMatchObject({ wl: '—', pts: '—', player: '—', note: PRE_NINES_NOTE });
   });
+
+  it('shows the awards total and leaves the player of the season blank when the leader is uncertain', () => {
+    const entry: SeasonRecord = { ...s2, review: { potm: { total: 7 } } };
+    const view = historyRowView(entry, { history: [entry], finance: [], money: 0 });
+    expect(view).toMatchObject({ player: '—', note: '7 club player-of-the-match awards · top try-scorer Kobe Hale (12)' });
+  });
 });
 
 it('shows the division played and the cash actually awarded for each saved season', () => {

@@ -470,6 +470,7 @@ export class LivePlayback {
       // A seek rebuilds the picture without playing event effects. Read the
       // break here so the camera and the two sidelines come back together.
       const s = this.runner.cur;
+      this.view.watchTry(s, this.runner.history);
       const broke = s.events.length ? s.events.find(e => e.kind === 'line-break') : undefined;
       if (broke || this.pursuit) this.pursuit = followChase(s, this.pursuit, broke && shownBreak(broke, s));
       opts.art?.onStep(this.runner);

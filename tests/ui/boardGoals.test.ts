@@ -73,6 +73,29 @@ describe('The board wants (#1379)', () => {
     }
   });
 
+  it('hides an impossible legacy building target from the block, warning and staff tile', () => {
+    const s0 = eleventh(2);
+    const s = { ...s0, objectives: [build(99)] };
+    expect(boardGoals(s, null)).toEqual([]);
+    expect(boardChip(s, null)).toBeNull();
+    expect(staffTileStatus(s, null).text).toBe('Board patience 5/5');
+    expect(block(s).querySelectorAll('[data-board-goal]')).toHaveLength(0);
+  });
+
+  it('keeps valid goals alongside an impossible legacy target', () => {
+    const s0 = eleventh(2);
+    const s = { ...s0, objectives: [finals(8), build(99)] };
+    expect(boardGoals(s, null).map(g => g.objective.kind)).toEqual(['finals']);
+    expect(staffTileStatus(s, null).text).toBe('Top 8 · off track');
+  });
+
+  it('keeps a valid target after the club spends its cash', () => {
+    const s0 = eleventh(20);
+    const s = { ...s0, money: 0, objectives: [build(2)] };
+    expect(boardGoals(s, null).map(g => g.objective.target)).toEqual([2]);
+    expect(block(s).querySelectorAll('[data-board-goal="build"]')).toHaveLength(1);
+  });
+
   it('reads on track with "No games yet" at round 1, and names each goal without its bracket', () => {
     const s = { ...getState(), objectives: [finals(8)] };
     const node = block(s);
