@@ -391,3 +391,84 @@ it('preserves the tackle-zero cause when a cover stop ends an advantage', () => 
   expect(trial.eventKey({ ...event, tick: 29, kind: 'tackle', contact }, 'tackle')).toBe('tackle:cover');
   expect(trial.eventKey({ ...event, tick: 29, kind: 'advantage-over', detail: 'tackle-zero' }, 'advantage-over')).toBe('zero:knock-on');
 });
+
+const contact = { event: 'conversion:good', contactEvent: 'caller:offload' };
+
+it('waits for the offload target to take the ball and leaves room for a break', () => {
+  const target = { side: 'home', slot: 2 } as const;
+  const release = { ...early, events: [{ kind: 'offload', side: 'home', contact: { offload: { arrivesTick: 204 } } }],
+    ball: { flight: { via: 'pass', startedTick: 200, arrivesTick: 204, receiver: target,
+      source: { player: { side: 'home' } }, from: { x: 10, y: 5 }, to: { x: 9, y: 6 } } } } as Snapshot;
+  const players = [{ ...target, x: 9 }, ...[15, 20, 21, 22].map(x => ({ side: 'away', x }))];
+  const caught = { ...early, tick: 204, ball: { holder: target }, players } as Snapshot;
+  const check = (arrival: Snapshot) => {
+    const g = new CallerCGeneral(1, 9, contact);
+    expect(g.action(release, 1)).toBeUndefined();
+    const key = g.action(arrival, 1);
+    expect(g.action(caught, 1)).toBeUndefined();
+    return key;
+  };
+  expect(check(caught)).toBe('caller:offload');
+  for (const holder of [null, { ...target, side: 'away' as const }, { ...target, slot: 3 }]) {
+    expect(check({ ...caught, ball: { ...caught.ball, holder } })).toBeUndefined();
+  }
+  expect(check({ ...caught, tick: 205 })).toBeUndefined();
+  expect(check({ ...caught, players: caught.players.slice(0, 4) })).toBeUndefined();
+  expect(check({ ...caught, events: [{ tick: 204, kind: 'error', text: '' }] })).toBeUndefined();
+  expect(new CallerCGeneral(1, 9, contact).action(caught, 1)).toBeUndefined();
+});
+
+it.each(['home', 'away'] as const)('respects the goal line, change of ends and tackle calls for %s', attacking => {
+  const g = new CallerCGeneral(1, 9, contact);
+  const ruck = (out: number, half = 1) => ({ ...frame(half), attacking, phase: { kind: 'ruck', since: 200 },
+    ball: { x: attacking === 'home' ? FIELD_LENGTH - out : out } } as Snapshot);
+  expect(g.action(ruck(9), 1)).toBe('caller:pressure');
+  expect(g.action(ruck(10), 1)).toBeUndefined();
+  expect(g.action(ruck(0), 1)).toBeUndefined();
+  expect(g.action(ruck(9, 2), 1)).toBeUndefined();
+  expect(g.action(ruck(FIELD_LENGTH - 9, 2), 1)).toBe('caller:pressure');
+  expect(g.action(ruck(1), 2)).toBe('caller:two');
+  expect(g.action(ruck(1), SET_TACKLES - 1)).toBe('caller:last');
+  expect(g.action({ ...ruck(1), tick: 201 }, 1)).toBeUndefined();
+  expect(new CallerCGeneral(1, 9).action(ruck(1), 1)).toBeUndefined();
+});
+
+it('shares contact banter with the half, even on silent replay, and stays straight in a tight finish', () => {
+  const g = new CallerCGeneral(7, 9, contact);
+  const key = contact.contactEvent;
+  expect(g.choose('caller:hit', early)).toBeUndefined();
+  expect(g.choose(key, early, undefined, 'straight')).toBeUndefined();
+  expect(g.choose(key, early)).toEqual({ reaction: 'contact' });
+  expect(g.choose('step', early)).toBeUndefined();
+  expect(g.choose(key, second)).toBeUndefined();
+  expect(g.choose('step', second)).toEqual({ reaction: 'step' });
+  expect(new CallerCGeneral(7, 9, contact).choose(key, frame(2, 17, 6))).toBeUndefined();
+});
+
+it('finds all three moments from live match snapshots', () => {
+  const seen = new Set<string>();
+  for (const seed of [1, 2, 3]) {
+    const sim = new LiveSim(sideSheet('H', { rating: 60 }), sideSheet('A', { rating: 60 }), seed);
+    const g = new CallerCGeneral(seed, 9, contact);
+    while (!sim.finished && seen.size < 3) {
+      sim.step();
+      const snap = sim.snapshot();
+      for (const event of snap.events) g.eventKey(event, lineKey(event, false, snap.score), snap);
+      const key = g.action(snap, sim.tackleCount, sim.openPlayChoice);
+      if (key === 'caller:offload' || key === 'caller:pressure' || key === 'caller:hit') seen.add(key);
+    }
+  }
+  expect(seen.size).toBe(3);
+});
+
+it('does not double-call cover or crowd out the last tackle with a big hit', () => {
+  const g = new CallerCGeneral(1, 9, contact);
+  const hit = { kind: 'big-hit', tick: 200, text: '', contact: { startedTick: 195, outcome: 'big-hit' } } as SimEvent;
+  const snap = { ...early, ball: {}, events: [hit] } as Snapshot;
+  expect(g.action(snap, 0)).toBe('caller:hit');
+  expect(g.action(snap, SET_TACKLES - 2)).toBeUndefined();
+  expect(g.action({ ...snap, events: [hit, { kind: 'injury', tick: 200, text: '' }] }, 0)).toBeUndefined();
+  g.eventKey({ kind: 'run-down', tick: 195, text: '' }, 'run-down');
+  expect(g.eventKey(hit, 'big-hit')).toBe('tackle:cover');
+  expect(g.action(snap, 0)).toBeUndefined();
+});

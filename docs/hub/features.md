@@ -74,11 +74,21 @@ What's in the game, with the PR that added each.
 
 - **One for the win.** Watch the ball touch the grass, the kicker catch it on the rise and the camera follow the shot to the posts. [Field goals in Match Lab](../plans/watched-nines/07-kicking.md#field-goals)
 
+- **Pick who trains on the pitch.** Choose a drill and tap **Run drill**, then tap up to three faces on the matchday field, bench or reserves. Each card shows the stat now and what he’d gain. Got enough Protein left? **Run again** sends the same blokes back out. [How drills work](../specs/club-loop-stage-1.md#on-screen-965)
+
+- **Less to read on a decision.** An opened decision no longer starts with the season and week it arrived. The grey line goes straight to how long you have and what happens if you don't answer.
+
 - **See the runner on a small phone.** Match Lab starts with the tools closed, even if you turn your phone after opening the link. A call like KNOCK-ON! can sit beside or below the controls. Tap **+** for the stats at the paused tick, team settings and Flags. [Viewing guide](../plans/watched-nines/README.md) ([#2047](https://github.com/ch-leon/nrl-sim/issues/2047), [#2088](https://github.com/ch-leon/nrl-sim/issues/2088), [#2090](https://github.com/ch-leon/nrl-sim/issues/2090)).
 
 - **Open on the play.** A Match Lab link or Flag starts with the action in view, even at the far corner. Pause on a sidestep and the camera stops looking ahead of the runner. Open on a kick in mid-air to see its flight from the boot. [Viewing guide](../plans/watched-nines/README.md) · [Kicking](../plans/watched-nines/07-kicking.md) ([#2044](https://github.com/ch-leon/nrl-sim/issues/2044), [#2090](https://github.com/ch-leon/nrl-sim/issues/2090)).
 
 - **Someone tell his boots he’s missed.** Occasionally the bloke who cops a shoulder bump stays down and his boots keep running. Watch for a few feathers or two little puffs of smoke as a high ball comes down. [Catch the boots in the act](../plans/watched-nines/16-cheek.md#the-boots-keep-going--28-december-2026).
+
+- **Battery Saver for matches.** Open Settings from the club or Pause and turn on Battery Saver for this device. A match aims for 30 frames per second. Motion can look less smooth. The match clock and speed buttons work as usual. The switch starts off.
+
+- **Switch apps in peace.** The title song and match sounds go quiet when you leave the game. Coming back keeps your mute and volume settings. Tap once if sound needs a nudge.
+
+- **Leave a match and pick it up again.** Switching apps stops the game clock and drawing while the page is hidden. The pitch redraws twice a second behind Pause and its Settings. Returning to a paused match leaves it paused.
 
 - **See where your call went.** Match Report can show one call that paid off and one that fell short, with the clock and the runner when the play identifies him. A first-use lesson names the man who caught the offload or the defender the pupil beat when the match sheets confirm it. [#2009](https://github.com/ch-leon/nrl-sim/issues/2009)
 
@@ -114,6 +124,8 @@ What's in the game, with the PR that added each.
 - **Your first week is free.** Lose the semi and **Start My Own Club** takes you to Kev and Mick. Play Round 1 for free with your own club. The [demo](../specs/demo-prologue.md) saves the result before offering the full game on your next Play Week.
 - **One screen to start a club.** Name your club, coach and ground, choose your colours and tap **Start career**. New clubs use Normal Management. Buildings and Club tiles open through play. [Developer Settings](../specs/1313-roguelite-start.md) holds the optional Roguelite switch, unlock shortcuts and legacy difficulties.
 - **One test purchase per storefront.** Both offers show a single full-game unlock for the current platform. Testing remains free. [Launch conditions](marketing.md#pricing).
+
+- **“Lovely offload! Gift wrapped, too!”** On [dev](https://nrl-sim-dev.pages.dev/), Caller C picks up big hits, offloads that find a teammate and pressure inside the ten. Listen at 1× or 2× for [21 new readings](../specs/caller-c-commentary.md#contact-and-pressure).
 
 - **“What a stop! Save that bloke a pie.”** On [dev](https://nrl-sim-dev.pages.dev/) at 1× or 2×, Caller C sometimes tips his hat to a cover tackle, a sidestep or a coach whose set play came off. [Hear when he chips in](../specs/caller-c-commentary.md#match-banter).
 - **“No extras. I might move the ute.”** On [dev](https://nrl-sim-dev.pages.dev/) at 1× or 2×, Caller C occasionally has a word about the goal kicking. [Nine new recordings](../specs/caller-c-commentary.md#conversion-banter) call the result first. He keeps it straight when the finish is tight.

@@ -73,12 +73,12 @@ export class CallerCCache {
     if (dev) for (const key of devCalls) clips.add(key);
     for (const key of this.names) clips.add(key);
     if (dev && this.play) {
-      // Keep both straight outcomes and every regular call ahead of the joke.
+      // Keep both straight outcomes and every regular call ahead of the jokes.
       for (const [event, key] of this.play) if (regularEvents.has(event)) clips.add(key);
       if (this.banter) {
         clips.add(this.banter.clip);
-        clips.add(this.banter.cover);
-        clips.add(this.banter.step);
+        const options = [this.banter.contact, this.banter.cover, this.banter.step];
+        for (let i = 0; i < options.length; i++) clips.add(options[(this.banter.firstReaction + i) % options.length]!);
       }
       for (const key of this.play.values()) clips.add(key);
     }

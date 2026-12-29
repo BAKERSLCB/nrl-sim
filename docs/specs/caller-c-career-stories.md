@@ -10,6 +10,8 @@
 
 ## An ordinary Saturday
 
+**29 December 2026 · [Contact and pressure](caller-c-commentary.md#contact-and-pressure).** Four straight readings and three jokes each for big hits, completed offloads and pressure inside the ten. A named break can interrupt the call. The one-joke-per-half allowance still applies.
+
 **28 December 2026 · [Match banter](caller-c-commentary.md#match-banter).** Four readings each for a genuine defensive stop, a sidestep and a coached play that earns a break or try. Share one joke per half with the existing lines. Leave room for the named break.
 
 **28 December 2026 · [Conversion banter](caller-c-commentary.md#conversion-banter).** The caller can put a dry observation after a confirmed kick result. One of nine recordings is eligible in a fixture. It shares the half’s joke allowance, leaves try calls alone and stays quiet in a tight finish.

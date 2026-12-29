@@ -14,6 +14,16 @@ Open [dev](https://nrl-sim-dev.pages.dev/) and play the semi at 1×. No prompt o
 
 See [deployment](../deployment.md#dev-commentary) for staging and rollback. Keep the authenticated player for private comparisons.
 
+## Contact and pressure
+
+**29 December 2026 · Dev trial [#2102](https://github.com/ch-leon/nrl-sim/issues/2102).** Leon asked for more general calls and cheeky banter. The normal dev game and invited game use the same 21 new readings at 1× and 2×. Keep **Match commentary** on by default.
+
+- Call a big hit on the confirmed outcome. Give cover defence and tackle-count calls priority.
+- Wait until the intended teammate holds the ball on the arrival tick. Skip an intercepted, dropped or recalled offload. Leave room for a named break when three or fewer defenders are clearly ahead. A break or the last tackle can interrupt the new calls.
+- Call pressure at the start of a live attacking ruck strictly inside ten metres, accounting for the change of ends. Keep the second and last tackle calls. Never assume a score or a change of possession.
+- Pick one of four straight readings per situation for the fixture. Give one situation a chance at one of its three jokes. Share the existing allowance of one joke per half, including on a silent seek. Keep tight finishes and extra time free of jokes. Use the straight line if the joke is missing. Drop stale calls.
+- The session adds 193,171 bytes to the dev library, now 172 clips and 1,537,884 bytes. Keep names and rulings first, then regular calls and the conversion alternative. Rotate priority among contact, cover and step before the six optional general calls. Some options will miss out on larger sheets. Keep the 500,000-byte match cap, 12 MB decoded or reserved and two simultaneous loads. The 56-cut invitation, production and offline precache stay unchanged.
+
 ## Match banter
 
 **28 December 2026 · Approved for dev [#2025](https://github.com/ch-leon/nrl-sim/issues/2025).** Leon chose cover defence, footwork and coaching decisions for the next session. Twelve new voice-only reactions join ordinary dev and invited live matches. The fixture seed picks one option per group.

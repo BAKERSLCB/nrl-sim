@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { advanceToMatch, confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, toGrounds, openNav, skipFromPill, setMatchSpeed, waitForClubForm, unlockDevSettings } from '../common.mjs';
+import { advanceToMatch, checkpointAndReturn, confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, toGrounds, openNav, skipFromPill, setMatchSpeed, waitForClubForm, unlockDevSettings } from '../common.mjs';
 
 /**
  * Developer settings (#519), the real route on an iPhone, in landscape:
@@ -80,7 +80,7 @@ export async function runDevSettings(browser) {
     await page.locator('[data-nrl-start]').tap();
     await confirmStartingLeague(page);
     await page.locator('[data-expansion-work]').tap();
-    await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+    await page.evaluate(checkpointAndReturn);
     const startedCareer = await careerKeys();
     if (!startedCareer['nrl-sim-save-slot-1']) throw new Error('no normal save in slot 1');
     await openNav(page, 'settings');
@@ -99,7 +99,7 @@ export async function runDevSettings(browser) {
     await page.locator('[data-nrl-continue-1]').tap();
     await page.waitForFunction(() => typeof window.__nrlState === 'function');
     const clubName = await page.evaluate(() => window.__nrlState().clubName);
-    await page.evaluate(() => window.dispatchEvent(new Event('pagehide'))); // whatever is unsaved lands now, as a backgrounded tab would
+    await page.evaluate(checkpointAndReturn);
     let normal = await careerKeys();
     if (!normal['nrl-sim-save-slot-1']) throw new Error('no normal save in slot 1');
     await openPanel();
@@ -263,7 +263,7 @@ export async function runDevSettings(browser) {
 
     // 7. Reset all.
     const hints = await page.evaluate(() => JSON.parse(localStorage.getItem('nrl-sim-labs')).hintsSeen);
-    await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+    await page.evaluate(checkpointAndReturn);
     const beforeReset = await careerKeys();
     await openPanel();
     await page.locator('[data-override="open-screens"]').check();
