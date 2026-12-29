@@ -36,7 +36,7 @@ The order above follows that direction, except that Aussie Rules now starts firs
   jumper, read which end of the lineout the defence has loaded, and choose the throw. It is commit
   `404ff70d4` on the branch `codex/union-lineout-build-test`, on Leon's Mac only. The union design
   uses its lineout idea and starting numbers, so nothing depends on the branch surviving.
-- **Aussie rules:** a fork, `big-coach-aussie-rules`, pinned at league revision `724b21e9`. It has its own
+- **Aussie rules:** a fork, `BAKERSLCB/big-coach-afl`, pinned at league revision `724b21e9`. It has its own
   identity and slice A1 first. Its docs are the live ones from here; the copies in this repository stay as the plan it started from.
 - **Nothing** for gridiron.
 

@@ -26,7 +26,7 @@
 
 - **Status.** Requested by Leon.
 - **Evidence.** Leon sent the fork plan and the Aussie Rules whole-game plan and asked to "spin up a new repo" and get started.
-- **Decision.** Build Aussie Rules now, in its own repository, starting with slice A1. The launch hold stays for Union and Gridiron.
+- **Decision.** Build Aussie Rules now, in its own repository (`BAKERSLCB/big-coach-afl`, named by Leon the same day), starting with slice A1. The launch hold stays for Union and Gridiron.
 - **How it is read.** The message named no other plan, so nothing else about the hold is taken to have changed. It also moves Aussie Rules ahead of Union, which was first in the 26 December order.
 - **Proposed, not decided by Leon.** A1 comes before the removal steps B1–B6. It is the go or no-go for the sport and needs none of them.
 - **Supersedes.** "Plan only" from 25 December, for Aussie Rules only.

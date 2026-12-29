@@ -1,6 +1,6 @@
 # Aussie rules: live match design
 
-**29 December 2026 · Being built in its own repository, `big-coach-aussie-rules`, starting with A1.** That
+**29 December 2026 · Being built in its own repository, `BAKERSLCB/big-coach-afl`, starting with A1.** That
 copy of this design is the live one. This one is the plan it started from.
 
 **26 December 2026 · Revised design.** Leon chose twelve a side on 25 December. Every

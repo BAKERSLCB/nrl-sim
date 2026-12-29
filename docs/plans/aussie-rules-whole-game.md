@@ -1,6 +1,6 @@
 # Big Coach: Aussie Rules
 
-**Win the next contest without leaving the other end open.** 26 December 2026 · Whole-game plan. Twelve a side is agreed. Leon asked for development to start on 29 December 2026, ahead of the rugby league launch, in its own repository (`big-coach-aussie-rules`). The settings below are proposals for testing. Read with the [match rules and A1–A9](../specs/aussie-rules-live-match.md), [shared career tests](2026-12-three-sport-careers.md) and [fork sequence](2026-12-three-sport-forks.md).
+**Win the next contest without leaving the other end open.** 26 December 2026 · Whole-game plan. Twelve a side is agreed. Leon asked for development to start on 29 December 2026, ahead of the rugby league launch, in its own repository (`BAKERSLCB/big-coach-afl`). The settings below are proposals for testing. Read with the [match rules and A1–A9](../specs/aussie-rules-live-match.md), [shared career tests](2026-12-three-sport-careers.md) and [fork sequence](2026-12-three-sport-forks.md).
 
 ## The first Saturday
 
