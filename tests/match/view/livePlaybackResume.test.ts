@@ -337,16 +337,28 @@ it('rebuilds the coach joke silently once per live event and keeps replays out o
     baseline.destroy();
   }
   const selected = cue.mock.calls.map(([e]) => [e.tick, e.kind]);
+  // The coach uses one slot, leaving a later scrum eligible. Compare the
+  // exact choice against the same match played straight through.
+  speech.offer.mockClear();
+  const uninterrupted = new LivePlayback(scene(), options(6, { ...setup, overlay: null }));
+  const scrums = () => speech.offer.mock.calls.filter(([key]) => key === 'scrum:knock-on');
+  let expected;
+  try {
+    watchUntil(uninterrupted, () => scrums().length > 0);
+    expected = scrums();
+    expect(expected).toHaveLength(1);
+    expect(expected[0]![2]).toEqual({ scrumJoke: expect.any(String) });
+  } finally {
+    uninterrupted.destroy();
+  }
   cue.mockClear();
   speech.offer.mockClear();
   const resumed = new LivePlayback(scene(), options(6, { ...setup, overlay: null, resumeAt: cut }));
   try {
     expect(cue.mock.calls.map(([e]) => [e.tick, e.kind])).toEqual(selected);
     expect(speech.offer).not.toHaveBeenCalled();
-    watchUntil(resumed, () => speech.offer.mock.calls.some(([key]) => key === 'scrum:knock-on'));
-    const scrums = speech.offer.mock.calls.filter(([key]) => key === 'scrum:knock-on');
-    expect(scrums).toHaveLength(1);
-    expect(scrums[0]![2]).toBeUndefined();
+    watchUntil(resumed, () => scrums().length > 0);
+    expect(scrums()).toEqual(expected);
   } finally {
     resumed.destroy();
   }
