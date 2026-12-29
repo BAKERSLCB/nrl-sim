@@ -72,6 +72,7 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Sponsor cards stop covering each other.** On a phone, a sponsor with a longer card had its price hidden under the row below. Each row now grows to fit its tallest card, and picking a card on a part-scrolled list brings its top edge back into view.
 - **Less to read on a decision.** An opened decision no longer starts with the season and week it arrived. The grey line goes straight to how long you have and what happens if you don't answer.
 
 - **See the runner on a small phone.** Match Lab starts with the tools closed, even if you turn your phone after opening the link. A call like KNOCK-ON! can sit beside or below the controls. Tap **+** for the stats at the paused tick, team settings and Flags. [Viewing guide](../plans/watched-nines/README.md) ([#2047](https://github.com/ch-leon/nrl-sim/issues/2047), [#2088](https://github.com/ch-leon/nrl-sim/issues/2088), [#2090](https://github.com/ch-leon/nrl-sim/issues/2090)).

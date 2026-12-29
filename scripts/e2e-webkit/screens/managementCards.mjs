@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, IPHONE_UA, OUT_ROOT, log, openNav, pictureProblems, reachProblems, resizeScreen } from '../common.mjs';
+import { BASE, IPHONE_UA, OUT_ROOT, cardOverlapProblems, log, openNav, pictureProblems, reachProblems, resizeScreen } from '../common.mjs';
 
 const SAVE = readFileSync(new URL('../../../tests/fixtures/saves/league-career/v32-au-week-6.json', import.meta.url), 'utf8');
 
@@ -13,6 +13,7 @@ const CASES = [
 
 async function checkLayout(page, screen, scroll, actions) {
   assert.deepEqual(await reachProblems(page, screen, actions), []);
+  assert.deepEqual(await cardOverlapProblems(page, screen), []);
   const issues = await page.locator(screen).evaluate((sheet, { scroll, actions }) => {
     const body = sheet.querySelector(scroll);
     const problems = [];
