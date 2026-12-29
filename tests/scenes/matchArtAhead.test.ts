@@ -87,10 +87,18 @@ describe('the next fixture painted ahead (N10.5)', () => {
     expect(takeFixtureArt(renamed.key)).toBe(renamed);
   }, 30_000);
 
-  it("the worker's painting equals painting here, byte for byte", async () => {
+  const premiers: GroundLook = {
+    stand: 3, sponsor: 2, canteen: 2, fill: 0.77, queue: 7, premierSeason: 5,
+    signs: { kind: 'host', club: 'TIGERS', ground: 'FIGTREE OVAL' },
+  };
+  it.each([undefined, premiers])("the worker's painting equals painting here, byte for byte (%#)", async ground => {
     stubWorker('paint');
-    const art = await fixtureArtFor(offsetX, kitsA);
-    const here = paintFixtureArt(offsetX, kitsA);
+    const art = await fixtureArtFor(offsetX, kitsA, ground);
+    expect(await fixtureArtFor(offsetX, kitsA, structuredClone(ground))).toBe(art);
+    expect(posted).toBe(1);
+    const here = paintFixtureArt(offsetX, kitsA, ground);
+    expect(art.key).toBe(here.key);
+    expect(art.fg.every((c, i) => sameBytes(c.buf.data, here.fg[i]!.buf.data))).toBe(true);
     expect(art.bg.every((c, i) => sameBytes(c.buf.data, here.bg[i]!.buf.data))).toBe(true);
     for (const view of ['front', 'back'] as const) {
       expect(sameBytes(art.crowd[view].buf.data, here.crowd[view].buf.data)).toBe(true);

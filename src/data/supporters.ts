@@ -28,3 +28,18 @@ export const SUPPORTER_MILESTONES: readonly SupporterMilestone[] = [
 export function milestonesPassed(supporters: number): SupporterMilestoneId[] {
   return SUPPORTER_MILESTONES.filter(m => supporters >= m.supporters).map(m => m.id);
 }
+
+/**
+ * The home crowd's lift, in points of `boost` for every starter at his own ground. Which step a club
+ * is on, and when there's no crowd, is club code (systems/homeCrowd.ts). Named in the match sim's knobs (match/league/tuning.ts).
+ */
+export const HOME_CROWD = {
+  /** The coach's club from the start. */
+  start: 1,
+  /** From the supporters' song, 1,800. */
+  song: 2,
+  /** From the whole town, 3,000. */
+  town: 3,
+  /** Every rival. */
+  rival: 1,
+};

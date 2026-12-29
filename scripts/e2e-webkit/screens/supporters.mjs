@@ -6,7 +6,7 @@
 // Screenshots go to e2e-output/webkit/supporters/ (the CI artifact).
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, OUT_ROOT, buildListView, closeWeekSummary, confirmStartingLeague, log, openNav, playSkippedWeek, reachProblems, waitForClubForm } from '../common.mjs';
+import { BASE, OUT_ROOT, buildListView, closeWeekSummary, confirmStartingLeague, log, openNav, playSkippedWeek, reachProblems, waitForClubForm, closeRewardCards } from '../common.mjs';
 import { textSize } from '../text/textSize.mjs';
 
 const SCREEN = '[data-supporters-screen]';
@@ -119,6 +119,7 @@ export async function runSupporters(browser) {
       if (!/4 Snags a week/.test(await canteen.textContent())) rec.problems.push('the Canteen tile does not say what it makes');
       await canteen.tap();
       await page.waitForSelector('.nrl-placebar:not([hidden])');
+      await closeRewardCards(page); // the building's Now open card
       await page.locator('.nrl-placebar [data-place-go]').tap();
       await page.waitForFunction(() => window.__nrlState().facilities.some((f) => f.defId === 'canteen'));
       // Slots until the bank has 30 Snags (a Canteen and the supporters make about 8 a week).

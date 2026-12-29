@@ -1,10 +1,10 @@
 # Watching your Nines side
 
-**28 December 2026 · First passes for all sixteen briefs.** [Tracker #2003](https://github.com/ch-leon/nrl-sim/issues/2003) · [Roadmap](../../hub/roadmap.md) · [Existing player art](../2026-12-chibi-art-and-animation.md)
+**29 December 2026 · Sixteen match-day briefs** · [First pass #2003](https://github.com/ch-leon/nrl-sim/issues/2003) · [Next six #2057](https://github.com/ch-leon/nrl-sim/issues/2057) · [Roadmap](../../hub/roadmap.md) · [Existing player art](../2026-12-chibi-art-and-animation.md)
 
 The winger has one hand up. Your half shows the ball and goes himself. The fullback gets across and saves it. Watch again. Were you screaming for the pass before the half even turned? That's the test. You should be able to read a choice, see what it cost and recognise your own players in the passage.
 
-These are sixteen design briefs. Each describes a first useful change, a direction for later work and what to watch to judge it. The tracker and linked PRs record delivery. The descriptions below include work beyond this first pass.
+These are sixteen design briefs. Each describes a first useful change, a direction for later work and what to watch to judge it. The two trackers and the linked reviews record what you can watch today. The briefs also set out ideas for later work.
 
 ## First ten changes
 
@@ -25,20 +25,26 @@ The camera and spectators share the same clean break, so 7 and 9 travel together
 
 ## The next six
 
-| Brief | What to watch | Work |
+[From the hill](from-the-hill.md) opens 31 plays just before the action. Start with the last bounce on Goalby’s 40/20. For the home ground, captain and gate, watch a match in your own career. The [combined playtest](../../status/2026-12-watched-nines.md) covers both views.
+
+| Brief | What to look for | Work |
 |---|---|---|
-| [7. Kicking](07-kicking.md) | Follow the seam from the boot. Does the knock come as the ball touches the turf? | [Kicks #2029](https://github.com/ch-leon/nrl-sim/issues/2029) |
-| [9. Personality](09-personality.md) | Watch the same bloke after a try, a spill and a save. What changes when he’s spent? | [Reactions #2030](https://github.com/ch-leon/nrl-sim/issues/2030) |
-| [11. Venues](11-venues.md) | Find the ground name on the rail or stand. Who’s at home? | [Grounds #2031](https://github.com/ch-leon/nrl-sim/issues/2031) |
-| [12. Weather](12-weather.md) | Compare what the boots and shorts leave behind after the same landing. | [Rain #2032](https://github.com/ch-leon/nrl-sim/issues/2032) |
-| [15. Stoppages](15-stoppages.md) | Who meets the player who spilled it? Who waves as he comes off? | [Between plays #2033](https://github.com/ch-leon/nrl-sim/issues/2033) |
-| [16. Rare bits of cheek](16-cheek.md) | Watch the receiver’s boots when he goes up for a bomb. | [High catches #2034](https://github.com/ch-leon/nrl-sim/issues/2034) |
+| [7. Kicking](07-kicking.md) | Did the ball find touch on the full, go dead or earn a 40/20? Check the last bounce and the flags. | [Flight #2029](https://github.com/ch-leon/nrl-sim/issues/2029) · [Rulings #2084](https://github.com/ch-leon/nrl-sim/pull/2084) |
+| [9. Personality](09-personality.md) | Follow Fonoti on a teammate’s try, his own spill and a save. How much does he give when he’s spent? | [Reactions #2030](https://github.com/ch-leon/nrl-sim/issues/2030) · [Seven styles #2082](https://github.com/ch-leon/nrl-sim/pull/2082) |
+| [11. Venues](11-venues.md) | Who brought the dog? What replaced the picnic when the stand went up? Which year made it onto the sign? | [Grounds #2031](https://github.com/ch-leon/nrl-sim/issues/2031) · [Home history #2083](https://github.com/ch-leon/nrl-sim/pull/2083) |
+| [12. Weather](12-weather.md) | Compare the grass under the posts before and after half-time. Does the flag on the hill agree with the corner flag? | [Rain #2032](https://github.com/ch-leon/nrl-sim/issues/2032) · [Turf and wind #2087](https://github.com/ch-leon/nrl-sim/pull/2087) |
+| [15. Stoppages](15-stoppages.md) | Who talks under the posts? Watch both sides take the final whistle. | [Between plays #2033](https://github.com/ch-leon/nrl-sim/issues/2033) · [Regroup and result #2086](https://github.com/ch-leon/nrl-sim/pull/2086) |
+| [16. Rare bits of cheek](16-cheek.md) | When Stampton’s on the deck, how many steps can his boots take without him? | [High catches #2034](https://github.com/ch-leon/nrl-sim/issues/2034) · [Boots and feathers #2085](https://github.com/ch-leon/nrl-sim/pull/2085) |
 
 ## Find the play
 
+Open [Stampton’s try](https://ch-leon.github.io/nrl-sim/?artTrial=88#lab?seed=13&tick=7403). You should see the scorer in the corner before you press Play. Then follow the two teammates on either side. In [the next passage](https://ch-leon.github.io/nrl-sim/?artTrial=88#lab?seed=18&tick=3264), pause on the tackle at 3277. The camera should let the runner settle in view.
+
 These Match Lab examples use the default sides, clear weather, 88 px players and rules revision 64. Start at `?artTrial=88#lab?seed=1&tick=110` or change the seed and tick. Start a few ticks early at ×1. To see the contact again, pause and step forward. One tick is a twentieth of a second.
 
-On a small landscape phone, leave the tools collapsed to watch the chase at 268 or the fend at 437. The five speeds sit below Play and Step. Tap **+** for the full tools and stats, then **–** to return to the same view. Opening the tools keeps play running if you have not paused it.
+On a small landscape phone, leave the tools collapsed to watch the chase at 268 or the fend at 437. Try [Addison’s knock-on](https://ch-leon.github.io/nrl-sim/?artTrial=88#lab?seed=1&tick=7972) at ×4. Follow the loose ball just before the whistle and look for the call clear of the controls. At the [rainy change of ends](https://ch-leon.github.io/nrl-sim/?artTrial=88#lab?seed=1&tick=3945&wx=rain) you should see Goalby holding the ball as the teams fade back in.
+
+The five speeds sit below Play and Step. Tap **+** for the full tools and stats, then **–** to return to the same view. Opening the tools keeps play running if you have not paused it.
 
 | Lab seed | Tick | Where to look |
 |---|---|---|

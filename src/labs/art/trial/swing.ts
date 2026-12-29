@@ -45,7 +45,7 @@ const SWINGS: Record<Strike, Swing> = {
     ...HALF_VOLLEY,
     [75, 102,  10,  16, 99, 117,   0,   0, -14],
     [78, 100,  -1,   4, 102, 110, 111, 120, -18],
-    [79,  99,  -6,  -6, 104, 101, 120, 105, -22],
+    [79,  98, -13, -16, 104,  88, 122,  83, -31],
     [80, 102,   2,  -4, 102, 113, 104, 130,  -7],
   ],
   // The run-up has already loaded the leg. Keep the head down through contact.
@@ -94,8 +94,9 @@ export function swingPose(look: ChibiLook, p: PitchPicture, action: Strike): Car
   const contact = p.restartKick ? RESTART_STRIKE : STRIKE[action];
   const at: P = [4 * (CENTRE + contact.x), 4 * (FOOT + contact.y)];
   const teed = action === 'teeKick';
-  // Drop the vertical oval onto the grass for a restart, then meet the bounce.
-  const falling: P = action !== 'kick' ? sum(at, -3, -7) : [113, p.restartKick ? 4 * FOOT - 18 : 113];
+  // A field goal and a restart meet the oval rising from the grass.
+  const falling: P = p.restartKick || action === 'dropKick' ? [113, 4 * FOOT - 18]
+    : action === 'kick' ? [113, 113] : sum(at, -3, -7);
   const centre: P = teed ? at : beat === 0 ? [69, 87] : beat === 1 ? [100, 97] : beat === 2 ? falling : at;
   const angle = beat === 3 && p.restartKick ? -12 : boot;
   const toe = turn([0, 0], angle)(18, 3);

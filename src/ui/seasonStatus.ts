@@ -2,10 +2,10 @@
 // docs/specs/club-dock.md rule 1). Nothing is pinned to the grounds any more:
 // - finals / minor premiers: the top of SEASON ▸ Fixtures (the fixtures column);
 // - the board's objectives and, in Roguelite, the academy goal: "The board wants" block
-//   (boardGoals.ts, #1379) at the top of SEASON ▸ Ladder and in CLUB ▸ Staff & Board;
-// - SEASON's dot: an event or mission on offer, a mini mission on the go, or finals on.
+//   (boardGoals.ts, #1379) at the top of SEASON ▸ Ladder;
+// - SEASON's dot: an event or mission on offer (not one already booked or entered).
 // The board chip's words (boardObjectiveLine, boardChip) live here so the week summary,
-// the goals block and the Staff & Board tile share them.
+// and the goals block share them.
 // No Phaser.
 
 import type { GameState, Objective } from '../core/state';
@@ -77,43 +77,41 @@ export function boardChip(s: GameState, runwayWeeks: number | null): BoardLine |
 
 /**
  * The club's finals once the regular season is done: "Finals · Grand Final · Week 30",
- * "Minor premiers · First on the ladder", "Finished 9th · Missed finals". `live` while a final
- * is still to come for the club. Undefined before then, or without a League calendar.
+ * "Minor premiers · First on the ladder", "Finished 9th · Missed finals". Undefined before then, or without
+ * a League calendar.
  */
-export function clubFinalsStatus(state: GameState): { title: string; detail: string; live: boolean } | undefined {
+export function clubFinalsStatus(state: GameState): { title: string; detail: string } | undefined {
   const view = leagueSeasonView(state);
   if (!view || view.choiceRequired) return;
   const regular = completedRegularFixtures(view.instance);
   if (!regular || regular.some(f => (f.slot ?? Infinity) >= state.week)) return;
   const minor = clubMinorPremiership(state);
   const title = minor ? 'Minor premiers' : 'Finals';
-  if (!view.finalsSize) return minor ? { title, detail: 'First on the ladder', live: false } : undefined;
+  if (!view.finalsSize) return minor ? { title, detail: 'First on the ladder' } : undefined;
   const position = view.ladder.findIndex(r => r.clubId === state.clubId) + 1;
-  if (position > view.finalsSize) return { title, detail: `Finished ${ordinal(position)} · Missed finals`, live: false };
+  if (position > view.finalsSize) return { title, detail: `Finished ${ordinal(position)} · Missed finals` };
   const ties = view.fixtures.filter(f => f.instance.id === view.instance.id && f.stageKind === 'knockout'
     && (f.fixture.homeId === state.clubId || f.fixture.awayId === state.clubId));
   const loss = ties.find(f => (f.slot ?? Infinity) < state.week && f.status === 'completed' && f.winnerId && f.winnerId !== state.clubId);
-  if (loss) return { title, detail: `Eliminated in the ${leagueFinalsRound(loss.instance, loss.fixture)?.name ?? loss.stageLabel}`, live: false };
+  if (loss) return { title, detail: `Eliminated in the ${leagueFinalsRound(loss.instance, loss.fixture)?.name ?? loss.stageLabel}` };
   const next = ties.find(f => f.status === 'scheduled' && (f.slot ?? 0) >= state.week);
   const round = next && leagueFinalsRound(next.instance, next.fixture);
-  return { title, detail: next && round ? `${round.name} · ${next.dateLabel}` : 'Qualified for finals', live: !!next };
+  return { title, detail: next && round ? `${round.name} · ${next.dateLabel}` : 'Qualified for finals' };
 }
 
 /**
- * SEASON's dot (club-dock.md: "SEASON when an event or mission is on offer or finals start"):
- * what it reads out, or null for no dot. `miniMission` says a mini mission is on the go
- * (the HUD's tracked one; the caller knows, this stays pure). Pure.
+ * SEASON's dot (club-dock.md: only when an event or mission is on offer): what it reads out,
+ * or null for no dot. An entry already made, declined or still locked stays listed on Events
+ * but isn't on offer, so it lights nothing. A contest due this week is PLAY WEEK's and the
+ * inbox's to flag (decisions.ts). Pure.
  */
-export function seasonDotLabel(state: GameState, miniMission = false): string | null {
+export function seasonDotLabel(state: GameState): string | null {
   if (state.sacked) return null;
   const parts: string[] = [];
-  const events = eventOpportunities(state).length;
+  const events = eventOpportunities(state).filter(e => e.status === 'available').length;
   const missions = openMissionOffers(state).length;
   if (events) parts.push(events === 1 ? '1 event open' : `${events} events open`);
   if (missions) parts.push(missions === 1 ? '1 mission on offer' : `${missions} missions on offer`);
-  if (miniMission) parts.push('a goal on the go');
-  const finals = clubFinalsStatus(state);
-  if (finals?.live) parts.push(`${finals.title}: ${finals.detail}`);
   return parts.length ? `Season, ${parts.join(', ')}` : null;
 }
 

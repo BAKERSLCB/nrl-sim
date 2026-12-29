@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdirSync, renameSync } from 'node:fs';
 import { join } from 'node:path';
-import { advanceOnce, BASE, confirmStartingLeague, IPHONE_UA, leaveFullTimeForClub, openNav, OUT_ROOT, waitForClubForm, skipFromPill, toGrounds } from '../common.mjs';
+import { advanceOnce, BASE, confirmStartingLeague, IPHONE_UA, leaveFullTimeForClub, openNav, OUT_ROOT, waitForClubForm, skipFromPill, toGrounds, closeRewardCards } from '../common.mjs';
 
 const viewport = { width: 844, height: 390 };
 const report = '[data-week-start]';
@@ -72,6 +72,7 @@ export async function runWeekStart(browser) {
       await openNav(page, 'build');
       await page.locator('[data-build-layout="list"]').tap();
       await page.locator('[data-screen-key="build"] [data-facility="trainingPaddock"]').tap();
+      await closeRewardCards(page); // the building's Now open card
       await page.locator('.nrl-placebar [data-place-go]').tap();
       const paddock = await page.evaluate(() => window.__nrlState().facilities.find(f => f.defId === 'trainingPaddock').id);
       await page.waitForFunction(id => {

@@ -208,6 +208,7 @@ export async function runEventOpportunities(browser) {
           assert(id, 'No fit recorded starter');
           await openEvents(page); await openShowground(page); await book(page, id); await leave(page);
           assert(record(await state(page))?.status === 'booked', 'Home entry did not book');
+          await page.locator(SEASON_DOT).waitFor({ state: 'detached' }); // booked, so nothing is on offer
           const bookedHome = await eventsText(page);
           assert(bookedHome !== originalHome, 'SEASON ▸ Events did not refresh after booking');
           await shot('booked-home');
@@ -219,6 +220,7 @@ export async function runEventOpportunities(browser) {
           await page.locator('[data-challenge-player]').first().waitFor();
           await leave(page);
           assert(record(await state(page))?.status === 'cancelled', 'Cancellation failed');
+          await page.locator(SEASON_DOT).waitFor(); // on offer again
           assert(await eventsText(page) === originalHome, 'SEASON ▸ Events did not restore the closing opportunity after cancellation');
           await openEvents(page); await openShowground(page); await book(page, id); await leave(page);
           await page.locator('[data-hud="advance"]').click();

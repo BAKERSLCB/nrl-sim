@@ -78,7 +78,8 @@ export function finishPicture(
   if (age >= CHEER_START && isCheer(p.action)) {
     // Half ticks here too: the reaction plays slowed down, close in (#1568).
     const sample = reduced ? age : Math.max(CHEER_START, Math.min(age, Math.floor((visualTime - player.tryTick) * 2) / 2));
-    return { ...p, ...reducedDive, left, scoreAge: Math.min(sample, CHEER_START + CHEER_END), lift: 0 };
+    return { ...p, ...reducedDive, ...(p.reply ? { slideLeft: left } : { left }),
+      scoreAge: Math.min(sample, CHEER_START + CHEER_END), lift: 0 };
   }
   return p;
 }
@@ -270,6 +271,20 @@ export function cheerOf(p: PitchPicture): Cheer | TryCheer | undefined {
   return p.cheer && Object.prototype.hasOwnProperty.call(twinCheer, p.cheer) ? p.cheer : p.action;
 }
 
+// The free arm points out the defender, then comes back to the ear. Keep
+// the oval under the other arm throughout the reply.
+const replyBeats: readonly CheerBeat[] = [
+  { tick: 0, ...rest },
+  { tick: 3, elbow: [19, 5], wrist: [26, -8], angle: 40, body: [1, 2], lean: 2 },
+  { tick: 5, elbow: [22, 0], wrist: [39, -4], angle: 84, body: [3, 1], lean: 2 },
+  { tick: 10, elbow: [22, 1], wrist: [39, -3], angle: 86, body: [3, 2], lean: 2 },
+  { tick: 13, elbow: [26, -1], wrist: [26, -22], angle: 18, body: [3, 1], lean: 4 },
+  { tick: 16, elbow: [27, -9], wrist: [11, -30], angle: -14, body: [4, 1], lean: 8 },
+  { tick: 22, elbow: [27, -9], wrist: [11, -30], angle: -14, body: [4, 2], lean: 9 },
+  { tick: 25, elbow: [22, 4], wrist: [26, -10], angle: 30, body: [1, 1], lean: 2 },
+  { tick: CHEER_END, ...rest },
+];
+
 /** The jet ski's chop and the cupped ear's nod, on the beat. Reduced motion holds the stance still. */
 function chop(style: Cheer | TryCheer, age: number, reduced: boolean) {
   if (reduced || age < 6 || age >= 20) return 0;
@@ -283,7 +298,8 @@ function chop(style: Cheer | TryCheer, age: number, reduced: boolean) {
 function celebrate(q: CarryPose, p: PitchPicture, age: number): CarryPose {
   const style = cheerOf(p);
   if (!style || age >= CHEER_END) return q;
-  const beats: readonly CheerBeat[] = style in twinCheer ? twinCheer[style as TryCheer] : posedCheer[style as Cheer];
+  const beats: readonly CheerBeat[] = p.reply ? replyBeats
+    : style in twinCheer ? twinCheer[style as TryCheer] : posedCheer[style as Cheer];
   const next = beats.findIndex(beat => beat.tick > age);
   const a = beats[next - 1]!, b = beats[next]!;
   const t = (age - a.tick) / (b.tick - a.tick);
@@ -330,7 +346,7 @@ function celebrate(q: CarryPose, p: PitchPicture, age: number): CarryPose {
   q.freeAngle = a.angle * (1 - t) + b.angle * t;
   if (style === 'point' && age >= 4 && age <= 23) q.farHand = 'point';
   if (style === 'celebrate' && age >= 3 && age <= 26) q.farHand = 'palm';
-  if (style === 'cupEar' && age >= 4 && age <= 23) q.farHand = 'signal';
+  if (style === 'cupEar' && age >= 4 && age <= 23) q.farHand = p.reply && age <= 11 ? 'point' : 'signal';
   if (style === 'bow' && age >= 2 && age <= 25) q.farHand = 'palm';
   // The sweeping hand crosses his belly, so from behind the shirt hides it; the throttle hand twists on the chop.
   if (style === 'bow' && !behind && age >= 5 && age <= 21) q.freeArmOverShirt = true;

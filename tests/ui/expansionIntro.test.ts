@@ -65,3 +65,19 @@ it('announces first-season objectives in News and keeps season two wording ordin
   expect(messages[1]).toContain("the board's objectives for season 2:");
   expect(messages[1]).not.toContain('first season');
 });
+
+it('leaves an impossible legacy building target out of the opening summary', () => {
+  const valid = generateObjectives(getState()).find(o => o.kind === 'finals')!;
+  const goals = [valid, { id: 'old-build', kind: 'build' as const, text: 'Have 99 facilities built', target: 99, status: 'pending' as const }];
+  const line = expansionIntroLines(getState(), goals)[2]!;
+  expect(line).toContain(valid.text);
+  expect(line).not.toContain('Have 99 facilities built');
+});
+
+it('omits the opening objectives line when only an impossible legacy target remains', () => {
+  const impossible = { id: 'old-build', kind: 'build' as const, text: 'Have 99 facilities built', target: 99, status: 'pending' as const };
+  const lines = expansionIntroLines(getState(), [impossible]);
+  expect(lines).toHaveLength(2);
+  expect(lines.join(' ')).not.toContain('what the board wants');
+  expect(lines.join(' ')).not.toContain(impossible.text);
+});

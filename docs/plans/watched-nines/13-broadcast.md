@@ -28,3 +28,11 @@ Group events from the same passage. Prefer one strong clip over four labels for 
 ## 27 December 2026 · first replay choices implemented for [#2008](https://github.com/ch-leon/nrl-sim/issues/2008)
 
 Hold the [defensive replay](06-defence.md) until play breaks. End the eight-second clip at most six seconds beyond the win so even a long return leaves room to see how he got there. Early in the match, only use the ticks available. Skip, seek and restore cannot bank the offer. Keep the live clock, score and decisions where the coach left them. A collapsible view and a full-time desk remain open.
+
+## 29 December 2026 · Play of the match implemented for [#2108](https://github.com/ch-leon/nrl-sim/issues/2108)
+
+Tap **Highlights** on the result of a watched Nines match. The first replay is the play of the match. A try for the lead, a golden point winner or a save with the game on the line can take it. At nil-all, watch for a hold on the last. Both clubs are in the running. Player of the Match remains a separate award.
+
+Pick up to one score, save, big hit and bit of magic. A successful step, a contested tap-back or a 40/20 can take the last spot. Drop recalled plays and avoid repeating a passage, even if it earns two mentions. Leave out empty spots and hide Highlights when there is nothing to show.
+
+Keep just the ticks and details needed to recognise each play. Resume rebuilds those details quietly. On request, use the fixture’s original teams, seed, calls and conditions to replay one window at a time. Check the action and player before showing it. **Back to result** works during loading and playback. The same result, report and way back to the club stay available. Skip and old reports have no package. Nothing goes in the save. Editing, scrubbing, sharing and additional camera modes remain outside this change.

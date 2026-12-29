@@ -121,7 +121,7 @@ unlock ledger was already absent keeps all facilities open.
 
 The veteran start and the in-career Settings shortcut can open Office tiles
 immediately. Card-week buildings follow the same blueprint rules with either
-shortcut. Finance, Staff & Board and Contracts otherwise open on their usual
+shortcut. Finance, Squad ▸ Staff and Contracts otherwise open on their usual
 schedule, and careers without Card week keep the round-based facility ladder.
 
 **Cards from staff.** After every third completed League match played with

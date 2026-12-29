@@ -109,7 +109,7 @@ function waitingTips(s: GameState, pointsShown: boolean): CoachTip[] {
     sponsorTip(s),
     buildTip(s),
     s.money >= IDLE_CASH && capRoomFor(s.squad, s.capAccount, s.season, publishedCap(s.capAccount) * IDLE_CAP_SHARE) ? { id: 'cash', text: `There's ${fmtMoney(s.money)} in the tin and it can't tackle. See who's on the recruit list.`, screen: 'recruit', action: 'Open Recruit' } : null,
-    board ? { id: 'board', text: `The board's getting twitchy about this one. ${board.objective.text}.`, screen: 'staff', action: 'See the goals' } : null,
+    board ? { id: 'board', text: `The board's getting twitchy about this one. ${board.objective.text}.`, screen: 'ladder', action: 'See the goals' } : null,
   ];
   return tips.filter(t => t !== null);
 }
