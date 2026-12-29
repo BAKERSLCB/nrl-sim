@@ -92,9 +92,10 @@ export async function runPlaytest(browser, W = 667, H = 375) {
   }
 
   // #2036: the low 32 bits of the date seed the club. With the strong pack
-  // below and Tight at half-time, 36 draws at the siren and 7 finishes in regulation.
+  // below and Tight at half-time, 53 draws at the siren and 7 finishes in regulation.
+  // Before the home crowd's lift (engine revision 65) it was 36.
   const expectGoldenPoint = W === 667;
-  await holdDate(page, 417 * 2 ** 32 + (expectGoldenPoint ? 36 : 7));
+  await holdDate(page, 417 * 2 ** 32 + (expectGoldenPoint ? 53 : 7));
   await step('new-game', async () => {
     await page.goto(BASE);
     await waitForClubForm(page);
