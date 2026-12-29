@@ -72,6 +72,33 @@ describe('Mick’s take (#2122)', () => {
     expect(scoringPicks(state, sheet, played).signing).toBeUndefined();
   });
 
+  it('never credits a second-half try for a comeback won on penalty goals alone', () => {
+    const home = { round: 2, homeId: 'player', awayId: 'rival' };
+    const played: MatchResult = {
+      ...result, homeScore: 6, awayScore: 4, stats: { ...result.stats, tries: [0, 1] },
+      events: [
+        { t: 1, teamId: 'rival', kind: 'try' },
+        { t: 2, teamId: 'player', kind: 'half-time' },
+        ...[3, 4, 5].map(t => ({ t, teamId: 'player', kind: 'penalty-goal' as const, detail: 'good' })),
+      ],
+    };
+    const r = buildMatchReport(played, home, names, null);
+    const choose = createTakePicker();
+    for (let i = 0; i < 12; i++) expect(choose(r, played, home)).not.toContain('to cross');
+  });
+
+  it.each(['win', 'loss'] as const)('respects an official tie-break %s on level scores', kind => {
+    const played = { ...result, awayScore: 11 };
+    const r = report(played);
+    const official = { ...r, headline: { kind, text: kind.toUpperCase() } };
+    const sameOutcome = kind === 'win' ? { ...result, awayScore: 17 } : result;
+    const expected = createTakePicker(), actual = createTakePicker();
+    // With no other evidence, both cards must draw from the same twelve verdict lines.
+    const sample = (picker: ReturnType<typeof createTakePicker>, card: typeof r, match: MatchResult) =>
+      new Set(Array.from({ length: 12 }, () => picker(card, match, fixture)));
+    expect(sample(actual, official, played)).toEqual(sample(expected, report(sameOutcome), sameOutcome));
+  });
+
   it('only mentions a half-time plan when the right side played it and the evidence holds', () => {
     const played: MatchResult = { ...result, events: [
       { t: 3, teamId: 'rival', kind: 'half-time' }, { t: 4, teamId: 'player', kind: 'try', player: 'Lee Smith' },

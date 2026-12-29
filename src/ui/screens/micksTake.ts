@@ -105,7 +105,7 @@ function subjects(r: MatchReport, result: MatchResult, table?: Subject): Subject
   if (half >= 0 && !result.events.slice(half + 1).some(e => e.kind === 'half-time')) {
     const early = result.events.slice(0, half).filter(e => e.kind === 'try');
     const late = result.events.slice(half).filter(e => e.kind === 'try');
-    if (early.length && early.every(e => e.teamId === them.id) && margin > 0)
+    if (margin > 0 && early.length && early.every(e => e.teamId === them.id) && late.some(e => e.teamId === us.id))
       add('comeback', 'No tries before the break and we still won.', 'Tryless at oranges. Winners at the bell.', 'Took us till after oranges to cross. Still won.');
     if (early.some(e => e.teamId === them.id) && !late.some(e => e.teamId === them.id))
       add('secondHalf', 'They didn’t cross once after oranges.', 'No tries conceded after the break.', 'Kept them tryless in the second half.');
@@ -116,9 +116,9 @@ function subjects(r: MatchReport, result: MatchResult, table?: Subject): Subject
       if (!late.some(e => e.teamId === them.id)) add('defence', `${PRESET_LABEL[plan.defence]} at oranges. No tries conceded since.`, `No tries past our ${PRESET_LABEL[plan.defence]} after oranges.`);
     }
   }
-  if (!result.events.some(e => e.teamId === us.id && e.kind === 'field-goal' && e.detail !== 'good') &&
+  if (!result.events.some(e => e.teamId === us.id && e.kind === 'field-goal') &&
       us.goals.taken >= 2 && us.goals.taken === us.goals.made)
-    add('kicking', 'Didn’t miss a shot at goal, Coach.', 'Every kick at goal went over.', 'Didn’t leave a point behind on kicks.', `${us.goals.made} from ${us.goals.taken} off the boot.`);
+    add('kicking', 'Didn’t miss a shot at goal, Coach.', 'Every kick at goal went over.', 'Dead straight with the boot today.', `${us.goals.made} from ${us.goals.taken} off the boot.`);
   if (us.fieldGoals) add('fieldGoal', 'Snuck a field goal in there, too.', 'Love a good drop goal.', 'That field goal’s worth another look.');
   if (them.score === 0 && us.score > 0) add('shutout', 'Kept ’em to zip. That’ll do me.', 'They came for points. Left empty-handed.', 'Put a big duck egg next to their name.', 'A clean sheet. Buy the lads a feed.');
   if (us.score === 0 && them.score > 0) add('blank', 'Can’t win without troubling the scorer.', 'A duck egg. Let’s look at our attack.', 'Plenty to work on with the ball.');
@@ -130,7 +130,8 @@ function subjects(r: MatchReport, result: MatchResult, table?: Subject): Subject
   if (margin < 0 && margin >= -4) add('closeLoss', 'That close. Hurts a bit more, eh?', 'One that got away, Coach.', 'Bugger. We were right there.', 'That’ll keep me awake tonight.');
   if (margin >= 15) add('bigWin', 'Give the scoreboard bloke a spell.', 'That’ll do the points difference some good.', 'Put a bit of daylight between us.');
   if (margin <= -15) add('bigLoss', 'Rough one. Start with the basics.', 'We copped a hiding. Stick together.', 'Long day. Let’s have a look at the tape.');
-  if (margin > 0) add('win',
+  // A seeded tie-break can decide an official winner on level scores.
+  if (r.headline?.kind === 'win') add('win',
     'Good stuff, Coach. Enjoy this one.', 'That’s a song worth singing.',
     'Go on, give the lads a wrap.', 'Put that one in the good column.',
     'We’ll take that any day of the week.', 'That’ll put a grin on the old boys.',
@@ -138,7 +139,7 @@ function subjects(r: MatchReport, result: MatchResult, table?: Subject): Subject
     'That’s our lot. Good on ’em.', 'Have a smile, Coach. You earned it.',
     'A win for the scrapbook.', 'Let the boys enjoy that one.',
   );
-  else if (margin < 0) add('loss',
+  else if (r.headline?.kind === 'loss') add('loss',
     'Tough one, Coach. Chin up.', 'I’ll get the tea. You get the tape.',
     'Keep the lads together after that.', 'Righto. What would we change?',
     'Take a breath before the team talk.', 'We’ll wear that one together.',
