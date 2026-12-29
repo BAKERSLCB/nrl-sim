@@ -72,6 +72,7 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Play Week never goes quiet on you.** If the club saved while you were asked about a waiting decision, **Advance, answer later** closed the question and the week didn't play. Now it plays, or asks again when there is something new to decide. [#1829](https://github.com/ch-leon/nrl-sim/issues/1829)
 - **Know what just opened.** Put up a building and a card says what you can now do, such as the Coach's Office's four match calls and its kicking drill, with one button that takes you there. **Undo build** sits on the same card. Cards also say when new buildings can go up and when set plays open. [Now open cards](../specs/reward-moments.md#now-open)
 - **Hire a coach and buy his plays in one place.** MATCHDAY ▸ Plays shows the four attack coaches, then the plays your coach teaches, with the ones you own at the top. A play you buy goes straight into the match if one of your three places is free. **Change coach** lets him go and keeps the plays.
 - **Staff is a tab in Squad**, beside Recruit. The board's goals are at the top of SEASON ▸ Ladder. The Staff & Board tile and the separate Playbook screen are gone.

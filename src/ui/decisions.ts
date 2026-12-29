@@ -476,16 +476,23 @@ export function askBeforeAdvance(span: number, proceed: (acknowledged: ReadonlyS
     more.push(events);
   }
   const labels = risk ? [bulk ? 'Continue once' : risk.lineup ? 'Play anyway' : 'Advance anyway', ask?.due ? 'take defaults' : ''].filter(Boolean).join(' · ') : ask!.proceed;
+  /** What going ahead agreed to: the cards, their defaults and the events that close. */
+  const asked = (state: GameState) => JSON.stringify([advanceAsk(state, span), closingEventOpportunities(state,span,acknowledged).map(e => e.key)]);
   const reviewed = (action: HTMLElement) => {
     if (!action.isConnected) return false;
     closeModal();
     if (!owns() || weekHeld() || getState().season !== source.season || getState().week !== source.week) return false;
     const fresh = miniMissionRisk(getState(),bulk);
-    if (source !== getState() || risk?.key !== fresh?.key) {
-      if (fresh) recheck();
-      return false;
-    }
-    return !risk || ready();
+    if (source === getState() && risk?.key === fresh?.key) return !risk || ready();
+    // Something saved behind the ask (#1829). Going ahead still stands when it asked just this;
+    // otherwise ask again, which plays on if nothing is left to ask. A mission warning's yes is
+    // never reused, so one that has cleared says so. No tap is dropped without a word.
+    if (action === go && !risk && !fresh) {
+      if (asked(getState()) === asked(source)) return true;
+      recheck();
+    } else if (fresh) recheck();
+    else bus.emit('ui:notify',{kind:'info',text:'That warning has cleared. Play on when you’re ready.'});
+    return false;
   };
   const go = button(labels, () => {
     if (!reviewed(go)) return;

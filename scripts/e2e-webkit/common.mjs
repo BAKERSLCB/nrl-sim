@@ -461,7 +461,12 @@ export async function advanceOnce(page) {
     // For the failure message below (#1829): did the tap arrive, and what did the game say to it? A toast is long gone by then.
     window.__advanceWatch?.stop();
     const at = performance.now(), clicks = [], said = [];
-    const click = (e) => clicks.push(`${Math.round(performance.now() - at)}ms ${e.target.closest?.('[data-hud="advance"]') ? 'Play Week' : e.target.className || e.target.tagName}`);
+    let was = window.__nrlState();
+    const click = (e) => {
+      const now = window.__nrlState();
+      clicks.push(`${Math.round(performance.now() - at)}ms ${e.target.closest?.('[data-hud="advance"]') ? 'Play Week' : e.target.className || e.target.tagName}${now === was ? '' : ' (the club saved before this tap)'}`);
+      was = now;
+    };
     const seen = new MutationObserver((changes) => {
       for (const n of changes.flatMap((c) => [...c.addedNodes])) {
         if (n.nodeType === 1 && n.matches('.nrl-toast')) said.push(`${Math.round(performance.now() - at)}ms ${n.textContent.trim().slice(0, 120)}`);
