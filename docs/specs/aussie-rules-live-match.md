@@ -1,6 +1,9 @@
 # Aussie rules: live match design
 
-**26 December 2026 · Revised design. Implementation on hold.** Leon chose twelve a side on 25 December. Every
+**29 December 2026 · Being built in its own repository, `big-coach-aussie-rules`, starting with A1.** That
+copy of this design is the live one. This one is the plan it started from.
+
+**26 December 2026 · Revised design.** Leon chose twelve a side on 25 December. Every
 number is a starting point until its slice is signed off in the match lab; the ones about the real
 game are from general knowledge and have not been looked up. Slice A2 measures the first of them.
 

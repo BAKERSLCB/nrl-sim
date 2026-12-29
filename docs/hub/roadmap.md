@@ -233,7 +233,7 @@ live gameplay change; work still open below has not shipped.
 
 ## Later
 
-**Three future games · Planning only until rugby league launches.** The [26 December sequence](../plans/2026-12-three-sport-forks.md) takes [ten-a-side Rugby Union](../plans/union-whole-game.md), [twelve-a-side Aussie Rules](../plans/aussie-rules-whole-game.md) and [eight-a-side two-way Gridiron](../plans/gridiron-whole-game.md) through separate forks. Prove each club decision in the match lab, then play a phone season before starting the next sport. [Career and launch checks](../plans/2026-12-three-sport-careers.md) · [Open decisions](../plans/2026-12-three-sport-forks.md#questions-for-leon) · [#1903](https://github.com/ch-leon/nrl-sim/issues/1903)
+**Three future games · Aussie Rules started on 29 December in its own repository. Union and Gridiron are planning only until rugby league launches.** The [26 December sequence](../plans/2026-12-three-sport-forks.md) takes [ten-a-side Rugby Union](../plans/union-whole-game.md), [twelve-a-side Aussie Rules](../plans/aussie-rules-whole-game.md) and [eight-a-side two-way Gridiron](../plans/gridiron-whole-game.md) through separate forks. Prove each club decision in the match lab, then play a phone season before starting the next sport. [Career and launch checks](../plans/2026-12-three-sport-careers.md) · [Open decisions](../plans/2026-12-three-sport-forks.md#questions-for-leon) · [#1903](https://github.com/ch-leon/nrl-sim/issues/1903)
 
 Open backlog checked on 7 Nov 2026; these are not newly scheduled:
 
