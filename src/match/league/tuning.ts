@@ -26,6 +26,7 @@ import { GOALS } from './goals';
 import { EDGE_COST, TRAIT_PTS } from './traits';
 import { WEATHER } from './weather';
 import { RATING } from './spread';
+import { HOME_CROWD } from './boost';
 import { BREAKS } from './breaks';
 import { CALLS } from './calls';
 import { KICKOFF } from './kickoff';
@@ -89,6 +90,7 @@ export const KNOBS = {
   penalty: PENALTY,
   weather: WEATHER,
   rating: RATING,
+  homeCrowd: HOME_CROWD,
   calls: CALLS,
   kickoff: KICKOFF,
   kickContest: KICK_CONTEST,

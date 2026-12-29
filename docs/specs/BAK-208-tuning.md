@@ -2633,8 +2633,8 @@ engine revision 65.
 
 | Knob | File | Value | Effect |
 |---|---|---|---|
-| `HOME_CROWD_STEPS` | `src/systems/homeCrowd.ts` | +1, +2 from 1,800, +3 from 3,000 supporters | The coach's lift at home. A point is worth about 5 more wins in 100. |
-| `RIVAL_HOME_CROWD` | `src/systems/homeCrowd.ts` | 1 | Every rival's lift at home. It cancels the coach's first step over a season, so only growing the crowd gains him wins. |
+| `homeCrowd.start` / `.song` / `.town` | `src/match/league/boost.ts` | 1 / 2 / 3 | The coach's lift at home: to start, from 1,800 supporters and from 3,000. A point is worth about 5 more wins in 100. |
+| `homeCrowd.rival` | `src/match/league/boost.ts` | 1 | Every rival's lift at home. It cancels the coach's first step over a season, so only growing the crowd gains him wins. |
 
 **Measured 29 December 2026** on engine revision 64, flat 60 v 60, 500 seeds each way round (1,000
 matches a row), all nine starters lifted. Each win figure is good to about ±3:
@@ -2645,6 +2645,12 @@ matches a row), all nine starters lifted. Each win figure is good to about ±3:
 | +2 | 58.5% | 4.0% |
 | +3 | 63.6% | 3.5% |
 | +4 | 67.4% | 2.9% |
+
+In full careers the gap between home and away is easier to see than the extra wins. 48 matched careers
+with and without it (the scripted coach who uses everything, Normal, up to four seasons, climbing) won
+72.4% of decided League games at home and 63.6% away, against 66.8% and 66.3% before (1,344 games a
+figure, about ±2.5). Over four seasons that was 0.8 more wins a career, ±1.7, so no clear change in how
+hard the game is.
 
 `balance/plans/home-crowd.json` reruns every row. Tests: `tests/systems/homeCrowd.test.ts`.
 

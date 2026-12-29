@@ -3,6 +3,7 @@
 // his supporters; every rival has the same small one. Club loop careers only,
 // where the coach can see the count and grow it. Pure.
 import type { Fixture, GameState } from '../core/state';
+import { HOME_CROWD } from '../match/league/boost';
 import type { TeamSheet } from '../sim/events';
 import { clubLoopOn } from './clubLoopRules';
 import { homeGate } from './economy';
@@ -10,17 +11,14 @@ import { supporterCount } from './supporters';
 
 /** The player's lift by supporters, lowest first. The last step reached applies, and slips back if the count does. */
 export const HOME_CROWD_STEPS = [
-  { supporters: 0, points: 1 },
-  { supporters: 1800, points: 2 },
-  { supporters: 3000, points: 3 },
-] as const;
-
-/** Every rival's lift at its own ground. */
-export const RIVAL_HOME_CROWD = 1;
+  { supporters: 0, get points() { return HOME_CROWD.start; } },
+  { supporters: 1800, get points() { return HOME_CROWD.song; } },
+  { supporters: 3000, get points() { return HOME_CROWD.town; } },
+];
 
 /** The player's lift at home with this many supporters. */
 export function homeCrowdPoints(supporters: number): number {
-  return HOME_CROWD_STEPS.reduce<number>((points, step) => (supporters >= step.supporters ? step.points : points), 0);
+  return HOME_CROWD_STEPS.reduce((points, step) => (supporters >= step.supporters ? step.points : points), 0);
 }
 
 /** The next step up from this many supporters, or undefined at the top. */
@@ -33,7 +31,7 @@ export function homeCrowdLift(state: GameState, fixture: Fixture): number {
   if (!clubLoopOn(state)) return 0;
   const saved = state.competitions?.instances.find(i => i.id === fixture.competitionId)?.fixtures.find(f => f.id === fixture.id);
   if (saved?.neutral) return 0;
-  if (fixture.homeId !== state.clubId) return RIVAL_HOME_CROWD;
+  if (fixture.homeId !== state.clubId) return HOME_CROWD.rival;
   return homeGate(state, fixture).attendance > 0 ? homeCrowdPoints(supporterCount(state.reputation)) : 0;
 }
 

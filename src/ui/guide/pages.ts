@@ -34,7 +34,8 @@ import { drillsFor } from '../../data/drills';
 import { clubLoopOn, SUPPORTERS_PER_SNAG } from '../../systems/clubLoop';
 import { OUTREACH_DAY_IDS, OUTREACH_DAYS, OUTREACH_GAP_SLOTS, OUTREACH_REST_SLOTS, SUPPORTERS_TOP } from '../../data/outreach';
 import { SUPPORTER_MILESTONES } from '../../data/supporters';
-import { HOME_CROWD_STEPS, RIVAL_HOME_CROWD } from '../../systems/homeCrowd';
+import { HOME_CROWD } from '../../match/league/boost';
+import { HOME_CROWD_STEPS } from '../../systems/homeCrowd';
 import { LUNCH_SPONSOR_IDS, SIGN_SPACES, SPONSOR_IDS, SPONSOR_QUESTS, SPONSORS, type SponsorDef } from '../../data/sponsors';
 import { sponsorPerkText } from '../screens/sponsors';
 import { outreachLockText } from '../../systems/outreach';
@@ -477,7 +478,7 @@ export const CLUB_LOOP_GUIDE = {
       heading: 'Supporters and the board',
       bullets: [
         `A new club has ${supportersText(REP_BASELINE)} supporters, and home crowds follow the count. Results, finals, the board's objectives, cup wins and News move it, and each off-season it settles ${percent(REP_DECAY)} of the way back toward ${supportersText(REP_BASELINE)}. A bigger crowd expects more: the board's ladder ask, set when a season starts, steps up as the count grows.`,
-        `At home your crowd lifts each starter's four main stats: ${HOME_CROWD_STEPS.map(step => step.supporters ? `+${step.points} from ${fmtSupporters(step.supporters)}` : `+${step.points} to start`).join(', ')}. Rivals get +${RIVAL_HOME_CROWD} at their own ground. Nobody does on neutral ground.`,
+        `At home your crowd lifts each starter's four main stats: ${HOME_CROWD_STEPS.map(step => step.supporters ? `+${step.points} from ${fmtSupporters(step.supporters)}` : `+${step.points} to start`).join(', ')}. Rivals get +${HOME_CROWD.rival} at their own ground. Nobody does on neutral ground.`,
         `Each week that settles, the supporters chip in 1 Snag for every ${SUPPORTERS_PER_SNAG} of them, on top of what the Canteen, Grandstand and Sponsor Board make.`,
         `Outreach days (Club ▸ Supporters) spend Snags on supporters: ${days.map(d => `${d.name} (${outreachLockText(d).replace(/^Needs/, 'needs').replace('Always open', 'always open')}, ${d.cost} Snags, +${d.supporters}${d.needsHomeGame ? ', home weeks only' : ''})`).join('; ')}. One day every ${OUTREACH_GAP_SLOTS} weeks, and the same day rests ${OUTREACH_REST_SLOTS}. Outreach stops at ${fmtSupporters(SUPPORTERS_TOP)}. Supporters only: no cash, morale or XP.`,
         `Milestones: ${SUPPORTER_MILESTONES.map(m => `${fmtSupporters(m.supporters)}, ${m.name} (+${m.giftSnags} Snags)`).join('; ')}. The supporters' club pays each gift once, the week the count gets there, and a milestone stays reached if the count slips. They've Got a Song Now brings the Razzle coach round and opens the Karaoke Night.`,

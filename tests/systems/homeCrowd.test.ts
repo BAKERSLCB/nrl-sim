@@ -4,7 +4,8 @@ import { getState, type Fixture, type GameState } from '../../src/core/state';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { closedGatesFlag } from '../../src/data/events';
 import { SUPPORTER_MILESTONES } from '../../src/data/supporters';
-import { HOME_CROWD_STEPS, homeCrowdLift, homeCrowdPoints, nextHomeCrowdStep, RIVAL_HOME_CROWD, withHomeCrowd } from '../../src/systems/homeCrowd';
+import { HOME_CROWD } from '../../src/match/league/boost';
+import { HOME_CROWD_STEPS, homeCrowdLift, homeCrowdPoints, nextHomeCrowdStep, withHomeCrowd } from '../../src/systems/homeCrowd';
 import { resolveLineup } from '../../src/systems/lineup';
 import { playerMatchSheet } from '../../src/systems/playerMatchSheet';
 import { homeCrowdText } from '../../src/ui/screens/supporters';
@@ -42,7 +43,7 @@ describe('the home crowd', () => {
     expect(boosts({ ...s, reputation: 50 }, home)).toEqual(Array(9).fill(2));
     expect(boosts({ ...s, reputation: 90 }, home)).toEqual(Array(9).fill(3));
     expect(boosts({ ...s, reputation: 49 }, home)).toEqual(Array(9).fill(1));
-    expect(homeCrowdLift({ ...s, reputation: 90 }, game(s, false))).toBe(RIVAL_HOME_CROWD);
+    expect(homeCrowdLift({ ...s, reputation: 90 }, game(s, false))).toBe(HOME_CROWD.rival);
   });
 
   it('adds to a man’s own boost and leaves the sheet it was given alone', async () => {
