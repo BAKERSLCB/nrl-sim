@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { confirmStartingLeague, buildListView, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, toGrounds, openNav, waitForClubForm } from '../common.mjs';
+import { advanceToMatch, holdDate, confirmStartingLeague, buildListView, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, toGrounds, openNav, waitForClubForm } from '../common.mjs';
 
 /**
  * The Coach calls page (MATCHDAY ▸ Game plan ▸ Coach calls, #1377): a new club opens
@@ -66,5 +66,80 @@ export async function runCoachCalls(browser, sizes) {
     } finally { await ctx.close(); }
   }
   log(`    coach calls (${((Date.now() - started) / 1000).toFixed(1)}s)`);
+  return failed + await checkKickoff(browser);
+}
+
+// #2067: hold the first live frame long enough to tap Coach at 00:00, then follow the kick.
+async function checkKickoff(browser) {
+  const out = join(OUT_ROOT, 'webkit', 'kickoff-possession');
+  mkdirSync(out, { recursive: true });
+  let failed = 0;
+  for (const [width, height, seed] of [[533, 320, 552321272], [956, 440, 552321272], [533, 320, 36], [956, 440, 115]]) {
+    const name = `${width}x${height}-${seed}`;
+    const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, userAgent: IPHONE_UA });
+    await ctx.addInitScript(closeWeekSummary);
+    const page = await ctx.newPage();
+    const issues = [];
+    page.on('pageerror', e => issues.push(e.message));
+    try {
+      await holdDate(page, seed);
+      await page.goto(BASE);
+      await waitForClubForm(page);
+      await page.locator('[data-nrl-start]').tap();
+      await confirmStartingLeague(page);
+      await page.locator('[data-expansion-work]').tap();
+      await page.evaluate(() => {
+        window.__nrlState().settings.coachCalls = true;
+        const observer = new MutationObserver(() => {
+          if (!document.querySelector('.nrl-mo-coach')) return;
+          observer.disconnect();
+          window.__nrlGame.scene.getScene('Match').playback.hold();
+        });
+        observer.observe(document.body, { childList: true, subtree: true });
+      });
+      await advanceToMatch(page);
+      const coach = page.locator('.nrl-mo-coach');
+      for (const stage of ['lineup', 'received']) {
+        await page.locator('.nrl-mo-tackle').waitFor();
+        await coach.tap();
+        await page.locator('.nrl-mo-tray-title').waitFor();
+        const read = await page.evaluate(() => {
+          const s = window.__nrlGame.scene.getScene('Match'), pb = s.playback;
+          return { tick: pb.tick, phase: pb.controlPhase, holder: pb.controlPicture.ball.holder?.side, coach: s.callSide,
+            chip: document.querySelector('.nrl-mo-tackle').textContent, tray: document.querySelector('.nrl-mo-tray-title').textContent };
+        });
+        log(`kickoff ${name} ${stage} ${JSON.stringify(read)}`);
+        await page.screenshot({ path: join(out, `${name}-${stage}.png`) });
+        const expected = read.holder === read.coach ? 'Your ball' : 'Their ball';
+        // When the kicker can choose a kick, Coach names that decision instead of naming the side.
+        const choice = stage === 'lineup' && read.holder === read.coach && read.tray === 'Kick-off';
+        if (stage === 'lineup' && (read.phase !== 'restart' || read.tick !== 0)) issues.push('missed kick-off');
+        if (!read.holder || (!choice && read.tray !== expected) || !read.chip.startsWith(expected)) issues.push(stage + ' possession mismatch');
+        if (stage === 'received') break;
+        await coach.tap();
+        await page.evaluate(() => {
+          const s = window.__nrlGame.scene.getScene('Match'), pb = s.playback;
+          const receive = () => {
+            if (pb.controlPhase !== 'play' || !pb.controlPicture.ball.holder) return;
+            s.events.off('postupdate', receive);
+            pb.hold();
+            window.__received = true;
+          };
+          s.events.on('postupdate', receive);
+          pb.release();
+        });
+        await page.waitForFunction(() => window.__received);
+      }
+    } catch (e) {
+      issues.push(e.message);
+      await page.screenshot({ path: join(out, `${name}-failure.png`) }).catch(() => {});
+    } finally {
+      await ctx.close();
+    }
+    if (issues.length) {
+      failed++;
+      log(`FAIL kickoff ${name}: ${issues.join('; ')}`);
+    } else log(`ok  kickoff ${name}`);
+  }
   return failed;
 }
