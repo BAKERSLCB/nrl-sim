@@ -1249,8 +1249,10 @@ export function showTitleFlow(root: HTMLElement, error?: string | { retrySlot: n
       // first. In either case reveal the whole last row in the restored panel.
       let edited: HTMLInputElement | undefined;
       const revealName = (): void => {
-        if (!edited || !details.clientHeight) return;
-        edited.closest('.nrl-title-field')?.scrollIntoView({ block: 'nearest' });
+        const row = edited?.closest<HTMLElement>('.nrl-title-field');
+        // Done can leave just the scroller's padding for a frame before Gboard retracts.
+        if (!row || details.clientHeight < row.offsetHeight) return;
+        row.scrollIntoView({ block: 'nearest' });
         if (document.activeElement !== edited) edited = undefined;
       };
       if (typeof ResizeObserver !== 'undefined') new ResizeObserver(revealName).observe(details);

@@ -61,9 +61,9 @@ export async function runClubSetup(browser) {
     const club = page.locator('[data-nrl-clubname]');
     const coach = page.locator('[data-nrl-coachname]');
     const ground = page.locator('[data-nrl-groundname]');
+    const paint = () => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
     const checkRow = async (field, focused = true) => {
-      // Let the resize reach the form before checking it or immediately reopening the keyboard.
-      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+      await paint();
       await page.waitForFunction(([box, focused]) => {
         const row = box.closest('.nrl-title-field').getBoundingClientRect();
         const panel = box.closest('.nrl-title-details').getBoundingClientRect();
@@ -97,6 +97,7 @@ export async function runClubSetup(browser) {
       await page.keyboard.press('Enter');
       await checkRow(ground);
       await page.keyboard.press('Enter');
+      await paint(); // Done blurs before the IME restores the viewport.
       await page.setViewportSize({ width, height });
       await checkRow(ground, false);
       if (await ground.evaluate(box => box === document.activeElement) || !await page.locator('[data-nrl-start]').isVisible()) throw new Error('Done did not restore setup');
