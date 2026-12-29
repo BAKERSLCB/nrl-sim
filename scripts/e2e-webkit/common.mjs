@@ -591,6 +591,35 @@ export async function checkRoundOne(page) {
   if (!ready) throw new Error('New club did not start in Round 1');
 }
 
+/**
+ * Cards lying over one another on a sheet: as they are, then with extra lines on the first, so a grid whose
+ * rows don't grow with their cards fails whatever today's copy says. The 10px rise of a picked card is ignored.
+ */
+export function cardOverlapProblems(page, screen) {
+  return page.locator(screen).evaluate((sheet) => {
+    const cards = [...sheet.querySelectorAll('.nrl-cardpart')].filter((card) => card.getClientRects().length);
+    const overlaps = (when) => {
+      const boxes = cards.map((card) => {
+        const { left, right, top, bottom } = card.getBoundingClientRect();
+        const rise = new DOMMatrix(getComputedStyle(card).transform).m42;
+        return { name: card.getAttribute('aria-label'), left, right, top: top - rise, bottom: bottom - rise };
+      });
+      return boxes.flatMap((a, i) => boxes.slice(i + 1)
+        .filter((b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1)
+        .map((b) => `${a.name} and ${b.name} overlap ${when}`));
+    };
+    if (cards.length < 2) return [`expected cards on the sheet, found ${cards.length}`];
+    const problems = overlaps('as shown');
+    const extra = document.createElement('span');
+    extra.className = 'nrl-cardpart-effect';
+    extra.textContent = 'A longer line than any card has today. '.repeat(6);
+    cards[0].querySelector('.nrl-cardpart-body').append(extra);
+    problems.push(...overlaps('with a longer first card'));
+    extra.remove();
+    return problems;
+  });
+}
+
 /** Every card on a screen has its picture painted, with none of the card's own text, tags or prices over it (#1722). */
 export async function pictureProblems(page, screen) {
   await page.waitForFunction((sel) => {

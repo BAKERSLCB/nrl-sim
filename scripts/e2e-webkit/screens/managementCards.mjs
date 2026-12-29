@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, IPHONE_UA, OUT_ROOT, log, openNav, pictureProblems, reachProblems, resizeScreen } from '../common.mjs';
+import { BASE, IPHONE_UA, OUT_ROOT, cardOverlapProblems, log, openNav, pictureProblems, reachProblems, resizeScreen } from '../common.mjs';
 
 const SAVE = readFileSync(new URL('../../../tests/fixtures/saves/league-career/v32-au-week-6.json', import.meta.url), 'utf8');
 
@@ -87,6 +87,7 @@ export async function runManagementCards(browser) {
       const drill = page.locator('[data-drill="chaseTheUte"]');
       assert.equal(await drill.getAttribute('data-family'), 'Matchday');
       assert.equal(await page.locator('[data-drill]').count(), 7);
+      assert.deepEqual(await cardOverlapProblems(page, drills), []);
       assert.deepEqual(await pictureProblems(page, drills), []);
       assert.equal(await drill.locator('s').textContent(), '8');
       assert.equal(await page.locator('[data-drill="hotPotato"] [data-price-form="short"] [data-currency]').count(), 2);
@@ -121,6 +122,7 @@ export async function runManagementCards(browser) {
       assert.equal(await page.locator('[data-kit-item="goldLaces"]').getAttribute('data-state'), 'locked');
       assert.equal(await tape.getAttribute('data-family'), 'Squad');
       assert.equal(await locked.getAttribute('data-state'), 'locked');
+      assert.deepEqual(await cardOverlapProblems(page, kit), []);
       await locked.tap({ force: true });
       assert.equal(await give.isDisabled(), true);
       assert.match(await page.locator('#nrl-kit-why').textContent(), /Win Big Mick/);

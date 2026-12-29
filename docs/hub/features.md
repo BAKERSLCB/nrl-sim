@@ -72,11 +72,12 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
-- **One for the win.** Watch the ball touch the grass, the kicker catch it on the rise and the camera follow the shot to the posts. [Field goals in Match Lab](../plans/watched-nines/07-kicking.md#field-goals)
-
+- **Sponsor cards stop covering each other.** On a phone, a sponsor with a longer card had its price hidden under the row below. Each row now grows to fit its tallest card, and picking a card on a part-scrolled list brings its top edge back into view.
 - **Pick who trains on the pitch.** Choose a drill and tap **Run drill**, then tap up to three faces on the matchday field, bench or reserves. Each card shows the stat now and what he’d gain. Got enough Protein left? **Run again** sends the same blokes back out. [How drills work](../specs/club-loop-stage-1.md#on-screen-965)
 
 - **Less to read on a decision.** An opened decision no longer starts with the season and week it arrived. The grey line goes straight to how long you have and what happens if you don't answer.
+
+- **One for the win.** Watch the ball touch the grass, the kicker catch it on the rise and the camera follow the shot to the posts. [Field goals in Match Lab](../plans/watched-nines/07-kicking.md#field-goals)
 
 - **See the runner on a small phone.** Match Lab starts with the tools closed, even if you turn your phone after opening the link. A call like KNOCK-ON! can sit beside or below the controls. Tap **+** for the stats at the paused tick, team settings and Flags. [Viewing guide](../plans/watched-nines/README.md) ([#2047](https://github.com/ch-leon/nrl-sim/issues/2047), [#2088](https://github.com/ch-leon/nrl-sim/issues/2088), [#2090](https://github.com/ch-leon/nrl-sim/issues/2090)).
 
