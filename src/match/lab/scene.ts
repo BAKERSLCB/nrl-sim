@@ -123,7 +123,7 @@ export class LabScene extends MatchScene {
       if (r.playing && r.onEvents) this.kickSounds.step(r.prev, r.cur);
     };
     // A link can start halfway through a kick. Observe the strike before painting the paused frame.
-    this.controller.loadBookmark();
+    const openedBookmark = this.controller.loadBookmark();
     this.duelSim = r.current;
     const record = this.controller.scuffles;
     let scuffle: BiffHandle | undefined;
@@ -156,7 +156,9 @@ export class LabScene extends MatchScene {
     if (MATCH_PREVIEW) document.addEventListener('visibilitychange', onVisibility);
     if (MATCH_PREVIEW) window.addEventListener('resize', onResize);
     this.view.draw(r.prev, r.cur, r.tick > 0 ? 1 : 0, 1);
-    if (this.kicks.kick) this.cutToFrame();
+    // A link can start a whole half-field from the default camera. Show
+    // the selected play immediately, leaving later seeks to the normal follow.
+    if (this.kicks.kick || (openedBookmark && !MATCH_PREVIEW && !this.controller.params.scrum)) this.cutToFrame();
     if (this.controller.params.scrum) {
       // The corner fixture starts at the touchline. Frame the spill on the first
       // playable frame, including when the visitor just rotated out of portrait.
@@ -247,6 +249,11 @@ export class LabScene extends MatchScene {
   /** The lab's own clock: its runner's speed. */
   protected override playSpeed(): number {
     return this.controller.runner.speed;
+  }
+
+  /** A paused draw repeats the last velocity, even while the runner stands still. */
+  protected override get useCarrierLead(): boolean {
+    return super.useCarrierLead && (!!MATCH_PREVIEW || !!this.controller.params.scrum || this.controller.runner.playing);
   }
 
   protected override kickFraming(view: { width: number; height: number }, base: number): Frame | null {

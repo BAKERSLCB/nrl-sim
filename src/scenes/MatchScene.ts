@@ -969,6 +969,11 @@ export class MatchScene extends Phaser.Scene {
     this.cutPending = 'frame';
   }
 
+  /** Only a running carrier needs space in front of him. */
+  protected get useCarrierLead(): boolean {
+    return this.carried;
+  }
+
   /**
    * Lead room: aim a little ahead of the carrier, the way he is running, so the space he runs
    * into gets more of the screen than the space behind him. His travel is smoothed and the
@@ -981,7 +986,7 @@ export class MatchScene extends Phaser.Scene {
       this.leadV = { x: 0, y: 0 };
       this.lead = { x: 0, y: 0 };
     }
-    const run = this.carried && !kicking;
+    const run = this.useCarrierLead && !kicking;
     const k = 1 - Math.exp(-delta / LEAD_VELOCITY_MS);
     this.leadV.x += ((run ? this.ball.vx : 0) - this.leadV.x) * k;
     this.leadV.y += ((run ? this.ball.vy : 0) - this.leadV.y) * k;

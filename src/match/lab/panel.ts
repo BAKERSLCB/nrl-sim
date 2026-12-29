@@ -29,7 +29,7 @@ export interface LabPanelHooks {
 }
 
 const STYLE_ID = 'nrl-lab-styles';
-/** At or below this viewport height (a phone on its side) the lab panel goes compact and starts collapsed. */
+/** A phone's shorter side determines the initial tools. Compact layout applies in landscape. */
 const SHORT_SCREEN_PX = 480;
 
 export class LabPanel {
@@ -271,8 +271,9 @@ export class LabPanel {
       this.playBtn.parentElement?.insertBefore(restart, this.playBtn.nextSibling);
       this.playBtn.setAttribute('aria-label', 'Play or pause match');
     }
-    // A short screen (a phone on its side) starts with just the play controls; + opens the rest.
-    if (corner || MATCH_PREVIEW || window.matchMedia?.(`(max-height: ${SHORT_SCREEN_PX}px)`).matches) {
+    // The panel can mount behind the rotate prompt. Decide once so later turns respect + and –.
+    const phone = window.matchMedia?.(`(max-height: ${SHORT_SCREEN_PX}px), (max-width: ${SHORT_SCREEN_PX}px)`).matches;
+    if (corner || MATCH_PREVIEW || phone) {
       this.root.setAttribute('data-collapsed', '');
       collapse.textContent = '+';
     }

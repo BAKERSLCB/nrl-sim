@@ -36,6 +36,8 @@ The camera and spectators share the same clean break, so 7 and 9 travel together
 
 ## Find the play
 
+Open [Stampton’s try](https://ch-leon.github.io/nrl-sim/?artTrial=88#lab?seed=13&tick=7403). You should see the scorer in the corner before you press Play. Then follow the two teammates on either side. In [the next passage](https://ch-leon.github.io/nrl-sim/?artTrial=88#lab?seed=18&tick=3264), pause on the tackle at 3277. The camera should let the runner settle in view.
+
 These Match Lab examples use the default sides, clear weather, 88 px players and rules revision 64. Start at `?artTrial=88#lab?seed=1&tick=110` or change the seed and tick. Start a few ticks early at ×1. To see the contact again, pause and step forward. One tick is a twentieth of a second.
 
 On a small landscape phone, leave the tools collapsed to watch the chase at 268 or the fend at 437. Try [Addison’s knock-on](https://ch-leon.github.io/nrl-sim/?artTrial=88#lab?seed=1&tick=7972) at ×4. Follow the loose ball just before the whistle and look for the call clear of the controls. At the [rainy change of ends](https://ch-leon.github.io/nrl-sim/?artTrial=88#lab?seed=1&tick=3945&wx=rain) you should see Goalby holding the ball as the teams fade back in.

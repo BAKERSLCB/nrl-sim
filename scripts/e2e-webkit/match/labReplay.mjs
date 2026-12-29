@@ -79,8 +79,12 @@ function checkFrame({ tick, actors, ball, contact, group, tackle, loose }) {
 
 /** The collapsed controls should leave room around the carrier on a short phone (#2047). */
 async function checkPhoneTools(page, out) {
-  await page.setViewportSize({ width: 667, height: 375 });
+  // The panel can be built while the phone is still upright behind the rotate prompt.
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.goto('about:blank');
   await page.goto(new URL('?artTrial=88#lab?seed=1&tick=268', BASE).href);
+  await page.locator('.nrl-lab').waitFor({ state: 'attached' });
+  await page.setViewportSize({ width: 667, height: 375 });
   await page.waitForFunction(() => window.__lab?.ctrl.tick === 268);
   const tools = page.getByRole('button', { name: 'Lab tools' });
   const scrub = page.getByTitle('Scrub');
@@ -98,6 +102,8 @@ async function checkPhoneTools(page, out) {
   await check();
   await page.screenshot({ path: join(out, 'small-phone.png') });
   await tools.click();
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.setViewportSize({ width: 667, height: 375 });
   assert.equal(await tools.getAttribute('aria-expanded'), 'true');
   assert.ok(await page.locator('.nrl-lab-code').isVisible());
   assert.match(await page.locator('.nrl-lab-stats').textContent(), /0:13/);
@@ -206,6 +212,75 @@ async function checkPhoneRestart(page, out) {
   await page.screenshot({ path: join(out, 'phone-restart.png') });
   assert.ok(restart.seen.includes(3955), 'saw the first visible kick-off frames at ×4');
   assert.deepEqual(restart.hidden, [], 'keep the ball in his hands clear of the tools at the restart');
+}
+
+/** At ×4, pause on Fonoti's tackle after the turn. The last velocity mustn't keep leading the camera. */
+async function checkPausedLead(page, out) {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.goto('about:blank');
+  await page.goto(new URL('?artTrial=88#lab?seed=18&tick=3264', BASE).href);
+  await page.waitForFunction(() => window.__lab?.ctrl.tick === 3264 &&
+    window.__lab.game.scene.getScene('Lab')?.view?.drawing?.renderReason === 'trial');
+  const paused = await page.evaluate(async () => {
+    await document.fonts.ready;
+    const style = document.getElementById('nrl-lab-styles');
+    style.textContent = style.textContent.replaceAll(/env\(safe-area-inset-left,\s*0px\)/g, '47px');
+    const { game, ctrl } = window.__lab;
+    const scene = game.scene.getScene('Lab'), cam = scene.cameras.main;
+    const panel = document.querySelector('.nrl-lab').getBoundingClientRect();
+    const canvas = game.canvas.getBoundingClientRect();
+    game.loop.sleep();
+    let now = game.loop.time;
+    const step = () => game.step(now += 1000 / 30, 1000 / 30);
+    for (let i = 0; i < 36; i++) step();
+    ctrl.setSpeed(4);
+    ctrl.play();
+    for (let i = 0; i < 5; i++) step();
+    ctrl.pause();
+    const hidden = [];
+    for (let i = 0; i < 36; i++) {
+      step();
+      const grip = scene.view.drawing.grip;
+      const edge = cam.getWorldPoint((panel.right + 5 - canvas.left) * game.canvas.width / canvas.width, 0);
+      if (!grip || grip.x < edge.x || !cam.worldView.contains(grip.x, grip.y)) hidden.push(i);
+    }
+    return { tick: ctrl.tick, hidden, inset: panel.left >= 47 };
+  });
+  await page.screenshot({ path: join(out, 'paused-turn.png') });
+  assert.deepEqual(paused, { tick: 3277, hidden: [], inset: true });
+}
+
+/** The first picture of a link to the far corner must show the scorer, even before Play (#2090). */
+async function checkCornerBookmark(page, out) {
+  await page.setViewportSize({ width: 568, height: 320 });
+  await page.goto('about:blank');
+  await page.addInitScript(() => {
+    // Read the first rendered view without moving the camera or settling the loop.
+    function watch() {
+      if (!window.__lab) return requestAnimationFrame(watch);
+      const { game, ctrl } = window.__lab;
+      function first() {
+        const scene = game.scene.getScene('Lab');
+        if (scene?.view?.drawing?.renderReason !== 'trial') return;
+        game.events.off('postrender', first);
+        const holder = ctrl.runner.cur.ball.holder;
+        const actor = scene.players[holder.side][holder.slot].sprite;
+        const bounds = actor.getBounds(), cam = scene.cameras.main;
+        const hud = document.querySelector('.nrl-lab').getBoundingClientRect();
+        const box = game.canvas.getBoundingClientRect();
+        const edge = cam.getWorldPoint((hud.right - box.left) * game.canvas.width / box.width, 0);
+        window.firstCorner = { tick: ctrl.tick, playing: ctrl.runner.playing,
+          visible: actor.visible && bounds.left > edge.x && bounds.right <= cam.worldView.right &&
+            bounds.top >= cam.worldView.top && bounds.bottom <= cam.worldView.bottom };
+      }
+      game.events.on('postrender', first);
+    }
+    requestAnimationFrame(watch);
+  });
+  await page.goto(new URL('?artTrial=88#lab?seed=13&tick=7403', BASE).href);
+  const frame = await (await page.waitForFunction(() => window.firstCorner)).jsonValue();
+  await page.screenshot({ path: join(out, 'first-corner.png') });
+  assert.deepEqual(frame, { tick: 7403, playing: false, visible: true });
 }
 
 export async function runLabReplay(browser) {
@@ -351,6 +426,8 @@ export async function runLabReplay(browser) {
     await checkPhoneRestart(page, out);
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await checkPhoneSpill(page, out, { width: 844, height: 390 }, { inset: 47, speed: 4, hz: 30 });
+    await checkPausedLead(page, out);
+    await checkCornerBookmark(page, out);
     assert.deepEqual(errors, []);
     await writeFile(join(out, 'frames.json'), JSON.stringify({ hash: bookmark(470), cues, frames, views }, null, 2));
     log('ok  lab replay — seed 1, ticks 470–574, one ball, exact actors, pause, rewind and cold wrap');

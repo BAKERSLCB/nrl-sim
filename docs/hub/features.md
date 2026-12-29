@@ -72,17 +72,17 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **See the runner on a small phone.** Match Lab starts with the tools closed, even if you turn your phone after opening the link. A call like KNOCK-ON! can sit beside or below the controls. Tap **+** for the stats at the paused tick, team settings and Flags. [Viewing guide](../plans/watched-nines/README.md) ([#2047](https://github.com/ch-leon/nrl-sim/issues/2047), [#2088](https://github.com/ch-leon/nrl-sim/issues/2088), [#2090](https://github.com/ch-leon/nrl-sim/issues/2090)).
+
+- **Open on the play.** A Match Lab link or Flag starts with the action in view, even at the far corner. Pause on a sidestep and the camera stops looking ahead of the runner. Open on a kick in mid-air to see its flight from the boot. [Viewing guide](../plans/watched-nines/README.md) · [Kicking](../plans/watched-nines/07-kicking.md) ([#2044](https://github.com/ch-leon/nrl-sim/issues/2044), [#2090](https://github.com/ch-leon/nrl-sim/issues/2090)).
+
+- **Someone tell his boots he’s missed.** Occasionally the bloke who cops a shoulder bump stays down and his boots keep running. Watch for a few feathers or two little puffs of smoke as a high ball comes down. [Catch the boots in the act](../plans/watched-nines/16-cheek.md#the-boots-keep-going--28-december-2026).
+
 - **Battery Saver for matches.** Open Settings from the club or Pause and turn on Battery Saver for this device. A match aims for 30 frames per second. Motion can look less smooth. The match clock and speed buttons work as usual. The switch starts off.
 
 - **Switch apps in peace.** The title song and match sounds go quiet when you leave the game. Coming back keeps your mute and volume settings. Tap once if sound needs a nudge.
 
 - **Leave a match and pick it up again.** Switching apps stops the game clock and drawing while the page is hidden. The pitch redraws twice a second behind Pause and its Settings. Returning to a paused match leaves it paused.
-
-- **See the runner on a small phone.** The collapsed Match Lab controls leave room for the loose ball. A call like KNOCK-ON! can sit beside or below the controls. Tap **+** for the stats at the paused tick, team settings and Flags. [Viewing guide](../plans/watched-nines/README.md) ([#2047](https://github.com/ch-leon/nrl-sim/issues/2047), [#2088](https://github.com/ch-leon/nrl-sim/issues/2088)).
-
-- **Open a kick in mid-air.** A Match Lab link or Flag now shows the flight from the boot and gives the ball room on screen, even when the page opens a split second before the catch. [Kicking](../plans/watched-nines/07-kicking.md) ([#2044](https://github.com/ch-leon/nrl-sim/issues/2044)).
-
-- **Someone tell his boots he’s missed.** Occasionally the bloke who cops a shoulder bump stays down and his boots keep running. Watch for a few feathers or two little puffs of smoke as a high ball comes down. [Catch the boots in the act](../plans/watched-nines/16-cheek.md#the-boots-keep-going--28-december-2026).
 
 - **See where your call went.** Match Report can show one call that paid off and one that fell short, with the clock and the runner when the play identifies him. A first-use lesson names the man who caught the offload or the defender the pupil beat when the match sheets confirm it. [#2009](https://github.com/ch-leon/nrl-sim/issues/2009)
 
