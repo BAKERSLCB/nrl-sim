@@ -46,6 +46,7 @@ import { ordinal } from '../../utils/ordinal';
 import { fmtMoney } from '../../utils/money';
 import { careerPath } from '../../systems/careerPath';
 import { seasonCalendarNotes, type CalendarNote } from '../../systems/seasonCalendar';
+import { homeCrowdLift } from '../../systems/homeCrowd';
 import { formerPlayers } from '../../systems/formerPlayers';
 import { leagueTitleRewardPreview } from '../../systems/leagueTitleRewards';
 import { openHistoryScreen } from './history';
@@ -799,6 +800,9 @@ function nextMatchCard(state: GameState, card: HTMLElement = el('div', { class: 
     card.append(el('div', { class: 'nrl-next-head' }, el('span', { class: 'nrl-next-label', text: 'Next match' }), el('span', { class: 'nrl-next-where', text })));
     return card;
   }
+  // The crowd's lift sits on the home side's own line, so the card gets no taller (it is full at Larger text).
+  const next = leagueSeasonView(state)?.next?.bridge;
+  const crowd = next ? homeCrowdLift(state, next) : 0;
   const stage = p.label ?? (p.stage === 'Trial' ? `Pre-season trial ${p.round + 2}` : p.stage === 'Round' ? `Round ${p.round}` : p.stage);
   card.append(el('div', { class: 'nrl-next-head' },
     el('span', { class: 'nrl-next-label', text: 'Next match' }),
@@ -813,7 +817,7 @@ function nextMatchCard(state: GameState, card: HTMLElement = el('div', { class: 
   const sideRow = (side: PreviewSide, name: Node, attr: string): HTMLElement => el(
     'div', { class: 'nrl-next-side', attrs: { [attr]: '' } },
     el('span', { class: 'nrl-next-swatch', attrs: { style: `background:${side.colors[0]};border-color:${side.colors[1]}` } }),
-    el('div', { class: 'nrl-next-side-text' }, el('div', {}, name), el('div', { class: 'nrl-next-meta', text: fmtSideLine(side) })),
+    el('div', { class: 'nrl-next-side-text' }, el('div', {}, name), el('div', { class: 'nrl-next-meta', text: `${fmtSideLine(side)}${crowd && (side === p.you) === p.home ? ` · crowd +${crowd}` : ''}` })),
     // The squares say what they are (#349 X5).
     el('span', { class: 'nrl-next-form' }, el('small', { class: 'nrl-label', text: 'Last 5' }), formCells(side.form)),
   );
@@ -826,7 +830,7 @@ function nextMatchCard(state: GameState, card: HTMLElement = el('div', { class: 
   const line = (label: string, text: string): void => {
     lines.append(el('div', { class: 'nrl-next-line', attrs: { 'data-preview-line': label } }, el('span', { class: 'nrl-label', text: label }), el('span', { text })));
   };
-  const stakes = cupStakes(state, leagueSeasonView(state)?.next?.bridge);
+  const stakes = cupStakes(state, next);
   if (stakes) line('On the line', `Open Cup knockout. ${stakes.line}`);
   // How they play (N11): the style of the nine they would field today; the Guide's Tactics page explains the words.
   if (oppClub) {
