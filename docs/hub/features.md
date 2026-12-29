@@ -94,6 +94,8 @@ What's in the game, with the PR that added each.
 
 - **See the runner on a small phone.** Match Lab starts with the tools closed, even if you turn your phone after opening the link. A call like KNOCK-ON! can sit beside or below the controls. Tap **+** for the stats at the paused tick, team settings and Flags. [Viewing guide](../plans/watched-nines/README.md) ([#2047](https://github.com/ch-leon/nrl-sim/issues/2047), [#2088](https://github.com/ch-leon/nrl-sim/issues/2088), [#2090](https://github.com/ch-leon/nrl-sim/issues/2090)).
 
+- **See where the Paddock will go.** The grounds make room for the whole building below the price and instructions, even with Larger text. On a phone you can tap the preview safely. Tap **Build here** to pay or **Cancel** to back out. ([#2096](https://github.com/ch-leon/nrl-sim/issues/2096))
+
 - **Open on the play.** A Match Lab link or Flag starts with the action in view, even at the far corner. Pause on a sidestep and the camera stops looking ahead of the runner. Open on a kick in mid-air to see its flight from the boot. [Viewing guide](../plans/watched-nines/README.md) · [Kicking](../plans/watched-nines/07-kicking.md) ([#2044](https://github.com/ch-leon/nrl-sim/issues/2044), [#2090](https://github.com/ch-leon/nrl-sim/issues/2090)).
 
 - **Someone tell his boots he’s missed.** Occasionally the bloke who cops a shoulder bump stays down and his boots keep running. Watch for a few feathers or two little puffs of smoke as a high ball comes down. [Catch the boots in the act](../plans/watched-nines/16-cheek.md#the-boots-keep-going--28-december-2026).
