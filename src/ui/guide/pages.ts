@@ -33,8 +33,7 @@ import { CURRENCY_LABEL, CURRENCY_ROLE, FACILITY_CATALOG, type FacilityDefId } f
 import { drillsFor } from '../../data/drills';
 import { clubLoopOn, SUPPORTERS_PER_SNAG } from '../../systems/clubLoop';
 import { OUTREACH_DAY_IDS, OUTREACH_DAYS, OUTREACH_GAP_SLOTS, OUTREACH_REST_SLOTS, SUPPORTERS_TOP } from '../../data/outreach';
-import { SUPPORTER_MILESTONES } from '../../data/supporters';
-import { HOME_CROWD } from '../../match/league/boost';
+import { HOME_CROWD, SUPPORTER_MILESTONES } from '../../data/supporters';
 import { HOME_CROWD_STEPS } from '../../systems/homeCrowd';
 import { LUNCH_SPONSOR_IDS, SIGN_SPACES, SPONSOR_IDS, SPONSOR_QUESTS, SPONSORS, type SponsorDef } from '../../data/sponsors';
 import { sponsorPerkText } from '../screens/sponsors';

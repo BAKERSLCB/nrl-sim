@@ -4,7 +4,7 @@ import { getState, type Fixture, type GameState } from '../../src/core/state';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { closedGatesFlag } from '../../src/data/events';
 import { SUPPORTER_MILESTONES } from '../../src/data/supporters';
-import { HOME_CROWD } from '../../src/match/league/boost';
+import { HOME_CROWD } from '../../src/data/supporters';
 import { HOME_CROWD_STEPS, homeCrowdLift, homeCrowdPoints, nextHomeCrowdStep, withHomeCrowd } from '../../src/systems/homeCrowd';
 import { resolveLineup } from '../../src/systems/lineup';
 import { playerMatchSheet } from '../../src/systems/playerMatchSheet';

@@ -3,7 +3,7 @@
 // his supporters; every rival has the same small one. Club loop careers only,
 // where the coach can see the count and grow it. Pure.
 import type { Fixture, GameState } from '../core/state';
-import { HOME_CROWD } from '../match/league/boost';
+import { HOME_CROWD } from '../data/supporters';
 import type { TeamSheet } from '../sim/events';
 import { clubLoopOn } from './clubLoopRules';
 import { homeGate } from './economy';

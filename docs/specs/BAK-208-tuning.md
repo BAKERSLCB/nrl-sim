@@ -2633,8 +2633,8 @@ engine revision 65.
 
 | Knob | File | Value | Effect |
 |---|---|---|---|
-| `homeCrowd.start` / `.song` / `.town` | `src/match/league/boost.ts` | 1 / 2 / 3 | The coach's lift at home: to start, from 1,800 supporters and from 3,000. A point is worth about 5 more wins in 100. |
-| `homeCrowd.rival` | `src/match/league/boost.ts` | 1 | Every rival's lift at home. It cancels the coach's first step over a season, so only growing the crowd gains him wins. |
+| `homeCrowd.start` / `.song` / `.town` | `src/data/supporters.ts` | 1 / 2 / 3 | The coach's lift at home: to start, from 1,800 supporters and from 3,000. A point is worth about 5 more wins in 100. |
+| `homeCrowd.rival` | `src/data/supporters.ts` | 1 | Every rival's lift at home. It cancels the coach's first step over a season, so only growing the crowd gains him wins. |
 
 **Measured 29 December 2026** on engine revision 64, flat 60 v 60, 500 seeds each way round (1,000
 matches a row), all nine starters lifted. Each win figure is good to about ±3:
