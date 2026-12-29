@@ -952,6 +952,32 @@ describe('AudioEngine (fake context)', () => {
     expect(fake.state).toBe('closed');
   });
 
+  it.each(['pagehide', 'visibilitychange'])('cuts a departing crowd fade short on %s', async event => {
+    vi.useFakeTimers();
+    const win = new FakeTarget();
+    const doc = new FakeTarget();
+    vi.stubGlobal('window', win);
+    vi.stubGlobal('document', doc);
+    const close = vi.spyOn(fake, 'close');
+    const master = (engine as unknown as { master: { gain: FakeParam } }).master.gain;
+    await engine.resume();
+    engine.dispose(2);
+    vi.advanceTimersByTime(300);
+    expect(fake.state).toBe('running');
+    if (event === 'pagehide') win.fire(event);
+    else {
+      doc.visibilityState = 'hidden';
+      doc.fire(event);
+    }
+    expect(master.value).toBe(0);
+    expect(fake.state).toBe('closed');
+    expect(win.count('pagehide')).toBe(0);
+    expect(doc.count('visibilitychange')).toBe(0);
+    win.fire('pageshow');
+    vi.advanceTimersByTime(2000);
+    expect(close).toHaveBeenCalledOnce();
+  });
+
   it('dispose closes the context and unsubscribes handlers', async () => {
     await engine.resume();
     engine.subscribeBus();

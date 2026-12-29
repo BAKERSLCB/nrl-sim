@@ -1017,11 +1017,24 @@ export class AudioEngine {
     this.crowd = null;
     const ctx = this.ctx;
     if (!ctx || ctx.state === 'closed') return;
-    if (fade > 0 && this.master && this.running) {
+    if (fade > 0 && this.master && this.running && (typeof document === 'undefined' || document.visibilityState !== 'hidden')) {
       const g = this.master.gain;
       g.setValueAtTime(g.value, ctx.currentTime);
       g.linearRampToValueAtTime(0, ctx.currentTime + fade);
-      setTimeout(() => void ctx.close(), fade * 1000);
+      // The departing scene has removed its unlock listeners. Keep the crowd
+      // fade only while visible, and never bring it back with the next screen.
+      let offPage: (() => void) | undefined;
+      const finish = (): void => {
+        clearTimeout(timer);
+        offPage?.();
+        g.cancelScheduledValues(ctx.currentTime);
+        g.setValueAtTime(0, ctx.currentTime);
+        void ctx.close();
+      };
+      const timer = setTimeout(finish, fade * 1000);
+      if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+        offPage = watchPageVisibility(hidden => { if (hidden) finish(); });
+      }
     } else void ctx.close();
   }
 

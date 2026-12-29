@@ -168,6 +168,14 @@ The tools type check, dev build, 317 focused tests and 31 WebKit pause
 and portrait checks passed. The dev build also passed the new recording
 checks on the Grand Final Week poster and first match.
 
+Independent review spotted two gaps in the older five-day Grand Final
+saved games. They have a separate scene and sound engine. Install the
+visibility handler before that engine first tries to play. Keep the
+two-second crowd fade on leaving the match, but end it immediately if the
+player switches away. Both the `pagehide` and `visibilitychange` tests
+failed before the correction. The expanded audio, prologue, match timing
+and page lifecycle run passed all 392 tests afterwards.
+
 Desktop checks simulate the switch while leaving browser callbacks active.
 The report establishes continued sound on the player's phone. It does
 not establish the cause of the heat or verify the fix on iOS.

@@ -34,8 +34,11 @@ export function showGrandFinal(page:ProloguePage, run:Prologue, failed:(message:
   const portrait = matchMedia(PORTRAIT_QUERY);
   const mixer = {volume:.55,muted:false};
   let audio:AudioEngine | undefined;
+  let offAudio:(() => void) | undefined;
   try {
     audio = new AudioEngine(undefined,mixer);
+    // This module can finish loading after the player has switched apps.
+    if (audio.available) offAudio = installAudioUnlock(audio, window, document);
     void audio.resume();
   } catch { /* The final is playable with audio unavailable. */ }
 
@@ -68,7 +71,6 @@ export function showGrandFinal(page:ProloguePage, run:Prologue, failed:(message:
       const offCatch = bus.on('match:kick-caught', () => audio?.onKickCaught());
       const offKick = bus.on('match:kick-contact', contact => audio?.onKickContact(contact));
       const offBreak = bus.on('match:clean-break', () => audio?.onCleanBreak());
-      const offAudio = audio?.available ? installAudioUnlock(audio, window, document) : undefined;
       const park = () => { if (!this.leaving && this.match.canPark()) this.match.saveProgress(); };
       const hide = () => { if (document.hidden) park(); };
       window.addEventListener('pagehide',park);
