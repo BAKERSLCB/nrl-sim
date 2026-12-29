@@ -11,6 +11,15 @@ cd "$(dirname "$0")/../.."
 id=au.straightcooked.bigrugbycoach
 fail() { echo "$1" >&2; exit 1; }
 
+upload=yes
+case "$*" in
+  '') ;;
+  --no-upload) upload=no ;;
+  *) fail "Unknown option: $*. The only one is --no-upload." ;;
+esac
+# `npm run testflight --no-upload`, without the extra --, keeps the flag for npm and only sets this.
+[ -z "${npm_config_upload+set}" ] || upload=no
+
 [ -z "$(git status --porcelain)" ] || fail "This folder has changes that aren't committed, so the build couldn't be traced to a commit."
 [ "$(node -p 'process.versions.node.split(".")[0]')" -ge 22 ] || fail "Node 22 or newer is needed."
 
@@ -44,7 +53,7 @@ for pair in "$app|$id" "$app/PlugIns/BigCoachWidgets.appex|$id.widgets"; do
 done
 echo "Built $(git rev-parse --short HEAD) as $(value "$app" CFBundleShortVersionString) ($build)."
 
-if [ "${1:-}" = --no-upload ]; then
+if [ "$upload" = no ]; then
   echo "Checked, not uploaded: $PWD/$archive"
   exit 0
 fi
