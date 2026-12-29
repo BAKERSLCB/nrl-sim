@@ -296,6 +296,7 @@ What's in the game, with the PR that added each.
 - **Start Roguelite from New club.** Enable Show Roguelite in Developer Settings, choose it in New club, open eight cards and play a Local or unlocked Academy career. Save slots show which runs are Roguelite. Management stays selected for every fresh setup. [#1313](https://github.com/ch-leon/nrl-sim/issues/1313)
 
 - **UK careers offline.** Opening a UK career online stores its league pack for offline play. If the pack is missing, the title screen offers a retry and keeps other careers available. ([PR #1695](https://github.com/ch-leon/nrl-sim/pull/1695))
+- **UK careers stay playable through web updates.** If the browser already has your UK league pack, it downloads the update's pack before offering Reload. You can then accept the update and Continue offline. [#2124](https://github.com/ch-leon/nrl-sim/issues/2124)
 - **Six ways to fund a club.** Compare the full cost, contribution and amount due for facilities, plays and player deals, or back a veteran to start. The new Roguelite catalogue now contains 120 definitions across all sources. [#1303](https://github.com/ch-leon/nrl-sim/issues/1303)
 
 - **After a dismissal.** Keyboard focus starts on New club. You can no longer open Squad or another screen behind the dismissal notice. ([PR #1696](https://github.com/ch-leon/nrl-sim/pull/1696))

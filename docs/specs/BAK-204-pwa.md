@@ -7,7 +7,7 @@ Safari and Android Chrome, playable offline after first load, and launched full-
 browser chrome. Per ARCHITECTURE §4 (no binary assets in repo) even the required PWA icons must
 be generated at build time rather than committed.
 
-## Proposed solution
+## Initial proposal
 Add `vite-plugin-pwa` (dev dependency) configured with the `generateSW` strategy and
 `registerType:'autoUpdate'`, precaching all build output (HTML/JS/CSS incl. the Phaser chunk,
 which is large — raise `maximumFileSizeToCacheInBytes`). A Web App Manifest (name, icons, theme
@@ -85,3 +85,18 @@ RGBA pixel buffer, encodes PNG manually: 8-byte signature, `IHDR`, `IDAT` (filte
 
 ## Out of scope
 - Push notifications, background sync, custom offline fallback page, app-store packaging.
+
+## Shipped web update behaviour
+
+- Updates use tab-local Reload consent. The worker can switch across tabs while
+  each tab waits for its own match and player consent before reloading.
+- **29 December 2026 · Accepted · [#2124](https://github.com/ch-leon/nrl-sim/issues/2124).**
+  The web build supplies Workbox's manifest to `src/sw.ts`. The worker leaves
+  the UK league chunks out of the ordinary precache and stores them in a
+  separate cache for each hosting path. A cached UK chunk signals prior UK use.
+  For those installs, the incoming worker downloads any missing UK chunks for
+  its own build before it can wait for Reload. If the server cannot supply a
+  valid pack, the current worker stays in control and a later update check can retry.
+- Browser eviction can remove the pack before or after update preparation.
+  Continue explains how to reconnect and retry, and the other careers remain
+  available. For the two-build browser check see [PWA QA](../QA-pwa.md#uk-career-updates-in-chromium-2124).

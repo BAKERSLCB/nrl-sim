@@ -14,7 +14,7 @@ import { PWA_MANIFEST, brandIndexHtml } from './src/brandBuild';
 import { resolveMatchPreview } from './src/match/preview';
 import { platformFromEnv } from './src/platform';
 
-// BAK-204 (WU-16): installable, offline-capable PWA via generateSW.
+// BAK-204 (WU-16): installable, offline-capable PWA via Workbox.
 // The Phaser chunk is large, so the Workbox precache size cap is raised to ~6MB.
 // devOptions stays disabled so `vite`/`vitest` never register a SW or cache churn.
 // GitHub Pages serves the site from /<repo>/ (GitHub #76): CI sets BASE_PATH
@@ -217,40 +217,21 @@ export default defineConfig(({ command }) => ({
       // the update bar (src/fx/pwa.ts, src/ui/updatePrompt.ts) instead of
       // swapping itself in mid-session, which could reload a match in progress.
       registerType: 'prompt',
-      strategies: 'generateSW',
+      strategies: 'injectManifest',
+      srcDir: 'src',
+      filename: 'sw.ts',
       manifest: PWA_MANIFEST,
-      workbox: {
+      injectManifest: {
         // The sound effects too: without them an installed game played offline is silent. The music and
         // commentary stay out: they are big, and the game reads fine without them.
         globPatterns: ['**/*.{js,css,html,png,woff2}', 'audio/sfx/*.m4a'],
-        // The privacy page (public/privacy.html, #455) is its own page, not the game: a visit to
-        // /privacy must show it, never the game's index.html fallback.
-        navigateFallbackDenylist: [/\/privacy(?:\.html)?$/],
-        // UK is fetched only for UK careers, including on installed AU builds.
+        // The worker keeps UK out of the precache but needs its exact filename to
+        // prepare updates for players whose UK pack already works offline.
         // The analytics SDK (#450) only when the build has a token and the title is done;
         // offline it simply stays off.
         // The iOS app's Capacitor chunks (named in build.rollupOptions above) load only
         // in the iOS app, which has no service worker, so the web precache stays as it was.
-        globIgnores: ['**/uk-*.js', '**/posthogClient-*.js', '**/capacitor-*.js'],
-        runtimeCaching: [{
-          // Keep the URL hash so a new build can only load its own pack.
-          urlPattern: ({ sameOrigin, url, request }) => {
-            const assets = new URL('assets/', self.location.href).pathname;
-            return sameOrigin && !url.search && (!request.destination || request.destination === 'script')
-              && url.pathname.startsWith(assets) && /^uk-[\w-]+\.js$/.test(url.pathname.slice(assets.length));
-          },
-          handler: 'CacheFirst',
-          options: {
-            cacheName: `nrl-uk-pack-${base}`,
-            expiration: { maxEntries: 4 },
-            plugins: [{
-              // Some hosts answer a missing chunk with the HTML shell and a 200.
-              cacheWillUpdate: async ({ response }) => response.status === 200 && !response.redirected
-                && /^(?:text|application)\/(?:java|ecma)script\b/i.test(response.headers.get('content-type') ?? '')
-                ? response : null,
-            }],
-          },
-        }],
+        globIgnores: ['**/posthogClient-*.js', '**/capacitor-*.js'],
         maximumFileSizeToCacheInBytes: 6_000_000,
       },
       devOptions: { enabled: false },
