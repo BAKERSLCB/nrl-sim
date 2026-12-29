@@ -1,5 +1,7 @@
 // The title's layout is checked in WebKit by scripts/e2e-webkit.mjs (runFlow's T1 at 568×320);
 // this pins the CSS, since vitest has no layout.
+import { KIT_MODEL, OPENING_CATALOGUE } from '../../src/content/career/playerCatalogue';
+import { LINEUP_SLOTS } from '../../src/systems/lineup';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { setKitPreviewArt } from '../../src/art/kitPreview';
 import { kitDesignFor, setKitDesign } from '../../src/art/match/kit';
@@ -229,17 +231,20 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('editable club setup defaults', () => {
-  it('shows the opening prop from both sides without borrowing a previous club’s strip', () => {
+  it('shows the kit model from both sides without borrowing a previous club’s strip', () => {
     const old = { pattern: 'stripes', trim: '#00ff00', alt: { jersey: '#ffffff', trim: '#000000', pattern: 'v' } } as const;
+    const model = OPENING_CATALOGUE.find(p => p.id === KIT_MODEL.id)!;
+    const number = LINEUP_SLOTS.indexOf(model.position) + 1;
+    expect(number).toBeGreaterThan(0);
     setKitDesign('player', old);
     setKitPreviewArt((_, kit, number, facing) => [number, facing, kit.trim.toString(16)].join('/'));
     try {
       const root = new StubNode('div');
       void showTitleFlow(root as unknown as HTMLElement);
       const views = () => root.querySelectorAll('.nrl-title-jersey').map(img => img.attrs.src);
-      expect(views()).toEqual(['8/front/1a1a2e', '8/back/1a1a2e']);
+      expect(views()).toEqual([`${number}/front/1a1a2e`, `${number}/back/1a1a2e`]);
       root.querySelector('[data-nrl-secondary="#ffffff"]')!.click();
-      expect(views()).toEqual(['8/front/ffffff', '8/back/ffffff']);
+      expect(views()).toEqual([`${number}/front/ffffff`, `${number}/back/ffffff`]);
       expect(kitDesignFor('player')).toEqual(old);
     } finally {
       setKitDesign('player', null);

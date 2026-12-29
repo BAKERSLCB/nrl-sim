@@ -215,10 +215,10 @@ Each screen's mock is `docs/screenshots/broadcast-quiet/<id>_<name>.png` (render
 - **Stat rows (#640)**: three on the card, possession, line breaks and tries, the player's side first, label between.
 - **Player of the match**: a row with a 44px initials badge; it comes in a beat after the card, sliding `--nrl-rise` from the right over `--nrl-dur-sheet` (the motion tokens, #597).
 - Under `prefers-reduced-motion` the score is final at once and the row fades in without travelling. Under 360px tall (956x330) the three stats share one line and the card is 280px. Back to Club takes the first tap throughout (#203); the card is 341px tall, inside 844x390 and 667x375.
-- **Buttons**: REPORT (secondary) and **BACK TO CLUB ▸** (primary).
+- **Buttons**: REPORT (secondary) and **BACK TO CLUB ▸** (primary). The actions keep their positions through the standings reveal, including on phones that only show a ladder chip (#2063).
 
 ### 3t Match report
-- Full sheet (inset 12) over the dimmed pitch. Two columns, `1fr / 340`.
+- Full sheet over the dimmed pitch. Landscape phones keep the two columns and at least 88px for scrolling the scoring details, even at 533×320 (#2063).
 - **Left**:
   - Result tag.
   - Both teams, each with a colour stripe, name and score, and a line of tries with minutes and goals.
