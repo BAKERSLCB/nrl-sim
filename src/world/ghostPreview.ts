@@ -64,6 +64,11 @@ export class GhostPreview {
     }
   }
 
+  /** Full drawn extent in world coordinates, including the roof above the lot. */
+  get bounds(): Phaser.Geom.Rectangle {
+    return this.sprite.getBounds();
+  }
+
   /** Is world point (x, y) on an opaque pixel of the building (a tap on the ghost, #395)? */
   hits(x: number, y: number): boolean {
     const s = this.sprite;

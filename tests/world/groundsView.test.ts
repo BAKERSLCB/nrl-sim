@@ -4,7 +4,7 @@ import { FACILITY_CATALOG, type FacilityDefId } from '../../src/data/facility';
 import { facilityArt, facilityOrigin } from '../../src/art/grounds/facilities';
 import { gridToScreen } from '../../src/world/iso';
 import { densityFor } from '../../src/world/viewport';
-import { BUILDING_ROOM, MIN_OPENING_SCALE, openingFocus, openingZoom } from '../../src/world/groundsView';
+import { BUILDING_ROOM, MIN_OPENING_SCALE, openingFocus, openingZoom, placementFocus } from '../../src/world/groundsView';
 
 // A phone's clear view in art px: the screen less the side navigation and the top strip.
 const PHONE = { width: 844 - 156, height: 390 - 32 };
@@ -15,6 +15,32 @@ const shows = (view: typeof PHONE, focus: { x: number; y: number }, cell: { x: n
   return Math.abs(p.x - focus.x) < view.width / 2 && Math.abs(p.y - focus.y) < view.height / 2;
 };
 const middle = (plot: { x: number; y: number }) => ({ x: plot.x + PLOT_SIZE / 2, y: plot.y + PLOT_SIZE / 2 });
+
+describe('framing a placement (#2096)', () => {
+  const camera = { width: 1066, height: 640, zoom: 2, midPoint: { x: 0, y: 0 } };
+  const inset = { left: 244, top: 288, bottom: 8, gap: 16 };
+  const world = { minX: -1600, minY: -800, maxX: 1600, maxY: 800 };
+  const ghost = { centerX: 80, centerY: 20, width: 128, height: 84 };
+
+  it('clears the wrapped instructions even when the centre is on screen', () => {
+    const focus = placementFocus(camera, ghost, inset, world)!;
+    expect(focus.zoom).toBe(2);
+    expect((ghost.centerY - focus.y - ghost.height / 2) * focus.zoom + 320).toBeGreaterThanOrEqual(304);
+    expect(placementFocus({ ...camera, midPoint: focus }, ghost, inset, world)).toBeUndefined();
+  });
+
+  it('fits a large roof at close zoom', () => {
+    expect(placementFocus(camera, { ...ghost, height: 180 }, inset, world)?.zoom).toBe(312 / 180);
+  });
+
+  it('clears the bar even when the camera cannot pan above the scenery', () => {
+    const scenery = { ...world, minY: -288, maxY: 1200 };
+    const roof = { ...ghost, centerY: 368 };
+    const focus = placementFocus({ ...camera, zoom: 640 / 1488 }, roof, inset, scenery)!;
+    const top = roof.centerY - roof.height / 2;
+    expect((top - scenery.minY) * focus.zoom).toBeCloseTo(inset.top + inset.gap);
+  });
+});
 
 describe('the opening view of the grounds (#1727)', () => {
   it.each([1, 1.5, 2, 2.625, 3, 3.5, 4])('opens a phone at a whole, readable zoom on a %s× screen', ratio => {

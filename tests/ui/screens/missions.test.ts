@@ -22,6 +22,8 @@ import { bestPlayerId, firstGradeIds, missionBlockText, previewMission } from '.
 import { missionOfferNotices } from '../../../src/systems/missionOffers';
 import { applyGear, grantGear, previewGear } from '../../../src/systems/gear';
 import { SQUAD_CSS } from '../../../src/ui/screens/squad';
+import { REP_SIDES } from '../../../src/data/repFooty';
+import { withRepDuty } from '../../../src/systems/repDuty';
 import { clubReservations } from '../../../src/systems/playerAvailability';
 import { closeModal, closeScreen } from '../../../src/ui/dom';
 import { openEvents } from '../../../src/ui/eventOpportunities';
@@ -383,6 +385,25 @@ describe('the screen lists', () => {
     expect(words).not.toMatch(/Could turn up|Bush Bus|Long Lunch|Show and Tell|Needs a/);
     expect(q('[data-missions-offers]')!.words()).toMatch(/No jobs on/);
     expect(q('[data-missions-away]')!.words()).toMatch(/Nobody’s away/);
+  });
+
+  it('lists a mission and rep duty together, with just one Call home', () => {
+    install();
+    open();
+    const goer = ace();
+    const rep = reserve();
+    send('roundabout');
+    pick(goer.id);
+    confirm()!.querySelector('[data-mission-confirm]')!.click();
+    const s = getState();
+    loadState(withRepDuty(s, [{ clubId: s.clubId, playerId: rep.id, side: REP_SIDES[0], rating: 70 }]));
+    const away = q('[data-missions-away]')!;
+    expect(away.words()).toContain(goer.name);
+    expect(away.words()).toContain(rep.name);
+    expect(away.words()).toContain(`Rep duty · Back W${s.week + 1}`);
+    expect(away.querySelectorAll('[data-mission-call-home]')).toHaveLength(1);
+    expect(away.querySelectorAll('[data-assignment-player]')).toHaveLength(1);
+    expect(q('[data-missions-booked]')).toBeNull();
   });
 
   it('the last few receipts, newest first', () => {

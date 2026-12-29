@@ -2057,11 +2057,13 @@ body.nrl-match-active .nrl-update-toast { display: none; }
   html:root .nrl-dialog-region { left: var(--nrl-rail-w); padding-left: calc(var(--nrl-rail-x) - var(--nrl-rail-w) + 6px); }
   html:root .nrl-nav-sheet { left: calc(var(--nrl-rail-x) + 6px); right: calc(6px + var(--nrl-safe-r)); bottom: max(4px, var(--nrl-safe-b)); max-height: calc(100dvh - 8px - var(--nrl-safe-t, 0px)); max-width: none; }
   html:root .nrl-placebar {
-    top: calc(var(--nrl-hud-h, 0px) + 4px + var(--nrl-safe-t));
+    /* The HUD publishes its height, excluding up to 8px above the strip. */
+    top: calc(var(--nrl-hud-h, 0px) + 10px + var(--nrl-safe-t));
     left: calc(var(--nrl-rail-x) + 6px); right: calc(6px + var(--nrl-safe-r));
     transform: none; width: auto; max-width: 600px; margin-inline: auto;
-    gap: 6px; flex-wrap: wrap;
+    gap: 6px; flex-wrap: nowrap;
   }
+  html:root .nrl-placebar-text { min-width: 0; flex: 1 1 0; }
   html:root .nrl-toast-lane:is([data-lane="dock"], [data-lane="top"]) {
     left: calc(50% + (var(--nrl-rail-x) - var(--nrl-safe-r)) / 2);
     width: min(30rem, calc(100vw - 1rem - var(--nrl-rail-x) - var(--nrl-safe-r)));
@@ -2088,6 +2090,16 @@ body.nrl-match-active .nrl-update-toast { display: none; }
   html:root .nrl-dock-advance-arrow { display: none; }
 }
 @media ${RAIL_QUERY} and (max-width: 740px) {
+  /* Leave the map room below two predictable rows, even with Larger text and
+     a refusal reason. Keep both targets at least 44px tall. */
+  html:root .nrl-placebar:not([hidden]) {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 6px; padding: 4px 6px;
+  }
+  html:root .nrl-placebar .nrl-placebar-text {
+    grid-column: 1 / -1; text-align: center; line-height: 1.2;
+  }
+  html:root .nrl-placebar .nrl-btn { padding-inline: 8px; white-space: normal; overflow-wrap: anywhere; }
   html:root .nrl-dock-advance-label { font-size: 0.875rem; }
   html:root .nrl-dock-advance-sub { white-space: nowrap; text-overflow: ellipsis; }
   html:root .nrl-dock-advance-arrow { display: none; }
