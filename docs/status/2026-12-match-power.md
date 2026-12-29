@@ -121,6 +121,57 @@ before the title on a temporary HTTP server. Both Chromium cases passed
 on the repository’s Vite preview server using the same build. All 31 WebKit
 pause and rotation checks passed again.
 
+## Follow-up with sound enabled, 29 December 2026
+
+The same player reported hearing both the title song and the match after
+switching apps from the iPhone Home Screen shortcut. Dev then served
+`/assets/index-Bxn_0NPu.js` with the label `2026-12-28 fb723b8`. That revision
+predates this fix. The build cached by the shortcut is unknown.
+
+I compared local web builds of `fb723b888` and the power branch with the
+same dev flags. The test bypassed the usual automation setting that disables
+recordings, in a fresh local browser context only. Desktop WebKit played the
+actual title file and match sounds with speaker output muted. The analyser
+sat after the game's limiter and before the test's silent output. These checks
+do not require the separately staged dev commentary pack.
+
+| While hidden, between two readings about 550 ms apart | Before | With fix |
+| --- | ---: | ---: |
+| Title song playback clock advance | 556 ms | 0 ms |
+| Match sound clock advance | 555 ms | 0 ms |
+| Match simulation ticks | 14 | 0 |
+
+Both clocks restarted on return. In another pass the test deliberately
+rejected the request to suspend Web Audio. The earlier local fix left
+a signal in the mix. The revised game mutes the master gain before
+requesting suspension. Both hidden readings were silent even while the
+audio clock advanced. The crowd returned with the match. The game cannot
+guarantee that the browser stops audio processing in that failure case.
+Unit tests cover a saved mute, changes to volume while hidden, a late
+audio start and a title opened while already hidden.
+
+On a Mac with the project's WebKit installed, run these from the repo root
+to check the regular club route and the dev site's Grand Final Week route.
+The script serves only the local build. It checks the title on both
+`visibilitychange` and `pagehide`, then a live match with a normal and
+a refused suspension. Keep it separate from the Linux browser suite
+because real media playback can stall that environment.
+
+```sh
+npm run build
+node scripts/e2e-audio-background.mjs
+VITE_APP_ENV=dev VITE_DEV_COMMENTARY=1 npm run build
+node scripts/e2e-audio-background.mjs
+```
+
+The tools type check, dev build, 317 focused tests and 31 WebKit pause
+and portrait checks passed. The dev build also passed the new recording
+checks on the Grand Final Week poster and first match.
+
+Desktop checks simulate the switch while leaving browser callbacks active.
+The report establishes continued sound on the player's phone. It does
+not establish the cause of the heat or verify the fix on iOS.
+
 ## Reproduction
 
 Serve the baseline and changed web bundles in turn. Use the new club and

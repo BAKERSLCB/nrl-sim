@@ -151,6 +151,23 @@ describe('startTitleMusic / stopTitleMusic', () => {
     expect(listeners.size).toBe(0);
   });
 
+  it('waits for both the page and the tab to return before starting the song', () => {
+    const doc = Object.assign(new EventTarget(), { visibilityState: 'hidden' });
+    vi.stubGlobal('document', doc);
+    FakeAudio.allow = true;
+    startTitleMusic();
+    const el = FakeAudio.made[0]!;
+    expect(el.play).not.toHaveBeenCalled();
+    listeners.get('pagehide')!();
+    doc.visibilityState = 'visible';
+    doc.dispatchEvent(new Event('visibilitychange'));
+    expect(el.play).not.toHaveBeenCalled();
+    listeners.get('pageshow')!();
+    listeners.get('pageshow')!();
+    expect(el.play).toHaveBeenCalledOnce();
+    expect(el.paused).toBe(false);
+  });
+
   it('a player who muted the game gets no title song', () => {
     writeSoundPrefs({ muted: true, volume: 0.8 });
     startTitleMusic();

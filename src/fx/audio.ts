@@ -401,7 +401,7 @@ export class AudioEngine {
     }
     if (!ctx) return;
 
-    const gain = masterGainFor(this.preview ?? getState().settings);
+    const gain = this.outputGain;
     try {
       this.master = ctx.createGain();
       this.master.gain.value = gain;
@@ -427,19 +427,24 @@ export class AudioEngine {
     return this.ctx !== null;
   }
 
-  /** True when the context is actually running (not suspended, or interrupted by a call or the lock screen). */
+  /** Ready to play in the foreground. The device can stay running after a failed suspend. */
   get running(): boolean {
-    return this.ctx?.state === 'running';
+    return !this.hidden && this.ctx?.state === 'running';
   }
 
+  private hidden = false;
   private suspendCount = 0;
+
+  get pageHidden(): boolean {
+    return this.hidden;
+  }
 
   /**
    * Resume the context. No-op if running/unavailable. Safari also reports 'interrupted' (a call, the
    * lock screen), which resumes the same way. Call it synchronously inside a gesture: iOS only honours that.
    */
   async resume(): Promise<void> {
-    if (!this.ctx) return;
+    if (!this.ctx || this.hidden) return;
     const before = this.suspendCount;
     const state = this.ctx.state as string;
     if (state === 'suspended' || state === 'interrupted') {
@@ -454,8 +459,12 @@ export class AudioEngine {
     if (!this.disposed && before === this.suspendCount) this.loadSamples();
   }
 
-  /** Leave looping sources in place so they can continue from the same sample. */
-  async suspend(): Promise<void> {
+  /** Silence the whole mix before asking the browser to stop the clock. Suspension
+   * can be delayed or refused. Never write this temporary mute to the career. */
+  async setPageHidden(hidden: boolean): Promise<void> {
+    this.hidden = hidden;
+    this.syncMaster();
+    if (!hidden) return;
     this.suspendCount++;
     if (this.ctx?.state !== 'running') return;
     try {
@@ -491,11 +500,18 @@ export class AudioEngine {
     this.applyMasterGain();
   }
 
+  private get outputGain(): number {
+    return this.hidden ? 0 : masterGainFor(this.preview ?? getState().settings);
+  }
+
+  private syncMaster(): void {
+    if (this.ctx) this.master?.gain.setValueAtTime(this.outputGain, this.ctx.currentTime);
+  }
+
   /** Re-read settings and push master gain (also used after external changes). */
   applyMasterGain(): void {
     if (!this.ctx || !this.master) return;
-    const target = masterGainFor(this.preview ?? getState().settings);
-    this.master.gain.setValueAtTime(target, this.ctx.currentTime);
+    this.syncMaster();
     if (!this.preview) writeSoundPrefs(getState().settings);
     this.loadSamples(); // the game may have just been unmuted
   }
@@ -530,7 +546,7 @@ export class AudioEngine {
   }
 
   get commentaryVolume(): number {
-    return masterGainFor(this.preview ?? getState().settings);
+    return this.outputGain;
   }
 
   // The private full-mix comparison changes decoder concurrency only. Network
@@ -758,7 +774,7 @@ export class AudioEngine {
   /** Play a one-shot SFX. No-op if muted, unavailable, or context suspended. */
   playSfx(name: SfxName, opts: { gain?: number; delay?: number; vary?: boolean } = {}): void {
     if (!this.ctx || !this.master) return;
-    if (this.ctx.state !== 'running') return;
+    if (!this.running) return;
     if ((this.preview ?? getState().settings).muted) return;
     const now = this.ctx.currentTime;
     // A skipped match lands the rest of its events in one go (N10.4): hundreds of the same few
@@ -829,7 +845,7 @@ export class AudioEngine {
 
   /** Start the looping crowd if the context is running, or as soon as its recording arrives. Idempotent. */
   startCrowd(): void {
-    if (!this.ctx || !this.master || this.crowd || this.ctx.state !== 'running') return;
+    if (!this.ctx || !this.master || this.crowd || !this.running) return;
     this.crowdWanted = true;
     this.loadSamples();
     const buffer = this.samples.get(CROWD_LOOP.file);
@@ -945,7 +961,7 @@ export class AudioEngine {
   }
 
   onGoalLineStand(x: number): void {
-    if (!this.ctx || this.ctx.state !== 'running') return;
+    if (!this.ctx || !this.running) return;
     this.ballX = x;
     this.crowdStandUntil = this.ctx.currentTime + CROWD_STAND.seconds;
     this.startCrowd();
@@ -1093,7 +1109,6 @@ export function installAudioUnlock(
   onUnlocked: () => void = () => {},
 ): () => void {
   let armed = false;
-  let hidden = false;
   let removed = false;
   const disarm = (): void => {
     if (!armed) return;
@@ -1106,28 +1121,26 @@ export function installAudioUnlock(
     for (const t of UNLOCK_EVENTS) win.addEventListener(t, onGesture);
   };
   function onGesture(): void {
-    if (hidden || removed) return;
+    if (eng.pageHidden || removed) return;
     void eng.resume().then(() => {
-      if (hidden || removed || !eng.running) return;
+      if (removed || !eng.running) return;
       disarm();
       onUnlocked();
     });
   }
   const retry = (): void => {
-    if (hidden || removed || eng.running) return;
+    if (eng.pageHidden || removed || eng.running) return;
     arm();
     onGesture();
   };
   arm();
   const offStalled = eng.onStalled(retry, () => {
-    if (hidden) void eng.suspend();
+    if (eng.pageHidden) void eng.setPageHidden(true);
   });
   const offPage = watchPageVisibility(away => {
-    hidden = away;
-    if (hidden) {
-      disarm();
-      void eng.suspend();
-    } else retry();
+    void eng.setPageHidden(away);
+    if (away) disarm();
+    else retry();
   }, win, doc);
   return () => {
     removed = true;
@@ -1144,7 +1157,6 @@ export function installAudioUnlock(
 export function initAudio(primed?: AudioContext): AudioEngine {
   if (engine) return engine;
   engine = new AudioEngine(primed);
-  if (primed?.state === 'running') engine.loadSamples();
   engine.subscribeBus();
   writeSoundPrefs(getState().settings); // the next title screen follows this career's mute and volume
 
@@ -1162,6 +1174,8 @@ export function initAudio(primed?: AudioContext): AudioEngine {
     };
   }
 
+  // Check the initial visibility before a context from the title can fetch recordings.
+  if (primed && engine.running) engine.loadSamples();
   return engine;
 }
 

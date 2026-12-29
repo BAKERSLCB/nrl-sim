@@ -1080,6 +1080,41 @@ describe('audio unlock and re-arm (#636)', () => {
     expect(engine.running).toBe(true);
   });
 
+  it('silences the mix immediately even if suspend fails, without saving a mute', async () => {
+    const master = (engine as unknown as { master: { gain: FakeParam } }).master.gain;
+    win.fire('touchend');
+    await flush();
+    vi.spyOn(fake, 'suspend').mockRejectedValueOnce(new Error('device busy'));
+    doc.visibilityState = 'hidden';
+    doc.fire('visibilitychange');
+    expect(master.value).toBe(0);
+    await flush();
+    expect(fake.state).toBe('running');
+    expect(getState().settings.muted).toBe(false);
+    expect(getState().settings.volume).toBe(0.8);
+    engine.setVolume(0.35);
+    expect(master.value).toBe(0);
+    expect(engine.commentaryVolume).toBe(0);
+    expect(engine.running).toBe(false);
+    doc.visibilityState = 'visible';
+    doc.fire('visibilitychange');
+    expect(master.value).toBe(0.35);
+    expect(engine.running).toBe(true);
+  });
+
+  it('keeps a muted career silent across pagehide and pageshow', async () => {
+    const master = (engine as unknown as { master: { gain: FakeParam } }).master.gain;
+    engine.setMuted(true);
+    win.fire('touchend');
+    await flush();
+    win.fire('pagehide');
+    win.fire('pageshow');
+    await flush();
+    expect(engine.running).toBe(true);
+    expect(master.value).toBe(0);
+    expect(getState().settings.muted).toBe(true);
+  });
+
   it('keeps a late audio start quiet across pagehide and a hidden pageshow', async () => {
     win.fire('pagehide');
     fake.setState('running');
@@ -1140,7 +1175,7 @@ describe('AudioEngine (no context available)', () => {
   });
 });
 
-describe('initAudio when Web Audio setup is unavailable', () => {
+describe('initAudio and Web Audio setup', () => {
   let win: FakeTarget;
 
   beforeEach(() => {
@@ -1152,6 +1187,28 @@ describe('initAudio when Web Audio setup is unavailable', () => {
   afterEach(() => {
     _resetAudioForTest();
     vi.unstubAllGlobals();
+  });
+
+  it('waits for the page to return before loading sounds on a context started at the title', async () => {
+    const doc = new FakeTarget();
+    doc.visibilityState = 'hidden';
+    vi.stubGlobal('document', doc);
+    vi.stubGlobal('window', win);
+    const ctx = new FakeAudioContext();
+    ctx.state = 'running';
+    const load = vi.spyOn(AudioEngine.prototype, 'loadSamples').mockImplementation(() => {});
+    try {
+      const engine = initAudio(ctx as unknown as AudioContext);
+      expect(ctx.state).toBe('suspended');
+      expect(load).not.toHaveBeenCalled();
+      doc.visibilityState = 'visible';
+      doc.fire('visibilitychange');
+      await flush();
+      expect(engine.running).toBe(true);
+      expect(load).toHaveBeenCalledOnce();
+    } finally {
+      load.mockRestore();
+    }
   });
 
   it.each([
