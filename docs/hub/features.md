@@ -72,6 +72,8 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Careers on a small phone.** Grand Final Week wraps inside its button, keeping Import save clear at Larger text. [#2064](https://github.com/ch-leon/nrl-sim/issues/2064)
+
 - **Tidier backs, and a new face on New Club.** From behind, a player's empty arms no longer show on top of his jersey and shorts, on New Club and in matches. A bearded bloke with a mullet now wears your colours on New Club.
 - **Know where a rival recruit fits.** A rival wants out now shows his projected place in your current side, including the bench or reserves ([#2066](https://github.com/ch-leon/nrl-sim/issues/2066)).
 - **See who’s away.** Season ▸ Events separates bookings from players already away at camp, a contest, on rep duty or on a mission. Only a mission has Call home ([#2065](https://github.com/ch-leon/nrl-sim/issues/2065)).
