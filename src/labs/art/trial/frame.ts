@@ -18,6 +18,8 @@ export interface Uniform {
   kit: Kit;
   look: ChibiLook;
   reaction?: ReactionStyle;
+  /** His own role travels with him when a replacement runs into the same slot. */
+  runner?: 'forward' | 'back';
   id: string;
   /** A short stand-in for id in frame keys. Equal ids share a tag; different ids never do. */
   tag: string;
@@ -59,7 +61,11 @@ export function matchCast(sheets: Record<Side, TeamSheet>, club?: ClubCast) {
       const runner = position === 'hooker' || position === 'halfback' ? { ...look, runningRole: position } : look;
       const captain = entry.id !== undefined && sheet.captain === entry.id;
       const reaction = reactionStyle(who, position, captain, player ? player.age : undefined);
-      people.set(who, { ...uniform(side, who, kits[side], runner), reaction });
+      const forward = position === 'prop' || position === 'second-row' || position === 'lock';
+      const back = position === 'fullback' || position === 'winger' || position === 'centre';
+      const actor: Uniform = { ...uniform(side, who, kits[side], runner), reaction };
+      if (forward || back) actor.runner = forward ? 'forward' : 'back';
+      people.set(who, actor);
     }
     return people;
   };

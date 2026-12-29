@@ -26,3 +26,11 @@ Give a sweeping fullback a glance at the short runner. Let a half point across t
 The decision uses the current snapshot. A pass, a scripted play, a tackle, a whistle or a fresh assignment owns its own pose. Reduce Motion and the smaller comparison artwork omit these gestures. The watched view reads retreat eligibility without updating it. [Tests](../../../tests/labs/trial/signals.test.ts) compare a watched and unwatched passage, actual painted players, a seek, a covered lane and both screen directions.
 
 On rules revision 64, try `?artTrial=88#lab?seed=1&tick=129`. Toby Cobbleton asks over his shoulder and Levi Fonoti points across. Watch Cash Leggett chase at tick 268. On seed 5 at tick 130, Wiremu Goalby asks and Taj Quartermaine points across. The marking distance follows the live pass rule. In seed 5, Wade Trylingham stays quiet at 4194 when Nash Fonoti is less than five metres away.
+
+## What the running game looks like (#2114)
+
+Watch the two sides with names off in [Reapers v Wolves](https://ch-leon.github.io/nrl-sim/?artTrial=88#lab?seed=7&hatk=grind&aatk=expansive&tick=260). On Tight, Stampton braces as he takes the ball up towards the line. An available runner close behind can come hard onto his shoulder. [At the other end](https://ch-leon.github.io/nrl-sim/?artTrial=88#lab?seed=7&hatk=grind&aatk=expansive&tick=2416), Fonoti turns to check Hetaraka out wide on Expansive. An outside back has a looser arm swing. Only the existing overlap read lets him ask for the pass.
+
+The match supplies the plan in force on that carry, so a queued change waits for its restart. The fixture cast supplies each man's natural role, including replacements. The view checks his actual speed, line, distance and available space. A close carry needs a forward running towards the defence, and an outside runner has to be behind the ball and within passing range. Neither move predicts what happens next.
+
+A break, a called play, a tired player, a step or a tackle keeps its own picture. Ordinary runs, the smaller comparison art and Reduce Motion retain their existing poses. The boots, ball grip, pass decisions, save and match result stay with the match.

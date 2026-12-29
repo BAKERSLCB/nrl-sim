@@ -8,6 +8,7 @@ import { rollSource, turfRoll } from './heel';
 import { ruckPicture } from './ruck';
 import { signals } from '../../../match/view/support';
 import { savePicture, signalPicture } from './signals';
+import { attackPicture, runningPair } from './attack';
 import { personalReaction } from './reactions';
 import { encouragement, encouragePicture, farewell } from './stoppages';
 import { interval } from './intervals';
@@ -286,6 +287,7 @@ class Drawing {
     const tiles = this.tiles!;
     let hasMiss = false;
     const reading = !this.reduced && tiles.size === 88 && signals(this.snapshot);
+    const attack = !this.reduced && tiles.size === 88 && runningPair(this.snapshot, this.cast, reading || undefined);
     const support = !this.reduced && tiles.size === 88 && this.snapshot.scrumError && encouragement(this.snapshot, this.screenDir);
     // LiveView has grouped the bodies for contact. Give the falling tacklers
     // their own sprites and shadows all the way through their recovery.
@@ -323,6 +325,7 @@ class Drawing {
         r.picture = savePicture(r.picture, player, this.snapshot);
       }
       if (reading) r.picture = signalPicture(r.picture, player, reading, this.screenDir, this.snapshot.ball);
+      if (attack) r.picture = attackPicture(r.picture, player, attack, this.screenDir);
       if (who.reaction && !this.reduced && tiles.size === 88 &&
           (player.celebrationTick !== undefined || player.react === 'error' || player.heldUpRelease !== undefined)) {
         r.picture = personalReaction(r.picture, player, this.snapshot, who.reaction);
