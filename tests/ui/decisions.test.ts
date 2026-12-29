@@ -200,6 +200,8 @@ it('renders choice buttons with their price, default and Welfare Manager risk', 
     const [view] = decisionViews(getState());
     const choose = vi.fn();
     const card = decisionCard(view!, choose) as unknown as StubNode;
+    // The deadline alone: the menu already shows the season and week.
+    expect(card.querySelector('.nrl-event-meta')?.textContent).toBe(deadlineText(view!));
     const [go, cancel] = card.querySelectorAll('[data-event-choice]');
     expect(go!.tagName).toBe('BUTTON');
     expect(go!.getAttribute('data-family')).toBe('Special');
