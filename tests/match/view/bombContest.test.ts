@@ -108,11 +108,6 @@ describe('contested open-play bombs', () => {
     expect(end.events.some(e => e.kind === (onFull ? 'on-full' : '40-20'))).toBe(true);
     expect(end.ball.holder!.side).toBe(onFull ? 'away' : 'home');
     expect(heard.filter(c => c.kind === 'boot')).toEqual([{ kind: 'boot', tick: 101 }]);
-    if (onFull) return expect(heard).toHaveLength(1);
-    const bounce = before.ball.flight!;
-    expect(bounce.to.y).toBe(0);
-    expect(heard.filter(c => c.kind === 'turf')).toHaveLength(bounce.rebound!.bounces + 1);
-    expect(heard[heard.length - 1]).toMatchObject({ kind: 'turf', tick: end.tick });
     let visible = false, holders = 0, y = 0;
     const players = () => Array.from({ length: 9 }, () => ({
       place() {}, play() {}, paint(p: PlayerPicture) { if (p.possession) holders++; },
@@ -120,11 +115,29 @@ describe('contested open-play bombs', () => {
     const view = new LiveView({ players: { home: players(), away: players() }, fieldToWorld: (x, y) => ({ x, y }),
       ball: { place(_x, py) { y = py; }, setRendered(v) { visible = v; } } });
     const watch = new KickWatch();
-    for (let i = 1; i < frames.length; i++) watch.observe(frames[i - 1]!, frames[i]!, view, false);
-    const skids = watch.kick!.skids;
-    expect(skids[skids.length - 1]).toMatchObject({ y: 0, tick: end.tick });
+    const sought = new KickWatch();
+    for (let i = 1; i < frames.length; i++) {
+      expect(watch.kick?.ending).toBeUndefined();
+      watch.observe(frames[i - 1]!, frames[i]!, view, false);
+      sought.observe(frames[i - 1]!, frames[i]!, view, true);
+    }
+    const kick = watch.kick!, incoming = before.ball.flight!;
+    expect(sought.kick).toEqual(kick);
+    expect(kick.ending).toMatchObject({ kind: onFull ? 'on-full' : '40-20', tick: end.tick, at: { y: 0 } });
+    if (onFull) {
+      expect(heard).toHaveLength(1);
+      expect(kick.rebound).toBeUndefined();
+      expect(kick.path[kick.path.length - 1]).toEqual({ ...incoming.to, lift: 0 });
+    } else {
+      expect(incoming.to.y).toBe(0);
+      expect(heard.filter(c => c.kind === 'turf')).toHaveLength(incoming.rebound!.bounces + 1);
+      expect(heard[heard.length - 1]).toMatchObject({ kind: 'turf', tick: end.tick });
+      expect(kick.skids[kick.skids.length - 1]).toMatchObject({ y: 0, tick: end.tick });
+      const low = kick.rebound!.path;
+      expect(low[low.length - 1]).toEqual({ ...incoming.to, lift: 0 });
+    }
     view.draw(before, end, .99);
-    expect({ visible, holders, y }).toEqual({ visible: true, holders: 0, y: 0 });
+    expect({ visible, holders, y }).toEqual({ visible: true, holders: 0, y: onFull ? -1 : 0 });
     view.draw(before, end, 1);
     expect({ visible, holders }).toEqual({ visible: false, holders: 1 });
   });
@@ -137,6 +150,7 @@ describe('contested open-play bombs', () => {
     expect(watch.kick?.flight?.landing).toEqual(launch.ball.flight?.to);
     for (let t = -4; t < 0; t++) watch.tick(at(t));
     expect(watch.kick?.contest).toEqual(at(-1).bombContest!.players);
+    expect(watch.kick?.fielders).toEqual(at(-1).bombContest!.players);
     const award = at(0);
     for (const e of award.events) watch.event(e, award);
     watch.tick(award);
@@ -146,6 +160,7 @@ describe('contested open-play bombs', () => {
     else {
       expect(watch.kick?.winner).toBeNull();
       expect(award.ball.flight?.rebound).toBeDefined();
+      expect(watch.kick?.rebound?.flight.spill).toEqual(award.ball.flight?.spill);
       for (let t = 1; t <= 7; t++) watch.tick(at(t));
       expect(watch.kick?.skids[0]?.tick).toBe(award.tick + 6);
       expect(kickContact(at(5), at(6))).toMatchObject({ kind: 'turf', tick: award.tick + 6 });
@@ -160,6 +175,7 @@ describe('contested open-play bombs', () => {
       for (const e of launch.events) watch.event(e, launch);
       for (let t = -4; t < 0; t++) watch.tick(at(t));
       expect(watch.kick?.contest).toBeNull();
+      if (lone) expect(watch.kick?.fielders).toEqual(at(-1).highCatch!.players);
     }
   });
 

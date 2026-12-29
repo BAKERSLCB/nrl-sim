@@ -23,6 +23,9 @@ export const PLAY_LONG = 24 * (FIELD_LENGTH / 100); // fixed tiles per physical 
 export const FIELD_WIDE = 18; // iso tiles touchline to touchline
 export const IN_GOAL_DEPTH = MATCH_PREVIEW || FIELD_LENGTH !== 100 ? IN_GOAL * 24 / 100 : 3;
 export const FIELD_LONG = PLAY_LONG + 2 * IN_GOAL_DEPTH;
+/** Goalpost heights above the turf in world pixels, shared by the sprites and kick camera. */
+export const POST_H = 84;
+export const CROSSBAR_Z = 30;
 /**
  * Tiles between marked lines along the field (mowing stripes + the 10, 20 … lines):
  * a tenth of the field whatever its length, so the lines squeeze up on a shorter

@@ -56,6 +56,14 @@ describe('GUIDE_PAGES', () => {
     expect(pageText('grounds')).toContain(`combined cap of +${PROGRESSION.FACILITY_XP_CAP * 100}%`);
   });
 
+  it('explains building goals as distinct affordable purchases with open plots', () => {
+    const ladder = GUIDE_PAGES.find((p) => p.id === 'ladder')!;
+    const text = ladder.sections.flatMap((s) => [s.text ?? '', ...(s.bullets ?? [])]).join(' ');
+    expect(text).toContain('counts distinct facilities you can afford and place on open plots when the goals are set');
+    expect(text).toContain('Spending that cash afterwards does not change the target');
+    expect(text).not.toContain('cheapest build price');
+  });
+
   it('the Ladder page quotes golden point from the rule', () => {
     const ladder = GUIDE_PAGES.find((p) => p.id === 'ladder')!;
     const text = ladder.sections.flatMap((s) => [s.text ?? '', ...(s.bullets ?? [])]).join(' ');
@@ -251,6 +259,16 @@ describe('League career guide pages (#836)', () => {
     expect(text).toContain('can sign free agents');
     expect(text).toContain('cash and salary-cap room');
     expect(text).not.toMatch(/\bnews\b/i);
+  });
+
+  it('leaves an impossible saved building target out of current League objectives', async () => {
+    const { prepareLeagueCareer } = await import('../../src/systems/leagueCareerSetup');
+    const state = await prepareLeagueCareer({ clubName: 'Guide FC', seed: 575 });
+    const impossible = { id: 'old-build', kind: 'build' as const, text: 'Have 99 facilities built', target: 99, status: 'pending' as const };
+    const page = guidePageForCareer(CLUB_PAGES.find(p => p.id === 'ladder')!, { ...state, objectives: [...state.objectives, impossible] });
+    const current = page.sections.find(section => section.heading === 'Your current objectives')!;
+    expect(current.bullets).not.toContain(impossible.text);
+    expect(current.bullets).toEqual(state.objectives.map(o => o.text));
   });
 
   it.each([false, true])('uses the saved Champions Series dates and the Week 5 job window (legacy %s)', async legacyCalendarForQA => {

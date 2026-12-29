@@ -68,8 +68,6 @@ export interface DecisionView {
   id: string;
   title: string;
   text: string;
-  /** "S1 · Week 5" when it was drawn. */
-  stamp: string;
   /** Advances until the default is taken: 1 means the next one takes it. */
   advancesLeft: number;
   /** Kickoff comes before the card's usual deadline. */
@@ -133,7 +131,6 @@ export function decisionViews(state: GameState): DecisionView[] {
         : invitation?.kind === 'veteranMentor' && invitation.eventId === ev.id
           ? `${subject?.name ?? ev.subjectName} can take the young group, give the team talk or teach one youngster a match skill.`
           : fillText(card.text, ctx),
-      stamp: `S${ev.season} · Week ${ev.week}`,
       advancesLeft: Math.min(untilExpiry, untilKickoff),
       ...(untilKickoff <= untilExpiry ? { kickoffDeadline: true } : {}),
       defaultLabel: card.choices[card.defaultChoice]?.label ?? '',
@@ -273,7 +270,7 @@ export function decisionCard(view: DecisionView, onChoose: (id: string, index: n
     el('p', { class: 'nrl-decisions-count', text: count }),
     el('div', { class: 'nrl-event-head' },
       el('div', { class: 'nrl-event-title', text: view.title }),
-      el('div', { class: 'nrl-event-meta', text: `${view.stamp} · ${deadlineText(view)}` })),
+      el('div', { class: 'nrl-event-meta', text: deadlineText(view) })),
     description,
   );
   const cardId = getState().eventDeck.pending.find((ev) => ev.id === view.id)?.cardId;
@@ -493,16 +490,23 @@ export function askBeforeAdvance(span: number, proceed: (acknowledged: ReadonlyS
     more.push(events);
   }
   const labels = risk ? [bulk ? 'Continue once' : risk.lineup ? 'Play anyway' : 'Advance anyway', ask?.due ? 'take defaults' : ''].filter(Boolean).join(' · ') : ask!.proceed;
+  /** What going ahead agreed to: the cards, their defaults and the events that close. */
+  const asked = (state: GameState) => JSON.stringify([advanceAsk(state, span), closingEventOpportunities(state,span,acknowledged).map(e => e.key)]);
   const reviewed = (action: HTMLElement) => {
     if (!action.isConnected) return false;
     closeModal();
     if (!owns() || weekHeld() || getState().season !== source.season || getState().week !== source.week) return false;
     const fresh = miniMissionRisk(getState(),bulk);
-    if (source !== getState() || risk?.key !== fresh?.key) {
-      if (fresh) recheck();
-      return false;
-    }
-    return !risk || ready();
+    if (source === getState() && risk?.key === fresh?.key) return !risk || ready();
+    // Something saved behind the ask (#1829). Going ahead still stands when it asked just this;
+    // otherwise ask again, which plays on if nothing is left to ask. A mission warning's yes is
+    // never reused, so one that has cleared says so. No tap is dropped without a word.
+    if (action === go && !risk && !fresh) {
+      if (asked(getState()) === asked(source)) return true;
+      recheck();
+    } else if (fresh) recheck();
+    else bus.emit('ui:notify',{kind:'info',text:'That warning has cleared. Play on when you’re ready.'});
+    return false;
   };
   const go = button(labels, () => {
     if (!reviewed(go)) return;

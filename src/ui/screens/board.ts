@@ -1,7 +1,6 @@
-// src/ui/screens/board.ts — the Staff & Board screen, board objectives section and
-// sacked game-over modal (GitHub #47, part of #49; Broadcast Quiet 3k). The
-// Board tab shows "The board wants" (boardGoals.ts, #1379), and Staff is a catalogue of roles.
-// The modal reuses the
+// src/ui/screens/board.ts — SQUAD ▸ Staff (a catalogue of roles, with the attack coach's cards
+// for MATCHDAY ▸ Plays) and the sacked game-over modal (GitHub #47, part of #49; Broadcast
+// Quiet 3k). The board's goals sit on SEASON ▸ Ladder (boardGoals.ts). The modal reuses the
 // title/slot flow for "New club" by reloading to the title screen. The save is
 // never deleted: the sacked slot stays and can be reviewed.
 import { inFinalsTrial } from '../../prologue/finalsTrial';
@@ -10,31 +9,18 @@ import { getState, type AttackCoachSpeciality, type GameState, type StaffMember,
 import { getActiveSlot } from '../../core/save';
 import { fmtMoney } from '../../utils/money';
 import { sackedSummary } from '../../systems/board';
-import { boardWantsBlock } from '../boardGoals';
 import { ATTACK_COACHES, ATTACK_SPECIALITIES, STAFF, STAFF_ROLES, attackCoach, attackCoachRefusal, attackCoachWage, hireAttackCoach, hireStaff, releaseStaff, staffWage, STAFF_APPOINTMENT_PRICES } from '../../systems/staff';
-import { ARMED_CLASS, armGuard, armedTap, el, button, openModal, openScreen, closeScreen, ensureStyles, guardDoubleTap, screenHead, segmented } from '../dom';
+import { ARMED_CLASS, armGuard, armedTap, el, button, openModal, openScreen, closeScreen, ensureStyles, guardDoubleTap, keepScroll, screenHead } from '../dom';
 import { reloadApp, setBackLayer } from '../back';
 import { cardFace, formatCardPrice, priceBadge, type CardPrice, type CardView } from '../cards';
 import { ensureCardShopStyles, markShopCard } from '../cards/shop';
 import { supportersText } from '../../systems/supporters';
+import { uiScreenLockReason } from '../../labs/screenOverride';
+import { squadTabs } from './squad';
 import { ordinal } from '../../utils/ordinal';
 import { addDismissalLibrary } from './rogueliteLibraryReview';
 
-/**
- * The Board segment (3k; SuperCOOKED 52): BOARD · SEASON N over "The board wants" (#1379), the
- * same block as the top of SEASON ▸ Ladder: each goal with its state and detail, patience as
- * pips, Card Week strikes and the Roguelite academy goal.
- */
-export function buildObjectivesSection(state: GameState): HTMLElement {
-  const box = el('div', { class: 'nrl-board' });
-  box.append(el('h2', { class: 'nrl-screen-title nrl-board-title', text: `Board · Season ${state.season}` }));
-  const wants = boardWantsBlock(state, 'staff');
-  if (wants) box.append(wants);
-  return el('div', { class: 'nrl-board-panel' }, box);
-}
-
 const STAFF_ROW_COUNT = STAFF_ROLES.length + 1;
-export const STAFF_SCREEN_TITLE = 'Staff & Board';
 
 const STAFF_CARD_COPY = {
   assistantCoach: { effect: 'Changes plans at the break on fast-forward, like rival coaches.', iconPath: 'M4 5h16v14H4zM12 5v14M4 12h16' },
@@ -51,13 +37,15 @@ const ATTACK_CARD_EFFECT = {
 
 type StaffCardId = StaffRole | AttackCoachSpeciality;
 
-interface StaffCard {
+export interface StaffCard {
   id: StaffCardId;
   view: CardView;
   member: StaffMember | undefined;
   wage: number;
   fee: number | undefined;
   reason: string | undefined;
+  /** The bar's button when it isn't Hire or Release. */
+  go?: string;
   act: () => void;
 }
 
@@ -67,7 +55,7 @@ function staffCard(
   wage: number,
   detail: string,
   act: () => void,
-  options: { member?: StaffMember | undefined; fee?: number | undefined; reason?: string | undefined; effect: string; iconPath?: string; coach?: boolean },
+  options: { member?: StaffMember | undefined; fee?: number | undefined; reason?: string | undefined; locked?: boolean; effect: string; iconPath?: string; coach?: boolean },
 ): StaffCard {
   const { member, fee, reason } = options;
   const weekly: CardPrice = { kind: 'cash', amount: wage, rate: 'week' };
@@ -81,38 +69,66 @@ function staffCard(
       ...(member && options.coach && detail ? { hint: detail } : {}),
       promise: member ? 'Hired' : 'Hire',
       price: fee === undefined ? weekly : { kind: 'cash', amount: fee, rate: 'once' },
-      ...(reason ? { availability: { kind: 'refused', reason } } : {}),
+      ...(reason ? { availability: { kind: options.locked ? 'locked' : 'refused', reason } } : {}),
       description: [member ? `${member.name} · appointed` : formatCardPrice(weekly), detail].join('. '),
     },
   };
 }
 
-function staffCatalogue(state: GameState): { roles: StaffCard[]; coaches: StaffCard[]; coach: StaffMember | null } {
-  const roles = STAFF_ROLES.map((role) => {
+/** The three plain roles, as cards. */
+function roleCards(state: GameState): StaffCard[] {
+  const locked = uiScreenLockReason(state, 'staff');
+  return STAFF_ROLES.map((role) => {
     const def = STAFF[role];
     const member = state.staff.find((m) => m.role === role);
     const fee = member ? undefined : STAFF_APPOINTMENT_PRICES[role];
     return staffCard(role, def.title, member?.wage ?? staffWage(state, role), def.blurb,
       () => { if (member) releaseStaff(role); else hireStaff(role); },
-      { ...STAFF_CARD_COPY[role], member, fee, reason: fee !== undefined && state.money < fee ? 'Not enough cash' : undefined });
+      { ...STAFF_CARD_COPY[role], member, fee, locked: !member && !!locked,
+        reason: fee === undefined ? undefined : locked ?? (state.money < fee ? 'Not enough cash' : undefined) });
   });
-  const coach = attackCoach(state);
-  const coaches = coach ? [
-    staffCard('attackCoach', coach.speciality ? ATTACK_COACHES[coach.speciality].title : 'Attack Coach',
-      coach.wage, coach.speciality ? ATTACK_COACHES[coach.speciality].blurb : '', () => { releaseStaff('attackCoach'); },
-      { member: coach, coach: true, effect: 'Plays you buy stay if he goes.' }),
-  ] : ATTACK_SPECIALITIES.map((sp) => {
-    const def = ATTACK_COACHES[sp];
-    const fee = STAFF_APPOINTMENT_PRICES[sp];
-    const reason = attackCoachRefusal(state, sp) ?? (state.money < fee ? 'Not enough cash' : undefined);
-    return staffCard(sp, def.title, attackCoachWage(state, sp), def.blurb, () => { hireAttackCoach(sp); },
-      { fee, reason, coach: true, effect: ATTACK_CARD_EFFECT[sp] });
-  });
-  return { roles, coaches, coach };
 }
 
-function staffAction(card: StaffCard, onArm: (cancel: () => void) => void): HTMLElement {
-  const label = card.member ? 'Release' : 'Hire';
+/** The four attack coaches to pick from, titled by what they teach; for MATCHDAY ▸ Plays. */
+export function attackCoachCards(state: GameState): StaffCard[] {
+  const locked = uiScreenLockReason(state, 'staff');
+  return ATTACK_SPECIALITIES.map((sp) => {
+    const def = ATTACK_COACHES[sp];
+    const fee = STAFF_APPOINTMENT_PRICES[sp];
+    const reason = locked ?? attackCoachRefusal(state, sp) ?? (state.money < fee ? 'Not enough cash' : undefined);
+    return staffCard(sp, def.short, attackCoachWage(state, sp), def.blurb, () => { hireAttackCoach(sp); },
+      { fee, reason, locked: !!locked, coach: true, effect: ATTACK_CARD_EFFECT[sp] });
+  });
+}
+
+/** The attack coach in the job, or null. */
+export function heldCoachCard(state: GameState): StaffCard | null {
+  const coach = attackCoach(state);
+  if (!coach) return null;
+  const def = coach.speciality ? ATTACK_COACHES[coach.speciality] : null;
+  return staffCard('attackCoach', def?.title ?? 'Attack Coach', coach.wage, def?.blurb ?? '', () => { releaseStaff('attackCoach'); },
+    { member: coach, coach: true, effect: 'Plays you buy stay if he goes.' });
+}
+
+/** The empty attack coach's job on Staff: he is picked beside his plays, on MATCHDAY ▸ Plays. */
+function openCoachCard(state: GameState): StaffCard {
+  const reason = uiScreenLockReason(state, 'staff') ?? undefined;
+  const fee = `from ${fmtMoney(Math.min(...ATTACK_SPECIALITIES.map((sp) => STAFF_APPOINTMENT_PRICES[sp])))}`;
+  return {
+    id: 'attackCoach', member: undefined, wage: 0, fee: undefined, reason, go: 'Open Plays',
+    act: () => bus.emit('ui:openScreen', { id: 'plays' }),
+    view: {
+      family: 'Club', type: 'Attack coach', title: 'Attack Coach', facts: [[fee]],
+      effect: 'Opens set plays to buy.', promise: 'Pick one on Plays',
+      ...(reason ? { availability: { kind: 'locked', reason } } : {}),
+      description: `${fee}. Pick one on Matchday, Plays`,
+    },
+  };
+}
+
+/** The bar under the cards: who, what he costs, and Hire or Release (two taps). */
+export function staffAction(card: StaffCard, onArm: (cancel: () => void) => void): HTMLElement {
+  const label = card.go ?? (card.member ? 'Release' : 'Hire');
   let armedAt: number | undefined;
   const act = button(label, () => {
     if (!card.member) { card.act(); return; }
@@ -134,45 +150,28 @@ function staffAction(card: StaffCard, onArm: (cancel: () => void) => void): HTML
   if (card.fee !== undefined) act.replaceChildren('Hire · ', priceBadge({ kind: 'cash', amount: card.fee }, 'long'));
 
   return el('div', { class: 'nrl-shop-bar' },
-    el('div', { class: 'nrl-shop-summary' }, el('b', { text: card.view.title }),
-      el('p', { class: 'nrl-shop-detail', text: `${card.member ? `${card.member.name} · appointed · ` : ''}${card.fee === undefined ? '' : `${fmtMoney(card.fee)} once · `}${fmtMoney(card.wage)}/wk` }),
+    el('div', { class: 'nrl-shop-summary' }, el('b', { text: card.view.type === 'Attack coach' && !card.member && !card.go ? `${card.view.title} attack coach` : card.view.title }),
+      el('p', { class: 'nrl-shop-detail', text: card.go ? card.view.effect ?? '' : `${card.member ? `${card.member.name} · appointed · ` : ''}${card.fee === undefined ? '' : `${fmtMoney(card.fee)} once · `}${fmtMoney(card.wage)}/wk` }),
       ...(card.reason ? [el('p', { class: 'nrl-shop-reason', text: card.reason })] : [])),
     act);
 }
 
+/** SQUAD ▸ Staff: who runs the club behind the players. */
 export function openStaffScreen(): HTMLElement {
   ensureBoardStyles();
   ensureCardShopStyles();
-  const board = el('div', { class: 'nrl-staff-board nrl-shop-scroll' });
   const label = el('div', { class: 'nrl-label nrl-staff-label' });
   const list = el('div', { class: 'nrl-staff-list nrl-shop-scroll' });
   const bar = el('div', { class: 'nrl-staff-bar' });
-  const staff = el('div', { class: 'nrl-staff-col' }, label, list, bar);
   let selected: StaffCardId | undefined;
   let cancelConfirm: (() => void) | undefined;
-  let panel: 'staff' | 'board' = 'staff';
-  const tabs = segmented([{ id: 'staff', label: 'Staff' }, { id: 'board', label: 'Board' }], panel, (id) => {
-    cancelConfirm?.();
-    selected = undefined;
-    panel = id;
-    tabs.set(id);
-    render();
-  }, { label: 'Staff & Board section' });
   const sheet = el('div', { class: 'nrl-screen nrl-staff nrl-card-shop' },
-    screenHead(STAFF_SCREEN_TITLE, { controls: [tabs.el] }), staff, board);
+    screenHead('', { lead: [squadTabs('staff')] }), label, list, bar);
   guardDoubleTap(sheet);
 
   const render = (): void => {
     const state = getState();
-    staff.hidden = panel !== 'staff';
-    board.hidden = panel !== 'board';
-    board.replaceChildren(buildObjectivesSection(state));
-    if (staff.hidden) return;
-
-    const { roles, coaches, coach } = staffCatalogue(state);
-    if (selected && ![...roles, ...coaches].some((card) => card.id === selected)) {
-      selected = coach?.speciality === selected ? 'attackCoach' : undefined;
-    }
+    const cards = [...roleCards(state), heldCoachCard(state) ?? openCoachCard(state)];
     const showAction = (card?: StaffCard): void => {
       cancelConfirm?.();
       cancelConfirm = undefined;
@@ -191,22 +190,14 @@ export function openStaffScreen(): HTMLElement {
         },
       });
       node.setAttribute('data-staff-card', card.id);
-      if (roles.includes(card)) node.setAttribute('data-staff', card.id);
-      if (!coach && coaches.includes(card)) node.setAttribute('data-hire-attack', card.id);
       return node;
     };
-
-    label.textContent = `Staff · ${state.staff.length} of ${STAFF_ROW_COUNT} hired`;
-    list.replaceChildren(
-      el('div', { class: 'nrl-shop-grid' }, ...roles.map(face)),
-      el('section', { class: 'nrl-staff-coaches', attrs: { 'data-staff': 'attackCoach', ...(coach?.speciality ? { 'data-speciality': coach.speciality } : {}) } },
-        el('h3', { class: 'nrl-label', text: 'Attack Coach · one at a time' }),
-        el('p', { class: 'nrl-shop-detail', text: 'Opens a family of set plays to buy on the Playbook. Plays you buy stay if he goes.' }),
-        el('div', { class: 'nrl-shop-grid' }, ...coaches.map(face))));
-    showAction([...roles, ...coaches].find((card) => card.id === selected));
+    label.textContent = `${state.staff.length} of ${STAFF_ROW_COUNT} hired`;
+    list.replaceChildren(el('div', { class: 'nrl-shop-grid' }, ...cards.map(face)));
+    showAction(cards.find((card) => card.id === selected));
   };
   render();
-  const off = bus.on('state:changed', () => { if (sheet.isConnected) render(); });
+  const off = bus.on('state:changed', () => { if (sheet.isConnected) keepScroll(list, render); });
   return openScreen(sheet, () => { cancelConfirm?.(); off(); }, 'staff');
 }
 
@@ -270,14 +261,7 @@ function ensureBoardStyles(): void {
 }
 
 export const BOARD_CSS = `
-.nrl-board { display: flex; flex-direction: column; gap: 6px; }
-.nrl-board .nrl-board-title { margin: 0; letter-spacing: 0.04em; line-height: 30px; white-space: normal; }
-.nrl-staff-col { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; }
-.nrl-staff-col[hidden], .nrl-staff-board[hidden] { display: none; }
-.nrl-staff .nrl-seg .nrl-btn { min-height: 44px; }
 .nrl-staff-label { margin: 0 0 2px 8px; }
-.nrl-staff-coaches { padding-top: 8px; border-top: 1px solid var(--nrl-line); }
-.nrl-staff-coaches > h3, .nrl-staff-coaches > p { margin: 0 8px 2px; }
 
 /* SuperCOOKED 63: the sacked card, navy with a red edge, centred. */
 .nrl-modal.nrl-sacked-modal { width: min(540px, calc(100vw - 24px)); max-width: none; border-radius: 18px; padding: 18px 22px; border: 1px solid color-mix(in srgb, var(--nrl-alert) 45%, transparent); }

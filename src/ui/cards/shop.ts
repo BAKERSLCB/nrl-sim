@@ -1,4 +1,4 @@
-// The scrolling catalogue and fixed action bar used by the Staff and Playbook sheets.
+// The scrolling catalogue and fixed action bar used by the Staff and Plays sheets.
 import { ensureCardPartStyles } from './styles';
 
 export function markShopCard(card: HTMLElement | null, selected: boolean): void {
@@ -38,12 +38,14 @@ export function ensureCardShopStyles(): void {
   background: var(--nrl-sheet);
 }
 .nrl-shop-bar:empty { display: none; }
-.nrl-shop-summary { flex: 1 1 240px; min-width: 0; overflow-wrap: anywhere; }
+.nrl-shop-summary { flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; }
 .nrl-shop-summary b { display: block; font-size: .875rem; }
 .nrl-shop-detail, .nrl-shop-reason { margin: 2px 0 0; color: var(--nrl-text-2); font-size: .75rem; line-height: 1.3; }
 .nrl-shop-reason { color: var(--nrl-accent); }
 .nrl-shop-bar .nrl-btn { min-width: 44px; min-height: 44px; white-space: normal; }
 .nrl-shop-bar .nrl-btn[aria-disabled="true"] { opacity: .65; }
+/* A hire's or a buy's toast sits over the cards, not over the button for the next one. */
+html:root #ui-root:has(.nrl-shop-bar) > .nrl-toast-lane[data-lane="dock"] { margin-bottom: 4.75rem; }
 @media (max-width: 520px) {
   .nrl-card-shop .nrl-screen-head { gap: 6px; flex-wrap: wrap; }
   .nrl-card-shop .nrl-screen-head > .nrl-screen-tools { order: 1; flex-basis: 100%; }

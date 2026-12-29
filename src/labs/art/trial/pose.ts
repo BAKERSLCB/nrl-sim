@@ -13,11 +13,15 @@ import { carryStride } from '../chibi/stride';
 import { groundLeg, profileTuck } from './plant';
 import { ruckPose } from './ruck';
 import { standPose, type Stand } from './standing';
+import { effortPose } from './heavyLegs';
 import type { Signal } from './signals';
 import { reactionPose, type ReactionStyle } from './reactions';
 import { partnerPose } from './stoppages';
+import type { Gesture } from './intervals';
+import { intervalPose } from './intervalPose';
 
 export interface PitchPicture extends PlayerPicture {
+  gesture?: Gesture;
   signal?: Signal;
   response?: ReactionStyle | 'nod';
   ruck?: 'quick' | 'slow' | 'scoop' | 'marker';
@@ -29,6 +33,8 @@ export interface PitchPicture extends PlayerPicture {
   kickLanding?: true;
   runUp?: 1 | 2;
   scoreAge?: number;
+  /** The original slide direction if he turns to a defender after grounding. */
+  slideLeft?: boolean;
   finish?: TryFinish;
   reducedDive?: true;
   showBall?: 1 | 2;
@@ -40,6 +46,8 @@ export interface PitchPicture extends PlayerPicture {
   jink?: 0 | 1 | 2 | 3;
   blink?: true;
   breathe?: true;
+  /** The player has time to catch his breath or is labouring through a free stride. */
+  exertion?: true;
   /** A small movement by a man standing out of the play (standing.ts). */
   stand?: Stand;
   turn?: true;
@@ -482,10 +490,13 @@ export function matchPose(a: ChibiLook, p: PitchPicture, half: number): CarryPos
     specialistStride(q, a.runningRole, p.possession, pace);
   }
   fatigue(q, p, running);
+  if (p.exertion) effortPose(q, p, beat);
   expression(q, p);
   if (p.response) reactionPose(q, p);
   else if (p.signal) runningSignal(q, p, p.signal);
+  else if (p.gesture) intervalPose(q, p.gesture);
   else standPose(q, p);
+  if (p.glance) q.look = p.glance;
   return q;
 }
 

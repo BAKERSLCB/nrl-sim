@@ -10,6 +10,8 @@ import { signals } from '../../../match/view/support';
 import { savePicture, signalPicture } from './signals';
 import { personalReaction } from './reactions';
 import { encouragement, encouragePicture, farewell } from './stoppages';
+import { interval } from './intervals';
+import type { RunOn } from '../../../match/view/runOn';
 import { BALL_CENTRE_Y } from '../../../match/view/aerialBall';
 import { defaultHighCatchLift, rocketBoots } from '../../../match/view/bombContest';
 import { highlight } from './highlights';
@@ -17,9 +19,10 @@ import { ImpactTurf } from './impactTurf';
 import { CornerView, finishPicture, tryDiveTravel } from './finish';
 import { bootRelease, kickBeat } from './strike';
 import { CONTACT_FOOT, CONTACT_H, CONTACT_W, CONTACT_X, landingTick, offloadBallCentre } from '../../../art/prototype/contact';
-import { heldUpPicture, type ContactAnimation } from '../../../match/view/contactAnimation';
+import { bootsGiveChase, heldUpPicture, type ContactAnimation } from '../../../match/view/contactAnimation';
 import type { ContactLayout } from '../../../match/view/contactLayout';
 import { CENTRE, FOOT, HEIGHT, WIDTH } from '../../../art/prototype/player';
+import { toFieldPt } from '../../../match/core/field';
 import type { PlayerSnap, Side, Snapshot } from '../../../match/core/snapshot';
 import { LiveView, type ActorView, type BallView } from '../../../match/view/liveView';
 import type { PlayerPicture } from '../../../match/view/playerPicture';
@@ -36,6 +39,7 @@ import { movement, travelView } from './plant';
 import { canPaint, passage, sharedContact } from './passage';
 import { matchPose, substep, type PitchPicture } from './pose';
 import { standing } from './standing';
+import { effortPicture } from './heavyLegs';
 import type { Sight } from './sight';
 import { DEFAULTS, Tiles, type TrialOptions } from './tiles';
 
@@ -80,6 +84,8 @@ function show(r: Request, size: Size) {
  */
 class Drawing {
   private readonly cast: ReturnType<typeof matchCast>;
+  private readonly captains: Record<Side, string | undefined>;
+  private cue: ReturnType<typeof interval>;
   private readonly corner = new CornerView();
   private readonly turf: ImpactTurf;
   private readonly requests = new Map<string, Request>();
@@ -114,6 +120,8 @@ class Drawing {
 
   constructor(private readonly scene: MatchScene, sheets: Record<Side, TeamSheet>, club?: ClubCast) {
     this.cast = matchCast(sheets, club);
+    const captain = (sheet: TeamSheet) => sheet.roster?.find(p => p.id && p.id === sheet.captain)?.id;
+    this.captains = { home: captain(sheets.home), away: captain(sheets.away) };
     this.turf = new ImpactTurf(scene, scene.wetPitch);
     this.originalPair = scene.contact?.sprite.texture.key;
     this.screenDir = Math.sign(scene.fieldToWorld(60, 50).x - scene.fieldToWorld(40, 50).x) || 1;
@@ -141,7 +149,7 @@ class Drawing {
   }
 
   launch(s: Snapshot, prev = s, alpha = 1) {
-    if (!this.tiles || this.failure || s.ball.flight?.via !== 'kick') return;
+    if (!this.tiles || this.failure || (s.ball.flight?.via !== 'kick' && !s.ball.flight?.rebound)) return;
     return bootRelease(prev, s, alpha, this.screenDir, (x, y) => this.scene.fieldToWorld(x, y));
   }
 
@@ -156,7 +164,23 @@ class Drawing {
     return this.candidate ? this.strike : undefined;
   }
 
-  begin(prev: Snapshot, s: Snapshot, alpha: number, heldTicks = 0) {
+  /** Use the intended shot even on the first draw, before the camera has cut. */
+  private whistleView() {
+    const camera = this.scene.cameras?.main;
+    if (!camera) return;
+    const { width, height } = camera;
+    const shot = this.scene.whistleFraming({ width, height });
+    if (!shot) return;
+    const halfW = width / (2 * shot.zoom), halfH = height / (2 * shot.zoom);
+    return (p: PlayerSnap) => {
+      const f = toFieldPt(p);
+      const { x, y } = this.scene.fieldToWorld(f.fx, f.fy);
+      return Math.abs(x - shot.cx) <= halfW - Math.max(CENTRE, WIDTH - CENTRE) &&
+        y - shot.cy >= FOOT - halfH && y - shot.cy <= halfH - (HEIGHT - FOOT);
+    };
+  }
+
+  begin(prev: Snapshot, s: Snapshot, alpha: number, heldTicks = 0, run?: RunOn | null) {
     this.openingKick = undefined;
     const picture = heldUpPicture(s, this.scene.contact ? heldTicks : Infinity);
     this.held = picture === s ? 0 : Math.floor(heldTicks);
@@ -166,6 +190,12 @@ class Drawing {
     this.turf.clear();
     this.previous = prev;
     this.visualTime = prev.tick + 1 === s.tick ? prev.tick + alpha : s.tick;
+    // The whistle keeps the sim frozen. Follow the walk-off's clock, not
+    // the separate held-up contact clock above.
+    const phaseAge = Math.max(0, this.visualTime - (s.phase?.since ?? s.tick));
+    this.cue = this.tiles?.size === 88 && !this.reduced
+      ? interval(s, phaseAge + heldTicks, this.screenDir, this.captains, run,
+        s.phase?.kind === 'full-time' ? this.whistleView() : undefined) : undefined;
     this.draws++;
     this.candidate = false;
     this.snapshot = s;
@@ -318,6 +348,7 @@ class Drawing {
         r.miss = fallenTackler(f, this.visualTime, this.screenDir,
           { x: r.actor.sprite.x, y: r.actor.groundY }, (x, y) => this.scene.fieldToWorld(x, y),
           runner ? shoulderAdvantage(runner.look, who.look) : 0);
+        if (r.miss.highlight && bootsGiveChase(this.snapshot, player)) r.miss.chase = f.behind ? 1 : -1;
       } else if (player.dummyBite && !this.reduced && !r.hidden && !picture.possession &&
           ['guard', 'run', 'idle', 'handsOnHips'].includes(picture.action)) {
         const m = emptyTackle(player.dummyBite, this.visualTime, this.screenDir, { x: r.actor.sprite.x, y: r.actor.groundY });
@@ -335,9 +366,23 @@ class Drawing {
     if (!this.reason) {
       try {
         if (hasMiss) this.pairEscapes();
+        if (this.cue) {
+          // Check both real pictures before committing either half of a call.
+          const ready: [Request, PitchPicture][] = [];
+          for (const r of this.order) {
+            if (r.hidden || r.miss) continue;
+            const p = this.cue(r.person!, r.picture!);
+            if (p.gesture) ready.push([r, p]);
+          }
+          if (this.snapshot.phase?.kind !== 'conversion' || ready.length === 2) {
+            for (const [r, p] of ready) r.picture = p;
+          }
+        }
         let misses = 0;
         for (const r of this.order) {
-          if (!r.hidden) r.texture = r.miss ? tiles.miss(misses++, r.who!, r.miss)
+          if (r.hidden) continue;
+          if (!r.miss) r.picture = effortPicture(r.picture!, r.person!, this.snapshot);
+          r.texture = r.miss ? tiles.miss(misses++, r.who!, r.miss)
             : tiles.prepare(r.slot, r.who!, r.picture!, substep(r.person!, r.picture!));
         }
         const land = state && landingTick(state);
@@ -356,7 +401,7 @@ class Drawing {
           if (age !== undefined && this.reduced && this.scene.wetPitch) {
             this.turf.slide(r.actor.sprite.x, r.actor.groundY, r.picture!.left ? -1 : 1, age, true);
           } else if (age !== undefined && !this.reduced) {
-            const dir = r.picture!.left ? -1 : 1;
+            const dir = (r.picture!.slideLeft ?? r.picture!.left) ? -1 : 1;
             const travel = tryDiveTravel(age);
             const x = r.actor.sprite.x + dir * travel;
             const y = r.actor.groundY + dir * this.screenDir * travel * .5;
@@ -377,10 +422,16 @@ class Drawing {
               const { sprite, groundY } = r.actor;
               const age = this.visualTime - cue.arrivesTick;
               const pic = r.picture!;
+              const pose = matchPose(r.who!.look, pic, substep(r.person!, pic));
               if (rocketBoots(this.snapshot, receiver, cue.arrivesTick)) {
-                const pose = matchPose(r.who!.look, pic, substep(r.person!, pic));
                 this.turf.rockets(sprite.x, groundY, age, pic.lift ?? 0, pose, pic.left);
-              } else this.turf.wings(sprite.x, groundY, age, pic.lift ?? 0);
+              } else {
+                // Attach the wings just below the neck. The knees compress and
+                // the torso leans forward as the receiver brings the ball down.
+                const x = sprite.x + (pose.neck[0] / 4 - CENTRE) * (pic.left ? -1 : 1);
+                const height = (pic.lift ?? 0) + FOOT - pose.neck[1] / 4 - 3;
+                this.turf.wings(x, groundY, age, height);
+              }
             }
           }
           if (separate && r.miss && r.person?.fall) r.actor.setSpriteVisible(true);
@@ -609,13 +660,13 @@ export class TrialView extends LiveView {
   override draw(...args: Parameters<LiveView['draw']>) {
     const release = rollSource(args[1]);
     if (release) this.rememberHand(release);
-    this.drawing.begin(args[0], args[1], args[2], args[4]);
+    this.drawing.begin(args[0], args[1], args[2], args[4], args[5]);
     super.draw(...args);
     const tip = this.drawing.strikeTip;
     if (tip) this.kickTip = { ...tip, tick: args[1].tick };
     // Only now are both the independent flight and the shared grip positioned.
     if (!this.drawing.protect()) {
-      this.drawing.begin(args[0], args[1], args[2], args[4]);
+      this.drawing.begin(args[0], args[1], args[2], args[4], args[5]);
       super.draw(...args);
     }
   }

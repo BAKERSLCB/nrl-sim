@@ -183,17 +183,22 @@ export function addPotm(tally: PotmTally | undefined, season: number, name: stri
   return { ...current, byPlayer: { ...byPlayer, [playerId]: { name, count: oldCount + 1 } } };
 }
 
-/** The season's awards: how many, and who took most (ties to the first name). */
+/** The season's award total and the leader when all awards use the same identity format. */
 export function potmSummary(tally: PotmTally | undefined, season: number): SeasonReview['potm'] | undefined {
   if (!tally || tally.season !== season) return undefined;
-  let total = 0;
-  let best: { name: string; count: number } | undefined;
   const legacy = Object.entries(tally.counts).map(([name, count]) => ({ name, count }));
-  for (const { name, count } of [...legacy, ...Object.values(tally.byPlayer ?? {})]) {
-    total += count;
-    if (!best || count > best.count || (count === best.count && name < best.name)) best = { name, count };
+  const identified = Object.values(tally.byPlayer ?? {});
+  const legacyTotal = legacy.reduce((sum, award) => sum + award.count, 0);
+  const identifiedTotal = identified.reduce((sum, award) => sum + award.count, 0);
+  const total = legacyTotal + identifiedTotal;
+  if (total <= 0) return undefined;
+  // A legacy name could belong to a namesake or a player who has since been renamed.
+  if (legacyTotal > 0 && identifiedTotal > 0) return { total };
+  let best: { name: string; count: number } | undefined;
+  for (const award of legacyTotal > 0 ? legacy : identified) {
+    if (!best || award.count > best.count || (award.count === best.count && award.name < best.name)) best = award;
   }
-  return total > 0 ? { total, ...(best ? { best } : {}) } : undefined;
+  return { total, ...(best ? { best } : {}) };
 }
 
 /**

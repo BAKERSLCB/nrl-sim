@@ -11,6 +11,7 @@ import { slotKey } from '../../../src/core/storageKeys';
 import { clearHeldWeek, clearTickHooks } from '../../../src/core/time';
 import { FACILITY_CATALOG } from '../../../src/data/facility';
 import { drillDef, type DrillId } from '../../../src/data/drills';
+import { drillCandidates, drillClub } from '../../../src/systems/drills';
 import { closeModal, closeScreen } from '../../../src/ui/dom';
 import { facilityBlurb, openBuildScreen, openFacilityPopup } from '../../../src/ui/screens/build';
 import { DRILL_DURATION_MS } from '../../../src/ui/screens/drillScenes';
@@ -40,6 +41,9 @@ function install(bank: { electrolytes: number; smarts: number }, extra: Partial<
   if (loaded.status !== 'ok') throw Error('expected the career');
   loadState(loaded.state);
 }
+
+/** The players on the pitch and beside it who can do the drill. */
+const free = (screen: StubNode): StubNode[] => screen.querySelectorAll('[data-drill-player]').filter(n => !('data-drill-block' in n.attrs));
 
 function openDrills(): StubNode {
   return openDrillsScreen(() => openSquadScreen()) as unknown as StubNode;
@@ -133,10 +137,11 @@ describe('TRAINING opens Drills (#1377)', () => {
     expect(body().querySelector('[data-paddock-training]')!.words()).toContain('Bank covers Chase the Ute: 6 Protein per session.');
     body().querySelector('[data-paddock-drills]')!.click();
     const screen = body().querySelector('[data-drills-screen]')!;
-    const players = screen.querySelectorAll('[data-drill-player]').filter(n => !('data-drill-block' in n.attrs)).slice(0, 2);
+    screen.querySelector('[data-drills-run]')!.click();
+    const players = free(screen).slice(0, 2);
     expect(players).toHaveLength(2);
     for (const player of players) player.click();
-    screen.querySelector('[data-drills-run]')!.click();
+    screen.querySelector('[data-drill-start]')!.click();
     expect(getState().clubLoop.electrolytes).toBe(0);
     expect(JSON.parse(bytes.get(slotKey(1))!).clubLoop.electrolytes).toBe(0);
   });
@@ -250,10 +255,8 @@ describe('the Drills screen', () => {
     tile('milkCrateMaxOut').click();
     expect(screen.querySelector('[data-drills-status]')!.textContent).toMatch(/build a Weights Room/);
     expect(screen.querySelector('[data-drill-player]')).toBeNull();
-    // An unaffordable one shows its players, but RUN DRILL stays off and says why.
+    // An unaffordable one can be looked at, but RUN DRILL stays off and says why.
     tile('hotPotato').click();
-    expect(screen.querySelector('[data-drill-player]')).not.toBeNull();
-    screen.querySelectorAll('[data-drill-player]').find(n => !('data-drill-block' in n.attrs))!.click();
     expect((screen.querySelector('[data-drills-run]') as unknown as { disabled: boolean }).disabled).toBe(true);
     expect(screen.querySelector('[data-drills-status]')!.textContent).toBe('Need 4 more Electrolytes');
   });
@@ -279,8 +282,9 @@ describe('the Drills screen', () => {
     expect(amount(summary, 'electrolytes')).toBe('6');
     expect(was(summary)).toBe('8');
     expect(amount(screen.querySelector('[data-drills-left]')!, 'electrolytes')).toBe('14');
-    screen.querySelectorAll('[data-drill-player]').find(n => !('data-drill-block' in n.attrs))!.click();
     screen.querySelector('[data-drills-run]')!.click();
+    free(screen)[0]!.click();
+    screen.querySelector('[data-drill-start]')!.click();
     expect(getState().clubLoop.electrolytes).toBe(14);
     expect(JSON.parse(bytes.get(slotKey(1))!).clubLoop.electrolytes).toBe(14);
   });
@@ -301,21 +305,27 @@ describe('the Drills screen', () => {
       : p.id === hurt.id ? { ...p, injuredWeeks: 2 } : p) });
     const screen = openDrills();
     screen.querySelector('[data-drill="chaseTheUte"]')!.click();
+    screen.querySelector('[data-drills-run]')!.click();
     const row = (id: string) => screen.querySelector(`[data-drill-player="${id}"]`)!;
     expect(row(capped.id).attrs['data-drill-block']).toBe('at-ceiling');
-    expect(row(capped.id).words()).toMatch(/At his Speed ceiling/);
+    expect(row(capped.id).words()).toMatch(/At ceiling/);
+    expect(row(capped.id).attrs['aria-label']).toMatch(/At his Speed ceiling/);
     expect(row(hurt.id).attrs['data-drill-block']).toBe('injured');
     expect(row(hurt.id).words()).toMatch(/Injured/);
     row(capped.id).click();
     expect(row(capped.id).attrs['aria-checked']).toBe('false');
-    expect(screen.querySelector('[data-drills-status]')!.textContent).toMatch(new RegExp(`${capped.name}: At his Speed ceiling`));
+    expect(screen.querySelector('[data-drill-pick-status]')!.textContent).toMatch(new RegExp(`${capped.name}: At his Speed ceiling`));
   });
 
-  it('Run drill starts the scene for exactly three players, charges once, and saves their gains', () => {
+  it('Start drill plays the scene for exactly three players, charges once, and saves their gains', () => {
     install({ electrolytes: 20, smarts: 0 });
     const before = getState();
     const screen = openDrills();
     screen.querySelector('[data-drill="chaseTheUte"]')!.click();
+    // Run drill is ready on the drill alone, and opens the pitch without spending.
+    expect(screen.querySelector('[data-drill-player]')).toBeNull();
+    screen.querySelector('[data-drills-run]')!.click();
+    expect(screen.querySelector('[data-drill-start]')).toMatchObject({ disabled: true });
     const four = screen.querySelectorAll('[data-drill-player]').filter(n => !('data-drill-block' in n.attrs)).slice(0, 4).map(n => n.attrs['data-drill-player']!);
     const ids = four.slice(0, 3);
     // Each tap redraws the list: tap the row as it is now.
@@ -323,15 +333,14 @@ describe('the Drills screen', () => {
     // A fourth is refused: a session takes three.
     expect(screen.querySelector(`[data-drill-player="${four[3]}"]`)!.attrs['aria-checked']).toBe('false');
     expect(screen.querySelectorAll('[data-drill-player]').filter(n => n.attrs['aria-checked'] === 'true')).toHaveLength(3);
-    expect(screen.querySelector('[data-drills-status]')!.textContent).toMatch(/3 is the most a session takes/);
+    expect(screen.querySelector('[data-drill-pick-status]')!.textContent).toMatch(/3 is the most a session takes/);
     for (const id of ids) {
       const p = before.squad.find(x => x.id === id)!;
       expect(screen.querySelector(`[data-drill-player="${id}"]`)!.querySelector('[data-drill-change]')!.textContent)
-        .toMatch(new RegExp(`^${(Math.round(p.stats.speed * 10) / 10).toFixed(1)} → \\d+\\.\\d \\+0\\.\\d+`));
+        .toMatch(new RegExp(`^${(Math.round(p.stats.speed * 10) / 10).toFixed(1)}\\+0\\.\\d+`));
     }
-    expect(amount(screen.querySelector('[data-drills-left]')!, 'electrolytes')).toBe('12');
     expect(getState().clubLoop.electrolytes).toBe(20);
-    const run = screen.querySelector('[data-drills-run]')!;
+    const run = screen.querySelector('[data-drill-start]')!;
     run.click();
     expect(Boolean(body().querySelector('[data-drills-dialog]'))).toBe(false);
     run.click();
@@ -351,9 +360,73 @@ describe('the Drills screen', () => {
     if (reloaded.status !== 'ok') throw Error('expected the saved career');
     expect(reloaded.state.clubLoop.electrolytes).toBe(12);
     expect(reloaded.state.squad).toEqual(after.squad);
-    // The screen shows the new bank, and the picks are cleared.
+    // Back on the drills with the new bank and no picks.
     expect(amount(screen.querySelector('[data-loop-balance]')!, 'electrolytes')).toBe('12');
-    expect(screen.querySelectorAll('[data-drill-player]').filter(n => n.attrs['aria-checked'] === 'true')).toHaveLength(0);
+    expect(screen.querySelector('[data-drill-picker]')).toBeNull();
+    expect(screen.querySelector('[data-drill="chaseTheUte"]')!.attrs['aria-pressed']).toBe('true');
+  });
+
+  it('puts the whole squad on the picker: the nine in their slots, then the bench and the reserves', () => {
+    install({ electrolytes: 20, smarts: 0 });
+    const s = getState();
+    const screen = openDrillsScreen(undefined, 'chaseTheUte') as unknown as StubNode;
+    screen.querySelector('[data-drills-run]')!.click();
+    const ids = (n: StubNode): string[] => n.querySelectorAll('[data-drill-player]').map(c => c.attrs['data-drill-player']!);
+    expect(ids(screen).sort()).toEqual(s.squad.map(p => p.id).sort());
+    expect(ids(screen.querySelector('.nrl-lineup-field')!).sort()).toEqual(s.lineup.starters.filter(id => id !== null).sort());
+    const bench = s.lineup.bench.filter(id => id !== null);
+    expect(ids(screen.querySelector('.nrl-drill-pick-side')!).slice(0, bench.length)).toEqual(bench);
+    // Out again on a second tap, and back to the drills with nothing spent.
+    const id = free(screen)[0]!.attrs['data-drill-player'];
+    const card = (): StubNode => screen.querySelector(`[data-drill-player="${id}"]`)!;
+    card().click();
+    expect(card().attrs['aria-checked']).toBe('true');
+    card().click();
+    expect(card().attrs['aria-checked']).toBe('false');
+    screen.querySelector('[data-back]')!.click();
+    expect(screen.querySelector('[data-drill-picker]')).toBeNull();
+    expect(screen.querySelectorAll('[data-drill]')).toHaveLength(7);
+    expect(getState().clubLoop.electrolytes).toBe(20);
+  });
+
+  describe('Run again', () => {
+    const again = (): StubNode => body().querySelector('[data-drills-again]')!;
+    const skip = (): void => body().querySelector('[data-drill-skip]')!.click();
+    function firstRun(electrolytes: number, change: (s: GameState, ids: string[]) => void = () => {}): { screen: StubNode; ids: string[] } {
+      install({ electrolytes, smarts: 0 });
+      const screen = openDrillsScreen(undefined, 'chaseTheUte') as unknown as StubNode;
+      const ids = drillCandidates(drillClub(getState()), 'chaseTheUte').filter(c => c.block === null).slice(0, 2).map(c => c.player.id);
+      change(getState(), ids);
+      screen.querySelector('[data-drills-run]')!.click();
+      for (const id of ids) screen.querySelector(`[data-drill-player="${id}"]`)!.click();
+      screen.querySelector('[data-drill-start]')!.click();
+      skip();
+      return { screen, ids };
+    }
+
+    it('runs the same drill for the same players in one tap until the bank is short', () => {
+      const { ids } = firstRun(20);
+      expect(amount(again(), 'electrolytes')).toBe('8');
+      const speed = (): number[] => ids.map(id => getState().squad.find(p => p.id === id)!.stats.speed);
+      const before = speed();
+      again().click();
+      expect(getState().clubLoop.electrolytes).toBe(4);
+      skip();
+      speed().forEach((n, i) => expect(n).toBeGreaterThan(before[i]!));
+      expect(again()).toMatchObject({ disabled: true });
+      expect(body().querySelector('[data-drills-again-why]')!.textContent).toBe('Need 4 more Protein');
+    });
+
+    it('goes back to the pitch, spending nothing, when one of them has hit his ceiling', () => {
+      const { screen, ids } = firstRun(20, (s, [first]) => setState({ squad: s.squad.map(p =>
+        p.id === first ? { ...p, stats: { ...p.stats, speed: p.ceilings.speed! - 0.01 } } : p) }));
+      again().click();
+      expect(getState().clubLoop.electrolytes).toBe(12);
+      const card = (id: string): StubNode => screen.querySelector(`[data-drill-player="${id}"]`)!;
+      expect(card(ids[0]!).attrs['data-drill-block']).toBe('at-ceiling');
+      expect(card(ids[1]!).attrs['aria-checked']).toBe('true');
+      expect(screen.querySelector('[data-drill-pick-status]')!.textContent).toMatch(/At his Speed ceiling/);
+    });
   });
 });
 
@@ -464,9 +537,10 @@ describe('Drill playback', () => {
     install({ electrolytes: 8, smarts: 8 });
     const screen = openDrills();
     screen.querySelector('[data-drill="hotPotato"]')!.click();
-    const player = screen.querySelectorAll('[data-drill-player]').find(n => !('data-drill-block' in n.attrs))!;
-    player.click();
     screen.querySelector('[data-drills-run]')!.click();
+    const player = free(screen)[0]!;
+    player.click();
+    screen.querySelector('[data-drill-start]')!.click();
     return player.attrs['data-drill-player']!;
   }
 
@@ -481,12 +555,12 @@ describe('Drill playback', () => {
       setState({ squad: getState().squad.map((player, i) => i < 3 ? { ...player, injuredWeeks: 2 } : player) });
     }
     const screen = openDrillsScreen(undefined, id) as unknown as StubNode;
-    const ids = screen.querySelectorAll('[data-drill-player]').filter(row => !('data-drill-block' in row.attrs))
-      .slice(0, 3).map(row => row.attrs['data-drill-player']);
+    screen.querySelector('[data-drills-run]')!.click();
+    const ids = free(screen).slice(0, 3).map(row => row.attrs['data-drill-player']);
     expect(ids).toHaveLength(3);
     for (const playerId of ids) screen.querySelector('[data-drill-player="' + playerId + '"]')!.click();
 
-    screen.querySelector('[data-drills-run]')!.click();
+    screen.querySelector('[data-drill-start]')!.click();
 
     const scene = body().querySelector('[data-drill-animation="' + id + '"]');
     expect(scene?.querySelectorAll('[data-drill-actor]').map(label => label.attrs['data-drill-actor'])).toEqual(ids);
@@ -502,13 +576,14 @@ describe('Drill playback', () => {
     install({ electrolytes: 8, smarts: 8 });
     const screen = openDrills();
     screen.querySelector('[data-drill="hotPotato"]')!.click();
-    const player = screen.querySelectorAll('[data-drill-player]').find(n => !('data-drill-block' in n.attrs))!;
+    screen.querySelector('[data-drills-run]')!.click();
+    const player = free(screen)[0]!;
     player.click();
     const write = vi.spyOn(localStorage, 'setItem').mockImplementationOnce(() => { throw new Error('quota'); });
-    screen.querySelector('[data-drills-run]')!.click();
+    screen.querySelector('[data-drill-start]')!.click();
     write.mockRestore();
 
-    expect(screen.querySelector('[data-drills-status]')!.textContent).toBe('The drill could not be saved. Nothing was spent.');
+    expect(screen.querySelector('[data-drill-pick-status]')!.textContent).toBe('The drill could not be saved. Nothing was spent.');
     expect(getState().clubLoop.smarts).toBe(8);
     expect(body().querySelector('[data-drill-animation]')).toBeNull();
     const row = screen.querySelector('[data-drill-player="' + player.attrs['data-drill-player'] + '"]')!;
