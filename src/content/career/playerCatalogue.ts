@@ -6,8 +6,9 @@ import { openingPlayersV1 } from './players.v1';
 
 export const OPENING_CATALOGUE_VERSION = 1;
 export const CAPTAIN_ID = 'v1-captain-mick-barrow';
-/** Wears the new kit, front and back, on the New Club screen. Any catalogue player works. */
-export const KIT_MODEL_ID = 'v1-championship-070';
+/** Wears the new kit, front and back, on the New Club screen. The skin is for that picture only:
+ * the same player keeps his own look when a career meets him. */
+export const KIT_MODEL = { id: 'v1-premier-160', skin: 0xe5b283 } as const;
 
 export type OpeningCohort = 'local' | 'championship' | 'premier' | 'market' | 'captain' | 'standout'
   | 'academy' | 'preset' | 'later' | 'emergency' | 'card-week';

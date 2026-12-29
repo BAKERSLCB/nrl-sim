@@ -1,6 +1,6 @@
 // The title's layout is checked in WebKit by scripts/e2e-webkit.mjs (runFlow's T1 at 568×320);
 // this pins the CSS, since vitest has no layout.
-import { KIT_MODEL_ID, OPENING_CATALOGUE } from '../../src/content/career/playerCatalogue';
+import { KIT_MODEL, OPENING_CATALOGUE } from '../../src/content/career/playerCatalogue';
 import { LINEUP_SLOTS } from '../../src/systems/lineup';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { setKitPreviewArt } from '../../src/art/kitPreview';
@@ -233,7 +233,7 @@ afterEach(() => vi.unstubAllGlobals());
 describe('editable club setup defaults', () => {
   it('shows the kit model from both sides without borrowing a previous club’s strip', () => {
     const old = { pattern: 'stripes', trim: '#00ff00', alt: { jersey: '#ffffff', trim: '#000000', pattern: 'v' } } as const;
-    const model = OPENING_CATALOGUE.find(p => p.id === KIT_MODEL_ID)!;
+    const model = OPENING_CATALOGUE.find(p => p.id === KIT_MODEL.id)!;
     const number = LINEUP_SLOTS.indexOf(model.position) + 1;
     expect(number).toBeGreaterThan(0);
     setKitDesign('player', old);

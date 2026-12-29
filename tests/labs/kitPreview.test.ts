@@ -32,7 +32,7 @@ describe('match kit previews (#1415)', () => {
     }
   });
 
-  it('keeps a hanging sleeve behind the shirt from the back', () => {
+  it('keeps empty arms behind his body from the back', () => {
     const plain = buildKit(0x16a0b8, 0x1a1a2e, 'plain');
     for (const position of ['prop', 'halfback', 'winger'] as const) {
       const player = uniform('home', 'x', plain, appearanceFor('forward', position));
@@ -46,6 +46,15 @@ describe('match kit previews (#1415)', () => {
       }
       // The sleeve used to take about a tenth of the shirt from the near side.
       expect(near / far, position).toBeGreaterThan(0.93);
+
+      // Folded arms are in front of him, so none of the skin shows on the middle of his shirt.
+      const folded = drawFrame(player, { who: 'x', action: 'armsFolded', frame: 0, strideFrame: -1, facing: 'back', left: false, possession: false }, 0, 88);
+      let skin = 0;
+      for (let y = 36; y < 46; y++) for (let x = 32; x < 46; x++) {
+        const { color } = folded.get(x, y);
+        if ((color >> 16) > (color & 255) + 25) skin++;
+      }
+      expect(skin, position).toBe(0);
     }
   });
 
