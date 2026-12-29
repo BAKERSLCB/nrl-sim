@@ -58,6 +58,23 @@ describe('match kit previews (#1415)', () => {
     }
   });
 
+  it('changes only the ball when the dummy half picks it up from behind', () => {
+    const player = uniform('home', 'x', buildKit(0x16a0b8, 0x1a1a2e, 'plain'), appearanceFor('forward', 'hooker'));
+    for (const left of [false, true]) {
+      const draw = (possession: boolean) => drawFrame(player,
+        { who: 'x', action: 'dummyHalf', frame: 0, strideFrame: -1, facing: 'back', left, possession }, 0, 88);
+      const empty = draw(false), held = draw(true);
+      const rows = new Set<number>();
+      for (let y = 0; y < held.h; y++) for (let x = 0; x < held.w; x++) {
+        const a = empty.get(x, y), b = held.get(x, y);
+        if (a.color !== b.color || a.alpha !== b.alpha) rows.add(y);
+      }
+      expect(rows.size).toBeGreaterThan(0);
+      // The ball is on the turf. His shoulder and arm above it must not move.
+      expect(Math.min(...rows)).toBeGreaterThan(60);
+    }
+  });
+
   afterEach(() => {
     closeScreen();
     setKitPreviewArt();

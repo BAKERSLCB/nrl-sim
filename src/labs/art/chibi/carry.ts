@@ -65,6 +65,8 @@ export type CarryPose = ReturnType<typeof stance> & {
   ballAngle?: number;
   /** Keep both arms visible for two-handed gathers and the touch judge's flag carry. */
   freeArmOverShirt?: boolean;
+  /** From behind, keep the near arm in view as he reaches for the ball, before he has it. */
+  nearArmInFront?: boolean;
   headLift?: number;
   hairSway?: number;
   mouth?: MatchMouth;
@@ -208,7 +210,7 @@ export function drawCarry(a: ChibiLook, {
   // Hands on the back of his head stay in view. So does anything he holds, and both arms
   // as they reach for a ball on the turf, so nothing jumps forward when he gathers it.
   const behindBody = facing === 'back' && !possession && !pose?.equipment && !pose?.freeArmOverShirt
-    && carry.wrist[1] > neck[1] - 12;
+    && !pose?.nearArmInFront && carry.wrist[1] > neck[1] - 12;
   if (!pose?.freeArmOverShirt) freeArm(shade);
   if (behindBody) {
     upperArm(out, carry.shoulder, carry.elbow, c, a);
