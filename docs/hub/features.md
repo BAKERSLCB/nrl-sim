@@ -1,6 +1,6 @@
 # Features
 
-Last updated: 2026-12-28
+Last updated: 2026-12-29
 
 What's in the game, with the PR that added each.
 
@@ -71,6 +71,8 @@ What's in the game, with the PR that added each.
 - Android test APK ([PR](https://github.com/ch-leon/nrl-sim/pull/394)); CI ([PR](https://github.com/ch-leon/nrl-sim/pull/442))
 
 ## Recently added
+
+- **Mick’s Take at full time.** Mick picks one thing worth knowing from your match, even if you hit Skip. He might spot a new signing’s try, a call that came off, or how close you are to finals. His expression follows the result and he varies the subject and the wording. [#2122](https://github.com/ch-leon/nrl-sim/issues/2122)
 
 - **Season's red dot means something's on offer.** It goes out once you've booked or entered an event, and no longer stays lit for a goal on the go or for finals.
 

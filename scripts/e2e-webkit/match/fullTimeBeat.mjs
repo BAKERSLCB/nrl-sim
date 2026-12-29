@@ -174,6 +174,25 @@ export async function runFullTimeBeat(browser) {
       const wait = Math.round(rows[card].at - rows[over].at);
       if (how === 'watched' || how === 'closed') check(wait > 1700 && wait < 3500, `the card opened ${wait} ms after the whistle`);
       if (how === 'tapped' || how === 'mouse') check(wait < 1500, `the card opened ${wait} ms after the whistle, ended early`);
+      const take = page.locator('.nrl-ft-take');
+      check(await take.count() === 1 && await take.isVisible(), 'missing Mick’s take');
+      const words = await take.locator('.nrl-ft-take-text').innerText();
+      const fits = () => take.evaluate(row => {
+        const copy = row.querySelector('.nrl-ft-take-text'), face = row.querySelector('img');
+        const card = row.closest('.nrl-ft-card'), actions = card.querySelector('.nrl-ft-actions');
+        const box = row.getBoundingClientRect(), bounds = card.getBoundingClientRect();
+        return face.naturalWidth > 0 && copy.innerText.trim() && copy.getBoundingClientRect().height <= 2 * parseFloat(getComputedStyle(copy).lineHeight) + 1 &&
+          box.left >= bounds.left && box.right <= bounds.right && box.bottom <= actions.getBoundingClientRect().top;
+      });
+      check(await fits(), 'Mick’s face or text does not fit');
+      if (how === 'skipped') {
+        await page.locator('.nrl-ft-ladder').waitFor();
+        await page.waitForFunction(() => document.querySelector('.nrl-ft-chips')?.textContent.includes('Ladder'));
+        check(await fits() && words === await take.locator('.nrl-ft-take-text').innerText(), 'take changed or overflowed beside the ladder');
+        await page.waitForTimeout(500);
+        await page.screenshot({ path: join(OUT, 'take-ladder.png') });
+      }
+      log(`Mick’s take ${how} ${W}x${H} · ${words}`);
       if (how === 'skipped') check(wait < 150, `the card opened ${wait} ms after a Skip`);
       // Both sides are there to see and reacting: just before the card, or behind it once the camera is there after a tap or a Skip.
       const winner = score.home === score.away ? null : score.home > score.away ? 'home' : 'away';
