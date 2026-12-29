@@ -1,6 +1,6 @@
 # Features
 
-Last updated: 2026-12-28
+Last updated: 2026-12-29
 
 What's in the game, with the PR that added each.
 
@@ -71,6 +71,8 @@ What's in the game, with the PR that added each.
 - Android test APK ([PR](https://github.com/ch-leon/nrl-sim/pull/394)); CI ([PR](https://github.com/ch-leon/nrl-sim/pull/442))
 
 ## Recently added
+
+- **See what you’re typing.** When the phone keyboard leaves little room in New Club, the name you’re editing and any warning take the space above it. Tap Next to move from club to coach to ground, then Done to see the kit and colours again ([#2097](https://github.com/ch-leon/nrl-sim/issues/2097)).
 
 - **See the runner on a small phone.** Match Lab starts with the tools closed, even if you turn your phone after opening the link. A call like KNOCK-ON! can sit beside or below the controls. Tap **+** for the stats at the paused tick, team settings and Flags. [Viewing guide](../plans/watched-nines/README.md) ([#2047](https://github.com/ch-leon/nrl-sim/issues/2047), [#2088](https://github.com/ch-leon/nrl-sim/issues/2088), [#2090](https://github.com/ch-leon/nrl-sim/issues/2090)).
 
