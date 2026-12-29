@@ -275,7 +275,7 @@ export function activeGroundsScene(): GroundsSceneLike | null {
  * per-footprint-tile highlight images tinted ok/bad (all-or-nothing) based on
  * validatePlacement, over a soft tint on every spot where the footprint fits
  * (#395). Aim, then build (#395): moving the ghost never spends anything;
- * confirm (the bar's Build here, or a second tap on the ghost) commits via
+ * confirm (the bar's Build here, or a mouse click on the ghost) commits via
  * spendMoney + addFacility, blocks the path grid, and emits facility:placed;
  * cancel just tears the ghost down. Hover (mouse) draws a light outline only.
  */
@@ -384,6 +384,10 @@ export class PlacementController {
     emitAim({ x: gx, y: gy, v, home, ...(blocker ? { blocker } : {}) });
   }
 
+  get previewBounds(): Phaser.Geom.Rectangle | undefined {
+    return this.preview?.bounds;
+  }
+
   /** The ghost's origin (where Build here would build). */
   get aim(): { x: number; y: number } {
     return { x: this.gx, y: this.gy };
@@ -392,7 +396,7 @@ export class PlacementController {
   /**
    * Is a tap at grid cell (gx, gy) / world point (wx, wy) on the ghost? Either a
    * footprint cell or an opaque pixel of the building rising above it, so tapping
-   * the ghost's roof counts as the second tap (#395).
+   * the ghost's roof counts for picking it up too (#395).
    */
   hitsGhost(gx: number, gy: number, wx: number, wy: number): boolean {
     if (this.defId === null) return false;

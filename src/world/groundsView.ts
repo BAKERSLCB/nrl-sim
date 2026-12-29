@@ -3,6 +3,36 @@
 import { gridToScreen } from './iso';
 import { PLOT_SIZE, type GroundCell } from '../data/grounds';
 
+/** Fit the entire sprite (roof included) between the measured controls. Insets and
+ * viewport are canvas pixels, sprite and camera centre are world coordinates. */
+export function placementFocus(
+  camera: { width: number; height: number; zoom: number; midPoint: { x: number; y: number } },
+  sprite: { centerX: number; centerY: number; width: number; height: number },
+  inset: { left: number; top: number; bottom: number; gap: number },
+  world: { minX: number; minY: number; maxX: number; maxY: number },
+): { x: number; y: number; zoom: number } | undefined {
+  const width = camera.width - inset.left - 2 * inset.gap;
+  const height = camera.height - inset.top - inset.bottom - 2 * inset.gap;
+  if (width <= 0 || height <= 0) return;
+  // At the scenery edge Phaser clamps the pan. Even there the space between
+  // the edge and the sprite must fit the controls (e.g. the top row at fit zoom).
+  const floor = Math.max(
+    camera.width / (world.maxX - world.minX), camera.height / (world.maxY - world.minY),
+    (inset.left + inset.gap) / (sprite.centerX - sprite.width / 2 - world.minX),
+    (inset.top + inset.gap) / (sprite.centerY - sprite.height / 2 - world.minY),
+    (inset.bottom + inset.gap) / (world.maxY - sprite.centerY - sprite.height / 2),
+    inset.gap / (world.maxX - sprite.centerX - sprite.width / 2),
+  );
+  const zoom = Math.max(floor, Math.min(camera.zoom, width / sprite.width, height / sprite.height));
+  const x = sprite.centerX - inset.left / (2 * zoom);
+  const y = sprite.centerY - (inset.top - inset.bottom) / (2 * zoom);
+  // Leave the camera alone when the coach can already see the entire preview.
+  if (zoom === camera.zoom &&
+      (Math.abs(x - camera.midPoint.x) * 2 + sprite.width) * zoom <= width &&
+      (Math.abs(y - camera.midPoint.y) * 2 + sprite.height) * zoom <= height) return;
+  return { x, y, zoom };
+}
+
 /** The least CSS px an art px covers when the grounds open, so a 24 px person is never a speck. */
 export const MIN_OPENING_SCALE = 0.6;
 /** The art px the tallest and widest buildings take from the middle of their plot, plus a small gap. */

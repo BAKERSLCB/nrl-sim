@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { advanceOnce, BASE, closeWeekSummary, confirmStartingLeague, IPHONE_UA, leaveFullTimeForClub, OUT_ROOT, waitForClubForm } from '../common.mjs';
+import { advanceOnce, BASE, closeWeekSummary, confirmStartingLeague, IPHONE_UA, leaveFullTimeForClub, openNav, OUT_ROOT, waitForClubForm } from '../common.mjs';
 
 /** What the opening view shows clear of the side navigation and the top strip. */
 function openingView(page) {
@@ -113,19 +113,39 @@ async function placementView(page) {
     const scene = window.__nrlGame.scene.getScene('Grounds');
     const cam = scene.cameras.main;
     const canvas = window.__nrlGame.canvas.getBoundingClientRect();
-    const bounds = scene.placement.preview.sprite.getBounds();
+    const bounds = scene.placement.previewBounds;
     const x = v => canvas.left + (cam.centerX + (v - cam.midPoint.x) * cam.zoom) * canvas.width / cam.width;
     const y = v => canvas.top + (cam.centerY + (v - cam.midPoint.y) * cam.zoom) * canvas.height / cam.height;
     const rect = sel => document.querySelector(sel).getBoundingClientRect();
-    const bar = rect('.nrl-placebar');
+    const strip = document.querySelector('.nrl-placebar');
+    const bar = strip.getBoundingClientRect();
+    const dock = rect('.nrl-dock');
+    const buttons = strip.querySelectorAll('button');
+    const targets = buttons.length === 2 && bar.left >= dock.right && bar.right <= innerWidth &&
+      strip.scrollWidth <= strip.clientWidth + 1 && [...buttons].every(button => {
+        const b = button.getBoundingClientRect();
+        return b.width >= 44 && b.height >= 44 && b.left >= dock.right && b.right <= innerWidth &&
+          b.bottom <= innerHeight && button.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2));
+      });
+    const point = scene.cellToWorld(scene.placement.aim.x + 1, scene.placement.aim.y + 1);
+    const other = scene.placement.validTiles.filter(tile => tile.text === '+' && tile.visible)
+      .map(tile => [x(tile.x), y(tile.y)])
+      .find(([u, v]) => u > dock.right + 8 && u < innerWidth - 8 && v > bar.bottom + 8 && v < innerHeight - 8 &&
+        Math.hypot(u - x(point.x), v - y(point.y)) > 48 && document.elementFromPoint(u, v) === window.__nrlGame.canvas);
     return {
-      aim: scene.placement.aim,
+      aim: scene.placement.aim, targets, other, ghost: [x(point.x), y(point.y)],
       top: y(bounds.top) - bar.bottom, bottom: innerHeight - y(bounds.bottom),
-      left: x(bounds.left) - rect('.nrl-dock').right, right: innerWidth - x(bounds.right),
+      left: x(bounds.left) - dock.right, right: innerWidth - x(bounds.right),
       hudGap: bar.top - rect('.nrl-resource-strip').bottom,
       barHeight: bar.height,
     };
   });
+}
+
+function checkPlacement(view, name) {
+  console.log(`placement ${name} CSS px ${JSON.stringify(view)}`);
+  assert.ok(view.targets && Math.min(view.top, view.bottom, view.left, view.right, view.hudGap) >= 0,
+    `${name}: ghost, controls or resources obscured`);
 }
 
 async function placementAt(browser, out, width, height, larger) {
@@ -141,21 +161,86 @@ async function placementAt(browser, out, width, height, larger) {
     await page.locator('[data-nrl-start]').tap();
     await confirmStartingLeague(page);
     await page.locator('[data-expansion-work]').tap();
-    if (larger) await page.evaluate(() => {
-      document.documentElement.style.setProperty('--nrl-text-scale', '1.3');
-      document.documentElement.dataset.textSize = 'larger';
+    if (larger) {
+      await openNav(page, 'settings');
+      await page.locator('.nrl-settings-textsize [data-seg="larger"]').tap();
+      await page.locator('.nrl-settings-modal .nrl-screen-x').tap();
+      await page.waitForSelector('html[data-text-size="larger"]');
+    }
+    const holdings = () => page.evaluate(() => {
+      const { money, facilities } = window.__nrlState();
+      return { money, facilities };
     });
-    await page.evaluate(() => document.fonts.ready.then(() => true));
+    const begin = async (id = 'trainingPaddock') => {
+      await openNav(page, 'build');
+      await page.locator(`[data-build-card="${id}"]`).tap();
+      await page.locator(`[data-place-facility="${id}"]`).tap();
+      await page.locator('.nrl-placebar:not([hidden])').waitFor();
+      return placementView(page);
+    };
+    const go = page.locator('[data-place-go]');
+    const cancel = page.locator('.nrl-placebar-cancel');
+    const start = await holdings();
     await shot('grounds');
-    await page.locator('.nrl-nav [data-nav-more]').tap();
-    await page.locator('.nrl-nav-sheet button:has-text("Build")').first().tap();
-    await page.locator('[data-build-card="trainingPaddock"]').tap();
-    await page.locator('[data-place-facility="trainingPaddock"]').tap();
-    await page.locator('.nrl-placebar:not([hidden])').waitFor();
-    const view = await placementView(page);
+    const view = await begin();
     await shot('preview');
-    console.log(`placement ${name} CSS px ${JSON.stringify(view)}`);
-    await page.locator('.nrl-placebar-cancel').tap();
+    checkPlacement(view, name);
+    const price = (await go.textContent()).match(/Build here.*\$([\d,]+)/);
+    assert.ok(price && Number(price[1].replaceAll(',', '')) > 0, 'Build here shows a price');
+    assert.match(await page.locator('.nrl-placebar-text').textContent(), /tap a green spot/);
+    assert.ok(view.other, `${name}: no second green plot to tap`);
+    await page.touchscreen.tap(...view.ghost);
+    assert.deepEqual(await holdings(), start, 'the suggested spot is safe to touch');
+    await page.touchscreen.tap(...view.other);
+    const changed = await placementView(page);
+    await shot('changed');
+    checkPlacement(changed, name + ' changed');
+    assert.notDeepEqual(changed.aim, view.aim);
+    assert.deepEqual(await holdings(), start, 'aiming is free');
+    await cancel.tap();
+    assert.deepEqual(await holdings(), start, 'cancelling is free');
+
+    if (width === 533 && larger) {
+      const { aim } = await begin();
+      await go.tap();
+      const paid = await holdings();
+      assert.equal(paid.money, start.money - Number(price[1].replaceAll(',', '')));
+      assert.equal(paid.facilities.length, 1);
+      const [{ x, y }] = paid.facilities;
+      assert.deepEqual({ x, y }, aim);
+      await page.locator('.nrl-toast-btn:has-text("Undo")').tap();
+      assert.deepEqual(await holdings(), start, 'Undo restores both cash and the plot');
+    } else if (width === 533) {
+      await begin();
+      await go.tap();
+      const built = await holdings();
+      await page.reload();
+      await page.locator('[data-nrl-continue-1]').tap();
+      await page.locator('.nrl-dock').waitFor();
+      assert.deepEqual(await holdings(), built, 'Continue restores the Paddock and balance');
+
+      await begin('weightsRoom');
+      // Pan to the occupied plot, as in the season walk. Tap through the canvas.
+      const point = await page.evaluate(() => {
+        const scene = window.__nrlGame.scene.getScene('Grounds');
+        const cam = scene.cameras.main;
+        const { x, y } = window.__nrlState().facilities[0];
+        const at = scene.cellToWorld(x + 1, y + 1);
+        const canvas = window.__nrlGame.canvas.getBoundingClientRect();
+        cam.centerOn(at.x, at.y - 48 * cam.height / canvas.height / cam.zoom);
+        return [canvas.left + canvas.width / 2, canvas.top + canvas.height / 2 + 48];
+      });
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true)))));
+      await page.touchscreen.tap(...point);
+      await page.locator('[data-place-go]:disabled').waitFor();
+      const blocked = await placementView(page);
+      await shot('occupied');
+      checkPlacement(blocked, name + ' occupied');
+      assert.match(await go.textContent(), /Overlaps the Training Paddock/);
+      await cancel.tap();
+      assert.deepEqual(await holdings(), built, 'occupied plot costs nothing');
+    }
+    console.log(`ok placement ${name}: aim and cancel`);
   } finally { await ctx.close(); }
 }
 
