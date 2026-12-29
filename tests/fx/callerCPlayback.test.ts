@@ -495,3 +495,25 @@ it('falls back to the same play when the contact joke is unavailable and yields 
   voice.offer('six-again', ''); voice.flush();
   expect(audio.playCommentaryClip.mock.calls.map(([b]) => b)).toEqual([buffer(matchCalls(6).get(contactEvent)!), buffer('reset')]);
 });
+
+it.each([1, 2])('keeps seed 26’s last tackle 35 ticks after an offload at ×%i', async speed => {
+  vi.stubEnv('VITE_APP_ENV', 'dev');
+  vi.stubEnv('VITE_DEV_COMMENTARY', '1');
+  voice = new VoiceCommentary('caller-c', audio, [], false, undefined, undefined, 26);
+  await vi.waitFor(() => expect(load.mock.calls.some(([url]) => url.endsWith('/pop-alive.m4a'))).toBe(true));
+  voice.setSpeed(speed);
+  const clock = vi.spyOn(performance, 'now');
+  try {
+    clock.mockReturnValue(2405 * 50 / speed);
+    voice.offer('caller:offload', ''); voice.flush();
+    const [phrase, end] = audio.playCommentaryClip.mock.calls[0]!;
+    expect(phrase).toEqual(buffer('pop-alive'));
+    clock.mockReturnValue(2440 * 50 / speed);
+    if (phrase.duration * 1000 <= 35 * 50 / speed) end();
+    voice.offer('caller:last', ''); voice.flush();
+    expect(audio.playCommentaryClip.mock.calls.map(([b]) => b)).toEqual([phrase, buffer('last')]);
+    voice.stop();
+    voice.offer('caller:last', ''); voice.flush();
+    expect(audio.playCommentaryClip).toHaveBeenCalledTimes(2);
+  } finally { clock.mockRestore(); }
+});

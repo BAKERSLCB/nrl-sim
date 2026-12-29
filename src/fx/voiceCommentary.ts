@@ -170,9 +170,8 @@ export class VoiceCommentary {
     // Explain a referee's decision before more chatter, even just after a routine call.
     const now = performance.now();
     // Leave the last tackle and any named break room after a contact call.
-    // Only a break can cut it short while the audio is still playing.
-    const followsContact = this.lastWasContact && (isBreak || key === 'caller:last');
-    if (!score && !award && (this.pending?.award || (!followsContact && now < this.nextRoutine)
+    const interruptsContact = this.lastWasContact && (isBreak || key === 'caller:last');
+    if (!score && !award && (this.pending?.award || (!interruptsContact && now < this.nextRoutine)
       || (isBreak && now < this.nextBreak) || now < (this.repeatAfter.get(repeatKey) ?? 0))) return;
     const limit = durationLimit(priority, this.speed);
     // Keep the score at fast speeds, even if a short joke would also fit.
@@ -196,7 +195,7 @@ export class VoiceCommentary {
       aside = commentaryNicknames[cue.name] + (line.one ? ' · One to beat!' : ' · Straight through!');
     }
     this.pending = {
-      priority, seconds: selection.seconds, interruptsContact: followsContact && isBreak,
+      priority, seconds: selection.seconds, interruptsContact,
       ...(routine === 'shape' ? { choice: 'kick' as const } : routine === 'running' ? { choice: 'run' as const } : {}),
       ...(award ? { award: key.startsWith('penalty') ? 'penalty' as const : 'turnover' as const } : {}),
       joke: !!banter || routine === 'shelf' || routine === 'scrum-joke' || (!!payoff && this.speed < 4),
