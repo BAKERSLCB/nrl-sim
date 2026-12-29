@@ -129,10 +129,11 @@ it('warns before a point or a drill reduces a gain, then shows the revised amoun
   expect(active().reward).toContain('+3 Strength');
   closeModal();
   openDrillsScreen(undefined,'stairwellOfRegret');
-  q(`[data-drill-player="${hunterId()}"]`)!.click();
-  expect(q('[data-drills-status]')!.words()).toMatch(/Stamina.*\+4 → \+3\./);
-  const before = hunter().stats.stamina;
   q('[data-drills-run]')!.click();
+  q(`[data-drill-player="${hunterId()}"]`)!.click();
+  expect(q('[data-drill-pick-status]')!.words()).toMatch(/Stamina.*\+4 → \+3\./);
+  const before = hunter().stats.stamina;
+  q('[data-drill-start]')!.click();
   expect(hunter().stats.stamina).toBeGreaterThan(before);
   expect(active().reward).toMatch(/\+3\.\d+ Stamina/);
   closeModal();

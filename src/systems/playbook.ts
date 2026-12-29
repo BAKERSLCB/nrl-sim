@@ -32,7 +32,7 @@ export function ownsPlay(state: Partial<Pick<GameState, 'playbook'>>, id: PlayId
 /**
  * Why the club can't buy play `id` now, or null: it's owned already, the
  * club's attack coach doesn't teach it (or there is none), or the money
- * isn't there. The words go on the Playbook's Buy button and its toast.
+ * isn't there. The words go on Plays' Buy button and its toast.
  */
 export function buyRefusal(state: Pick<GameState, 'staff' | 'money' | 'playbook'>, id: PlayId): string | null {
   const play = PLAYS_BY_ID[id];

@@ -10,15 +10,15 @@
 // are maths, and KickLayer is two Phaser Graphics drawing what they say. No dice,
 // nothing the sim reads. The three-tick estimate is for pictures without flight data.
 import type Phaser from 'phaser';
-import type { BallFlightSnap, PlantedPlayer, Side, SimEvent, Snapshot } from '../core/snapshot';
+import type { BallFlightSnap, PlantedPlayer, PlayerSnap, Side, SimEvent, Snapshot } from '../core/snapshot';
 import { flightLift } from '../core/ball';
-import { TICK_MS } from '../core/engine';
+import { TICK_MS, type Runner } from '../core/engine';
 import { clamp, lerp } from '../core/vec';
 import { flightPlayer } from './handling';
 import { turfContact } from './kickMotion';
 import { goalFrame, kickEnd, type KickEnd } from './kickEnd';
 import { drawContact, drawHops, drawRuling } from './kickMarks';
-import { reducedMotionQuery } from './impact';
+import { reducedMotion, reducedMotionQuery } from './impact';
 import { MID_X, outOfBounds, toFieldPt } from '../core/field';
 import { LIFT_PX_PER_M, type BallView, type LiveView } from './liveView';
 import { GROUNDED_LIFT } from './commentary';
@@ -189,10 +189,19 @@ export function contestants(s: Snapshot, at: { x: number; y: number }, kicking: 
  */
 export class KickWatch {
   kick: Kick | null = null;
+  drop: PlayerSnap | undefined;
+
   private groundAt = -2;
   private prevLift = 0;
   private launch: BallFlightSnap | undefined;
   private hops: BallFlightSnap | undefined;
+
+  /** Give the three-tick drop and the rising boot time to read on live playback. */
+  slowDrop(tick: number, runner: Pick<Runner, 'speed' | 'slowFromStep'>): void {
+    if (this.drop?.kick?.startedTick === tick && runner.speed >= 1 && !reducedMotion()) {
+      runner.slowFromStep(650, .45 / runner.speed);
+    }
+  }
 
   /** Silent seeks rebuild an active kick, without reviving one from an earlier set. */
   observe(prev: Snapshot, cur: Snapshot, view: LiveView, seeking: boolean): void {
@@ -201,13 +210,20 @@ export class KickWatch {
       return;
     }
     if (prev.tick === 0) this.clear();
+    const holder = cur.ball.holder;
+    this.drop = holder && cur.phase?.kind === 'play' ? cur.players.find(p => p.side === holder.side && p.slot === holder.slot
+      && p.kick?.kind === 'drop' && !p.goalKick && cur.tick < p.kick.strikeTick) : undefined;
     for (const e of cur.events) this.event(e, cur);
     // Shots at goal and penalties for touch have no ordinary kick event.
     // The actual launch is enough to draw a trail, with no target or verdict.
     const f = cur.ball.flight;
     if (f?.kick && f.startedTick === cur.tick && this.kick?.strikeTick !== cur.tick) {
       const p = cur.players.find(p => p.kick?.strikeTick === f.startedTick && !p.binned && !p.absent);
-      if (p) this.start(cur, cur.tick, p.side, p.slot, p.kick?.kind === 'drop' ? 'goal' : 'penalty-touch', false);
+      if (p) {
+        const type = cur.events.some(e => e.kind === 'drop-goal' && e.tick === cur.tick) ? 'field-goal'
+          : p.kick?.kind === 'drop' ? 'goal' : 'penalty-touch';
+        this.start(cur, cur.tick, p.side, p.slot, type, false);
+      }
     }
     if (!this.kick) return;
     const end = this.kick.reboundUntil ?? this.kick.downTick;
@@ -364,6 +380,7 @@ export class KickWatch {
   /** Forget the kick (a skipped or resumed stretch). */
   clear(): void {
     this.kick = null;
+    this.drop = undefined;
     this.launch = this.hops = undefined;
   }
 }
@@ -453,6 +470,11 @@ export function kickFrame(points: readonly WorldPt[], view: { width: number; hei
   return { cx: bx - shiftX / zoom, cy: by - shiftY / zoom, zoom };
 }
 
+/** Room for the backswing, support foot and the first few metres off the boot. */
+function dropFrame(feet: WorldPt): WorldPt[] {
+  return [{ x: feet.x, y: feet.y - 22 }, { x: feet.x - 42, y: feet.y - 52 }, { x: feet.x + 42, y: feet.y + 8 }];
+}
+
 /**
  * The points a kick's framing holds, in order of need: where it comes down (the ball
  * on the ground until that is known), the kicker where he struck it, and the ball at
@@ -479,7 +501,18 @@ export function kickPoints(k: Kick, toWorld: (fx: number, fy: number) => WorldPt
   if (k.flight) {
     const { landing, apex, arrivesTick } = k.flight;
     const at = ground(landing);
-    if (k.type === 'goal') return [...goalFrame(landing.x > MID_X, ground), at, strike, air(apex)];
+    if (k.type === 'goal' || k.type === 'field-goal') {
+      const posts = goalFrame(landing.x > MID_X, ground);
+      if (k.type === 'goal' || reduced || !arrivesTick) return [...posts, at, strike, air(apex)];
+      // Follow the oval out of the pocket. Settle on the bar before it crosses,
+      // keeping the real landing (including a wide miss) in the shot.
+      const age = k.path.length;
+      const u = clamp((age - 3) / Math.max(1, .7 * (arrivesTick - k.strikeTick) - 3), 0, 1);
+      const pan = u * u * (3 - 2 * u);
+      const ball = k.path[age - 1];
+      const focus = dropFrame(strike).map((p, i) => lerp(p, posts[i]!, pan));
+      return [...focus, lerp(strike, at, pan), ball ? air(ball) : strike];
+    }
     // Ease the boot out of the shot on the descent so the corner and the
     // reaching hands fill it by the plant. Keep the wide shot in Reduce Motion.
     if (!reduced && arrivesTick !== undefined) {
@@ -594,10 +627,16 @@ export class KickLayer {
     return this.drawn !== null && trailAlpha(this.drawn.sinceLastHop) > 0;
   }
 
-  framing(k: Kick | null, toWorld: (fx: number, fy: number) => WorldPt, view: { width: number; height: number }, base: number, margin: FrameMargin = FRAME_MARGIN): Frame | null {
+  framing(k: Kick | null, toWorld: (fx: number, fy: number) => WorldPt, view: { width: number; height: number }, base: number, margin: FrameMargin = FRAME_MARGIN, drop?: PlayerSnap): Frame | null {
+    const reduced = this.motion?.matches;
+    if (drop && !reduced) {
+      const f = toFieldPt(drop);
+      return kickFrame(dropFrame(toWorld(f.fx, f.fy)), view, base + 2, screenDensity(), margin);
+    }
     // Framing runs before the layer paints the first live frame after a replay.
     if (!k || !framingHeld(this.fades.get(k)?.sinceLastHop ?? null)) return null;
-    return kickFrame(kickPoints(k, toWorld, this.motion?.matches), view, base, screenDensity(), margin);
+    const zoom = k.type === 'field-goal' && !reduced ? base + 2 : base;
+    return kickFrame(kickPoints(k, toWorld, reduced), view, zoom, screenDensity(), margin);
   }
 
   /** The lab, a watched game and its replays all follow the painted feet.
@@ -682,7 +721,7 @@ export class KickLayer {
       }
     }
     // Where it comes down, marked on the ground while it is up: a ring the carrier's size and a spot.
-    if (k.flight && !down && k.type !== 'goal' && k.type !== 'penalty-touch' && !outOfBounds(k.flight.landing)) {
+    if (k.flight && !down && k.type !== 'goal' && k.type !== 'field-goal' && k.type !== 'penalty-touch' && !outOfBounds(k.flight.landing)) {
       const m = at({ ...k.flight.landing, lift: 0 });
       under.fillStyle(MARK_COLOR, 0.15).fillEllipse(m.x, m.y, RING_W, RING_H);
       under.lineStyle(1.5, MARK_COLOR, 0.8).strokeEllipse(m.x, m.y, RING_W, RING_H);

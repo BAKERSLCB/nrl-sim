@@ -14,7 +14,7 @@ import type { PitchPicture } from './pose';
 export const STRIKE = {
   kick: { x: 10, y: -6 },
   grubberKick: { x: 9.5, y: -3.5 },
-  dropKick: { x: 10, y: -4 },
+  dropKick: { x: 10, y: -6 },
   teeKick: { x: TEE_X + TEE.w / 2 - CENTRE, y: -4.5 },
 } as const;
 

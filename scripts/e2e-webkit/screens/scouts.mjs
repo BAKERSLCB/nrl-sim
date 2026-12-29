@@ -11,7 +11,7 @@
 // e2e-output/webkit/scouts/.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, OUT_ROOT, buildListView, closeWeekSummary, confirmStartingLeague, log, openNav, reachProblems, recruitListView, waitForClubForm } from '../common.mjs';
+import { BASE, OUT_ROOT, buildListView, closeWeekSummary, confirmStartingLeague, log, openNav, reachProblems, recruitListView, waitForClubForm, closeRewardCards } from '../common.mjs';
 import { textSize } from '../text/textSize.mjs';
 
 const SCREEN = '[data-screen-key="recruit"]';
@@ -169,6 +169,7 @@ export async function runScouts(browser) {
       if (!/the scouts: 4 new faces/.test(await office.textContent())) rec.problems.push('the Scout Office tile does not say what the scouts bring');
       await office.tap();
       await page.waitForSelector('.nrl-placebar:not([hidden])');
+      await closeRewardCards(page); // the building's Now open card
       await page.locator('.nrl-placebar [data-place-go]').tap();
       await page.waitForFunction(() => window.__nrlState().facilities.some((f) => f.defId === 'scoutOffice'));
       await openNav(page, 'recruit');

@@ -165,6 +165,14 @@ export class Runner<S extends EngineSnapshot = Snapshot> {
     this.slowFactor = f;
   }
 
+  /** Called inside onStep for a beat whose first pose must be visible even
+   * at fast playback. update still owes the tick it just stepped. Discard
+   * the surplus banked at the old speed before starting the slow clock. */
+  slowFromStep(ms: number, factor: number): void {
+    this.acc = Math.min(this.acc, TICK_MS);
+    this.slowMo(ms, factor);
+  }
+
   /** Stand still for the next `ms` of real time: no tick falls due (a hit-stop). The picture holds. */
   freeze(ms: number): void {
     this.freezeMs = Math.max(this.freezeMs, ms);

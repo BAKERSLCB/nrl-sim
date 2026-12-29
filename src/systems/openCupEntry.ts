@@ -7,7 +7,7 @@ import { cupDefinition, offerIdentity, type CupChoice, type OpenCupOffer } from 
 import { leagueCareerStateProblem } from './leagueEntryValidation';
 import { drawOpenCup, isOpenCupInstance, knockedOutOfCup } from './openCup';
 import { expireImpossibleSponsorDeal } from './sponsorDeals';
-import { finaliseCalendarFixture, fixtureBridge } from './competitionCalendar';
+import { finaliseCalendarFixture, fixtureBridge, type CalendarFixture } from './competitionCalendar';
 
 export interface OpenCupWithdrawal {
   offerId: string;
@@ -166,22 +166,29 @@ export function requestOpenCupWithdrawal(state: GameState, selection: OpenCupWit
   return { ok: true, state: expireImpossibleSponsorDeal(changeOffer(s, { ...o, withdrawal: { requestSlot: s.week, fulfilled: null } })) };
 }
 
-export function resolveOpenCupWithdrawal(state: GameState): GameState {
+/** The scheduled tie that a confirmed withdrawal will settle this week. */
+export function pendingOpenCupWithdrawal(state: GameState): (CalendarFixture & { offerId: string }) | undefined {
   const c = state.competitions,
     o = c?.openCupEntry?.current;
-  if (!c || !o?.withdrawal || o.withdrawal.fulfilled) return state;
+  if (!c || !o?.withdrawal || o.withdrawal.fulfilled) return undefined;
   const instance = c.instances.find(i => i.id === o.instanceId)!;
   const fixture = instance.fixtures.find(
     f => f.slot === state.week && f.status === 'scheduled' && (f.homeId === state.clubId || f.awayId === state.clubId)
   );
-  if (!fixture) return state;
+  return fixture ? { instance, fixture, offerId: o.offerId } : undefined;
+}
+
+export function resolveOpenCupWithdrawal(state: GameState): GameState {
+  const withdrawal = pendingOpenCupWithdrawal(state);
+  if (!withdrawal) return state;
+  const { fixture, offerId } = withdrawal;
   const home = fixture.homeId === state.clubId;
   const next = finaliseCalendarFixture(
     state,
-    fixtureBridge({ instance, fixture }),
+    fixtureBridge(withdrawal),
     { homeScore: home ? 0 : FORFEIT_SCORE, awayScore: home ? FORFEIT_SCORE : 0 },
     true,
-    { kind: 'open-cup-withdrawal', offerId: o.offerId }
+    { kind: 'open-cup-withdrawal', offerId }
   );
   if (!next.competitions?.openCupEntry?.current.withdrawal?.fulfilled) throw Error('The Open Cup withdrawal could not be settled.');
   return next;

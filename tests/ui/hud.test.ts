@@ -8,7 +8,7 @@ import { initLeague } from '../../src/systems/fixtures';
 import { bus } from '../../src/core/events';
 import { advanceUntil, stopAdvance } from '../../src/core/advance';
 import { CSS } from '../../src/ui/dom';
-import { boardWantsBlock, BOARD_WANTS_CSS } from '../../src/ui/boardGoals';
+import { BOARD_WANTS_CSS } from '../../src/ui/boardGoals';
 import { ECON } from '../../src/config';
 
 // jsdom is not installed and the vitest environment is 'node' (see vite.config.ts),
@@ -280,7 +280,7 @@ describe('the board chip (#368)', () => {
   });
 
   it('the board\'s goals are in their block, not on the grounds (#1378, #1379), amber at risk and red off track', () => {
-    // club-dock.md rules 1 and 3: nothing pinned to the grounds; the goals block on the Ladder and Staff & Board.
+    // club-dock.md rules 1 and 3: nothing pinned to the grounds; the goals block on the Ladder.
     expect(CSS).not.toContain('.nrl-hub-chips');
     expect(CSS).not.toContain('.nrl-board-chip');
     expect(BOARD_WANTS_CSS).toMatch(/\.nrl-board-status-at-risk \{[^}]*var\(--nrl-accent\)/);
@@ -371,11 +371,11 @@ describe('the money tile in debt (N12.5, #607)', () => {
 describe('essential routes bypass Office locks (#482)', () => {
   beforeEach(() => { stubDocument(); bus.clear(); createNewGame('Locked', 2); });
   afterEach(() => vi.unstubAllGlobals());
-  it('money still opens Finance, the Ladder\'s goals link to Staff & Board once it opens, and an early contract warning opens Contracts', () => {
+  it('money still opens Finance, and an early contract warning opens Contracts', () => {
     setState({ money: -1, objectives: [{ id: 'solvent', kind: 'solvent', text: 'Stay solvent', target: 0, status: 'pending' }] });
     const nav = createNav();
-    const finance = vi.fn(), staff = vi.fn(), contracts = vi.fn();
-    for (const [id, open] of [['finance', finance], ['staff', staff], ['contracts', contracts]] as const) {
+    const finance = vi.fn(), contracts = vi.fn();
+    for (const [id, open] of [['finance', finance], ['contracts', contracts]] as const) {
       nav.registerScreen(id, id, open, { more: true, locked: () => screenLockReason(getState(), id) });
       expect(screenLockReason(getState(), id)).not.toBeNull();
     }
@@ -388,12 +388,6 @@ describe('essential routes bypass Office locks (#482)', () => {
     balance.click();
     expect(finance).toHaveBeenCalledOnce();
     expect(body.querySelector('[data-hud="board"]')).toBeNull();
-    // #1379: while Staff & Board is locked the Ladder is where the goals are; no link to a locked screen.
-    expect((boardWantsBlock(getState(), 'ladder') as unknown as StubNode).querySelector('[data-board-wants-staff]')).toBeNull();
-    setState({ unlocks: { facilities: getState().unlocks!.facilities, screens: [...(getState().unlocks!.screens ?? []), 'staff'] } });
-    const link = (boardWantsBlock(getState(), 'ladder') as unknown as StubNode).querySelector('[data-board-wants-staff]')!;
-    link.click(); expect(staff).toHaveBeenCalledOnce();
-    expect((boardWantsBlock(getState(), 'staff') as unknown as StubNode).querySelector('[data-board-wants-staff]')).toBeNull();
     let action: (() => void) | undefined;
     bus.on('ui:notify', (n) => { if (n.action?.label === 'Contracts') action = n.action.run; });
     setState({ squad: getState().squad.map((p, i) => i === 0 ? { ...p, contractWeeks: 9 } : p) });

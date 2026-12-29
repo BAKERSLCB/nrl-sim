@@ -10,13 +10,45 @@ import posthog from 'posthog-js/dist/module.slim';
 import { ErrorTrackingExtensions } from 'posthog-js/dist/extension-bundles';
 import { EXCEPTION_MESSAGE } from './exceptions';
 import { HANDLED_SOURCE, HANDLED_TYPE, handledValue } from './handledFailures';
-import type { AnalyticsSetup } from './config';
+import { POSTHOG_EU_HOST, type AnalyticsSetup } from './config';
 import type { AnalyticsClient } from './index';
-import { clientConfig } from './clientConfig';
+import { beforeSend, clientConfig } from './clientConfig';
+import { shareChoice } from './consent';
+
+// With cookieless_mode 'always', SDK opt_out_capturing is a no-op and shutdown
+// flushes pending batches/retries. Keep its event builder and error extension,
+// but never enqueue: one abortable attempt per sanitized event, no unload beacon.
+// The SDK singleton ignores a second init, so a fresh yes needs a new signal.
+let active: AbortController | null = null;
+let initialized = false;
+
+function deliver(event: Parameters<typeof beforeSend>[0]): null {
+  try {
+    const safe = beforeSend(event);
+    if (safe && active && shareChoice() === 'yes') {
+      void fetch(POSTHOG_EU_HOST + '/e/', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(safe), signal: active.signal,
+        credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error',
+      }).catch(() => { /* Losing a report is preferable to retrying after withdrawal. */ });
+    }
+  } catch { /* A throwing hook would let the SDK fall back to the original payload. */ }
+  return null;
+}
 
 export function createClient(setup: AnalyticsSetup): AnalyticsClient {
-  posthog.init(setup.token, { ...clientConfig(setup), __extensionClasses: ErrorTrackingExtensions });
+  if (!initialized) {
+    posthog.init(setup.token, { ...clientConfig(setup), before_send: deliver, __extensionClasses: ErrorTrackingExtensions });
+    initialized = true;
+  }
+  const session = new AbortController();
+  function stop(): void {
+    if (active === session) active = null;
+    session.abort();
+  }
+  active = session;
   return {
+    stop,
     captureException(error, props) {
       const safe = new Error(EXCEPTION_MESSAGE);
       safe.name = error.type;

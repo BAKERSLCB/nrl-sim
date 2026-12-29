@@ -15,6 +15,7 @@ import { LiveView } from '../view/liveView';
 import { toFieldPt } from '../core/field';
 import { clamp } from '../core/vec';
 import { BreakClock } from '../view/walkOff';
+import { finishCrowd } from '../view/finishCrowd';
 import { PopupLayer } from '../view/popupLayer';
 import { ContestLayer } from '../view/contestLayer';
 import { SetPlayLayer } from '../view/setPlayLayer';
@@ -127,9 +128,13 @@ export class LabScene extends MatchScene {
     const artStep = r.onStep;
     r.onStep = () => {
       artStep?.();
+      this.view?.watchTry(r.cur, r.history);
       if (this.view) this.kicks.observe(r.prev, r.cur, this.view, !r.onEvents);
       // Runner clears onEvents for seek/skip, but still rebuilds the art on every tick.
-      if (r.playing && r.onEvents) this.kickSounds.step(r.prev, r.cur);
+      if (r.playing && r.onEvents) {
+        this.kicks.slowDrop(r.tick, r);
+        this.kickSounds.step(r.prev, r.cur);
+      }
     };
     // A link can start halfway through a kick. Observe the strike before painting the paused frame.
     const openedBookmark = this.controller.loadBookmark();
@@ -240,9 +245,15 @@ export class LabScene extends MatchScene {
       if (e.kind === 'penalty') bus.emit('match:penalty', { tick: e.tick });
       if (e.kind === 'line-break' && e.detail !== HALF_BREAK) bus.emit('match:clean-break', { tick: e.tick });
       if (saveKind(e) && e.side) bus.emit('match:try-saved', { side: e.side, teamId: this.ids[e.side] });
+      if (e.kind === 'charge-down' && e.side && finishCrowd(r.cur)) {
+        bus.emit('match:field-goal-blocked', { side: e.side, teamId: this.ids[e.side] });
+      }
       if (e.kind === 'goal-line-stand' && e.side) bus.emit('match:goal-line-stand', { side: e.side, x: toFieldPt(r.cur.ball).fx });
     }
   }
+
+  protected override get crowdPlaying(): boolean { return this.controller.runner.playing; }
+  protected override get crowdScore() { return this.controller.runner.cur.score; }
 
   protected override stadiumWind(): WindDirection {
     return (this.controller.runner.current as LiveSim).wind;
@@ -266,7 +277,7 @@ export class LabScene extends MatchScene {
   }
 
   protected override kickFraming(view: { width: number; height: number }, base: number): Frame | null {
-    return this.kickLayer?.framing(this.kicks.kick, (x, y) => this.fieldToWorld(x, y), view, base, this.kickMargins) ?? null;
+    return this.kickLayer?.framing(this.kicks.kick, (x, y) => this.fieldToWorld(x, y), view, base, this.kickMargins, this.kicks.drop) ?? null;
   }
 
   /** For a wide conversion the kicker and the posts can be more than a screen apart.
@@ -344,7 +355,7 @@ export class LabScene extends MatchScene {
     }
     // A link can land on the catch or rebound without ever painting a frame in flight.
     const kick = this.kicks.kick;
-    const frameKick = r.cur.ball.flight?.via === 'kick' || r.cur.conversion || kick?.downTick === r.tick ||
+    const frameKick = this.kicks.drop || r.cur.ball.flight?.via === 'kick' || r.cur.conversion || kick?.downTick === r.tick ||
       (kick?.reboundUntil ?? -1) >= r.tick;
     const panel = frameKick || this.popups?.active ? document.querySelector('.nrl-lab') : null;
     const compact = panel?.matches('[data-collapsed]:not([data-corner], [data-preview])');

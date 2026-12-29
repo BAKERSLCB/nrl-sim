@@ -73,9 +73,11 @@ export function matchCast(sheets: Record<Side, TeamSheet>, club?: ClubCast) {
  */
 export function frameKey(person: Uniform, p: PitchPicture, half: number, size: Size) {
   const left = p.left && (p.facing === 'back' || !!p.release);
-  return person.tag + JSON.stringify([size, p.who, p.action, p.frame, p.strideFrame, p.facing, left,
+  // A loser trudging back and a spent runner can share the same tired level.
+  const action = p.exertion ? p.action + '/legs' : p.action;
+  return person.tag + JSON.stringify([size, p.who, action, p.frame, p.strideFrame, p.facing, left,
     p.possession, p.movement, p.tired, p.lookUp, p.teeFlip, half, p.turn, p.release?.x, p.release?.y, p.gesture,
-    p.blink, p.breathe, p.stand, p.ruck, p.signal, p.response, p.jump, p.stop, p.jink, p.burst, p.fendAim, p.lowEscape, p.followThrough, p.restartKick, p.kickLanding, p.runUp, p.scoreAge, p.finish, p.scoreEntry, p.reducedDive, p.cheer, p.showBall, p.sole?.[0], p.sole?.[1]]);
+    p.blink, p.breathe, p.stand, p.ruck, p.signal, p.response, p.jump, p.stop, p.jink, p.burst, p.fendAim, p.lowEscape, p.followThrough, p.restartKick, p.kickLanding, p.runUp, p.scoreAge, p.finish, p.scoreEntry, p.reducedDive, p.reply ? 'reply' : p.glance ?? p.cheer, p.showBall, p.sole?.[0], p.sole?.[1]]);
 }
 
 export function hand(person: Uniform, p: PitchPicture, half: number) {
