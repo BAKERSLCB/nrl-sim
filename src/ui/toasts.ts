@@ -422,7 +422,10 @@ export function initToasts(root: HTMLElement, opts: { advancing?: () => boolean;
     const toastH = toastRect?.height ?? 0;
     // Bottom action bars can't scroll around the toast. Lift those sheets as we do for the install hint
     // (Recruit is one while its sign bar is up, #1747).
-    const needsLift = activeScreen()?.hasAttribute('data-screen-action-bar') || long;
+    // On the smallest phones there is no room beside the facility. Its action
+    // row would otherwise catch a tap intended for Undo.
+    const facilityUndo = card?.classList.contains('nrl-facility-modal') && hint && isActionToast(hint);
+    const needsLift = activeScreen()?.hasAttribute('data-screen-action-bar') || facilityUndo || long;
     setLift(needsLift ? toastLiftPx(toastH) : 0);
     reserve(toastRect, g.top - toastH);
   };
