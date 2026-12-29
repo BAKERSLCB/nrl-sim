@@ -81,7 +81,6 @@ What's in the game, with the PR that added each.
 
 - **Read a facility’s weekly output on a phone.** The current and next levels show the full amount and resource. Open the building just after placing it and you can still tap Undo. [#2064](https://github.com/ch-leon/nrl-sim/issues/2064)
 
-- **Open a kick in mid-air.** A Match Lab link or Flag now shows the flight from the boot and gives the ball room on screen, even when the page opens a split second before the catch. [Kicking](../plans/watched-nines/07-kicking.md) ([#2044](https://github.com/ch-leon/nrl-sim/issues/2044)).
 - **Season's red dot means something's on offer.** It goes out once you've booked or entered an event, and no longer stays lit for a goal on the go or for finals.
 
 - **Sponsor cards stop covering each other.** On a phone, a sponsor with a longer card had its price hidden under the row below. Each row now grows to fit its tallest card, and picking a card on a part-scrolled list brings its top edge back into view.
