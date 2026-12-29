@@ -2,6 +2,8 @@
 // the radio call, the semi and, when it is won, the grand final. The seeds fix each attempt,
 // not its results, so either branch is a pass and the log says which one was played.
 // The two watched semis check BIFF. A third uses Skip and exercises the loss route on the current engine.
+// Mick's remark needs a five-eighth who did something. With the home crowd's lift (engine revision 65) seed 22222222's is
+// sin-binned with nothing to his name, so the 568 trial plays 33333333, where he scores.
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -15,7 +17,7 @@ export async function playFinalsTrial(browser, url) {
   let failures = 0;
   for (const { width, height, seed, answer, fight, selection } of [
     { width: 844, height: 390, seed: '11111111', answer: 1, fight: 'skip', selection: 'keep' },
-    { width: 568, height: 320, seed: '22222222', answer: 0, fight: 'whistle', selection: 'swap' },
+    { width: 568, height: 320, seed: '33333333', answer: 0, fight: 'whistle', selection: 'swap' },
     { width: 667, height: 375, seed: '44444444', answer: 0, fight: null, selection: 'ignore' },
   ]) {
     const dir = join(OUT_ROOT, 'webkit', 'finals-trial', `${width}x${height}`);
