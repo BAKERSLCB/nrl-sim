@@ -8,7 +8,7 @@
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, IPHONE_UA, OUT_ROOT, confirmStartingLeague, openNav, waitForClubForm, toGrounds } from '../common.mjs';
+import { BASE, IPHONE_UA, OUT_ROOT, confirmStartingLeague, openNav, waitForClubForm, toGrounds, closeRewardCards } from '../common.mjs';
 
 const RECRUIT = '[data-screen-key="recruit"]';
 const BAR = `${RECRUIT} .nrl-recruit-signbar`;
@@ -107,6 +107,7 @@ export async function runSignBuildReload(browser) {
     await shot('2-build-here');
     await go.tap(); // the ghost starts on a free plot (#395)
     await page.locator(PLACEMENT).waitFor({ state: 'detached' });
+    await closeRewardCards(page); // the building's Now open card
     const before = await holdings(page, playerId);
     assert.equal(before.built, 1, 'built once');
     assert.equal(signed.cash - before.cash, price, 'the building charges the price on Build here');
