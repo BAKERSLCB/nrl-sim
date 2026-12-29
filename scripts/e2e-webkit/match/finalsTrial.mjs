@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { IPHONE_UA, OUT_ROOT, checkPublicClubForm, advanceOnce, leaveFullTimeForClub, log, setMatchSpeed, skipFromPill, watchPage } from '../common.mjs';
+import { IPHONE_UA, OUT_ROOT, checkPublicClubForm, advanceOnce, leaveFullTimeForClub, log, openNav, setMatchSpeed, skipFromPill, watchPage } from '../common.mjs';
 
 const RUN = 'nrl-sim-grand-final-week';
 const CLUB = 'nrl-sim-finals:nrl-sim-save-slot-1';
@@ -264,6 +264,21 @@ export async function playFinalsTrial(browser, url) {
       assert.equal(local.facilities.length, 0);
       assert.equal(local.prologue.firstSigning, undefined);
       await snap('13-own-club');
+      // On the compact free Local route, inspect the preview before playing
+      // Round 1 without buying anything (#2096).
+      if (width === 568) {
+        await openNav(page, 'build');
+        await page.locator('[data-build-card="trainingPaddock"]').tap();
+        await page.locator('[data-place-facility="trainingPaddock"]').tap();
+        await page.locator('.nrl-placebar:not([hidden])').waitFor();
+        await page.waitForFunction(() => !window.__nrlGame.scene.getScene('Grounds').cameras.main.panEffect.isRunning);
+        await snap('13a-local-placement');
+        await page.locator('.nrl-placebar-cancel').tap();
+        const cancelled = await read('nrl-sim-save-slot-1');
+        assert.equal(cancelled.money, local.money);
+        assert.deepEqual(cancelled.facilities, local.facilities);
+        assert.equal(await page.locator('[data-nrl-paywall], .nrl-tutorial').count(), 0);
+      }
       await page.locator('[data-hud="advance"]').tap();
       await page.locator('.nrl-mo-controls').waitFor({ timeout: 90000 });
       assert.equal(await welcome.count(), 0);
