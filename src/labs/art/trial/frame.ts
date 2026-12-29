@@ -74,7 +74,7 @@ export function matchCast(sheets: Record<Side, TeamSheet>, club?: ClubCast) {
 export function frameKey(person: Uniform, p: PitchPicture, half: number, size: Size) {
   const left = p.left && (p.facing === 'back' || !!p.release);
   return person.tag + JSON.stringify([size, p.who, p.action, p.frame, p.strideFrame, p.facing, left,
-    p.possession, p.movement, p.tired, p.lookUp, p.teeFlip, half, p.turn, p.release?.x, p.release?.y,
+    p.possession, p.movement, p.tired, p.lookUp, p.teeFlip, half, p.turn, p.release?.x, p.release?.y, p.gesture,
     p.blink, p.breathe, p.stand, p.ruck, p.signal, p.response, p.jump, p.stop, p.jink, p.burst, p.fendAim, p.lowEscape, p.followThrough, p.restartKick, p.kickLanding, p.runUp, p.scoreAge, p.finish, p.scoreEntry, p.reducedDive, p.cheer, p.showBall, p.sole?.[0], p.sole?.[1]]);
 }
 
@@ -87,10 +87,10 @@ export type HeadStore = FrameStore<{ pixels: PixelBuffer; bytes: number }>;
 /** Contact uses its own braced drawing. Fatigue is painted after mounting the head. */
 function actorHead(store: HeadStore, person: Uniform, p: PitchPicture, pose: CarryPose) {
   const facing = pose.look ? 'side' : p.facing;
-  const key = person.id + '/' + facing + (p.blink ? '/blink' : '') + '/' + (pose.mouth ?? '') + '/' + (pose.hairSway ?? 0);
+  const key = person.id + '/' + facing + (p.blink ? '/blink' : '') + '/' + (pose.mouth ?? '') + '/' + (pose.eyes ?? '') + '/' + (pose.hairSway ?? 0);
   const hit = store.get(key);
   if (hit) return hit.pixels;
-  const pixels = head(person.look, palette(person.look, person.kit), facing, pose.hairSway, !!p.blink, false, pose.mouth);
+  const pixels = head(person.look, palette(person.look, person.kit), facing, pose.hairSway, !!p.blink, false, pose.mouth, pose.eyes);
   store.put(store.epoch, key, { pixels, bytes: pixels.data.byteLength });
   return pixels;
 }

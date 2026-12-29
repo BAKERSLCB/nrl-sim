@@ -107,8 +107,10 @@ export function fanSpot(seat: { x: number; y: number }): { x: number; y: number 
 }
 
 /** Where the flag of a fan at `spot` goes, in texels: its pole in his hand. */
-export function flagSpot(spot: { x: number; y: number }): { x: number; y: number } {
-  return { x: spot.x + (CROWD_FW - 4 - FLAG_HAND_X) * FAN_PX, y: spot.y + (CROWD_BASE - 10 - FLAG_HAND_Y) * FAN_PX };
+export function flagSpot(spot: { x: number; y: number }, flipped = false): { x: number; y: number } {
+  // A flipped blitter frame has its one-pixel pole the same distance from the right edge.
+  const pole = flipped ? FLAG_W - 1 - FLAG_HAND_X : FLAG_HAND_X;
+  return { x: spot.x + (CROWD_FW - 4 - pole) * FAN_PX, y: spot.y + (CROWD_BASE - 10 - FLAG_HAND_Y) * FAN_PX };
 }
 /** The cloth flying: twice a fan's width. */
 const CLOTH_W = 32;

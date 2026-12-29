@@ -6,6 +6,8 @@ import { drawFrame, frameKey, hand, uniform } from '../../../src/labs/art/trial/
 import { matchPose, type PitchPicture } from '../../../src/labs/art/trial/pose';
 import { bootRelease, kickBeat, RESTART_STRIKE, STRIKE, type Strike } from '../../../src/labs/art/trial/strike';
 import type { PlayerSnap, Snapshot } from '../../../src/match/core/snapshot';
+import { pictureContext, playerPicture } from '../../../src/match/view/playerPicture';
+import { KickWatch } from '../../../src/match/view/kickLayer';
 import { toFieldPt } from '../../../src/match/core/field';
 import { fieldToWorldPoint } from '../../../src/scenes/matchField';
 
@@ -20,6 +22,36 @@ const spot = toFieldPt(from);
 const foot = project(spot.fx, spot.fy);
 
 describe('trial kick at the boot', () => {
+  it.each([1, -1])('blocks a field goal at the drop-kick boot and follows the deflection (mirror %s)', dir => {
+    const kicker: PlayerSnap = { who: 'A', slot: 5, side: 'away', ...from, pose: 'kick', headX: 1, speed: 0,
+      kick: { kind: 'grubber', strikeTick: 30, startedTick: 27, untilTick: 35 } };
+    const blocker: PlayerSnap = { who: 'B', slot: 7, side: 'home', x: 56, y: 24, pose: 'run', headX: -1, speed: 3 };
+    const to = { x: 47, y: 26 };
+    const snap: Snapshot = { players: [kicker, blocker], label: '', tick: 30,
+      events: [{ tick: 30, kind: 'charge-down', text: '', side: 'home', slot: 7 }], ball: {
+        ...from, holder: null, lift: .4, flight: { via: 'bounce', from, to, fromLift: .4, startedTick: 30, arrivesTick: 44,
+          rebound: { peak: 1.2, bounces: 2 } },
+      } };
+    const picture = playerPicture(kicker, kicker, 30, null, dir, pictureContext(snap));
+    expect(picture).toMatchObject({ action: 'dropKick', frame: 3, possession: false });
+    const tip = bootRelease(snap, snap, 1, dir, project);
+    expect(tip).toEqual({ x: Math.round(foot.x) + dir * STRIKE.dropKick.x, y: Math.round(foot.y) + STRIKE.dropKick.y });
+    const watch = new KickWatch();
+    watch.event(snap.events[0]!, snap);
+    watch.tick(snap, tip);
+    expect(watch.kick).toMatchObject({ type: 'charge-down', side: 'away', slot: 5, strikeTip: tip, flight: null,
+      blocker: { side: 'home', slot: 7, who: 'B' }, rebound: { path: [{ tip }] } });
+    const loose: Snapshot = { ...snap, tick: 44, events: [], ball: { ...to, holder: null, lift: 0 } };
+    watch.tick(loose);
+    expect(watch.kick?.rebound?.path[1]).toEqual({ ...to, lift: 0 });
+    expect(watch.kick?.winner).toBeNull();
+    const unblocked = { ...snap, players: [blocker] };
+    expect(bootRelease(unblocked, unblocked, 1, dir, project)).toBeUndefined();
+    const stale = new KickWatch();
+    stale.event(unblocked.events[0]!, unblocked);
+    expect(stale.kick).toBeNull();
+  });
+
   it.each(['kick', 'grubberKick', 'dropKick', 'teeKick'] as const)('strikes and then swings through the %s', action => {
     for (const stature of [-1, 0, 1]) for (const left of [false, true]) {
       const who = { ...player, look: { ...player.look, stature } };

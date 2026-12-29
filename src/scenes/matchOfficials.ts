@@ -26,6 +26,7 @@ import {
 } from '../art/match/bench';
 import { TOUCH_JUDGE_JOG_FRAMES, TOUCH_JUDGE_POSES, drawTouchJudge, type TouchJudgePose } from '../art/match/touchJudge';
 import { CONVERSION_SIGNAL_TICKS, TOUCH_JUDGE_FADE_TICKS, conversionJudges } from '../match/view/conversionJudges';
+import { goalFrame } from '../match/view/kickEnd';
 import { TICK_S } from '../match/core/engine';
 import { clamp, lerp, type Vec } from '../match/core/vec';
 import { toFieldPt } from '../match/core/field';
@@ -391,7 +392,11 @@ export class MatchOfficials {
   }
 
   private drawTouchJudges(prev: Snapshot, cur: Snapshot, a: number, heldTicks: number): void {
-    const cue = conversionJudges(cur, heldTicks);
+    // The award already exists while the oval is still on its last
+    // interpolant. Keep both flags down until the same frame as the ruling.
+    const waiting = a < 1 && prev.tick + 1 === cur.tick && prev.conversion && cur.conversion?.decision?.tick === cur.tick;
+    const shown = waiting ? prev : cur;
+    const cue = conversionJudges(shown, heldTicks);
     this.conversionFocus = null;
     if (!cue) {
       this.drawSidelineJudges(prev, cur, a, heldTicks);
@@ -401,14 +406,14 @@ export class MatchOfficials {
     const [far, near] = cue.feet;
     const feet = [this.world(far), this.world(near)] as const;
     for (const [i, judge] of this.judges.entries()) {
-      const arriving = cue.pose === 'ready' && !cur.conversion?.decision;
-      this.placeJudge(judge, feet[i]!, kicker, cue.pose, arriving ? cur.touchJudges?.[i]?.alpha ?? 1 : cue.alpha);
+      const arriving = cue.pose === 'ready' && !shown.conversion?.decision;
+      this.placeJudge(judge, feet[i]!, kicker, cue.pose, arriving ? shown.touchJudges?.[i]?.alpha ?? 1 : cue.alpha);
     }
     const [farWorld, nearWorld] = feet;
-    // Centre on the two flags, with room for their full height. Include the tee while the kick is on.
-    this.conversionFocus = [{ x: (farWorld.x + nearWorld.x) / 2, y: (farWorld.y + nearWorld.y) / 2 - 20 },
+    // Keep the top of the posts in shot when the flags go up, whichever end it is.
+    this.conversionFocus = [...goalFrame(shown.conversion!.toward > 0, p => this.world(p)),
       { x: farWorld.x, y: farWorld.y - 36 }, { x: nearWorld.x, y: nearWorld.y },
-      ...(!cur.conversion?.decision ? [{ x: kicker.x, y: kicker.y - 18 }] : [])];
+      ...(!shown.conversion?.decision ? [{ x: kicker.x, y: kicker.y - 18 }] : [])];
   }
 
   private drawSidelineJudges(prev: Snapshot, cur: Snapshot, a: number, heldTicks: number): void {

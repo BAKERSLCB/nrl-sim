@@ -5,6 +5,9 @@ import { AudioEngine } from '../../../src/fx/audio';
 import { attachMatchFx } from '../../../src/fx/particles';
 import type { VoiceCommentary } from '../../../src/fx/voiceCommentary';
 import type { SimEvent } from '../../../src/match/core/snapshot';
+import { toFieldPt } from '../../../src/match/core/field';
+import { DEFAULT_AWAY, DEFAULT_HOME, labSheet } from '../../../src/match/lab/sheets';
+import { DEFAULT_ROTATION } from '../../../src/match/league/bench';
 import { sideSheet } from '../../../src/match/balance/measure';
 import { callResultText, type CallInput } from '../../../src/match/league/calls';
 import { runMatch } from '../../../src/match/league/match';
@@ -162,18 +165,29 @@ it('rebuilds a kick silently when Skip Set stops on the strike', () => {
   } finally { pb.destroy(); }
 });
 
-it('preserves the exact live fade through a replay of the same catch', async () => {
+it.each([false, true])('shows the catch on a short replay, then restores the exact ×2 fade (reduced %s)', async reduced => {
+  Object.assign(window, { matchMedia: () => ({ matches: reduced }) });
   const { pb, probe, frame, framing, heard } = kickPlayback(6);
+  const draw = vi.spyOn(probe.kickLayer, 'draw');
   try {
     for (let i = 0; i < 150 && probe.kickLayer.msSinceDown === null; i++) frame(50);
     const elapsed = probe.kickLayer.msSinceDown;
     expect(elapsed).toBeGreaterThan(0);
     expect(framing()).not.toBeNull();
+    const parked = pb.tick;
     await probe.beginReplay(120);
-    frame(6000);
+    // Cover both the original single late render and steady playback.
+    if (reduced) {
+      for (let i = 0; i < 120; i++) frame(50);
+    } else frame(6000);
     expect(pb.replayFraming()).not.toBeNull();
+    const [kick, , , , view, shown] = draw.mock.lastCall!;
+    expect(kick?.downTick).toBe(120);
+    expect(view.drawnTick).toBe(120);
+    expect(shown.ball.holder).not.toBeNull();
     frame(50);
     expect(pb.replayFraming()).toBeNull();
+    expect(pb.tick).toBe(parked);
     expect(probe.kickLayer.msSinceDown).toBe(elapsed);
     pb.hold();
     frame(1500);
@@ -183,6 +197,33 @@ it('preserves the exact live fade through a replay of the same catch', async () 
     frame(200);
     expect(framing()).toBeNull();
     expect(heard).toEqual(['boot', 'catch']);
+  } finally { pb.destroy(); }
+});
+
+it('replays a 40/20 to the final hop on the line, even when the tap is already in the snapshot', async () => {
+  const { pb, probe, frame, heard } = kickPlayback(31, {
+    home: { ...labSheet(DEFAULT_HOME, 'gen', {}), rotation: DEFAULT_ROTATION },
+    away: { ...labSheet(DEFAULT_AWAY, 'gen', {}), rotation: DEFAULT_ROTATION },
+    scuffles: { mode: 'occasional' }, goldenPoint: false,
+  });
+  const draw = vi.spyOn(probe.kickLayer, 'draw');
+  try {
+    await probe.beginReplay(567);
+    for (let i = 0; i < 160; i++) frame(50);
+    const [kick, , , , view, shown] = draw.mock.lastCall!;
+    expect(view.drawnTick).toBe(567);
+    expect(shown.ball.holder).not.toBeNull();
+    const end = kick?.ending;
+    if (end?.kind !== '40-20') throw Error('Expected the retained touch kick');
+    const spot = toFieldPt(end.at);
+    expect(pb.replayFraming()).toEqual({ cx: spot.fx * 10, cy: spot.fy * 4, zoom: 1 });
+    const trace = kick!.rebound!.path;
+    expect(trace[trace.length - 1]).toEqual({ ...end.at, lift: 0 });
+    expect(probe.kickLayer.active).toBe(true);
+    frame(50);
+    expect(pb.replayFraming()).toBeNull();
+    expect(pb.tick).toBe(0);
+    expect(heard).toEqual([]);
   } finally { pb.destroy(); }
 });
 

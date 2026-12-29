@@ -35,6 +35,30 @@ On the wet run with seed 1, look for Taj Quartermaine before the first restart a
 
 Career finals have their own round numbers. Use the finals stage to turn the lights on for those games, including a Round 2 grand final. Older saves continue to use the rounds after the regular season. The pitch, shadows and art prepared before kick-off all use the same fixture lighting ([#2035](https://github.com/ch-leon/nrl-sim/issues/2035)).
 
+## The pitch after half-time · 28 December 2026
+
+At kick-off the mower stripes still show. Under lights in the rain, little pools pick up the white of the lamps. By the second half there are divots either side of halfway and in front of both sets of posts. The soil comes through pale in the dry and dark in the wet. Golden point deepens the same patches.
+
+The [three patches](../../../src/art/match/pitchWear.ts) stay fixed to the ground below the splashes and player shadows. They leave the lines, centre spot, bonus zones and post shadows clear. The picture the officials just drew sets the wear. A replay that starts before half-time shows the opening grass until the second half kicks off. A fresh fixture starts on the opening grass too. Only the brief landing mark follows a particular tackle. There is no scuff history to save.
+
+The weather is still undecided when the ground is painted. The [art worker](../../../src/art/match/artWorker.ts) sends the dry soil, wet soil and reflections with the first fixture. The page keeps those pixels for its [chosen field length](../../../tests/scenes/matchArtAheadField.test.ts). Each fixture uploads only what it needs and releases those textures afterwards. If the worker fails, the page prepares each set in a separate task before building the match scene.
+
+After [Skip](../../../tests/match/view/skipFinalClock.test.ts), the players stand where play was paused. The full-time picture uses the same clock as the scoreboard. A golden-point finish shows the deepest wear when the worker returns that period.
+
+When the breeze gets up, the flags on the hill open out the same way as the corner flags. The pole stays in the same hand when the Lab changes the wind. Reduce Motion holds the cloth open and leaves the ground still. The kick, catch and score all come from the same play as before.
+
+### Viewing checks for [#2069](https://github.com/ch-leon/nrl-sim/issues/2069)
+
+Use the default Match Lab sides on the 60 metre pitch. Keep the camera on halfway, then pan along each try line.
+
+| Start here | Look for |
+|---|---|
+| `?artTrial=88#lab?seed=4&final=1&tick=155` | Seek to 6200 for the second half, then 8652 for golden point at 18–18. Return to 155 to check the marks have gone. |
+| `?artTrial=88#lab?seed=1&wx=rain&tick=3945` | Play at ×4 through tick 3951. The wet scuffs arrive with the second half. |
+| `?artTrial=88#lab?seed=1&wx=wind&tick=155` | The cloth flies left. Change the seed to 4 to see it fly right. Switch Reduce Motion on and off. |
+
+For a wet night use a rainy career final. Compare the opening with the second half from the same spot. Look for the broken reflections either side of the white line, even when the camera pauses. Check the ball, ring and shadow as a runner crosses the middle. See the [surface checks](../../../tests/art/match/pitchWear.test.ts) and [period changes](../../../tests/fx/atmosphereMotion.test.ts).
+
 ## Separate rules work
 
 [#1613](https://github.com/ch-leon/nrl-sim/issues/1613) tracks the existing look. [#661](https://github.com/ch-leon/nrl-sim/issues/661) deals with wind and handling changes. A kick cannot drift away from its recorded landing point. Prove any proposed change to trajectory, footing, spills or stamina in the existing balance harness and take it through rules review first.

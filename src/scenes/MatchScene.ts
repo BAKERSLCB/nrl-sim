@@ -370,6 +370,7 @@ export class MatchScene extends Phaser.Scene {
   // Crowd.
   private crowdBobs: { bob: Phaser.GameObjects.Bob; seat: CrowdSeat; member: number; side: 'home' | 'away' | null; y: number; flag?: Phaser.GameObjects.Bob; flagY?: number }[] = [];
   private crowdTick = 0;
+  private crowdWind: WindDirection = 0;
   private watchingChase = false;
   private mood: CrowdMood = { home: 0, away: 0 };
   private moodUntil = { home: 0, away: 0 };
@@ -633,7 +634,10 @@ export class MatchScene extends Phaser.Scene {
     this.data.set('away', this.away);
     attachMatchFx(this, () => this.largePlayers); // BAK-201: pooled try/big-hit/crowd particle FX (WU-14)
     // GitHub #16: rain/wind, dusk/night lighting (per fixture), stand reactions.
-    attachMatchAtmosphere(this, { weather: this.weather, fixture: this.fixture, wind: () => this.stadiumWind(), ground: this.ground });
+    attachMatchAtmosphere(this, {
+      weather: this.weather, fixture: this.fixture, wind: () => this.stadiumWind(), ground: this.ground,
+      half: () => this.officials?.latest?.clock?.half ?? 1,
+    });
 
     // Keep the clock stopped and the camera hidden until a complete team is ready.
     // Prepare the fresh fixture here. Resumes restore their own image and HUD together.
@@ -810,6 +814,11 @@ export class MatchScene extends Phaser.Scene {
     return this.playback?.kickFraming(view, base) ?? null;
   }
 
+  /** The same cached shot for the camera and the men acknowledging the hill (#2070). */
+  whistleFraming(view: { width: number; height: number }): Frame | null {
+    return this.playback instanceof LivePlayback ? this.playback.whistleFraming(view, this.viewZoom(ZOOM_DEFAULT)) : null;
+  }
+
   update(time: number, delta: number): void {
     if (this.buildPhase !== 'ready') return; // "Kick-off…": the art is still being painted (N10.5)
     // Advance playback (fires due events, steps sprites) before panning so the
@@ -825,7 +834,7 @@ export class MatchScene extends Phaser.Scene {
     const replayFrame = replay && { ...replay, zoom: Math.max(1, Math.round(replay.zoom * screenDensity())) };
     const viewport = { width: cam0.width, height: cam0.height };
     const judges = this.officials?.conversionFocus;
-    const kick = (this.playback instanceof LivePlayback && this.playback.whistleFraming(viewport, this.viewZoom(ZOOM_DEFAULT))) || (judges ? kickFrame(judges, viewport, this.zoomTarget, screenDensity(), this.kickMargins)
+    const kick = this.whistleFraming(viewport) || (judges ? kickFrame(judges, viewport, this.zoomTarget, screenDensity(), this.kickMargins)
       : this.kickFraming(viewport, this.zoomTarget));
     // A pinch or a wheel has the camera: a kick does not pan it off the ball (note 10).
     // A try's celebration (#1568): in on the scorer where he is drawn. It steps in and out like a close-up (#627), with no slow drift back.
@@ -834,7 +843,8 @@ export class MatchScene extends Phaser.Scene {
     const feet = scorer ? { x: scorer.sprite.x, y: scorer.groundY } : null;
     const shot = feet && shotFrame(feet, viewport, this.viewZoom(ZOOM_DEFAULT));
     const chase = this.playback?.chase;
-    if (!chase && this.watchingChase) this.poseCrowd(); // clear even on a pause or motion change
+    // Don't wait for the next crowd tick to clear a chase or turn flags on a Lab reseed.
+    if (!chase && (this.watchingChase || this.crowdWind !== this.stadiumWind())) this.poseCrowd();
     // A stride at the edge of the frame can otherwise switch zoom twice in
     // one tick. Only widen during this run. A resize or a seek can start fresh.
     const prior = this.chaseView;
@@ -947,6 +957,11 @@ export class MatchScene extends Phaser.Scene {
   /** The sides were put on their spots in one tick: the camera goes with them (LiveView calls this). */
   cut(): void {
     this.cutPending ||= 'position';
+  }
+
+  /** A missed restart can catch up on the next draw unless the viewer is dragging. */
+  protected cutIfFollowing(): void {
+    if (!this.camController?.isPanning()) this.cut();
   }
 
   /** A paused bookmark already has a chosen shot. Fit it before applying the ball's safe margins. */
@@ -1138,6 +1153,8 @@ export class MatchScene extends Phaser.Scene {
 
   /** Seat the crowd: faces in the stands beyond the field, backs on the terraces in front of it. */
   private spawnCrowd(faces: string, backs: string): void {
+    const wind = this.stadiumWind();
+    this.crowdWind = wind;
     const far = fineBlitter(this, faces, FAN_PX).setDepth(DEPTH_CROWD_BACK);
     const near = fineBlitter(this, backs, FAN_PX).setDepth(DEPTH_CROWD_FRONT);
     const seats = crowdSeats(this.ground)
@@ -1150,8 +1167,8 @@ export class MatchScene extends Phaser.Scene {
       const bob = blitter.create(spot.x, spot.y, crowdFrameName(member, 0));
       bob.setFlipX(flipForSeat(seat));
       // A flag is held up from his hand, in front of him and behind the row in front.
-      const pole = flagSpot(spot);
-      const flag = seat.flag ? blitter.create(pole.x, pole.y, flagFrameName(0)) : undefined;
+      const pole = flagSpot(spot, wind === -1);
+      const flag = seat.flag ? blitter.create(pole.x, pole.y, flagFrameName(wind ? 2 : 0)).setFlipX(wind === -1) : undefined;
       this.crowdBobs.push({ bob, seat, member, side: shirtSide(CAST[member]!.shirt), y: bob.y, ...(flag ? { flag, flagY: flag.y } : {}) });
     }
     this.time.addEvent({ delay: CROWD_TICK_MS, loop: true, callback: () => this.animateCrowd() });
@@ -1251,6 +1268,8 @@ export class MatchScene extends Phaser.Scene {
     this.watchingChase = !!row;
     const reduced = !!this.crowdMotion?.matches;
     const homeFlags = this.mood.home >= 0.5;
+    const wind = this.stadiumWind();
+    this.crowdWind = wind;
     for (const c of this.crowdBobs) {
       const ordinary = crowdPose(c.seat.r, c.side, this.crowdTick, this.mood, c.seat.along ?? -1);
       const pose = row ? watchChase(row, c.seat, c.side, ordinary) : ordinary;
@@ -1258,9 +1277,13 @@ export class MatchScene extends Phaser.Scene {
       c.bob.setFrame(crowdFrameName(c.member, POSE_FRAME[pose]));
       c.bob.y = c.y - lift;
       if (c.flag) {
-        // Furled until the home side scores; then flown, the fan on his feet.
+        // Wind unfurls the cloth even at rest. Only cheering lifts the hand.
         const waving = homeFlags || (this.mood.wave !== undefined && pose === 3);
-        const frame = waving ? (reduced ? 2 : 1 + ((this.crowdTick + Math.floor(c.seat.r * 7)) % 3)) : 0;
+        const frame = waving || wind ? (reduced ? 2 : 1 + ((this.crowdTick + Math.floor(c.seat.r * 7)) % 3)) : 0;
+        if (c.flag.flipX !== (wind === -1)) {
+          c.flag.setFlipX(wind === -1);
+          c.flag.x = flagSpot(c.bob, wind === -1).x;
+        }
         c.flag.setFrame(flagFrameName(frame));
         c.flag.y = c.flagY! - (waving ? Math.max(lift, poseLift(2)) : lift);
       }

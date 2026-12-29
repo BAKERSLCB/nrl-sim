@@ -273,7 +273,15 @@ export class LabScene extends MatchScene {
       r.update(delta);
       r.setSpeed(chosen);
       this.previewTick = r.tick;
-    } else r.update(delta);
+    } else {
+      const atBreak = r.cur.phase?.kind === 'half-time';
+      r.update(delta);
+      // At ×4 a frame can step past the placement tick. LiveView only sees
+      // the last two snapshots, so carry over its usual change-of-ends cut.
+      if (atBreak && r.prev.phase?.kind === 'restart' && r.cur.phase?.kind === 'restart' && !this.controller.params.scrum) {
+        this.cutIfFollowing();
+      }
+    }
     if (r.tick === 0) this.kicks.clear();
     // Step and seek select a whole snapshot. A pause between ticks keeps its fractional frame.
     const alpha = !r.playing && r.alpha === 0 ? 1 : r.alpha;
@@ -286,11 +294,12 @@ export class LabScene extends MatchScene {
     }
     // A link can land on the catch or rebound without ever painting a frame in flight.
     const kick = this.kicks.kick;
-    if (r.cur.ball.flight?.via === 'kick' || r.cur.conversion || kick?.downTick === r.tick ||
-        (kick?.reboundUntil ?? -1) >= r.tick) {
-      const controls = document.querySelector('.nrl-lab')?.getBoundingClientRect();
-      if (controls) this.kickMargins.left = Math.min(controls.right + 24, window.innerWidth - 160);
-    }
+    const frameKick = r.cur.ball.flight?.via === 'kick' || r.cur.conversion || kick?.downTick === r.tick ||
+      (kick?.reboundUntil ?? -1) >= r.tick;
+    const panel = frameKick || this.popups?.active ? document.querySelector('.nrl-lab') : null;
+    const compact = panel?.matches('[data-collapsed]:not([data-corner], [data-preview])');
+    const controls = frameKick || compact ? panel?.getBoundingClientRect() : undefined;
+    if (frameKick && controls) this.kickMargins.left = Math.min(controls.right + 24, window.innerWidth - 160);
     super.update(time, delta); // camera follows the ball the view just placed
     const feet = (side: Side, slot: number): { x: number; y: number } | null => {
       const a = this.players[side][slot];
@@ -307,6 +316,12 @@ export class LabScene extends MatchScene {
     });
     if (this.popups?.active) {
       const { view, obstacles } = this.popupFrame();
+      // The call can sit below the tools or beside them. Use the same CSS
+      // pixels as the kick margin, projected through this frame's camera.
+      if (compact && controls) obstacles.push({
+        left: view.left + controls.left / zoom, top: view.top + controls.top / zoom,
+        width: controls.width / zoom, height: controls.height / zoom,
+      });
       this.popups.update(delta, zoom, feet, view, !!this.view?.largePlayers, obstacles);
     }
     this.contest?.update(delta, zoom, (fx, fy) => this.fieldToWorld(fx, fy), feet);

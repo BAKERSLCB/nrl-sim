@@ -72,6 +72,7 @@ export interface PictureContext extends MotionContext {
   /** A bomb in the air (#671): the few men under it, looking up. */
   eyesUp?: EyesUp;
   highCatch?: HighCatchPicture;
+  reboundTick?: number;
   quickTap?: Snapshot['quickTap'];
   /** Interpolated sim tick, where a rendered frame supplies it. */
   drawnTick?: number;
@@ -139,6 +140,7 @@ export function pictureContext(s: Snapshot, prev?: Snapshot, highCatchLift?: Hig
   if (up) ctx.eyesUp = up;
   const reach = highCatch(s, highCatchLift);
   if (reach) ctx.highCatch = reach;
+  if (s.ball.flight?.rebound) ctx.reboundTick = s.ball.flight.startedTick;
   if (s.quickTap) ctx.quickTap = s.quickTap;
   const h = s.ball.holder && s.players.find(p => p.side === s.ball.holder!.side && p.slot === s.ball.holder!.slot);
   if (h) ctx.carrier = { side: h.side, x: h.x, y: h.y };
@@ -210,7 +212,9 @@ export function playerPicture(p: PlayerSnap, previous: PlayerSnap, tick: number,
   if (action === 'dummyHalf') frame = possession ? clampFrame(catchAge * 5 / Math.max(1, LIVE.dhHoldTicks - 1)) : 0;
   if (action === 'kick' && p.kick) {
     const k = p.kick;
-    action = k.kind === 'grubber' ? 'grubberKick' : k.kind === 'drop' ? 'dropKick' : 'kick';
+    // A field goal blocked at the boot is already bouncing on the strike
+    // tick. Keep the drop kick's follow-through despite the low ball.
+    action = k.kind === 'drop' || k.strikeTick === ctx.reboundTick ? 'dropKick' : k.kind === 'grubber' ? 'grubberKick' : 'kick';
     frame = possession ? Math.min(2, clampFrame((tick - k.startedTick) * 3 / Math.max(1, k.strikeTick - k.startedTick)))
       : clampFrame(3 + (tick - k.strikeTick) * 2 / Math.max(1, k.untilTick - k.strikeTick - 1));
   }

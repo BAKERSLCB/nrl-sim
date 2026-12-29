@@ -1140,17 +1140,16 @@ export class LivePlayback {
       bus.emitSettled('match:event', ev, current);
     }
     if (!current()) return;
+    // Older replies kept the parked clock for a golden-point winner.
+    const shown = finalClock ?? (result.events.some(e => e.kind === 'full-time' && e.detail === 'golden-point')
+      ? undefined : { half: 2, seconds: NINES.halfMinutes * 60 });
     try {
       if (result.calls) {
         const [mh, ma] = result.calls.made;
         const [ph, pa] = result.calls.paid;
         this.opts.overlay?.setCalls?.({ home: mh, away: ma }, { home: ph, away: pa });
       }
-      if (finalClock) this.showClockFrom(finalClock);
-      // Older replies kept the parked clock for a golden-point winner.
-      else if (!result.events.some((e) => e.kind === 'full-time' && e.detail === 'golden-point')) {
-        this.opts.overlay?.setClock(2 * NINES.halfMinutes * 60, 2);
-      }
+      this.showClockFrom(shown);
     } catch (error) {
       console.error('could not update the full-time overlay after Skip', error);
     }
@@ -1160,6 +1159,14 @@ export class LivePlayback {
     this.kicks.clear();
     this.finishEmitted = true;
     this.whistle = whistlePicture(this.runner.cur, { home: result.homeScore, away: result.awayScore });
+    // The players stay where Skip found them. Give the officials and turf
+    // the same time as the overlay without touching the parked runner.
+    if (shown) {
+      const { half, seconds } = shown;
+      const minute = Math.floor((half - 1) * NINES.halfMinutes + seconds / 60);
+      const siren = seconds >= (half > 2 ? NINES.goldenPointMinutes : NINES.halfMinutes) * 60;
+      this.whistle.clock = { half, seconds, minute, siren, finished: true };
+    }
     if (this.opts.fixture) bus.emit('match:finished', { fixture: this.opts.fixture, result, skipped: true, ...(whatWon ? { whatWon } : {}) });
   }
 
@@ -1352,9 +1359,12 @@ export class LivePlayback {
     const cur = replay.snaps[replay.index];
     const prev = replay.snaps[Math.max(0, replay.index - 1)];
     if (!cur || !prev) return null;
-    const a = replay.index === 0 ? 0 : Math.min(0.999, replay.acc / TICK_MS);
-    // Stay on the wrap when the restart has already been awarded ten metres back.
-    const ball = heldUpCarrier(cur) ?? cur.ball;
+    const a = this.replayAlpha(cur.tick);
+    // Stay at the decision, even if the snapshot has already put the
+    // ball at the next restart. The replay still owns the wide camera.
+    const end = this.replayKicks.kick?.ending;
+    const spot = end?.tick === cur.tick ? end.kind === 'goal' ? prev.ball.flight?.to : end.at : undefined;
+    const ball = spot ?? heldUpCarrier(cur) ?? cur.ball;
     const f = toFieldPt({ x: prev.ball.x + (ball.x - prev.ball.x) * a, y: prev.ball.y + (ball.y - prev.ball.y) * a });
     const w = this.scene.fieldToWorld(f.fx, f.fy);
     return replayFrame(w);
@@ -1553,13 +1563,23 @@ export class LivePlayback {
     this.replayKicks.observe(prev ?? snap, snap, this.view, false);
   }
 
+  /** A kick's last snapshot has no following interpolant. Show the actual
+   * ruling, block or catch within that last tick, without adding a tail. */
+  private replayAlpha(tick: number): number {
+    const replay = this.replay;
+    if (!replay || replay.index === 0) return 0;
+    const kick = this.replayKicks.kick;
+    if (replay.index === replay.snaps.length - 1 && (kick?.downTick === tick || kick?.reboundUntil === tick)) return 1;
+    return Math.min(0.999, replay.acc / TICK_MS);
+  }
+
   /** Draw the replay's current tick and put its clock and score on the overlay. */
   private showReplayPicture(): void {
     const replay = this.replay;
     if (!replay) return;
     const cur = replay.snaps[replay.index]!;
     const prev = replay.snaps[Math.max(0, replay.index - 1)]!;
-    const a = replay.index === 0 ? 0 : Math.min(0.999, replay.acc / TICK_MS);
+    const a = this.replayAlpha(cur.tick);
     // The siren or handover can end the clip on the very tick the defence gets under the ball.
     const finish = replay.index === replay.snaps.length - 1 && cur.contact?.outcome === 'held-up';
     this.view.draw(prev, cur, a, 1, finish ? replay.acc / TICK_MS : 0);

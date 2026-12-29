@@ -5,11 +5,12 @@
 // `title` one paints the still behind the title screen (#1723). It imports the pure
 // match art only: no Phaser, no game state, no DOM.
 import { fixtureArtBuffers, paintFixtureArt, type FixtureKits } from './fixtureArt';
+import { paintPitchWear } from './pitchWear';
 import type { StadiumSigns } from '../../content/pack';
 import { paintTitleGround } from './titleGround';
 import { warmGround, setStadiumSigns, type GroundLook } from './stadium';
 
-type ArtRequest = ({ warm: number } | { title: number; kits: FixtureKits } | { offsetX: number; kits: FixtureKits; ground?: GroundLook }) & { signs?: StadiumSigns };
+type ArtRequest = ({ warm: number } | { title: number; kits: FixtureKits } | { offsetX: number; kits: FixtureKits; ground?: GroundLook; turf?: boolean }) & { signs?: StadiumSigns };
 
 self.onmessage = (e: MessageEvent<ArtRequest>): void => {
   if (e.data.signs) setStadiumSigns(e.data.signs);
@@ -23,5 +24,11 @@ self.onmessage = (e: MessageEvent<ArtRequest>): void => {
     return;
   }
   const art = paintFixtureArt(e.data.offsetX, e.data.kits, e.data.ground);
-  self.postMessage(art, { transfer: fixtureArtBuffers(art) });
+  const transfer = fixtureArtBuffers(art);
+  if (e.data.turf) {
+    // Weather is drawn at kick-off. Send every condition with the first fixture.
+    const turf = paintPitchWear();
+    for (const patches of Object.values(turf)) for (const { buf } of patches) transfer.push(buf.data.buffer as ArrayBuffer);
+    self.postMessage({ ...art, turf }, { transfer });
+  } else self.postMessage(art, { transfer });
 };

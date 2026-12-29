@@ -76,31 +76,31 @@ What's in the game, with the PR that added each.
 
 - **Leave a match and pick it up again.** Switching apps stops the game clock, drawing and sound while the page is hidden. The pitch redraws twice a second behind Pause and its Settings. Returning to a paused match leaves it paused.
 
-- **See the runner on a small phone.** The collapsed Match Lab controls leave the middle of the screen clear. Tap **+** for the stats at the paused tick, team settings and Flags. [Viewing guide](../plans/watched-nines/README.md) ([#2047](https://github.com/ch-leon/nrl-sim/issues/2047)).
+- **See the runner on a small phone.** The collapsed Match Lab controls leave room for the loose ball. A call like KNOCK-ON! can sit beside or below the controls. Tap **+** for the stats at the paused tick, team settings and Flags. [Viewing guide](../plans/watched-nines/README.md) ([#2047](https://github.com/ch-leon/nrl-sim/issues/2047), [#2088](https://github.com/ch-leon/nrl-sim/issues/2088)).
 
 - **Open a kick in mid-air.** A Match Lab link or Flag now shows the flight from the boot and gives the ball room on screen, even when the page opens a split second before the catch. [Kicking](../plans/watched-nines/07-kicking.md) ([#2044](https://github.com/ch-leon/nrl-sim/issues/2044)).
 
-- **Who put rockets in his boots?** A rare leap for a high ball can leave two little puffs on the grass. The old wings still get more outings. [Find both jumps](../plans/watched-nines/16-cheek.md).
+- **Someone tell his boots he’s missed.** Occasionally the bloke who cops a shoulder bump stays down and his boots keep running. Watch for a few feathers or two little puffs of smoke as a high ball comes down. [Catch the boots in the act](../plans/watched-nines/16-cheek.md#the-boots-keep-going--28-december-2026).
 
 - **See where your call went.** Match Report can show one call that paid off and one that fell short, with the clock and the runner when the play identifies him. A first-use lesson names the man who caught the offload or the defender the pupil beat when the match sheets confirm it. [#2009](https://github.com/ch-leon/nrl-sim/issues/2009)
 
 - **Golden Point from your side.** If they nick it at the death, the full-time card and Match Report now say “Lost in golden point”. If you win it, both say “Won in golden point”. [#2055](https://github.com/ch-leon/nrl-sim/issues/2055)
 
-- **Know him by the way he takes it.** The winger who throws both arms up for a mate’s try can grab his head after a spill and raise both fists after a save. The skipper taps his chest or puts his hands on his hips. A spent player gives a nod. [#2030](https://github.com/ch-leon/nrl-sim/issues/2030)
+- **Know him by the way he takes it.** The pest claps and winks when a mate scores. When he spills it himself, up go the palms. Watch for the skipper tapping his badge, the show pony cupping an ear and the enforcer gritting his teeth after a save. [Seven ways to take it](../plans/watched-nines/09-personality.md) ([#2030](https://github.com/ch-leon/nrl-sim/issues/2030), [#2059](https://github.com/ch-leon/nrl-sim/issues/2059)).
 
-- **A word from the skipper.** As the scrum forms after a spill, a nearby captain can offer a hand and get a nod back. At the interchange gate, watch the bloke coming off wave to his replacement. [#2033](https://github.com/ch-leon/nrl-sim/issues/2033)
+- **A word from the skipper.** Watch the captain offer a hand after a spill, a sub wave to his replacement and two defenders call across the posts before a conversion. At full time the winners thank the hill while a beaten player takes a knee and gets back up. [#2033](https://github.com/ch-leon/nrl-sim/issues/2033) · [#2070](https://github.com/ch-leon/nrl-sim/issues/2070)
 
 - **A replay for the bloke who stopped it.** A completed run-down, intercept, one-on-one strip or charge-down can get a replay at the next break even at nil-all. Watch the defender who held the ball up raise a fist as he gets back into position. [#2008](https://github.com/ch-leon/nrl-sim/issues/2008)
 
-- **A wet night at the footy.** Boots kick up spray in a drive, players leave a skid as they land and a hooker can wipe his hands on his shorts before the restart. Reduce Motion keeps the wet turf quiet ([#2032](https://github.com/ch-leon/nrl-sim/issues/2032)).
+- **A wet night at the footy.** Floodlights catch the wet grass. Boots kick up spray, a sliding runner leaves a skid and the hooker can wipe his hands on his shorts before a restart. By the second half the middle and both goal mouths are cut up. Golden point digs them up a bit more. The flags on the hill fly the same way as the corner flags. Reduce Motion holds them still and keeps the wear in view ([#2032](https://github.com/ch-leon/nrl-sim/issues/2032), [#2069](https://github.com/ch-leon/nrl-sim/issues/2069)).
 
 - **Watch the cover coming across.** On a clean break at ×1 or ×2 the camera makes room for the runner, the last defender and the space ahead. The front rows look up and a few reserves lean forward. Players who came off injured stay seated. The actual decision gets the cheer. [Chase and crowd](../plans/watched-nines/08-direction.md) · [#2007](https://github.com/ch-leon/nrl-sim/issues/2007).
 
-- **Follow a kick from boot to hands.** A punt spirals, a drop kick turns end over end and a grubber leaves a mark each time it hits the grass. Listen for the catch or the ball slipping free. [Kicking](../plans/watched-nines/07-kicking.md) · [#2029](https://github.com/ch-leon/nrl-sim/issues/2029)
+- **Follow a kick from boot to hands.** Watch a punt spiral, a grubber skip or a blocked drop kick bounce back. Follow the chasers into the corner, see where a 40/20 crossed touch and keep the posts in sight for the decision. Listen for the catch or the ball slipping free. [Kicking](../plans/watched-nines/07-kicking.md) · [#2029](https://github.com/ch-leon/nrl-sim/issues/2029) · [#2058](https://github.com/ch-leon/nrl-sim/issues/2058)
 
 - **A step, a fend and two ways to score.** The cutting runner loads the outside leg, a fend can catch the chaser on the back hip and a late escape starts with a struggle. At the [flag or under the posts](../plans/watched-nines/05-finishes.md) watch the legs as the ball goes down.
 
-- **Your club’s on the rail.** Watch your ground name move from two posts to the stand roof as you build. On the road the hosts have their colours and name up. At a neutral final both clubs get half the rail. [#2031](https://github.com/ch-leon/nrl-sim/issues/2031)
+- **Your club’s on the rail.** Look for the kelpie watching the barbie on the hill. As you build, the ground name moves from two posts to the stand roof and the members get their own entrance. Your first Premier League winning season goes up there next year. A bigger home gate means a longer queue for pies. On the road the hosts have their name and colours up. At a neutral final both clubs get half the rail. [#2031](https://github.com/ch-leon/nrl-sim/issues/2031) · [#2060](https://github.com/ch-leon/nrl-sim/issues/2060)
 
 - **You can see the overlap before the pass.** A support runner can lift a hand and look back as a defender points across. On a break, the inside man tips forward into the chase. Sometimes the carrier keeps it. [What to watch](../plans/watched-nines/04-support.md).
 

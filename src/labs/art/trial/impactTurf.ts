@@ -79,8 +79,8 @@ export class ImpactTurf {
     drawRockets(this.canvas(), x, y, age, lift, pose, left);
   }
 
-  wings(x: number, y: number, age: number, lift: number) {
-    catchHighlight(this.canvas(), x, y, age, lift);
+  wings(x: number, y: number, age: number, shoulderHeight: number) {
+    catchHighlight(this.canvas(), x, y, age, shoulderHeight);
   }
 
   comet(x: number, y: number, dir: number, age: number, lift: number) {

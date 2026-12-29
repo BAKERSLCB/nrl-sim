@@ -109,6 +109,105 @@ async function checkPhoneTools(page, out) {
   assert.equal(await page.evaluate(() => window.__lab.ctrl.runner.playing), false);
 }
 
+/** Check the loose ball and the actual call, not just a centred runner (#2088). */
+async function checkPhoneSpill(page, out, viewport, { inset = 0, speed = 1, hz = 60 } = {}) {
+  await page.setViewportSize(viewport);
+  await page.goto('about:blank');
+  await page.goto(new URL('?artTrial=88#lab?seed=1&tick=7972', BASE).href);
+  await page.waitForFunction(() => window.__lab?.ctrl.tick === 7972);
+  const spill = await page.evaluate(async ({ inset, speed, hz }) => {
+    await document.fonts.ready;
+    if (inset) {
+      // WebKit's test viewport has no physical notch. Supply the inset to
+      // both the panel position and its available-width calculation.
+      const style = document.getElementById('nrl-lab-styles');
+      style.textContent = style.textContent.replaceAll(/env\(safe-area-inset-left,\s*0px\)/g, inset + 'px');
+    }
+    const { game, ctrl } = window.__lab;
+    const scene = game.scene.getScene('Lab'), cam = scene.cameras.main;
+    const tools = document.querySelector('.nrl-lab');
+    const canvas = game.canvas.getBoundingClientRect();
+    game.loop.sleep();
+    let now = game.loop.time;
+    const step = () => game.step(now += 1000 / hz, 1000 / hz);
+    // Settle the camera while paused, then follow the last knock-on to the whistle.
+    for (let i = 0; i < 36; i++) step();
+    ctrl.setSpeed(speed);
+    ctrl.play();
+    let balls = 0, calls = 0;
+    const hidden = [];
+    for (let i = 0; i < 120 && ctrl.tick < 7992; i++) {
+      step();
+      const panel = tools.getBoundingClientRect();
+      const edge = cam.getWorldPoint((panel.right - canvas.left) * game.canvas.width / canvas.width,
+        (panel.bottom - canvas.top) * game.canvas.height / canvas.height);
+      for (const item of [scene.ball.sprite, ...scene.popups.pool]) {
+        if (!item.visible || item.alpha <= 0) continue;
+        if (item === scene.ball.sprite) balls++;
+        else if (item.text.includes('KNOCK-ON!')) calls++;
+        else continue;
+        const bounds = item.getBounds();
+        if (bounds.left < edge.x && bounds.top < edge.y) hidden.push([ctrl.tick, item.text || 'ball']);
+      }
+    }
+    const buttons = [...tools.querySelectorAll('button')].filter(b => b.getClientRects().length);
+    return { balls, calls, hidden, tick: ctrl.tick, left: tools.getBoundingClientRect().left,
+      targets: buttons.map(b => Math.min(b.offsetWidth, b.offsetHeight)) };
+  }, { inset, speed, hz });
+  await page.screenshot({ path: join(out, 'phone-whistle-' + viewport.width + '.png') });
+  assert.equal(spill.tick, 7992);
+  assert.ok(spill.left >= inset);
+  assert.ok(spill.balls && spill.calls, 'saw the loose ball and knock-on');
+  assert.deepEqual(spill.hidden, [], 'the tools must leave both the ball and the call clear');
+  assert.equal(spill.targets.length, 9);
+  assert.ok(spill.targets.every(size => size >= 44), 'all nine compact controls have a full phone target');
+}
+
+/** At ×4 a 30 Hz screen can skip the very tick the sides change ends (#2088). */
+async function checkPhoneRestart(page, out) {
+  await page.setViewportSize({ width: 568, height: 320 });
+  await page.goto('about:blank');
+  await page.goto(new URL('?artTrial=88#lab?seed=1&tick=3945&wx=rain', BASE).href);
+  await page.waitForFunction(() => window.__lab?.ctrl.tick === 3945 &&
+    window.__lab.game.scene.getScene('Lab')?.view?.drawing?.renderReason === 'trial');
+  const restart = await page.evaluate(async () => {
+    await document.fonts.ready;
+    const { game, ctrl } = window.__lab;
+    const scene = game.scene.getScene('Lab'), cam = scene.cameras.main;
+    const drawing = scene.view.drawing;
+    const tools = document.querySelector('.nrl-lab');
+    const canvas = game.canvas.getBoundingClientRect();
+    game.loop.sleep();
+    let now = game.loop.time, ball;
+    const step = () => game.step(now += 1000 / 30, 1000 / 30);
+    for (let i = 0; i < 36; i++) step();
+    // The trial protects the actual ball in his hands as the kicker fades in.
+    const protect = drawing.tiles.protect;
+    drawing.tiles.protect = function (slot, sprite, point, clear) {
+      ball = point;
+      return protect.call(this, slot, sprite, point, clear);
+    };
+    const seen = [], hidden = [];
+    ctrl.setSpeed(4);
+    ctrl.play();
+    for (let i = 0; i < 12 && ctrl.tick < 3960; i++) {
+      ball = null;
+      step();
+      const holder = drawing.order.find(r => r.picture?.possession)?.actor.sprite;
+      if (ctrl.runner.cur.phase.kind !== 'restart' || !holder?.visible || !holder.alpha) continue;
+      const panel = tools.getBoundingClientRect();
+      const edge = cam.getWorldPoint((panel.right + 5 - canvas.left) * game.canvas.width / canvas.width,
+        (panel.bottom + 5 - canvas.top) * game.canvas.height / canvas.height);
+      seen.push(ctrl.tick);
+      if (!ball || (ball.x < edge.x && ball.y < edge.y)) hidden.push(ctrl.tick);
+    }
+    return { seen, hidden };
+  });
+  await page.screenshot({ path: join(out, 'phone-restart.png') });
+  assert.ok(restart.seen.includes(3955), 'saw the first visible kick-off frames at ×4');
+  assert.deepEqual(restart.hidden, [], 'keep the ball in his hands clear of the tools at the restart');
+}
+
 export async function runLabReplay(browser) {
   const out = join(OUT_ROOT, 'webkit', 'lab-replay');
   await mkdir(out, { recursive: true });
@@ -248,6 +347,10 @@ export async function runLabReplay(browser) {
     assert.equal(calls.stale, 0, 'rewind clears event words and skill lines');
     await checkPlayerArt(page, open, byTick, out);
     await checkPhoneTools(page, out);
+    await checkPhoneSpill(page, out, { width: 568, height: 320 });
+    await checkPhoneRestart(page, out);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await checkPhoneSpill(page, out, { width: 844, height: 390 }, { inset: 47, speed: 4, hz: 30 });
     assert.deepEqual(errors, []);
     await writeFile(join(out, 'frames.json'), JSON.stringify({ hash: bookmark(470), cues, frames, views }, null, 2));
     log('ok  lab replay — seed 1, ticks 470–574, one ball, exact actors, pause, rewind and cold wrap');

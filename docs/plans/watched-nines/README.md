@@ -38,7 +38,9 @@ The camera and spectators share the same clean break, so 7 and 9 travel together
 
 These Match Lab examples use the default sides, clear weather, 88 px players and rules revision 64. Start at `?artTrial=88#lab?seed=1&tick=110` or change the seed and tick. Start a few ticks early at ×1. To see the contact again, pause and step forward. One tick is a twentieth of a second.
 
-On a small landscape phone, leave the tools collapsed to watch the chase at 268 or the fend at 437. The five speeds sit below Play and Step. Tap **+** for the full tools and stats, then **–** to return to the same view. Opening the tools keeps play running if you have not paused it.
+On a small landscape phone, leave the tools collapsed to watch the chase at 268 or the fend at 437. Try [Addison’s knock-on](https://ch-leon.github.io/nrl-sim/?artTrial=88#lab?seed=1&tick=7972) at ×4. Follow the loose ball just before the whistle and look for the call clear of the controls. At the [rainy change of ends](https://ch-leon.github.io/nrl-sim/?artTrial=88#lab?seed=1&tick=3945&wx=rain) you should see Goalby holding the ball as the teams fade back in.
+
+The five speeds sit below Play and Step. Tap **+** for the full tools and stats, then **–** to return to the same view. Opening the tools keeps play running if you have not paused it.
 
 | Lab seed | Tick | Where to look |
 |---|---|---|

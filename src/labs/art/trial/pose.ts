@@ -16,8 +16,11 @@ import { standPose, type Stand } from './standing';
 import type { Signal } from './signals';
 import { reactionPose, type ReactionStyle } from './reactions';
 import { partnerPose } from './stoppages';
+import type { Gesture } from './intervals';
+import { intervalPose } from './intervalPose';
 
 export interface PitchPicture extends PlayerPicture {
+  gesture?: Gesture;
   signal?: Signal;
   response?: ReactionStyle | 'nod';
   ruck?: 'quick' | 'slow' | 'scoop' | 'marker';
@@ -485,6 +488,7 @@ export function matchPose(a: ChibiLook, p: PitchPicture, half: number): CarryPos
   expression(q, p);
   if (p.response) reactionPose(q, p);
   else if (p.signal) runningSignal(q, p, p.signal);
+  else if (p.gesture) intervalPose(q, p.gesture);
   else standPose(q, p);
   return q;
 }

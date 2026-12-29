@@ -57,10 +57,13 @@ export function kickBeat(p: PitchPicture, player: PlayerSnap, tick: number, scre
  */
 export function bootRelease(prev: Snapshot, cur: Snapshot, alpha: number, screenDir: number, project: Project) {
   const flight = cur.ball.flight;
-  if (cur.ball.holder || flight?.via !== 'kick') return;
+  // Only a charge-down has a rebound starting on this player's strike.
+  // On an ordinary bounce the strikeTick check below finds no kicker.
+  if (cur.ball.holder || !flight || (flight.via !== 'kick' && !flight.rebound)) return;
+  const hops = flight.grubber ?? flight.rebound;
   const age = cur.tick - flight.startedTick;
   const duration = flight.arrivesTick - flight.startedTick;
-  const span = Math.min(4, duration / (flight.grubber?.bounces ?? 1));
+  const span = Math.min(4, duration / (hops?.bounces ?? 1));
   if (age < 0 || age > Math.ceil(span) || span <= 0) return;
   const a = cur.tick === prev.tick + 1 ? clamp(alpha, 0, 1) : 1;
   const elapsed = Math.max(0, age - 1 + a);
@@ -68,7 +71,7 @@ export function bootRelease(prev: Snapshot, cur: Snapshot, alpha: number, screen
   const player = cur.players.find(p => !p.absent && p.kick?.strikeTick === flight.startedTick);
   if (!player?.kick || player.pose !== 'kick') return;
   const goal = player.goalKick?.strikeTick === flight.startedTick;
-  const kind = player.kick.kind;
+  const kind = flight.rebound ? 'drop' : player.kick.kind;
   const restart = player.kick.restartDir;
   const contact = goal ? STRIKE.teeKick : restart ? RESTART_STRIKE
     : kind === 'grubber' ? STRIKE.grubberKick : kind === 'drop' ? STRIKE.dropKick : STRIKE.kick;
@@ -83,7 +86,7 @@ export function bootRelease(prev: Snapshot, cur: Snapshot, alpha: number, screen
   // at chest height. Both ends of that step are already down at the boot.
   const ground = toFieldPt(age === 0 ? flight.from : lerp(prev.ball, cur.ball, a));
   const point = project(ground.fx, ground.fy);
-  const lift = flight.grubber ? flightLift(flight.fromLift, flight.grubber.peak, elapsed / duration, flight.grubber.bounces)
+  const lift = hops ? flightLift(flight.fromLift, hops.peak, elapsed / duration, hops.bounces)
     : age === 0 ? flight.fromLift : prev.ball.lift + a * (cur.ball.lift - prev.ball.lift);
   return {
     x: Math.round(point.x) + (left ? -contact.x : contact.x) * across,
