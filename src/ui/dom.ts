@@ -2317,6 +2317,12 @@ button.nrl-event-choice:is(:disabled, [aria-disabled="true"]) { cursor: default;
 .nrl-toast.nrl-toast-action { position: relative; cursor: default; max-height: none; padding-top: 0; padding-bottom: 0; padding-right: 4px; gap: 6px; min-height: 52px; }
 .nrl-toast-action .nrl-toast-text { flex: 1 1 auto; min-width: 0; -webkit-line-clamp: 3; overflow-wrap: anywhere; }
 .nrl-toast-action .nrl-btn { flex: 0 0 auto; min-height: 44px; min-width: 44px; padding: 0 12px; border-radius: 8px; font-size: 0.9375rem; }
+/* In the gap beside a facility, give Undo its own row before the message breaks into fragments. */
+.nrl-toast-lane[data-lane="beside"] { container-type: inline-size; container-name: toast-lane; }
+@container toast-lane (max-width: 18rem) {
+  .nrl-toast.nrl-toast-action { flex-wrap: wrap; padding-block: 8px; justify-content: flex-end; }
+  .nrl-toast-action .nrl-toast-text { flex-basis: 100%; }
+}
 .nrl-btn.nrl-toast-btn { background: var(--nrl-toast-action-bg, var(--nrl-accent)); color: var(--nrl-toast-action-ink, var(--nrl-on-accent)); }
 .nrl-toast-btn[hidden] { display: none; }
 .nrl-btn.nrl-toast-x { width: 44px; padding: 0; font-family: var(--nrl-f-body); }

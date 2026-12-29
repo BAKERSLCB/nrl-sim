@@ -80,6 +80,7 @@ What's in the game, with the PR that added each.
 - **Staff is a tab in Squad**, beside Recruit. The board's goals are at the top of SEASON ▸ Ladder. The Staff & Board tile and the separate Playbook screen are gone.
 - **Your crowd gets behind you at home.** In Management careers, playing at home now lifts each of your starters' four main stats: +1 to start, +2 from 1,800 supporters and +3 from 3,000. Rivals get +1 at their ground. The next-match card shows it on the home side's line. Between level sides, +1 is worth about 5 more wins in 100. [How it works](../specs/BAK-208-tuning.md#the-home-crowds-lift)
 
+- **Read a facility’s weekly output on a phone.** The current and next levels show the full amount and resource. Open the building just after placing it and you can still tap Undo. [#2064](https://github.com/ch-leon/nrl-sim/issues/2064)
 - **What stays in the Inbox.** The news feed explains that notices last for this session. Pending decisions return under Needs you when you continue the saved career ([#2068](https://github.com/ch-leon/nrl-sim/issues/2068)).
 
 - **Season's red dot means something's on offer.** It goes out once you've booked or entered an event, and no longer stays lit for a goal on the go or for finals.
