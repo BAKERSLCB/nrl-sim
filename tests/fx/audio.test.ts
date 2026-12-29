@@ -255,6 +255,9 @@ class FakeAudioContext {
   async resume() {
     if (!this.stubborn) this.state = 'running';
   }
+  async suspend() {
+    this.setState('suspended');
+  }
   async close() {
     this.state = 'closed';
   }
@@ -949,6 +952,32 @@ describe('AudioEngine (fake context)', () => {
     expect(fake.state).toBe('closed');
   });
 
+  it.each(['pagehide', 'visibilitychange'])('cuts a departing crowd fade short on %s', async event => {
+    vi.useFakeTimers();
+    const win = new FakeTarget();
+    const doc = new FakeTarget();
+    vi.stubGlobal('window', win);
+    vi.stubGlobal('document', doc);
+    const close = vi.spyOn(fake, 'close');
+    const master = (engine as unknown as { master: { gain: FakeParam } }).master.gain;
+    await engine.resume();
+    engine.dispose(2);
+    vi.advanceTimersByTime(300);
+    expect(fake.state).toBe('running');
+    if (event === 'pagehide') win.fire(event);
+    else {
+      doc.visibilityState = 'hidden';
+      doc.fire(event);
+    }
+    expect(master.value).toBe(0);
+    expect(fake.state).toBe('closed');
+    expect(win.count('pagehide')).toBe(0);
+    expect(doc.count('visibilitychange')).toBe(0);
+    win.fire('pageshow');
+    vi.advanceTimersByTime(2000);
+    expect(close).toHaveBeenCalledOnce();
+  });
+
   it('dispose closes the context and unsubscribes handlers', async () => {
     await engine.resume();
     engine.subscribeBus();
@@ -1059,6 +1088,95 @@ describe('audio unlock and re-arm (#636)', () => {
     expect(win.count('click')).toBe(0);
   });
 
+  it('suspends game sound off-screen and never retries an interruption until visible', async () => {
+    win.fire('touchend');
+    await flush();
+    const resume = vi.spyOn(fake, 'resume');
+    doc.visibilityState = 'hidden';
+    doc.fire('visibilitychange');
+    expect(fake.state).toBe('suspended');
+    fake.setState('interrupted');
+    win.fire('pointerdown');
+    await flush();
+    expect(resume).not.toHaveBeenCalled();
+    doc.visibilityState = 'visible';
+    doc.fire('visibilitychange');
+    await flush();
+    expect(resume).toHaveBeenCalledOnce();
+    expect(engine.running).toBe(true);
+  });
+
+  it('silences the mix immediately even if suspend fails, without saving a mute', async () => {
+    const master = (engine as unknown as { master: { gain: FakeParam } }).master.gain;
+    win.fire('touchend');
+    await flush();
+    vi.spyOn(fake, 'suspend').mockRejectedValueOnce(new Error('device busy'));
+    doc.visibilityState = 'hidden';
+    doc.fire('visibilitychange');
+    expect(master.value).toBe(0);
+    await flush();
+    expect(fake.state).toBe('running');
+    expect(getState().settings.muted).toBe(false);
+    expect(getState().settings.volume).toBe(0.8);
+    engine.setVolume(0.35);
+    expect(master.value).toBe(0);
+    expect(engine.commentaryVolume).toBe(0);
+    expect(engine.running).toBe(false);
+    doc.visibilityState = 'visible';
+    doc.fire('visibilitychange');
+    expect(master.value).toBe(0.35);
+    expect(engine.running).toBe(true);
+  });
+
+  it('keeps a muted career silent across pagehide and pageshow', async () => {
+    const master = (engine as unknown as { master: { gain: FakeParam } }).master.gain;
+    engine.setMuted(true);
+    win.fire('touchend');
+    await flush();
+    win.fire('pagehide');
+    win.fire('pageshow');
+    await flush();
+    expect(engine.running).toBe(true);
+    expect(master.value).toBe(0);
+    expect(getState().settings.muted).toBe(true);
+  });
+
+  it('keeps a late audio start quiet across pagehide and a hidden pageshow', async () => {
+    win.fire('pagehide');
+    fake.setState('running');
+    await flush();
+    expect(fake.state).toBe('suspended');
+    doc.visibilityState = 'hidden';
+    win.fire('pageshow');
+    expect(engine.running).toBe(false);
+    doc.visibilityState = 'visible';
+    doc.fire('visibilitychange');
+    await flush();
+    expect(engine.running).toBe(true);
+  });
+
+  it('defers the first sample load when the unlock promise resolves before the hidden statechange', async () => {
+    let started!: () => void;
+    const pending = new Promise<void>(resolve => { started = resolve; });
+    vi.spyOn(fake, 'resume').mockImplementationOnce(async () => {
+      await pending;
+      fake.state = 'running';
+    });
+    const load = vi.spyOn(engine, 'loadSamples').mockImplementation(() => {});
+    win.fire('touchend');
+    win.fire('pagehide');
+    started();
+    await flush();
+    expect(load).not.toHaveBeenCalled();
+    expect(unlocked).not.toHaveBeenCalled();
+    fake.setState('running');
+    expect(fake.state).toBe('suspended');
+    win.fire('pageshow');
+    await flush();
+    expect(load).toHaveBeenCalledOnce();
+    expect(engine.running).toBe(true);
+  });
+
   it('puts a limiter between the master gain and the destination', () => {
     // The fake records connections: master -> compressor -> destination.
     const master = (engine as unknown as { master: { connect: ReturnType<typeof vi.fn> } }).master;
@@ -1083,7 +1201,7 @@ describe('AudioEngine (no context available)', () => {
   });
 });
 
-describe('initAudio when Web Audio setup is unavailable', () => {
+describe('initAudio and Web Audio setup', () => {
   let win: FakeTarget;
 
   beforeEach(() => {
@@ -1095,6 +1213,28 @@ describe('initAudio when Web Audio setup is unavailable', () => {
   afterEach(() => {
     _resetAudioForTest();
     vi.unstubAllGlobals();
+  });
+
+  it('waits for the page to return before loading sounds on a context started at the title', async () => {
+    const doc = new FakeTarget();
+    doc.visibilityState = 'hidden';
+    vi.stubGlobal('document', doc);
+    vi.stubGlobal('window', win);
+    const ctx = new FakeAudioContext();
+    ctx.state = 'running';
+    const load = vi.spyOn(AudioEngine.prototype, 'loadSamples').mockImplementation(() => {});
+    try {
+      const engine = initAudio(ctx as unknown as AudioContext);
+      expect(ctx.state).toBe('suspended');
+      expect(load).not.toHaveBeenCalled();
+      doc.visibilityState = 'visible';
+      doc.fire('visibilitychange');
+      await flush();
+      expect(engine.running).toBe(true);
+      expect(load).toHaveBeenCalledOnce();
+    } finally {
+      load.mockRestore();
+    }
   });
 
   it.each([

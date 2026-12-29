@@ -34,6 +34,8 @@ import { applyMomentumEvent, decayMomentum } from '../sim/weather';
 import { getState, setState, setMatchSettings, type GameState } from '../core/state';
 import { el, button, openModal, screenKey, segmented } from '../ui/dom';
 import { TEXT_SIZES, textSizeOf } from '../ui/textSize';
+import { watchPageVisibility, type ListenTarget } from '../ui/pageVisibility';
+import { batterySaverOn, setBatterySaver } from '../ui/batterySaver';
 import { haptic, hapticsAvailable } from '../ui/haptics';
 import { applyNamesFile, deleteRetiredClassicSave, downloadNames, downloadRetiredClassicSave, downloadSave, getActiveSlot, importIntoSlotForPlayer, listRetiredClassicSaves, pickSaveFile, save } from '../core/save';
 import { CLASSIC_RETIRED_TEXT, isClassicSave } from '../core/classicSave';
@@ -399,7 +401,7 @@ export class AudioEngine {
     }
     if (!ctx) return;
 
-    const gain = masterGainFor(this.preview ?? getState().settings);
+    const gain = this.outputGain;
     try {
       this.master = ctx.createGain();
       this.master.gain.value = gain;
@@ -425,9 +427,16 @@ export class AudioEngine {
     return this.ctx !== null;
   }
 
-  /** True when the context is actually running (not suspended, or interrupted by a call or the lock screen). */
+  /** Ready to play in the foreground. The device can stay running after a failed suspend. */
   get running(): boolean {
-    return this.ctx?.state === 'running';
+    return !this.hidden && this.ctx?.state === 'running';
+  }
+
+  private hidden = false;
+  private suspendCount = 0;
+
+  get pageHidden(): boolean {
+    return this.hidden;
   }
 
   /**
@@ -435,7 +444,8 @@ export class AudioEngine {
    * lock screen), which resumes the same way. Call it synchronously inside a gesture: iOS only honours that.
    */
   async resume(): Promise<void> {
-    if (!this.ctx) return;
+    if (!this.ctx || this.hidden) return;
+    const before = this.suspendCount;
     const state = this.ctx.state as string;
     if (state === 'suspended' || state === 'interrupted') {
       try {
@@ -444,16 +454,34 @@ export class AudioEngine {
         /* refused outside a gesture: the unlock listeners try again on the next tap */
       }
     }
-    this.loadSamples();
+    // A first tap can finish unlocking after pagehide but before the browser
+    // sends 'running'. Don't start fetching the sound bank on that stale tap.
+    if (!this.disposed && before === this.suspendCount) this.loadSamples();
   }
 
-  /** Call `fn` whenever the context drops to suspended or interrupted. Returns the unsubscribe. */
-  onStalled(fn: () => void): () => void {
+  /** Silence the whole mix before asking the browser to stop the clock. Suspension
+   * can be delayed or refused. Never write this temporary mute to the career. */
+  async setPageHidden(hidden: boolean): Promise<void> {
+    this.hidden = hidden;
+    this.syncMaster();
+    if (!hidden) return;
+    this.suspendCount++;
+    if (this.ctx?.state !== 'running') return;
+    try {
+      await this.ctx.suspend();
+    } catch {
+      /* The browser may already have taken the audio device away. */
+    }
+  }
+
+  /** A delayed start can also complete after the player switched apps. */
+  onStalled(fn: () => void, onRunning?: () => void): () => void {
     const ctx = this.ctx;
     if (!ctx || typeof ctx.addEventListener !== 'function') return () => {};
     const h = (): void => {
       const state = ctx.state as string;
       if (state === 'suspended' || state === 'interrupted') fn();
+      if (state === 'running') onRunning?.();
     };
     ctx.addEventListener('statechange', h);
     return () => ctx.removeEventListener('statechange', h);
@@ -472,11 +500,18 @@ export class AudioEngine {
     this.applyMasterGain();
   }
 
+  private get outputGain(): number {
+    return this.hidden ? 0 : masterGainFor(this.preview ?? getState().settings);
+  }
+
+  private syncMaster(): void {
+    if (this.ctx) this.master?.gain.setValueAtTime(this.outputGain, this.ctx.currentTime);
+  }
+
   /** Re-read settings and push master gain (also used after external changes). */
   applyMasterGain(): void {
     if (!this.ctx || !this.master) return;
-    const target = masterGainFor(this.preview ?? getState().settings);
-    this.master.gain.setValueAtTime(target, this.ctx.currentTime);
+    this.syncMaster();
     if (!this.preview) writeSoundPrefs(getState().settings);
     this.loadSamples(); // the game may have just been unmuted
   }
@@ -511,7 +546,7 @@ export class AudioEngine {
   }
 
   get commentaryVolume(): number {
-    return masterGainFor(this.preview ?? getState().settings);
+    return this.outputGain;
   }
 
   // The private full-mix comparison changes decoder concurrency only. Network
@@ -739,7 +774,7 @@ export class AudioEngine {
   /** Play a one-shot SFX. No-op if muted, unavailable, or context suspended. */
   playSfx(name: SfxName, opts: { gain?: number; delay?: number; vary?: boolean } = {}): void {
     if (!this.ctx || !this.master) return;
-    if (this.ctx.state !== 'running') return;
+    if (!this.running) return;
     if ((this.preview ?? getState().settings).muted) return;
     const now = this.ctx.currentTime;
     // A skipped match lands the rest of its events in one go (N10.4): hundreds of the same few
@@ -810,7 +845,7 @@ export class AudioEngine {
 
   /** Start the looping crowd if the context is running, or as soon as its recording arrives. Idempotent. */
   startCrowd(): void {
-    if (!this.ctx || !this.master || this.crowd || this.ctx.state !== 'running') return;
+    if (!this.ctx || !this.master || this.crowd || !this.running) return;
     this.crowdWanted = true;
     this.loadSamples();
     const buffer = this.samples.get(CROWD_LOOP.file);
@@ -926,7 +961,7 @@ export class AudioEngine {
   }
 
   onGoalLineStand(x: number): void {
-    if (!this.ctx || this.ctx.state !== 'running') return;
+    if (!this.ctx || !this.running) return;
     this.ballX = x;
     this.crowdStandUntil = this.ctx.currentTime + CROWD_STAND.seconds;
     this.startCrowd();
@@ -982,11 +1017,24 @@ export class AudioEngine {
     this.crowd = null;
     const ctx = this.ctx;
     if (!ctx || ctx.state === 'closed') return;
-    if (fade > 0 && this.master && this.running) {
+    if (fade > 0 && this.master && this.running && (typeof document === 'undefined' || document.visibilityState !== 'hidden')) {
       const g = this.master.gain;
       g.setValueAtTime(g.value, ctx.currentTime);
       g.linearRampToValueAtTime(0, ctx.currentTime + fade);
-      setTimeout(() => void ctx.close(), fade * 1000);
+      // The departing scene has removed its unlock listeners. Keep the crowd
+      // fade only while visible, and never bring it back with the next screen.
+      let offPage: (() => void) | undefined;
+      const finish = (): void => {
+        clearTimeout(timer);
+        offPage?.();
+        g.cancelScheduledValues(ctx.currentTime);
+        g.setValueAtTime(0, ctx.currentTime);
+        void ctx.close();
+      };
+      const timer = setTimeout(finish, fade * 1000);
+      if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+        offPage = watchPageVisibility(hidden => { if (hidden) finish(); });
+      }
     } else void ctx.close();
   }
 
@@ -1060,16 +1108,11 @@ let removeUnlockListeners: (() => void) | undefined;
 /** The gestures that can unlock audio. touchend and click are the ones iOS accepts; pointerdown alone is not enough there. */
 export const UNLOCK_EVENTS = ['pointerdown', 'keydown', 'touchend', 'click'] as const;
 
-interface ListenTarget {
-  addEventListener(type: string, fn: () => void, opts?: unknown): void;
-  removeEventListener(type: string, fn: () => void): void;
-}
-
 /**
  * Keep audio unlocked (#636). Listens for a gesture until the context is actually running (a gesture
  * that leaves it suspended keeps the listeners), then stands down. If the context is later suspended or
- * interrupted (a call, the lock screen, switching apps), or the page comes back to the foreground and it
- * is not running, it tries `resume()` and arms the listeners again. `onUnlocked` runs each time it gets going.
+ * interrupted, retry only in the foreground. Deliberately suspending on app switch
+ * must not trigger our own recovery. `onUnlocked` runs each time it gets going.
  * Returns a remover. `win` and `doc` are injectable for the unit test.
  */
 export function installAudioUnlock(
@@ -1079,6 +1122,7 @@ export function installAudioUnlock(
   onUnlocked: () => void = () => {},
 ): () => void {
   let armed = false;
+  let removed = false;
   const disarm = (): void => {
     if (!armed) return;
     armed = false;
@@ -1090,31 +1134,31 @@ export function installAudioUnlock(
     for (const t of UNLOCK_EVENTS) win.addEventListener(t, onGesture);
   };
   function onGesture(): void {
+    if (eng.pageHidden || removed) return;
     void eng.resume().then(() => {
-      if (!eng.running) return; // still asleep: stay armed for the next tap
+      if (removed || !eng.running) return;
       disarm();
       onUnlocked();
     });
   }
   const retry = (): void => {
-    if (eng.running) return;
+    if (eng.pageHidden || removed || eng.running) return;
     arm();
-    void eng.resume().then(() => {
-      if (eng.running) {
-        disarm();
-        onUnlocked();
-      }
-    });
-  };
-  const onVisible = (): void => {
-    if (doc.visibilityState === 'visible') retry();
+    onGesture();
   };
   arm();
-  doc.addEventListener('visibilitychange', onVisible);
-  const offStalled = eng.onStalled(retry);
+  const offStalled = eng.onStalled(retry, () => {
+    if (eng.pageHidden) void eng.setPageHidden(true);
+  });
+  const offPage = watchPageVisibility(away => {
+    void eng.setPageHidden(away);
+    if (away) disarm();
+    else retry();
+  }, win, doc);
   return () => {
+    removed = true;
     disarm();
-    doc.removeEventListener('visibilitychange', onVisible);
+    offPage();
     offStalled();
   };
 }
@@ -1126,7 +1170,6 @@ export function installAudioUnlock(
 export function initAudio(primed?: AudioContext): AudioEngine {
   if (engine) return engine;
   engine = new AudioEngine(primed);
-  if (primed?.state === 'running') engine.loadSamples();
   engine.subscribeBus();
   writeSoundPrefs(getState().settings); // the next title screen follows this career's mute and volume
 
@@ -1144,6 +1187,8 @@ export function initAudio(primed?: AudioContext): AudioEngine {
     };
   }
 
+  // Check the initial visibility before a context from the title can fetch recordings.
+  if (primed && engine.running) engine.loadSamples();
   return engine;
 }
 
@@ -1214,6 +1259,7 @@ export function initAudioUi(): () => void {
     save(getState());
   };
   const caller = callerSwitch();
+  const batterySaver = toggle('Battery Saver', 'Draw matches at 30 fps on this device. Match speed stays the same.', batterySaverOn, setBatterySaver);
   const mute = toggle('Mute', '', () => getState().settings.muted, (on) => eng.setMuted(on));
   const coachCalls = toggle('Coach calls', 'Nudge your side mid-match: hit-up, shift, kick early…',
     () => getState().settings.coachCalls !== false, (on) => { setMatchSettings({ coachCalls: on }); save(getState()); }, 'nrl-live-toggle');
@@ -1342,7 +1388,7 @@ export function initAudioUi(): () => void {
     el('div', { class: 'nrl-settings-cols' },
       el('div', { class: 'nrl-settings-col' },
         el('label', { class: 'nrl-audio-row nrl-audio-volume' }, el('b', { text: 'Volume' }), slider, volumeNum),
-        mute.row, ...(caller ? [caller.row] : []), coachCalls.row, liveRivals.row, keyMoments.row, spendPoints.row, teamLetters.row, ...(vibration ? [vibration.row] : [])),
+        mute.row, ...(caller ? [caller.row] : []), batterySaver.row, coachCalls.row, liveRivals.row, keyMoments.row, spendPoints.row, teamLetters.row, ...(vibration ? [vibration.row] : [])),
       el('div', { class: 'nrl-settings-col' },
         label('Text size', 'nrl-settings-textsize-label'),
         textSizeRow,
@@ -1363,6 +1409,7 @@ export function initAudioUi(): () => void {
   ensureAudioStyles();
   return () => {
     caller?.sync();
+    batterySaver.sync();
     labs.remove();
     if (devSettingsEntryVisible()) content.querySelector('.nrl-settings-col:last-child')?.append(labs);
     syncInstallVisibility();

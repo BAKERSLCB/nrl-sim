@@ -87,7 +87,8 @@ import { initAudio, initAudioUi } from './fx/audio';
 import { textSizeSync } from './ui/textSize';
 import { wireHaptics } from './ui/haptics';
 import { captureInstallPrompt, initPwa } from './fx/pwa';
-import { initLandscapeGuard, sleepLoopIfPortrait } from './ui/orientation';
+import { guardGameLoop } from './ui/gameLoop';
+import { initLandscapeGuard } from './ui/orientation';
 import { densityScaleConfig, trackDensity } from './world/density';
 import { initFirstVisitHints, welcomeLocalCoach } from './ui/hints';
 import { afterGuidance } from './ui/whatsNew';
@@ -178,14 +179,15 @@ async function boot(): Promise<void> {
     return;
   }
   captureInstallPrompt();
+  let syncLoop: (() => void) | undefined;
   initLandscapeGuard({
     onBlock: () => {
       portraitBlocked = true;
-      game?.loop.sleep();
+      syncLoop?.();
     },
     onUnblock: () => {
       portraitBlocked = false;
-      game?.loop.wake();
+      syncLoop?.();
       // Turned back to landscape, the scale manager can refresh from the old
       // bounds while the rotation is still settling and then read the new bounds
       // as "no change", leaving the canvas at the portrait size with every tap
@@ -395,6 +397,7 @@ async function boot(): Promise<void> {
   stopGroundsWarmup?.();
   const g = new Phaser.Game(config);
   game = g;
+  syncLoop = guardGameLoop(g, () => portraitBlocked);
   const holdFirstClubBackdrop = firstClubBackdrop(g, matchSimulationPending, () => activeScreen() !== null);
   bindIndividualChallengeGame(g);
   // The iPhone app's lock-screen match ticker (docs/specs/ios.md §3). The build folds the
@@ -440,10 +443,6 @@ async function boot(): Promise<void> {
     // scripts/e2e-webkit.mjs fires a burst of toasts at the lane (#339).
     w.__nrlNotify = (n) => bus.emit('ui:notify', n);
   }
-  // Opened upright, the rotate card is already up but the game did not exist
-  // when it first asked for a pause. Sleep once the loop has actually started
-  // (#315). A later turn to portrait still sleeps from onBlock, above.
-  sleepLoopIfPortrait(g, () => portraitBlocked);
   // #338: neither advance takes a pending card's default unasked.
   // #370: each first keeps whatever an open Undo would take back, so the decisions confirm is unchanged.
   const scheduleTickTask = (resume: () => void): void => { setTimeout(resume, 0); };

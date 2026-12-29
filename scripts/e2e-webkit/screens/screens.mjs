@@ -1,6 +1,6 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, toGrounds, openNav, reachProblems, recruitListView, openAllForQA, waitForClubForm, slotMenu, unlockDevSettings, holdDate } from '../common.mjs';
+import { checkpointAndReturn, confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, toGrounds, openNav, reachProblems, recruitListView, openAllForQA, waitForClubForm, slotMenu, unlockDevSettings, holdDate } from '../common.mjs';
 
 // ── Landscape screens (#336, #344, #347, #343, #351) ─────────────────────────
 // Every nav screen and the main popups on a phone held sideways. Each must show
@@ -548,9 +548,9 @@ export async function runScreens(browser, { w: W, h: H, safe }) {
         if (player?.deal) player.deal.endSeason = endSeason;
         s.money = money;
         Object.assign(s.lineup, { kicker, captain });
-        // Role changes save immediately. Save the restored fixture at the page checkpoint.
-        window.dispatchEvent(new Event('pagehide'));
       }, fixture);
+      // Role changes save immediately. Save the restored fixture at the page checkpoint.
+      await page.evaluate(checkpointAndReturn);
       if (await page.locator('.nrl-player-modal [data-back]').count()) await tap('.nrl-player-modal [data-back]');
       if (await toast.count()) await toast.tap();
       await toGrounds(page);

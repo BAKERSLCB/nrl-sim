@@ -1,4 +1,5 @@
 import { halfTimeNumbers } from '../ui/matchupRead';
+import { matchFrameRate } from './matchFrameRate';
 import { HALF_INTRO_MS, introMs, introsOn, showHalfIntro, showMatchIntro, type IntroHandle } from '../ui/matchIntro';
 import { halfLine, matchIntroView, type IntroView } from '../ui/matchIntroView';
 import { RUN_OUT_MS } from '../match/view/runOn';
@@ -716,6 +717,7 @@ export class MatchScene extends Phaser.Scene {
 
   private preparePlayback(): void {
     if (this.live) {
+      this.restoreFrameRate = matchFrameRate(this.game, () => !!this.sheet || !!this.settingsWatch);
       // The overlay reads Nines halves and the sim's running clock.
       const live = this.live;
       const mine = live.coachSide ?? live.planSide;
@@ -1423,6 +1425,7 @@ export class MatchScene extends Phaser.Scene {
 
   /** The sheet over the field (the pause menu): the match holds while it is up. */
   private sheet: PlanCardHandle | null = null;
+  private restoreFrameRate?: (() => void) | undefined;
 
   private openSheet(make: (onDone: () => void) => PlanCardHandle): void {
     const pb = this.playback;
@@ -2329,6 +2332,8 @@ export class MatchScene extends Phaser.Scene {
   };
 
   private teardown(): void {
+    this.restoreFrameRate?.();
+    this.restoreFrameRate = undefined;
     this.buildToken++;
     bus.off('match:save-progress', this.saveProgress);
     this.scale.off('resize', this.onResize);
