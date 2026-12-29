@@ -7,7 +7,9 @@
 // The real overlay, mounted on the stub DOM with every text write counted.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { StubNode, stubDocument } from '../stubDom';
+import { kitFromColors } from '../../../src/art/match/kit';
 import { bus } from '../../../src/core/events';
+import type { CareerMoment } from '../../../src/ui/careerMoments';
 import {
   BANNER_MS,
   HeldText,
@@ -94,6 +96,28 @@ describe('HeldText', () => {
 });
 
 describe('the clock and the half label (#602)', () => {
+  it('builds through a tight last minute, clears for a replay and returns with the live clock', () => {
+    const o = mountLive();
+    const box = one('.nrl-mo-clockbox');
+    const end = NINES.halfMinutes * 120;
+    o.setClock(end - 61, 2);
+    expect(box.dataset.finish).toBeUndefined();
+    o.setClock(end - 60, 2);
+    expect(box.dataset.finish).toBe('minute');
+    o.setClock(end - 30, 2);
+    expect(box.dataset.finish).toBe('thirty');
+    o.setClock(end - 10, 2);
+    expect(box.dataset.finish).toBe('last');
+    o.setReplaying(true);
+    o.setClock(end - 20, 2);
+    expect(box.dataset.finish).toBeUndefined();
+    o.setReplaying(false);
+    o.setClock(1, 'gp');
+    expect(box.dataset.finish).toBe('golden');
+    o.setClock(5, 1);
+    expect(box.dataset.finish).toBeUndefined();
+  });
+
   it('writes the clock once a displayed second and leaves the half label alone, frame after frame', () => {
     const o = mountLive();
     const clock = one('.nrl-mo-clock'), half = one('.nrl-mo-half');
@@ -305,6 +329,67 @@ describe('the stats sheet, open through the match (#602)', () => {
     seen.push(emit('big-hit', A));
     expect(shown()).toEqual(expected(seen, ['1/2', '0/1']));
     all('.nrl-mo-statrow').forEach((r, i) => expect(r).toBe(withCalls[i]));
+  });
+});
+
+describe('a career moment in the live score banner', () => {
+  const home = sheet(H, 'Harbour City');
+  const player = { id: 'p', name: 'Deakin Stampton', position: 'winger' } as const;
+  const first: CareerMoment = { kind: 'first', player, club: home.name, label: 'First career try', kit: kitFromColors(home.colors, H) };
+  const mount = () => mountMatchOverlay({
+    home, away: sheet(A, 'Bay'), weather: 'clear', halfMinutes: NINES.halfMinutes, mine: 'home',
+    career: { farewells: [], reader: () => {
+      let scored = false;
+      return event => {
+        if (event.kind !== 'try' || scored) return;
+        scored = true;
+        return first;
+      };
+    } },
+  });
+
+  it('keeps the play, bonus and conversion together and honours the replay and banner timers', () => {
+    const o = mount();
+    const banner = one('.nrl-mo-banner');
+    o.flashPlayHit?.('try', 'Block play', 'Stampton');
+    emit('try', H, { player: player.name, detail: 'bonus' });
+    vi.advanceTimersByTime(1);
+    expect(banner.dataset.careerMoment).toBe('first');
+    expect(banner.textContent).toContain('First career tryDeakin StamptonBlock play called · bonus +5');
+    expect(one('.nrl-career-face').getAttribute('data-career-player')).toBe(player.id);
+    o.setReplaying(true);
+    expect(banner.hidden).toBe(true);
+    o.setReplaying(false);
+    expect(banner.hidden).toBe(false);
+    emit('conversion', H);
+    vi.advanceTimersByTime(1);
+    expect(banner.textContent).toContain('converted +2');
+    expect(all('.nrl-career-face')).toHaveLength(1);
+    vi.advanceTimersByTime(BANNER_MS.kick);
+    expect(banner.hidden).toBe(true);
+    expect(all('.nrl-career-face')).toHaveLength(0);
+    emit('try', H, { player: player.name });
+    vi.advanceTimersByTime(1);
+    expect(banner.textContent).toBe('TRYDeakin StamptonHarbour City · +4');
+  });
+
+  it('consumes an earlier score silently on resume and clears a pending banner on Skip', () => {
+    const o = mount();
+    const calls = { home: 0, away: 0 };
+    o.restore!([{ minute: 1, events: [{ t: 1, kind: 'try', teamId: H }] }],
+      { half: 1, minute: 1, seconds: 60, siren: false, finished: false }, { made: calls, paid: calls });
+    expect(one('.nrl-mo-banner').hidden).toBe(true);
+    emit('try', H, { player: player.name });
+    vi.advanceTimersByTime(1);
+    expect(one('.nrl-mo-banner').textContent).toBe('TRYDeakin StamptonHarbour City · +4');
+    o.destroy();
+    mount();
+    emit('try', H);
+    emit('conversion', H);
+    bus.emit('match:finished', {} as never);
+    vi.advanceTimersByTime(1);
+    expect(one('.nrl-mo-banner').hidden).toBe(true);
+    expect(all('.nrl-career-face')).toHaveLength(0);
   });
 });
 

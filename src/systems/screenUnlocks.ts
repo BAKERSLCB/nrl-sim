@@ -10,7 +10,7 @@ export const SCREEN_UNLOCK_LADDER = [
   { id: 'finance', round: null, reason: 'Opens after your first home game',
     line: "First gate's in. Tap Finance to see where the money actually goes." },
   { id: 'staff', round: 4, reason: 'Opens at round 4',
-    line: "Staff & Board is open. You've heard what the board reckons. Go meet the crew behind the club." },
+    line: "You can hire staff now, coach. They're under Squad, and the attack coaches are on Matchday, Plays." },
   { id: 'contracts', round: 12, reason: 'Opens at round 12',
     line: "Check Contracts in Club. See who's due a new deal before the reminders start piling up." },
 ] as const;
@@ -80,7 +80,9 @@ export function registerScreenUnlockSystem(): void {
     // The shared system clears the state once facilities and screens are all open.
     setState({ unlocks });
     for (const row of SCREEN_UNLOCK_LADDER) if (due.includes(row.id)) {
-      bus.emit('ui:notify', { text: row.line, kind: 'info', from: 'coach' });
+      bus.emit('ui:notify', { text: row.line, kind: 'info', from: 'coach',
+        // Its card says so on the grounds (ui/nowOpen.ts); the inbox keeps the line. Card Week has no card.
+        ...(row.id === 'staff' && state.competitions?.leagueCareer && !state.cardWeek ? { quiet: true } : {}) });
     }
   });
 }

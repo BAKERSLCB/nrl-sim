@@ -10,12 +10,16 @@
 // are maths, and KickLayer is two Phaser Graphics drawing what they say. No dice,
 // nothing the sim reads. The three-tick estimate is for pictures without flight data.
 import type Phaser from 'phaser';
-import type { BallFlightSnap, Side, SimEvent, Snapshot } from '../core/snapshot';
+import type { BallFlightSnap, PlantedPlayer, PlayerSnap, Side, SimEvent, Snapshot } from '../core/snapshot';
 import { flightLift } from '../core/ball';
-import { lerp } from '../core/vec';
+import { TICK_MS, type Runner } from '../core/engine';
+import { clamp, lerp } from '../core/vec';
 import { flightPlayer } from './handling';
 import { turfContact } from './kickMotion';
-import { toFieldPt } from '../core/field';
+import { goalFrame, kickEnd, type KickEnd } from './kickEnd';
+import { drawContact, drawHops, drawRuling } from './kickMarks';
+import { reducedMotion, reducedMotionQuery } from './impact';
+import { MID_X, outOfBounds, toFieldPt } from '../core/field';
 import { LIFT_PX_PER_M, type BallView, type LiveView } from './liveView';
 import { GROUNDED_LIFT } from './commentary';
 import { RING_STYLES } from '../../art/match/kitClash';
@@ -76,6 +80,7 @@ export interface BallPoint {
 export interface KickFlight {
   landing: { x: number; y: number };
   apex: BallPoint;
+  arrivesTick?: number;
 }
 
 export interface Contestant {
@@ -104,6 +109,11 @@ export interface Kick {
   downTick: number | null;
   /** A loose kick may still have hops to make before it stops or crosses the line. */
   reboundUntil?: number;
+  /** Keep the low path separate so it can outlive the old aerial trail. */
+  rebound?: { flight: BallFlightSnap; path: BallPoint[] };
+  blocker?: PlantedPlayer;
+  ending?: KickEnd;
+  fielders?: readonly PlantedPlayer[];
   /** The two under a bomb or a cross-field kick as it comes down: the kicking side's man, then the receiver's. */
   contest: [Contestant, Contestant] | null;
   /** Who took the ball out of the contest, or null (a spill is nobody's). */
@@ -179,10 +189,19 @@ export function contestants(s: Snapshot, at: { x: number; y: number }, kicking: 
  */
 export class KickWatch {
   kick: Kick | null = null;
+  drop: PlayerSnap | undefined;
+
   private groundAt = -2;
   private prevLift = 0;
   private launch: BallFlightSnap | undefined;
   private hops: BallFlightSnap | undefined;
+
+  /** Give the three-tick drop and the rising boot time to read on live playback. */
+  slowDrop(tick: number, runner: Pick<Runner, 'speed' | 'slowFromStep'>): void {
+    if (this.drop?.kick?.startedTick === tick && runner.speed >= 1 && !reducedMotion()) {
+      runner.slowFromStep(650, .45 / runner.speed);
+    }
+  }
 
   /** Silent seeks rebuild an active kick, without reviving one from an earlier set. */
   observe(prev: Snapshot, cur: Snapshot, view: LiveView, seeking: boolean): void {
@@ -191,13 +210,20 @@ export class KickWatch {
       return;
     }
     if (prev.tick === 0) this.clear();
+    const holder = cur.ball.holder;
+    this.drop = holder && cur.phase?.kind === 'play' ? cur.players.find(p => p.side === holder.side && p.slot === holder.slot
+      && p.kick?.kind === 'drop' && !p.goalKick && cur.tick < p.kick.strikeTick) : undefined;
     for (const e of cur.events) this.event(e, cur);
     // Shots at goal and penalties for touch have no ordinary kick event.
     // The actual launch is enough to draw a trail, with no target or verdict.
     const f = cur.ball.flight;
     if (f?.kick && f.startedTick === cur.tick && this.kick?.strikeTick !== cur.tick) {
       const p = cur.players.find(p => p.kick?.strikeTick === f.startedTick && !p.binned && !p.absent);
-      if (p) this.start(cur, cur.tick, p.side, p.slot, p.kick?.kind === 'drop' ? 'goal' : 'penalty-touch', false);
+      if (p) {
+        const type = cur.events.some(e => e.kind === 'drop-goal' && e.tick === cur.tick) ? 'field-goal'
+          : p.kick?.kind === 'drop' ? 'goal' : 'penalty-touch';
+        this.start(cur, cur.tick, p.side, p.slot, type, false);
+      }
     }
     if (!this.kick) return;
     const end = this.kick.reboundUntil ?? this.kick.downTick;
@@ -217,6 +243,23 @@ export class KickWatch {
       this.start(snap, e.tick, e.side, e.slot, e.kind === 'kick' ? e.detail ?? 'long' : e.kind, boot);
       return;
     }
+    // A charge-down never leaves on the intended arc. It starts directly
+    // with a backward bounce. The event names the defender, not the kicker.
+    const f = snap.ball.flight;
+    if (e.kind === 'charge-down' && e.tick === snap.tick && f?.rebound && f.startedTick === e.tick) {
+      const defender = snap.players.find(p => p.side === e.side && p.slot === e.slot && !p.binned && !p.absent);
+      const kicker = snap.players.find(p => p.side !== e.side && p.kick?.strikeTick === e.tick && !p.binned && !p.absent);
+      if (!kicker) return;
+      const kick = this.start(snap, e.tick, kicker.side, kicker.slot, e.kind, false);
+      if (defender?.who) {
+        const { x, y, who, side, slot } = defender;
+        kick.blocker = { x, y, who, side, slot };
+      }
+      kick.strike = f.from;
+      kick.downTick = e.tick;
+      this.rebound(kick, f);
+      return;
+    }
     const k = this.kick;
     if (!k || k.downTick !== null || !KICK_ENDS.has(e.kind)) return;
     k.downTick = e.tick;
@@ -224,7 +267,7 @@ export class KickWatch {
     if (k.contest && (e.kind === 'set-start' || e.kind === 'regather')) k.winner = this.winner(snap);
   }
 
-  private start(snap: Snapshot, strikeTick: number, side: Side, slot: number, type: string, boot: boolean): void {
+  private start(snap: Snapshot, strikeTick: number, side: Side, slot: number, type: string, boot: boolean): Kick {
     const f = snap.ball.flight;
     this.launch = f?.via === 'kick' && f.startedTick === strikeTick ? f : undefined;
     this.hops = this.launch?.grubber ? this.launch : undefined;
@@ -236,10 +279,17 @@ export class KickWatch {
     if (this.launch?.kick) {
       const { from, to, fromLift, kick: { peak } } = this.launch;
       const u = peak > 0 ? Math.max(0, .5 - fromLift / (8 * peak)) : 0;
-      this.kick.flight = { landing: to, apex: { ...lerp(from, to, u), lift: flightLift(fromLift, peak, u) } };
+      this.kick.flight = { landing: to, arrivesTick: this.launch.arrivesTick, apex: { ...lerp(from, to, u), lift: flightLift(fromLift, peak, u) } };
     }
     this.groundAt = -2;
     this.prevLift = snap.ball.lift;
+    return this.kick;
+  }
+
+  private rebound(k: Kick, flight: BallFlightSnap): void {
+    this.hops = flight;
+    k.reboundUntil = flight.arrivesTick;
+    k.rebound = { flight, path: [] };
   }
 
   private winner(s: Snapshot): Contestant | null {
@@ -255,9 +305,19 @@ export class KickWatch {
     if (!k || s.tick < k.strikeTick) return;
     if (s.tick === k.strikeTick) {
       if (tip) k.strikeTip = tip;
+      k.rebound?.path.push({ ...k.strike, lift: 0, ...(tip ? { tip } : {}) });
       return;
     }
     const b = s.ball;
+    const incoming = this.hops ?? this.launch;
+    if (incoming?.arrivesTick === s.tick) {
+      const ending = kickEnd(s, incoming);
+      if (ending) {
+        k.ending = ending;
+        k.downTick ??= s.tick;
+        if (!k.rebound) k.path.push({ ...incoming.to, lift: 0 });
+      }
+    }
     // The award can replace the flight on its final tick. Keep that last contact,
     // and continue marking a free bounce after the aerial trail starts fading.
     if (this.hops) {
@@ -266,13 +326,17 @@ export class KickWatch {
       if (s.tick >= this.hops.arrivesTick) this.hops = undefined;
     }
     if (b.flight?.rebound && b.flight.startedTick === s.tick && this.launch?.arrivesTick === s.tick) {
-      this.hops = b.flight;
-      k.reboundUntil = b.flight.arrivesTick;
+      this.rebound(k, b.flight);
       if (!this.launch.grubber && !s.events.some(e => e.kind === 'drop')) {
         k.skids.push({ ...b.flight.from, lift: 0, tick: s.tick, strength: 1 });
       }
     }
     const point = { x: b.x, y: b.y, lift: b.lift, ...(tip ? { tip } : {}) };
+    if (k.rebound && s.tick <= k.rebound.flight.arrivesTick) {
+      const f = k.rebound.flight;
+      if (s.tick === f.arrivesTick) k.rebound.path.push({ ...f.to, lift: 0 });
+      else if (b.flight?.startedTick === f.startedTick && b.flight.rebound) k.rebound.path.push(point);
+    }
     if (k.downTick !== null) {
       // Events run first. Include the winner's hands or the point of the spill on that last tick.
       if (tip && k.downTick === s.tick) k.path.push(point);
@@ -291,8 +355,11 @@ export class KickWatch {
       // take, an abandoned jump or an interchange must not inherit the rings.
       const cue = s.highCatch ?? s.bombContest;
       if (s.tick < this.launch.arrivesTick) {
-        k.contest = cue && cue.arrivesTick === this.launch.arrivesTick && cue.releasedTick === undefined
-          && cue.players.length === 2 && cue.players.every(ref => flightPlayer(s, ref))
+        const reaching = cue && cue.arrivesTick === this.launch.arrivesTick && cue.releasedTick === undefined
+          && cue.players.every(ref => flightPlayer(s, ref));
+        if (reaching) k.fielders = cue.players;
+        else delete k.fielders;
+        k.contest = reaching && cue.players.length === 2
           ? [cue.players[0], cue.players[1]] : null;
       } else k.downTick = s.tick;
       return;
@@ -313,6 +380,7 @@ export class KickWatch {
   /** Forget the kick (a skipped or resumed stretch). */
   clear(): void {
     this.kick = null;
+    this.drop = undefined;
     this.launch = this.hops = undefined;
   }
 }
@@ -402,12 +470,17 @@ export function kickFrame(points: readonly WorldPt[], view: { width: number; hei
   return { cx: bx - shiftX / zoom, cy: by - shiftY / zoom, zoom };
 }
 
+/** Room for the backswing, support foot and the first few metres off the boot. */
+function dropFrame(feet: WorldPt): WorldPt[] {
+  return [{ x: feet.x, y: feet.y - 22 }, { x: feet.x - 42, y: feet.y - 52 }, { x: feet.x + 42, y: feet.y + 8 }];
+}
+
 /**
  * The points a kick's framing holds, in order of need: where it comes down (the ball
  * on the ground until that is known), the kicker where he struck it, and the ball at
  * the top of its flight (or where it is now).
  */
-export function kickPoints(k: Kick, toWorld: (fx: number, fy: number) => WorldPt): WorldPt[] {
+export function kickPoints(k: Kick, toWorld: (fx: number, fy: number) => WorldPt, reduced = false): WorldPt[] {
   const ground = (p: { x: number; y: number }): WorldPt => {
     const f = toFieldPt(p);
     return toWorld(f.fx, f.fy);
@@ -417,7 +490,45 @@ export function kickPoints(k: Kick, toWorld: (fx: number, fy: number) => WorldPt
     return { x: g.x, y: g.y - p.lift * LIFT_PX_PER_M };
   };
   const strike = ground(k.strike);
-  if (k.flight) return [ground(k.flight.landing), strike, air(k.flight.apex)];
+  if (k.rebound) {
+    const { from, to } = k.rebound.flight;
+    const feet = ground(from);
+    const points = [ground(to), feet, { x: feet.x, y: feet.y - 50 }];
+    if (k.blocker) points.push(ground(k.blocker));
+    if (reduced && k.flight) points.push(strike, air(k.flight.apex));
+    return points;
+  }
+  if (k.flight) {
+    const { landing, apex, arrivesTick } = k.flight;
+    const at = ground(landing);
+    if (k.type === 'goal' || k.type === 'field-goal') {
+      const posts = goalFrame(landing.x > MID_X, ground);
+      if (k.type === 'goal' || reduced || !arrivesTick) return [...posts, at, strike, air(apex)];
+      // Follow the oval out of the pocket. Settle on the bar before it crosses,
+      // keeping the real landing (including a wide miss) in the shot.
+      const age = k.path.length;
+      const u = clamp((age - 3) / Math.max(1, .7 * (arrivesTick - k.strikeTick) - 3), 0, 1);
+      const pan = u * u * (3 - 2 * u);
+      const ball = k.path[age - 1];
+      const focus = dropFrame(strike).map((p, i) => lerp(p, posts[i]!, pan));
+      return [...focus, lerp(strike, at, pan), ball ? air(ball) : strike];
+    }
+    // Ease the boot out of the shot on the descent so the corner and the
+    // reaching hands fill it by the plant. Keep the wide shot in Reduce Motion.
+    if (!reduced && arrivesTick !== undefined) {
+      const u = clamp((k.path.length / (arrivesTick - k.strikeTick) - .6) / .32, 0, 1);
+      if (u > 0) {
+        const high = { x: at.x, y: at.y - 55 };
+        const points = [at, lerp(strike, at, u), lerp(air(apex), high, u)];
+        for (const p of k.fielders ?? []) {
+          const feet = ground(p);
+          points.push(feet, { x: feet.x, y: feet.y - 48 });
+        }
+        return points;
+      }
+    }
+    return [at, strike, air(apex)];
+  }
   const b = k.path[k.path.length - 1];
   return b ? [ground(b), strike, air(b)] : [strike];
 }
@@ -493,6 +604,7 @@ export class KickLayer {
   // A replay borrows the same two graphics. Its own kicks must never reset
   // the live fade, even when the clip contains the very same play.
   private readonly fades = new WeakMap<Kick, KickFade>();
+  private readonly motion = reducedMotionQuery();
   private drawn: KickFade | null = null;
 
   constructor(
@@ -515,10 +627,16 @@ export class KickLayer {
     return this.drawn !== null && trailAlpha(this.drawn.sinceLastHop) > 0;
   }
 
-  framing(k: Kick | null, toWorld: (fx: number, fy: number) => WorldPt, view: { width: number; height: number }, base: number, margin: FrameMargin = FRAME_MARGIN): Frame | null {
+  framing(k: Kick | null, toWorld: (fx: number, fy: number) => WorldPt, view: { width: number; height: number }, base: number, margin: FrameMargin = FRAME_MARGIN, drop?: PlayerSnap): Frame | null {
+    const reduced = this.motion?.matches;
+    if (drop && !reduced) {
+      const f = toFieldPt(drop);
+      return kickFrame(dropFrame(toWorld(f.fx, f.fy)), view, base + 2, screenDensity(), margin);
+    }
     // Framing runs before the layer paints the first live frame after a replay.
-    if (!k || !framingHeld(this.fades.get(k)?.sinceDown ?? null)) return null;
-    return kickFrame(kickPoints(k, toWorld), view, base, screenDensity(), margin);
+    if (!k || !framingHeld(this.fades.get(k)?.sinceLastHop ?? null)) return null;
+    const zoom = k.type === 'field-goal' && !reduced ? base + 2 : base;
+    return kickFrame(kickPoints(k, toWorld, reduced), view, zoom, screenDensity(), margin);
   }
 
   /** The lab, a watched game and its replays all follow the painted feet.
@@ -529,9 +647,10 @@ export class KickLayer {
     ball: BallView & { sprite?: WorldPt & { visible: boolean } };
   }, view: LiveView, shown: Snapshot): void {
     const ball = scene.ball.sprite;
-    const tip = view.kickTip ?? (k && ball?.visible ? { x: ball.x, y: ball.y, tick: shown.tick } : undefined);
+    const free = !shown.ball.holder || view.drawnTick < shown.tick;
+    const tip = view.kickTip ?? (k && free && ball?.visible ? { x: ball.x, y: ball.y, tick: shown.tick } : undefined);
     this.update(k, deltaMs, zoom, (fx, fy) => scene.fieldToWorld(fx, fy), (side, slot, who) => {
-      if (who && !shown.players.some(p => p.side === side && p.slot === slot && p.who === who && !p.binned)) return null;
+      if (who && !shown.players.some(p => p.side === side && p.slot === slot && p.who === who && !p.binned && !p.absent)) return null;
       const actor = scene.players[side][slot];
       return actor ? { x: actor.sprite.x, y: actor.groundY ?? actor.sprite.y } : null;
     }, tip, view.largePlayers, view.drawnTick);
@@ -555,7 +674,10 @@ export class KickLayer {
     if (!k) { this.drawn = null; return; }
     let fade = this.fades.get(k);
     if (!fade) {
-      fade = { sinceDown: null, sinceLastHop: null };
+      // Seeking into a bounce should not restore a full airborne trail
+      // through the players. After that first picture the fade is real time.
+      const age = k.rebound && !deltaMs && Number.isFinite(drawnTick) ? drawnTick - k.rebound.flight.startedTick : 0;
+      fade = { sinceDown: age > 0 ? age * TICK_MS : null, sinceLastHop: null };
       this.fades.set(k, fade);
     } else if (this.drawn !== fade) {
       // The last replay frame consumed this delta before returning to live.
@@ -572,14 +694,17 @@ export class KickLayer {
     const trailA = trailAlpha(fade.sinceDown, clearKickTrail);
     if (groundA <= 0) return;
     const px = 1 / zoom;
-    const at = (p: BallPoint): WorldPt => {
+    const ground = (p: WorldPt): WorldPt => {
       const f = toFieldPt(p);
-      const w = toWorld(f.fx, f.fy);
+      return toWorld(f.fx, f.fy);
+    };
+    const at = (p: BallPoint): WorldPt => {
+      const w = ground(p);
       return { x: w.x, y: w.y - p.lift * LIFT_PX_PER_M };
     };
     // The trail: from the boot to the ball, older stretches fainter, over a dark edge so it reads on the grass.
     let pts = [k.strikeTip ?? at({ ...k.strike, lift: 0.4 }), ...k.path.map(p => p.tip ?? at(p))];
-    if (drawnTip && (k.downTick === null || k.downTick === drawnTip.tick)) pts[pts.length - 1] = drawnTip;
+    if (drawnTip && (k.downTick === null || k.downTick === drawnTip.tick) && (!k.ending || drawnTick < k.ending.tick)) pts[pts.length - 1] = drawnTip;
     pts = trimTrailEnd(pts, (clearKickTrail ? CLEAR_TRAIL_GAP_PX : 6) * px);
     if (trailA > 0) {
       const style = trailStyle(k.boot === true);
@@ -596,7 +721,7 @@ export class KickLayer {
       }
     }
     // Where it comes down, marked on the ground while it is up: a ring the carrier's size and a spot.
-    if (k.flight && !down && k.type !== 'goal' && k.type !== 'penalty-touch') {
+    if (k.flight && !down && k.type !== 'goal' && k.type !== 'field-goal' && k.type !== 'penalty-touch' && !outOfBounds(k.flight.landing)) {
       const m = at({ ...k.flight.landing, lift: 0 });
       under.fillStyle(MARK_COLOR, 0.15).fillEllipse(m.x, m.y, RING_W, RING_H);
       under.lineStyle(1.5, MARK_COLOR, 0.8).strokeEllipse(m.x, m.y, RING_W, RING_H);
@@ -608,6 +733,29 @@ export class KickLayer {
       const w = at(s);
       const strength = s.strength ?? 1;
       under.fillStyle(SKID_COLOR, 0.7 * groundA).fillEllipse(w.x, w.y, 5 + 6 * strength, 2 + 3 * strength);
+    }
+    if (k.rebound && drawnTick >= k.rebound.flight.startedTick) {
+      const { flight, path } = k.rebound;
+      const rolling = drawnTick < flight.arrivesTick;
+      const trail = path.map(p => p.tip ?? at(p));
+      if (rolling && drawnTip && trail.length) trail[trail.length - 1] = drawnTip;
+      drawHops(g, rolling ? trimTrailEnd(trail, 6 * px) : trail, px, groundA);
+      const blocker = k.blocker;
+      if (blocker && rolling) {
+        const f = feet(blocker.side, blocker.slot, blocker.who);
+        if (f) {
+          drawRing(under, f.x, f.y, RING_W + 6, RING_H + 3, RING_STYLES[blocker.side], { color: 0xffde68, width: 2, alpha: .95 });
+          const strength = clamp(1 - (drawnTick - flight.startedTick) / 8, 0, 1);
+          if (strength > 0) drawContact(g, { x: f.x, y: f.y - 20 }, f.x > ground(k.strike).x ? -1 : 1, px, strength);
+        }
+      } else if (flight.spill && path[0]?.tip && rolling) {
+        const strength = clamp(1 - (drawnTick - flight.startedTick) / 7, 0, 1);
+        const side = path[0].tip.x > ground(flight.spill).x ? 1 : -1;
+        if (strength > 0) drawContact(g, path[0].tip, side, px, strength);
+      }
+    }
+    if (k.ending && drawnTick >= k.ending.tick) {
+      drawRuling(g, k.ending, k.flight?.landing ?? k.strike, ground, px, groundA);
     }
     // The contest under a bomb: a ring under each of the two in his side's colours, solid
     // for home and dashed for away (#371); once one has it his ring goes white and grows,
@@ -623,7 +771,7 @@ export class KickLayer {
       }
       const w = down && k.winner ? feet(k.winner.side, k.winner.slot, k.winner.who) : null;
       if (w) {
-        const grow = Math.min(1, (fade.sinceDown ?? 0) / WIN_POP_MS);
+        const grow = this.motion?.matches ? .5 : Math.min(1, (fade.sinceDown ?? 0) / WIN_POP_MS);
         drawRing(under, w.x, w.y, RING_W * (1 + 0.6 * grow), RING_H * (1 + 0.6 * grow), RING_STYLES[k.winner!.side], { color: 0xffffff, width: 2.5, alpha: a });
       }
     }

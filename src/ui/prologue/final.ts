@@ -4,7 +4,8 @@ import Phaser from 'phaser';
 import { requestedPlayerArt } from '../../labs/playerArt';
 import { fixtureArt } from '../../labs/art/trial/playerArtTrial';
 import { bus } from '../../core/events';
-import { AudioEngine } from '../../fx/audio';
+import { AudioEngine, installAudioUnlock } from '../../fx/audio';
+import { guardGameLoop } from '../gameLoop';
 import { stopTitleMusic } from '../../fx/titleMusic';
 import { callResultText } from '../../match/league/calls';
 import { NINES } from '../../match/league/rules';
@@ -33,8 +34,11 @@ export function showGrandFinal(page:ProloguePage, run:Prologue, failed:(message:
   const portrait = matchMedia(PORTRAIT_QUERY);
   const mixer = {volume:.55,muted:false};
   let audio:AudioEngine | undefined;
+  let offAudio:(() => void) | undefined;
   try {
     audio = new AudioEngine(undefined,mixer);
+    // This module can finish loading after the player has switched apps.
+    if (audio.available) offAudio = installAudioUnlock(audio, window, document);
     void audio.resume();
   } catch { /* The final is playable with audio unavailable. */ }
 
@@ -67,15 +71,13 @@ export function showGrandFinal(page:ProloguePage, run:Prologue, failed:(message:
       const offCatch = bus.on('match:kick-caught', () => audio?.onKickCaught());
       const offKick = bus.on('match:kick-contact', contact => audio?.onKickContact(contact));
       const offBreak = bus.on('match:clean-break', () => audio?.onCleanBreak());
-      const unlock = () => { void audio?.resume(); };
       const park = () => { if (!this.leaving && this.match.canPark()) this.match.saveProgress(); };
       const hide = () => { if (document.hidden) park(); };
-      window.addEventListener('pointerdown',unlock);
       window.addEventListener('pagehide',park);
       document.addEventListener('visibilitychange',hide);
       this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
         offSound(); offPenalty(); offCatch(); offKick(); offBreak();
-        window.removeEventListener('pointerdown',unlock);
+        offAudio?.();
         window.removeEventListener('pagehide',park);
         document.removeEventListener('visibilitychange',hide);
         this.card?.close();
@@ -212,6 +214,7 @@ export function showGrandFinal(page:ProloguePage, run:Prologue, failed:(message:
     roundPixels:true, scale:densityScaleConfig(), scene:[],
   });
   trackDensity(game);
+  guardGameLoop(game, () => false);
   game.scene.add(KEY,FinalScene,true,{
     home:w.home, away:w.away, weather:'clear', fixture:finalFixture(),
   });

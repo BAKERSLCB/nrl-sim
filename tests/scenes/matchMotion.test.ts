@@ -19,12 +19,13 @@ vi.mock('../../src/art/match/scoreboard', async (original) => {
 });
 
 import type { BoardState } from '../../src/art/match/scoreboard';
-import { flagFrameName } from '../../src/art/match/crowd';
+import { flagFrameName, flagSpot } from '../../src/art/match/crowd';
 import { kitFromColors } from '../../src/art/match/kit';
 import { ContestLayer } from '../../src/match/view/contestLayer';
 import type { SimEvent, Snapshot } from '../../src/match/core/snapshot';
 import { MatchOfficials } from '../../src/scenes/matchOfficials';
 import { MatchScene } from '../../src/scenes/MatchScene';
+import type { MatchEvent } from '../../src/sim/events';
 
 /** The phone's setting.. */
 let query: { matches: boolean };
@@ -38,26 +39,87 @@ afterEach(() => vi.unstubAllGlobals());
 function crowd(score: { home: number; away: number }) {
   const scene = new MatchScene() as unknown as {
     time: { now: number };
+    home: { clubId: string };
+    playback: { score: typeof score };
+    crowdReact(event: MatchEvent): void;
+    onFinished(args: { result: { homeScore: number; awayScore: number; events: MatchEvent[] }; skipped: boolean }): void;
     officials: unknown;
     crowdBobs: unknown[];
-    mood: { home: number; wave?: number };
-    moodUntil: { home: number };
+    mood: { home: number; away: number; wave?: number; rise?: number };
+    moodUntil: { home: number; away: number };
+    groanMood: { home: number; away: number };
+    stadiumWind(): number;
     animateCrowd(): void;
   };
   let frame = '';
-  const bob = () => ({ y: 0, setFrame: () => undefined });
+  const bob = { x: 200, y: 0, setFrame: () => undefined };
+  const flag = {
+    x: flagSpot(bob).x, y: 0, flipX: false,
+    setFrame: (f: string) => { frame = f; },
+    setFlipX: (value: boolean) => { flag.flipX = value; },
+  };
   scene.time = { now: 60_000 };
   scene.officials = { latest: { score, ball: { holder: { side: 'home', slot: 0 }, lift: 0 } } };
-  scene.crowdBobs = [{ bob: bob(), seat: { r: 0.4, along: 0.5 }, member: 0, side: 'home', y: 0, flag: { y: 0, setFrame: (f: string) => { frame = f; } }, flagY: 0 }];
+  scene.crowdBobs = [{ bob, seat: { r: 0.4, along: 0.5 }, member: 0, side: 'home', y: 0, flag, flagY: 0 }];
   const tick = () => {
     scene.time.now += 220;
     scene.animateCrowd();
     return frame;
   };
-  return { scene, tick, flown: (n = 6) => new Set(Array.from({ length: n }, tick)) };
+  return { scene, tick, flag, bob, flown: (n = 6) => new Set(Array.from({ length: n }, tick)) };
 }
 
 describe('the crowd and Reduce Motion', () => {
+  it('takes a skipped golden-point comeback from the result, clearing the parked lead and skipped cheers', () => {
+    const parked = { home: 0, away: 4 };
+    const { scene, tick } = crowd(parked);
+    scene.home = { clubId: 'BEN' };
+    scene.playback = { score: parked };
+    const events: MatchEvent[] = [
+      { t: 4, teamId: 'CAV', kind: 'big-hit' },
+      { t: 4, teamId: 'BEN', kind: 'try' },
+      { t: 5, teamId: 'BEN', kind: 'field-goal' },
+      { t: 5, teamId: '', kind: 'full-time', detail: 'golden-point' },
+    ];
+    for (const e of events) scene.crowdReact(e);
+    scene.onFinished({ skipped: true, result: { homeScore: 5, awayScore: 4, events } });
+    tick();
+    expect(scene.mood).toMatchObject({ home: 1, away: 0, rise: 0 });
+    expect(scene.moodUntil.away).toBe(0);
+    expect(scene.groanMood).toEqual({ home: 0, away: 0.95 });
+    expect(scene.playback.score).toEqual({ home: 0, away: 4 });
+  });
+
+  it('leaves neither side celebrating a skipped draw, even after a late try', () => {
+    const { scene, tick } = crowd({ home: 4, away: 0 });
+    scene.home = { clubId: 'BEN' };
+    const events: MatchEvent[] = [
+      { t: 4, teamId: 'CAV', kind: 'try' },
+      { t: 5, teamId: '', kind: 'full-time' },
+    ];
+    for (const e of events) scene.crowdReact(e);
+    scene.onFinished({ skipped: true, result: { homeScore: 4, awayScore: 4, events } });
+    tick();
+    expect(scene.mood).toMatchObject({ home: 0, away: 0, rise: 1 });
+    expect(scene.groanMood).toEqual({ home: 0, away: 0 });
+  });
+
+  it('takes the wind from the current match, including a Lab reseed, without drifting off the hand', () => {
+    const { scene, flag, bob, flown } = crowd({ home: 0, away: 0 });
+    const wind = vi.spyOn(scene, 'stadiumWind');
+    for (const direction of [-1, 1, -1, 1]) {
+      wind.mockReturnValue(direction);
+      query.matches = true;
+      expect(flown()).toEqual(new Set([flagFrameName(2)]));
+      expect(flag.flipX).toBe(direction < 0);
+      expect(flag.x).toBe(flagSpot(bob, direction < 0).x);
+      query.matches = false;
+      expect(flown().size).toBe(3);
+    }
+    wind.mockReturnValue(0);
+    expect(flown()).toEqual(new Set([flagFrameName(0)]));
+  });
+
   it('holds the flags still when it comes on mid-match, and waves them again when it goes off', () => {
     const { scene, flown } = crowd({ home: 6, away: 0 });
     scene.mood.home = 1;

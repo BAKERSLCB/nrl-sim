@@ -5,11 +5,11 @@
   padding: 8px 14px; border: 1px solid var(--nrl-line); border-radius: 12px;
   color: var(--nrl-text); background: var(--nrl-panel); overflow-wrap: anywhere;
 }
-.nrl-reward[data-outcome="won"] { border-color: #e6a945; background: radial-gradient(ellipse at 50% 0, #52402a, var(--nrl-panel) 72%); }
+.nrl-reward:is([data-outcome="won"], [data-outcome="open"]) { border-color: #e6a945; background: radial-gradient(ellipse at 50% 0, #52402a, var(--nrl-panel) 72%); }
 .nrl-reward p, .nrl-reward h2 { margin: 0; }
 .nrl-reward-kicker, .nrl-reward-label { color: var(--nrl-text-2); font: 700 .6875rem var(--nrl-f-num); text-transform: uppercase; letter-spacing: .075em; }
 .nrl-reward h2 { margin-block: 3px; font: 700 1.35rem / 1.1 var(--nrl-f-label); }
-.nrl-reward[data-outcome="won"] h2 { color: #ffe1a0; }
+.nrl-reward:is([data-outcome="won"], [data-outcome="open"]) h2 { color: #ffe1a0; }
 .nrl-reward-why { font-size: .8125rem; line-height: 1.35; color: var(--nrl-text); }
 .nrl-reward-next { grid-column: 1 / -1; font-size: .8125rem; line-height: 1.35; color: var(--nrl-text-2); }
 .nrl-reward > .nrl-honour-stage { grid-column: 1 / -1; }
@@ -21,6 +21,8 @@
 }
 .nrl-reward-art { display: grid; place-items: center; height: 28px; }
 .nrl-reward-art img { height: 28px; width: auto; image-rendering: pixelated; }
+.nrl-reward-art canvas { height: 40px; width: auto; image-rendering: pixelated; }
+.nrl-reward-art:has(canvas) { height: 40px; }
 .nrl-reward-art .nrl-loop-icon, .nrl-reward-art .nrl-loop-icon svg { display: block; width: auto; min-width: 22px; height: 28px; }
 .nrl-reward-text strong { display: block; color: #ffe1a0; font: 700 .9375rem / 1.15 var(--nrl-f-label); }
 .nrl-reward-text small { color: var(--nrl-text-2); font-size: .6875rem; }
@@ -77,8 +79,8 @@ html[data-text-size="larger"] .nrl-ft-card .nrl-reward { gap: 4px; padding-block
 @keyframes nrl-reward-slip { 0%, 35% { transform: none; filter: none; opacity: 1; } 60% { transform: translateY(5px) rotate(-5deg); } 100% { transform: none; filter: grayscale(1); opacity: .55; } }
 @keyframes nrl-reward-fall { 0% { opacity: 0; transform: none; } 12% { opacity: 1; } 100% { opacity: 0; transform: translateY(150px) rotate(320deg); } }
 @media (prefers-reduced-motion: no-preference) {
-  .nrl-reward[data-revealed][data-outcome="won"] h2 { transform-origin: 0 50%; animation: nrl-reward-title 380ms ease-out both; }
-  .nrl-reward[data-revealed] [data-reward-prizes="won"] li { animation: nrl-reward-drop 420ms cubic-bezier(.2, .8, .2, 1) calc(300ms + var(--i) * 170ms) both; }
+  .nrl-reward[data-revealed]:is([data-outcome="won"], [data-outcome="open"]) h2 { transform-origin: 0 50%; animation: nrl-reward-title 380ms ease-out both; }
+  .nrl-reward[data-revealed] :is([data-reward-prizes="won"], [data-reward-prizes="open"]) li { animation: nrl-reward-drop 420ms cubic-bezier(.2, .8, .2, 1) calc(300ms + var(--i) * 170ms) both; }
   .nrl-reward[data-revealed] [data-reward-prizes="missed"] .nrl-reward-art { animation: nrl-reward-slip 1100ms ease-in-out calc(250ms + var(--i) * 150ms) both; }
   .nrl-reward[data-revealed] .nrl-reward-burst i { animation: nrl-reward-fall 1300ms ease-in var(--d) both; }
 }

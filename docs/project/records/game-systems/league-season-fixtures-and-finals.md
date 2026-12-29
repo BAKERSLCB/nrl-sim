@@ -8,6 +8,8 @@
 
 Purpose: provide a persistent competition around the player's club. Fixture generation builds seeded round-robin schedules; rival results use a cheap model by default or worker-played matches when live rivals are enabled; player results are applied by matchday. Ladder ordering seeds finals, with knockout rounds and a grand final, and season rollover records outcomes and resets season state. Rival players have per-stat ceilings and grow toward them by the existing seeded age-based rule, stopping at the ceiling; the league anchor still holds average strength steady. Rival overall now uses the four-stat formula, so wages and strength can move. Dependencies include content-pack league dimensions, club/rival squads, matchday results, board review and the shared time pipeline. Caveats: the old architecture text describes the AU 16-club/24-round format as global; UK content currently has 11 rivals plus the player club (12 total) and 22 regular rounds, so the active pack is authoritative.
 
+Season Review and History retain Player of the Match totals from both legacy name-only saves and current player-ID tallies. When one season contains both formats, names alone cannot prove that an old recipient is the same person as a current player, so both screens show the club total and leave the individual leader unnamed. A season using only one format keeps its existing count and alphabetical tie-break. This is display-only and does not migrate or rewrite saved awards. [#2125](https://github.com/ch-leon/nrl-sim/issues/2125)
+
 ## Implementation and verification
 
 Implemented; schedule length and club set are content-pack dependent, with AU and UK career shapes.

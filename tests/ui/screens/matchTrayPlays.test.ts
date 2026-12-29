@@ -329,8 +329,8 @@ describe('the commentary for a play (#326)', () => {
 });
 
 describe('the Coach calls page’s footnote (#326)', () => {
-  it('says set plays come from the Playbook, at every Coach’s Office level', () => {
-    expect(SET_PLAYS_FOOTNOTE).toBe('Set plays come from the Playbook');
+  it('says set plays come from Matchday ▸ Plays, at every Coach’s Office level', () => {
+    expect(SET_PLAYS_FOOTNOTE).toBe('Set plays come from Matchday ▸ Plays');
     for (const level of [0, 1, 2, 3]) expect(coachCallsPageData(level).playsLine.startsWith(SET_PLAYS_FOOTNOTE)).toBe(true);
     // Set plays are not a Coach's Office call: no group lists them.
     expect(coachCallsPageData(3).groups.flatMap((g) => g.calls.map((c) => c.call))).not.toContain('set-play');

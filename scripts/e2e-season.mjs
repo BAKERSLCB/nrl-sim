@@ -149,6 +149,7 @@ const goHome = async () => {
  */
 const NAV_VIA = {
   recruit: ['squad', '.nrl-sq-tabs [data-seg="recruit"]'],
+  staff: ['squad', '.nrl-sq-tabs [data-seg="staff"]'],
   kitbag: ['training', '[data-dock-seg="kitbag"]'],
   plan: ['lineup', '[data-dock-seg="plan"]'],
   plays: ['lineup', '[data-dock-seg="plays"]'],
@@ -1253,7 +1254,7 @@ async function play() {
     await tap('[data-screen-key="contracts"] [data-back]');
     await page.waitForSelector('[data-screen-key="finance"]');
   });
-  // N14.5 (#287): the Staff screen, a CLUB tile (Staff & Board). Hire the Welfare Manager, so the saves
+  // N14.5 (#287): the Staff screen, SQUAD's third tab. Hire the Welfare Manager, so the saves
   // dumped after this (after-rollover, live-rivals) carry a staffed club for the corpus.
   await step('staff-hire', async (rec) => {
     // Play until Staff unlocks and the Welfare Manager's actual card is affordable.

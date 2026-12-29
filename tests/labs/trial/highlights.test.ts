@@ -88,6 +88,37 @@ describe('exceptional match pictures', () => {
     expect(q).toEqual(before);
   });
 
+  it('moves the jet collar with the sole as the boot turns around its ankle', () => {
+    const q = matchPose(person.look, { action: 'airCatch', frame: 0, facing: 'front', left: false,
+      possession: false, who: 'tackler', lift: 18 }, 0);
+    const collar = (angle: number) => {
+      const pose = { ...q, near: { ...q.near, angle, left: false } };
+      return pixels(g => drawRockets(g, 150, 100, 0, 18, pose, false)).find(r => r[4] === 0xc0eeff)!;
+    };
+    const [x, y] = collar(-90);
+    const [u, v] = collar(90);
+    expect(x - u).toBe(4);
+    expect(v - y).toBeGreaterThanOrEqual(2);
+  });
+
+  it('sweeps the wings from shoulder height, folds them and sheds feathers above the grass', () => {
+    const ink = (age: number, height: number) => pixels(g => catchHighlight(g, 150, 100, age, height));
+    const full = ink(-1, 36), low = ink(-1, 29);
+    expect(low).toEqual(full.map(([x, y, ...rest]) => [x, y + 7, ...rest]));
+    const span = (age: number) => Math.max(...ink(age, 35).filter(r => r[4] === 0x1a7589 && r[2] === 1).map(r => r[0]));
+    expect(span(-1)).toBeGreaterThan(span(-3));
+    expect(span(-1)).toBeGreaterThan(span(3));
+    for (let age = -4; age < 5; age += .25) {
+      expect(ink(age, 12).every(([x, y, w, h]) => [x, y, w, h].every(Number.isInteger)
+        && w > 0 && h > 0 && y + h <= 100)).toBe(true);
+    }
+    const drift = ink(4, 18);
+    expect(drift.some(([x]) => x < 110)).toBe(true);
+    expect(drift.some(([x]) => x > 190)).toBe(true);
+    expect(ink(5, 18)).toEqual([]);
+    expect(ink(-1, 36)).toEqual(full);
+  });
+
   it.each(['collapse', 'shoulder', 'airWrap'] as const)('adds the %s gag only during its own action', reaction => {
     const frame: MissFrame = { reaction, frame: 17, left: false, back: false, x: 5, y: 12, ground: false, fend: false };
     const special = { ...frame, highlight: true };

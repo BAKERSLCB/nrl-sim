@@ -4,16 +4,19 @@
 import type { Fixture, GameState, MissionReceipt } from '../core/state';
 import { competitionRewardPromiseId, type CompetitionRewardRecord } from '../data/competitionRewards';
 import type { CompetitionFixture, CompetitionInstance } from '../data/competition';
-import type { ClubCurrency } from '../data/facility';
+import type { ClubCurrency, FacilityDefId } from '../data/facility';
 import { gearDef, type GearId, type GearSource } from '../data/gear';
 import { leagueTitlePrize } from '../data/leagueCareer';
 import { MINI_MISSIONS, type MiniMissionResult } from '../data/miniMissions';
 import { MISSIONS } from '../data/missions';
+import { OUTREACH_DAY_IDS, OUTREACH_DAYS } from '../data/outreach';
 import { CAMP_RULES } from '../data/playerAssignmentRules';
 import { SPONSORS } from '../data/sponsors';
+import type { SupporterMilestoneId } from '../data/supporters';
 import { traitLabel } from '../data/traits';
 import { fmtMoney } from '../utils/money';
 import { clubLoopOn, milestonesNewlyReached } from './clubLoop';
+import { HOME_CROWD_STEPS, homeCrowdPoints } from './homeCrowd';
 import { CHALLENGE_GEAR } from './individualChallenges';
 import { fixtureMatchBase } from './matchIncome';
 import { curfewLabels } from './miniMissions/curfew';
@@ -29,22 +32,27 @@ import { fmtSupporters, supporterDelta } from './supporters';
 import { xpText } from './training';
 
 export type RewardArt = { kind: 'cash' | 'supporters' | 'trophy' | 'sponsor' | 'player' | 'skill' }
-  | { kind: 'currency'; currency: ClubCurrency } | { kind: 'gear'; id: GearId };
+  | { kind: 'currency'; currency: ClubCurrency } | { kind: 'gear'; id: GearId }
+  | { kind: 'facility'; id: FacilityDefId };
 export interface RewardPrize { art: RewardArt; value: string; label: string }
 export interface RewardMoment {
   id: string;
-  outcome: 'won' | 'missed';
+  /** `open`: something the coach can now use, from ui/nowOpen.ts. */
+  outcome: 'won' | 'missed' | 'open';
   /** What it came from: "Open Cup · Quarter-final". */
   kicker: string;
   title: string;
+  /** Empty when the tiles say it all. */
   why: string;
-  /** Won, or missed out on, by `outcome`. */
+  /** Won, missed out on or now open, by `outcome`. */
   prizes: RewardPrize[];
   /** What happens now. */
   next?: string;
   /** The title itself, for the trophy artwork. */
   trophy?: true;
   go?: { label: string; screen: string };
+  /** The building just put up, while it can still be taken back (systems/undo.ts). */
+  facilityId?: string;
 }
 
 const cashPrize = (amount: number, label = 'cash'): RewardPrize => ({ art: { kind: 'cash' }, value: fmtMoney(amount), label });
@@ -235,10 +243,19 @@ function gearMoments(before: GameState, after: GameState): RewardMoment[] {
       prizes: [gearPrize(gearId)], next: gearDef(gearId).effect, go: { label: 'Open Kit bag', screen: 'kitbag' } }));
 }
 
+/** What a milestone opens besides its gift. Sponsors it brings round keep their own toast. */
+function milestoneOpens(id: SupporterMilestoneId): RewardPrize[] {
+  const days = OUTREACH_DAY_IDS.map(d => OUTREACH_DAYS[d]).filter(d => d.unlock.kind === 'milestone' && d.unlock.milestone === id);
+  return [...(id === 'gotASong' ? [{ art: { kind: 'player' as const }, value: 'Razzle coach', label: 'will take the job' }] : []),
+    ...days.map(d => ({ art: { kind: 'supporters' as const }, value: d.name, label: 'supporter day' }))];
+}
+
 function milestoneMoments(before: GameState, after: GameState): RewardMoment[] {
   return milestonesNewlyReached(before, after).map(m => ({ id: `milestone:${m.id}`, outcome: 'won', kicker: `${fmtSupporters(m.supporters)} supporters`,
     title: m.name, why: `The club reached ${fmtSupporters(m.supporters)} supporters, so the supporters’ club passed the hat.`,
-    prizes: [{ art: { kind: 'currency', currency: 'snags' }, value: `+${m.giftSnags}`, label: 'Snags' }] }));
+    prizes: [{ art: { kind: 'currency', currency: 'snags' }, value: `+${m.giftSnags}`, label: 'Snags' }, ...milestoneOpens(m.id)],
+    // Two milestones are also where the home crowd's lift steps up (homeCrowd.ts).
+    ...(HOME_CROWD_STEPS.some(step => step.supporters === m.supporters) ? { next: `At home, the crowd now lifts your starters by +${homeCrowdPoints(m.supporters)}.` } : {}) }));
 }
 
 const xpPrize = (xp: number, name: string): RewardPrize => ({ art: { kind: 'skill' }, value: `+${xpText(xp)} XP`, label: `for ${name}` });

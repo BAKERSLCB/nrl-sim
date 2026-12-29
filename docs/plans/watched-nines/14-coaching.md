@@ -34,3 +34,13 @@ The judge can settle a hit-up several ticks after the tackle animation starts. A
 The mentoring line still needs an accepted first use. A successful Offload call means he got the pass away. Only a confirmed catch by the intended teammate can earn the **Offload King** lesson. Read the receiver on his own sheet and the beaten defender on the other one. A later lineup cannot rewrite the match. If those sheets are unavailable, keep the saved lesson without a second name.
 
 If both lines describe a single offload, join them on the lesson. The side, pupil, receiver and arrival tick of the particular pass must all match. Two passes in the same minute, or even the same second, can be different plays. See the career reload, timing and namesake checks in `miniMissionMentoring.test.ts` and `callMoments.test.ts`.
+
+## 29 December 2026 · career landmarks implemented for [#2109](https://github.com/ch-leon/nrl-sim/issues/2109)
+
+In a watched League, Open Cup or Champions Series match, use the coach’s team sheet, the kit worn on the day and the player’s portrait. Put the skipper’s **100th game** beside the score at the opening kick-off. Let the scorer’s face and **First career try** share the normal try banner, including the bonus, play credit or conversion. Match Report keeps each occasion once, even after Skip. Restoring a saved match catches up silently. Replay, the clock and [Caller C](../../specs/caller-c-commentary.md) keep their own timing.
+
+Take the totals before the game. Only a starter with 99 recorded games earns a hundredth. A starter or replacement with zero recorded tries can earn a first. Follow the credited ID on the frozen side, accepting an old name-only score only if it identifies a single player. Leave out missing or contradictory totals, uncertain identities and the demo’s scripted history. No new save data.
+
+A starter who reaches the compulsory retirement age next season gets **Thanks for the footy** at full time after a played result settles in the final calendar week. Younger players can still go round again. Once the next season is signed, reopen the old Season Review from History. Its retirement notice can show a face when the name, age, year and last spell identify a single archived player. Show the veteran’s career game count only when the tally holds up. Keep the original text for an uncertain identity.
+
+Check the Regular and Finals fixtures in `tests/ui/careerMoments.test.ts`, then the bonus try, conversion, replay, resume and Skip cases in `tests/ui/screens/matchOverlayWrites.test.ts`. On a short phone with Larger text and commentary off, check the name and score stay clear of each other and Back to Club remains in reach.

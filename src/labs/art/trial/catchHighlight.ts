@@ -70,23 +70,37 @@ const wingSpans = Object.entries(WING_COLORS).map(([ink, color]) => {
 
 // [extension, tip slope, opacity] from the plant through the landing.
 const WING_POSES = [
-  [.32, .18, 0],
-  [.64, -.16, .8],
-  [.89, -.28, 1],
-  [.96, -.08, 1],
-  [.94, .15, 1],
-  [.91, .67, .94],
-  [.84, .76, .75],
-  [.66, .51, .4],
-  [.48, .24, 0],
+  [.24, .4, 0],
+  [.56, -.18, .8],
+  [.82, -.38, 1],
+  [1, -.16, 1],
+  [.98, .17, 1],
+  [.92, .68, .98],
+  [.75, .76, .87],
+  [.40, .34, .64],
+  [.16, -.12, 0],
 ];
 
 const SHED_FEATHERS = [
-  { side: -1, start: -.8, offset: 33, rise: -8, drift: 8 },
-  { side: 1, start: -.2, offset: 35, rise: -10, drift: 9 },
-  { side: -1, start: .7, offset: 25, rise: 4, drift: 5 },
-  { side: 1, start: 1.25, offset: 25, rise: 8, drift: 6 },
+  { side: -1, start: -.8, offset: 37, rise: 12, drift: 17 },
+  { side: 1, start: -.2, offset: 38, rise: 10, drift: 16 },
+  { side: -1, start: .7, offset: 31, rise: -2, drift: 10 },
+  { side: 1, start: 1.25, offset: 30, rise: -4, drift: 12 },
 ];
+
+// The quill pitches first one way then the other as the vane drifts down.
+function feather(g: Phaser.GameObjects.Graphics, x: number, y: number, side: number, age: number, alpha: number) {
+  const pitch = Math.round(Math.cos(2.4 * age));
+  const barb = (u: number, v: number, width: number, color: number) =>
+    g.fillStyle(color, alpha).fillRect(x + side * u - (side < 0 ? width - 1 : 0), y + v, width, 1);
+  barb(-3, -pitch + 1, 3, 0x1a7589);
+  barb(-1, 1, 3, 0x5fd2e0);
+  barb(1, pitch + 1, 2, 0x5fd2e0);
+  barb(-2, -pitch, 2, 0xffcd67);
+  barb(-1, 0, 3, 0xfffff8);
+  barb(0, -1, 2, 0xdbfcff);
+  barb(2, pitch, 2, 0xfffff8);
+}
 
 /** Draw the high-ball catch wings from match time so pauses and replay seeks are exact. */
 export function catchHighlight(
@@ -94,11 +108,12 @@ export function catchHighlight(
   x: number,
   y: number,
   age: number,
-  lift: number,
+  shoulderHeight: number,
 ): void {
   if (age < -4 || age >= 5) return;
   const wingX = Math.round(x);
-  const wingY = Math.round(y - lift - 16);
+  const wingY = Math.round(y - shoulderHeight);
+  const turf = Math.round(y);
 
   if (age < 4) {
     const frame = age + 4;
@@ -117,8 +132,10 @@ export function catchHighlight(
         const right = Math.round((column + 1) * scale);
         if (left === right) continue;
         const rowY = wingY + top - SHOULDER_ROW + Math.round(left * slope);
-        g.fillRect(wingX + 4 + left, rowY, right - left, height);
-        g.fillRect(wingX - 3 - right, rowY, right - left, height);
+        const visible = Math.min(height, turf - rowY);
+        if (visible <= 0) continue;
+        g.fillRect(wingX + 4 + left, rowY, right - left, visible);
+        g.fillRect(wingX - 3 - right, rowY, right - left, visible);
       }
     }
   }
@@ -126,11 +143,10 @@ export function catchHighlight(
   for (const { side, start, offset, rise, drift } of SHED_FEATHERS) {
     const elapsed = age - start;
     if (elapsed < 0) continue;
-    const alpha = Math.min(1, (5 - age) / 2.5);
-    const featherX = wingX + side * Math.round(offset + drift * elapsed / 5);
-    const featherY = Math.round(y - 30 + rise + elapsed * (2 + .7 * elapsed));
-    g.fillStyle(0x5fd2e0, alpha).fillRect(featherX - 1, featherY + 1, 3, 1);
-    g.fillStyle(0xfff9df, alpha).fillRect(featherX, featherY, 2, 1);
-    g.fillStyle(0xffcd67, alpha).fillRect(featherX - side, featherY + 2, 1, 1);
+    const t = elapsed / (5 - start);
+    const featherX = wingX + side * Math.round(offset + drift * t + 3 * Math.sin(2.4 * elapsed));
+    const drop = (1 - t * t) * (shoulderHeight + rise);
+    const featherY = turf - Math.max(3, Math.round(drop));
+    feather(g, featherX, featherY, side, elapsed, Math.min(1, 5 - age));
   }
 }
