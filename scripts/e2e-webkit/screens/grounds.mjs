@@ -105,6 +105,60 @@ async function openingAt(browser, out, [width, height]) {
   } finally { await ctx.close(); }
 }
 
+// Use the whole texture, including the part above the footprint. Both the canvas and
+// the bar are measured in CSS pixels, regardless of WebKit's backing resolution.
+async function placementView(page) {
+  await page.waitForFunction(() => !window.__nrlGame.scene.getScene('Grounds').cameras.main.panEffect.isRunning);
+  return page.evaluate(() => {
+    const scene = window.__nrlGame.scene.getScene('Grounds');
+    const cam = scene.cameras.main;
+    const canvas = window.__nrlGame.canvas.getBoundingClientRect();
+    const bounds = scene.placement.preview.sprite.getBounds();
+    const x = v => canvas.left + (cam.centerX + (v - cam.midPoint.x) * cam.zoom) * canvas.width / cam.width;
+    const y = v => canvas.top + (cam.centerY + (v - cam.midPoint.y) * cam.zoom) * canvas.height / cam.height;
+    const rect = sel => document.querySelector(sel).getBoundingClientRect();
+    const bar = rect('.nrl-placebar');
+    return {
+      aim: scene.placement.aim,
+      top: y(bounds.top) - bar.bottom, bottom: innerHeight - y(bounds.bottom),
+      left: x(bounds.left) - rect('.nrl-dock').right, right: innerWidth - x(bounds.right),
+      hudGap: bar.top - rect('.nrl-resource-strip').bottom,
+      barHeight: bar.height,
+    };
+  });
+}
+
+async function placementAt(browser, out, width, height, larger) {
+  const name = `${width}x${height}-${larger ? '130' : '100'}`;
+  const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2,
+    hasTouch: true, isMobile: true, userAgent: IPHONE_UA, serviceWorkers: 'block' });
+  const page = await ctx.newPage();
+  page.setDefaultTimeout(15000);
+  const shot = step => page.screenshot({ path: join(out, `placement-${name}-${step}.png`), animations: 'disabled' });
+  try {
+    await page.goto(BASE);
+    await waitForClubForm(page);
+    await page.locator('[data-nrl-start]').tap();
+    await confirmStartingLeague(page);
+    await page.locator('[data-expansion-work]').tap();
+    if (larger) await page.evaluate(() => {
+      document.documentElement.style.setProperty('--nrl-text-scale', '1.3');
+      document.documentElement.dataset.textSize = 'larger';
+    });
+    await page.evaluate(() => document.fonts.ready.then(() => true));
+    await shot('grounds');
+    await page.locator('.nrl-nav [data-nav-more]').tap();
+    await page.locator('.nrl-nav-sheet button:has-text("Build")').first().tap();
+    await page.locator('[data-build-card="trainingPaddock"]').tap();
+    await page.locator('[data-place-facility="trainingPaddock"]').tap();
+    await page.locator('.nrl-placebar:not([hidden])').waitFor();
+    const view = await placementView(page);
+    await shot('preview');
+    console.log(`placement ${name} CSS px ${JSON.stringify(view)}`);
+    await page.locator('.nrl-placebar-cancel').tap();
+  } finally { await ctx.close(); }
+}
+
 /** Back from a match the navigation has only just returned: the club's one building must clear it. */
 async function afterMatch(browser, out) {
   const ctx = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 2,
@@ -138,6 +192,9 @@ async function afterMatch(browser, out) {
 export async function runGrounds(browser) {
   const out = join(OUT_ROOT, 'webkit', 'grounds');
   mkdirSync(out, { recursive: true });
+  for (const larger of [false, true]) {
+    await Promise.all([placementAt(browser, out, 533, 320, larger), placementAt(browser, out, 914, 411, larger)]);
+  }
   await Promise.all([...[[844, 390], [667, 375]].map(size => openingAt(browser, out, size)), afterMatch(browser, out)]);
   const ctx = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 2,
     hasTouch: true, isMobile: true, userAgent: IPHONE_UA, serviceWorkers: 'block' });
