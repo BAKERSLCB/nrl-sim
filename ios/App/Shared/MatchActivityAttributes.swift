@@ -57,9 +57,4 @@ struct MatchActivityAttributes: ActivityAttributes {
     /// Each club's first colour, "#rrggbb".
     var homeColor: String
     var awayColor: String
-
-    /// Where a tap on the lock screen or the island goes. The scheme is in the app's
-    /// Info.plist. Expected (not yet seen on a phone): the app opens where it was, and a
-    /// match in progress resumes as it does after any return to the app.
-    static let openURL = URL(string: "bigcoach://match")!
 }

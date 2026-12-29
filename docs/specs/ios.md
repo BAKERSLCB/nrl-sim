@@ -48,9 +48,10 @@ No game code changes for layout: the game already draws edge to edge and reads t
 | Purchases | Fake purchases only: RevenueCat's Test Store, in debug builds (unproven on a phone; the Simulator otherwise) | Real sandbox and live purchases, after the App Store Connect paperwork (§2) |
 | iCloud, Game Center, Sign in with Apple | No | Yes |
 
-The project uses `au.com.supercooked.bigrugbycoach.dev` while testing.
-Confirm the production app ID, widget ID and group with the paid team before
-changing Release settings. See the [owner checklist](../ios-release.md).
+Debug keeps `au.com.supercooked.bigrugbycoach.dev` and `bigcoach://`.
+Release uses `au.straightcooked.bigrugbycoach` for its app ID and link scheme.
+Both configurations derive a `.widgets` extension and use their own App Group.
+See the [internal TestFlight checklist](../ios-release.md#2-build-a-free-internal-testflight-candidate).
 A different ID creates a separate app container. Preserve the original local
 career and test export/import with a disposable copy before switching installs.
 
@@ -258,7 +259,7 @@ Answered by Leon on 18 Nov 2026 (on the PR that added this spec).
 
 | # | Question | Phase | Decided |
 | --- | --- | --- | --- |
-| 1 | App id and name for iPhone? | 1 | **Big Coach**. The earlier candidate `au.com.supercooked.bigrugbycoach` still needs paid-team confirmation (#1678). Keep the test identity until then. |
+| 1 | App id and name for iPhone? | 1 | **Big Coach**. Leon confirmed `au.straightcooked.bigrugbycoach`, its widget and App Group on 29 December 2026 (#1678). Debug remains separate. |
 | 2 | Should a match keep playing on auto-coach when you lock the phone, so the ticker has something to show? | 8 | **Parked.** Leon does not mind the idea but it needs more thought. Phase 8 waits until he reopens it. |
 | 3 | Countdowns and "points to spend" as Lock Screen widgets counting game rounds, not Live Activities on real time? | 5 | **Decided:** yes, widgets |
 | 4 | There is no transfer window in the game. Drop that countdown? | 5 | **Decided:** dropped |

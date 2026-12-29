@@ -77,6 +77,7 @@ What's in the game, with the PR that added each.
 - **Hire a coach and buy his plays in one place.** MATCHDAY ▸ Plays shows the four attack coaches, then the plays your coach teaches, with the ones you own at the top. A play you buy goes straight into the match if one of your three places is free. **Change coach** lets him go and keeps the plays.
 - **Staff is a tab in Squad**, beside Recruit. The board's goals are at the top of SEASON ▸ Ladder. The Staff & Board tile and the separate Playbook screen are gone.
 - **Your crowd gets behind you at home.** In Management careers, playing at home now lifts each of your starters' four main stats: +1 to start, +2 from 1,800 supporters and +3 from 3,000. Rivals get +1 at their ground. The next-match card shows it on the home side's line. Between level sides, +1 is worth about 5 more wins in 100. [How it works](../specs/BAK-208-tuning.md#the-home-crowds-lift)
+- **Separate iPhone installs.** Debug and TestFlight use different save containers, widget groups and links for club widgets and match Live Activities. [Internal build and phone checks](../ios-release.md#2-build-a-free-internal-testflight-candidate) ([#1678](https://github.com/ch-leon/nrl-sim/issues/1678)).
 
 - **Season's red dot means something's on offer.** It goes out once you've booked or entered an event, and no longer stays lit for a goal on the go or for finals.
 

@@ -329,6 +329,7 @@
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				BIGCOACH_APP_GROUP = group.au.com.supercooked.bigrugbycoach.dev;
 				BIGCOACH_BUNDLE_ID = au.com.supercooked.bigrugbycoach.dev;
+				BIGCOACH_URL_SCHEME = bigcoach;
 				CLANG_ANALYZER_NONNULL = YES;
 				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
 				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
@@ -386,8 +387,9 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
-				BIGCOACH_APP_GROUP = group.au.com.supercooked.bigrugbycoach.dev;
-				BIGCOACH_BUNDLE_ID = au.com.supercooked.bigrugbycoach.dev;
+				BIGCOACH_APP_GROUP = group.au.straightcooked.bigrugbycoach;
+				BIGCOACH_BUNDLE_ID = au.straightcooked.bigrugbycoach;
+				BIGCOACH_URL_SCHEME = "$(BIGCOACH_BUNDLE_ID)";
 				CLANG_ANALYZER_NONNULL = YES;
 				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
 				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
