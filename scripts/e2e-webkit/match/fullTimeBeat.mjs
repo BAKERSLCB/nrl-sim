@@ -68,6 +68,32 @@ async function toTheMatch(page) {
   await page.waitForSelector('.nrl-mo-controls');
 }
 
+/** #2108: reuse the tapped result after all timing checks. Leave during the first replay. */
+async function checkHighlights(page, OUT, check) {
+  const highlights = page.locator('.nrl-ft-watch');
+  await page.waitForFunction(() => window.__nrlState().week === 2);
+  const settled = await page.evaluate(week);
+  const result = await page.locator('.nrl-mo-ft').elementHandle();
+  const award = await page.locator('.nrl-ft-potm').textContent();
+  await highlights.tap();
+  await page.waitForSelector('.nrl-ft-highlights:not([data-loading])');
+  check(await page.evaluate(() => {
+    const pb = window.__nrlGame.scene.getScene('Match').playback;
+    const play = pb.fullTimeHighlights.clips[0];
+    return pb.replay.snaps.some(s => s.tick === play.tick &&
+      s.events.some(e => e.kind === play.kind && e.side === play.side && e.slot === play.slot));
+  }), 'the replay missed the play of the match');
+  await page.screenshot({ path: join(OUT, 'play-of-the-match.png') });
+  await page.locator('.nrl-highlights-back').tap();
+  check(await result.isVisible(), 'did not return to the same result');
+  check(await page.locator('.nrl-ft-potm').textContent() === award, 'the award changed');
+  check(isDeepStrictEqual(await page.evaluate(week), settled), 'highlights changed the week');
+  await page.locator('.nrl-mo-ft [data-report]').tap();
+  await page.locator('.nrl-rp-back').tap();
+  await page.waitForFunction(() => !document.body.classList.contains('nrl-match-active'));
+  check(await highlights.count() === 0, 'the last match kept its highlights button');
+}
+
 export async function runFullTimeBeat(browser) {
   let failed = 0;
   for (const [W, H, how] of [[844, 390, 'watched'], [667, 375, 'closed'], [667, 375, 'tapped'], [844, 390, 'skipped'], [1280, 720, 'mouse']]) {
@@ -158,6 +184,8 @@ export async function runFullTimeBeat(browser) {
         check(lost.length >= 1 && lost.every((m) => LOST.includes(m.doing)), `the losers in view are doing ${lost.map((m) => m.doing).join(', ') || 'nothing: none are in view'}`);
       }
       log(`full-time-beat ${how} ${W}x${H}: card after ${wait} ms, ${score.home}–${score.away}, ${won.length} winners and ${lost.length} losers in view`);
+      if (how === 'skipped') check(await page.locator('.nrl-ft-watch').count() === 0, 'skip offered watched highlights');
+      if (how === 'tapped') await checkHighlights(page, OUT, check);
       if (stored) {
         await page.waitForFunction(() => window.__nrlState().week === 2);
         const shown = await page.evaluate(week);

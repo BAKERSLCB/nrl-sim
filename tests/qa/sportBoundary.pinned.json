@@ -112,7 +112,6 @@
   "src/ui/prologue/week.ts -> calls",
   "src/ui/prologue/week.ts -> presets",
   "src/ui/screens/lineup.ts -> bench",
-  "src/ui/screens/lineup.ts -> plays",
   "src/ui/screens/lineup.ts -> presets",
   "src/ui/screens/lineup.ts -> sheets",
   "src/ui/screens/matchOverlay.ts -> calls",

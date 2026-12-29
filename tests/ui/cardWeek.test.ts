@@ -700,14 +700,14 @@ describe('active card and strike displays', () => {
       { id: 'cash', kind: 'solvent', target: 20_000, status: 'pending', text: 'Finish with $20,000' },
     ] });
     // "The board wants" heads SEASON ▸ Ladder (#1379), drawn from the state each time.
-    const board = boardWantsBlock(getState(), 'ladder', 2) as unknown as StubNode;
+    const board = boardWantsBlock(getState(), 2) as unknown as StubNode;
     expect(board.querySelector('.nrl-board-goal-detail')!.textContent).toBe('You have $12k');
     expect(board.querySelector('[data-board-strikes]')!.textContent).toBe('No strikes this season');
 
     setState({ cardWeek: { ...base.cardWeek!, strikes: { season: base.season, count: 1, lossRun: 0,
       log: [{ week: 1, reason: 'margin', margin: 24 }],
     } } });
-    const struck = boardWantsBlock(getState(), 'ladder', 2) as unknown as StubNode;
+    const struck = boardWantsBlock(getState(), 2) as unknown as StubNode;
     expect(struck.querySelector('.nrl-board-goal-detail')!.textContent).toBe('You have $12k');
     expect(struck.querySelector('[data-board-strikes]')!.textContent).toBe('1 strike this season · last: lost by 24');
   });
@@ -720,7 +720,7 @@ describe('active card and strike displays', () => {
       ] },
     } };
     loadState(after);
-    const board = boardWantsBlock(getState(), 'ladder') as unknown as StubNode;
+    const board = boardWantsBlock(getState()) as unknown as StubNode;
     expect(board.querySelector('[data-board-strikes]')!.words()).toContain('3 strikes this season · last: lost by 30 (absorbed)');
     expect(board.querySelector('[data-board-patience]')!.getAttribute('aria-label')).toBe('Board patience 1 of 5');
     openInPlaySheet();

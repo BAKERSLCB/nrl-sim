@@ -5,6 +5,9 @@ import { AudioEngine } from '../../../src/fx/audio';
 import { attachMatchFx } from '../../../src/fx/particles';
 import type { VoiceCommentary } from '../../../src/fx/voiceCommentary';
 import type { SimEvent } from '../../../src/match/core/snapshot';
+import { toFieldPt } from '../../../src/match/core/field';
+import { DEFAULT_AWAY, DEFAULT_HOME, labSheet } from '../../../src/match/lab/sheets';
+import { DEFAULT_ROTATION } from '../../../src/match/league/bench';
 import { sideSheet } from '../../../src/match/balance/measure';
 import { callResultText, type CallInput } from '../../../src/match/league/calls';
 import { runMatch } from '../../../src/match/league/match';
@@ -162,18 +165,29 @@ it('rebuilds a kick silently when Skip Set stops on the strike', () => {
   } finally { pb.destroy(); }
 });
 
-it('preserves the exact live fade through a replay of the same catch', async () => {
+it.each([false, true])('shows the catch on a short replay, then restores the exact ×2 fade (reduced %s)', async reduced => {
+  Object.assign(window, { matchMedia: () => ({ matches: reduced }) });
   const { pb, probe, frame, framing, heard } = kickPlayback(6);
+  const draw = vi.spyOn(probe.kickLayer, 'draw');
   try {
     for (let i = 0; i < 150 && probe.kickLayer.msSinceDown === null; i++) frame(50);
     const elapsed = probe.kickLayer.msSinceDown;
     expect(elapsed).toBeGreaterThan(0);
     expect(framing()).not.toBeNull();
+    const parked = pb.tick;
     await probe.beginReplay(120);
-    frame(6000);
+    // Cover both the original single late render and steady playback.
+    if (reduced) {
+      for (let i = 0; i < 120; i++) frame(50);
+    } else frame(6000);
     expect(pb.replayFraming()).not.toBeNull();
+    const [kick, , , , view, shown] = draw.mock.lastCall!;
+    expect(kick?.downTick).toBe(120);
+    expect(view.drawnTick).toBe(120);
+    expect(shown.ball.holder).not.toBeNull();
     frame(50);
     expect(pb.replayFraming()).toBeNull();
+    expect(pb.tick).toBe(parked);
     expect(probe.kickLayer.msSinceDown).toBe(elapsed);
     pb.hold();
     frame(1500);
@@ -183,6 +197,33 @@ it('preserves the exact live fade through a replay of the same catch', async () 
     frame(200);
     expect(framing()).toBeNull();
     expect(heard).toEqual(['boot', 'catch']);
+  } finally { pb.destroy(); }
+});
+
+it('replays a 40/20 to the final hop on the line, even when the tap is already in the snapshot', async () => {
+  const { pb, probe, frame, heard } = kickPlayback(31, {
+    home: { ...labSheet(DEFAULT_HOME, 'gen', {}), rotation: DEFAULT_ROTATION },
+    away: { ...labSheet(DEFAULT_AWAY, 'gen', {}), rotation: DEFAULT_ROTATION },
+    scuffles: { mode: 'occasional' }, goldenPoint: false,
+  });
+  const draw = vi.spyOn(probe.kickLayer, 'draw');
+  try {
+    await probe.beginReplay(567);
+    for (let i = 0; i < 160; i++) frame(50);
+    const [kick, , , , view, shown] = draw.mock.lastCall!;
+    expect(view.drawnTick).toBe(567);
+    expect(shown.ball.holder).not.toBeNull();
+    const end = kick?.ending;
+    if (end?.kind !== '40-20') throw Error('Expected the retained touch kick');
+    const spot = toFieldPt(end.at);
+    expect(pb.replayFraming()).toEqual({ cx: spot.fx * 10, cy: spot.fy * 4, zoom: 1 });
+    const trace = kick!.rebound!.path;
+    expect(trace[trace.length - 1]).toEqual({ ...end.at, lift: 0 });
+    expect(probe.kickLayer.active).toBe(true);
+    frame(50);
+    expect(pb.replayFraming()).toBeNull();
+    expect(pb.tick).toBe(0);
+    expect(heard).toEqual([]);
   } finally { pb.destroy(); }
 });
 
@@ -296,16 +337,28 @@ it('rebuilds the coach joke silently once per live event and keeps replays out o
     baseline.destroy();
   }
   const selected = cue.mock.calls.map(([e]) => [e.tick, e.kind]);
+  // The coach uses one slot, leaving a later scrum eligible. Compare the
+  // exact choice against the same match played straight through.
+  speech.offer.mockClear();
+  const uninterrupted = new LivePlayback(scene(), options(6, { ...setup, overlay: null }));
+  const scrums = () => speech.offer.mock.calls.filter(([key]) => key === 'scrum:knock-on');
+  let expected;
+  try {
+    watchUntil(uninterrupted, () => scrums().length > 0);
+    expected = scrums();
+    expect(expected).toHaveLength(1);
+    expect(expected[0]![2]).toEqual({ scrumJoke: expect.any(String) });
+  } finally {
+    uninterrupted.destroy();
+  }
   cue.mockClear();
   speech.offer.mockClear();
   const resumed = new LivePlayback(scene(), options(6, { ...setup, overlay: null, resumeAt: cut }));
   try {
     expect(cue.mock.calls.map(([e]) => [e.tick, e.kind])).toEqual(selected);
     expect(speech.offer).not.toHaveBeenCalled();
-    watchUntil(resumed, () => speech.offer.mock.calls.some(([key]) => key === 'scrum:knock-on'));
-    const scrums = speech.offer.mock.calls.filter(([key]) => key === 'scrum:knock-on');
-    expect(scrums).toHaveLength(1);
-    expect(scrums[0]![2]).toBeUndefined();
+    watchUntil(resumed, () => scrums().length > 0);
+    expect(scrums()).toEqual(expected);
   } finally {
     resumed.destroy();
   }
@@ -375,6 +428,8 @@ it('restores a late match quietly, then delivers the same live events, commentar
   watchUntil(baseline, () => false);
   expect(finals).toHaveBeenCalledTimes(1);
   const { result: baselineFinal, whatWon } = structuredClone(finals.mock.lastCall![0]);
+  const clips = baseline.fullTimeHighlights?.clips;
+  expect(clips?.length).toBeGreaterThan(0);
   // A call settled before the save belongs on both reports, once, even though
   // rebuilding the match must not show its live notification a second time.
   expect(watchedCall).toHaveBeenCalledTimes(1);
@@ -483,6 +538,7 @@ it('restores a late match quietly, then delivers the same live events, commentar
   resumed.update(100);
   expect(finals).toHaveBeenCalledTimes(1);
   expect(finals).toHaveBeenCalledWith({ beatMs: expect.any(Number), fixture, result: baselineFinal, whatWon });
+  expect(resumed.fullTimeHighlights?.clips).toEqual(clips);
   expect(word('.nrl-mo-score')).toBe(`${baselineFinal.homeScore} – ${baselineFinal.awayScore}`);
   expect(playSfx).toHaveBeenCalled();
   expect(onProgress).toHaveBeenCalled();
@@ -536,9 +592,98 @@ it.each(['local', 'worker'] as const)('keeps %s Skip available after resume', as
   expect([...recorded, ...posted.mock.calls.map(([event]) => event)]).toEqual(result.events);
   expect(finished).toHaveBeenCalledTimes(1);
   expect(finished).toHaveBeenCalledWith({ fixture, result, skipped: true, whatWon });
+  expect(pb.fullTimeHighlights).toBeUndefined();
   expect(word('.nrl-mo-score')).toBe(`${result.homeScore} – ${result.awayScore}`);
   expect(skipElsewhere).toHaveBeenCalledTimes(route === 'worker' ? 1 : 0);
   // Skip hands the coach's specials back to the rule (specials.md), so the worker plays them as the rule would.
   if (route === 'worker') expect(skipElsewhere.mock.lastCall![0].opts.calls).toEqual([...calls, expect.objectContaining({ side: 'home', call: 'specials-auto' })]);
   pb.destroy();
+}, 30_000);
+
+it('plays real full-time passages quietly, then returns the same result, clock and calls without holding frames', async () => {
+  vi.useRealTimers();
+  Object.assign(window, { matchMedia: () => ({ matches: true }) });
+  const finished = vi.fn();
+  const posted = vi.fn();
+  const progress = vi.fn(() => true);
+  const speech = voice();
+  const pb = new LivePlayback(scene(), options(RESUME_SEED, { voice: speech.handle, onProgress: progress }));
+  bus.on('match:finished', finished);
+  try {
+    expect(pb.fullTimeHighlights).toBeUndefined();
+    watchUntil(pb, () => false);
+    const reel = pb.fullTimeHighlights!;
+    expect(reel.fixture).toBe(fixture);
+    expect(reel.clips.length).toBeGreaterThan(0);
+    const display = overlayState();
+    const { tick } = pb;
+    const calls = structuredClone(pb.calls);
+    const recorded = structuredClone(pb.recordedEvents);
+    const live = pb as unknown as { replay: { snaps: { tick: number; events: SimEvent[] }[] } | null };
+    const shown: number[] = [];
+    let ended = 0;
+    speech.offer.mockClear();
+    progress.mockClear();
+    bus.on('match:event', posted);
+    reel.watch(i => { if (i !== null) shown.push(i); }, () => { ended++; });
+    for (let i = 0; i < reel.clips.length; i++) {
+      await vi.waitFor(() => expect(shown).toHaveLength(i + 1), { timeout: 20_000 });
+      const clip = reel.clips[i]!;
+      expect(live.replay!.snaps.find(s => s.tick === clip.tick)?.events).toContainEqual(expect.objectContaining({
+        side: clip.side, kind: clip.kind, player: clip.player,
+      }));
+      expect(shown[i]).toBe(i);
+      expect(pb.replayFraming()).not.toBeNull();
+      expect(pb.controlsAvailable).toBe(false);
+      expect(pb.canPark()).toBe(false);
+      pb.skip();
+      pb.update(12_000);
+      expect(live.replay).toBeNull();
+      if (i + 1 < reel.clips.length) {
+        // No flash back to the final whistle between clips.
+        expect(pb.replayFraming()).not.toBeNull();
+        expect(word('.nrl-mo-half')).not.toBe('FT');
+      }
+    }
+    pb.update(100);
+    expect(ended).toBe(1);
+    expect(pb.tick).toBe(tick);
+    expect(pb.replayFraming()).toBeNull();
+    expect(pb.calls).toEqual(calls);
+    expect(pb.recordedEvents).toEqual(recorded);
+    expect(overlayState()).toEqual(display);
+    expect(finished).toHaveBeenCalledOnce();
+    for (const listener of [posted, speech.offer, progress]) expect(listener).not.toHaveBeenCalled();
+  } finally { pb.destroy(); }
+  expect(pb.fullTimeHighlights).toBeUndefined();
+}, 60_000);
+
+it('drops an interrupted replay worker and ignores its late reply after a second tap or teardown', async () => {
+  const workers: HeldWorker[] = [];
+  class HeldWorker {
+    onmessage?: (e: { data: { kind: 'replay'; snaps: [] } }) => void;
+    terminate = vi.fn();
+    postMessage() { workers.push(this); }
+  }
+  vi.stubGlobal('Worker', HeldWorker);
+  const pb = new LivePlayback(scene(), options(RESUME_SEED));
+  watchUntil(pb, () => false);
+  const reel = pb.fullTimeHighlights!;
+  const show = vi.fn();
+  const done = vi.fn();
+  const stop = reel.watch(show, done);
+  stop();
+  expect(workers[0]!.terminate).toHaveBeenCalledOnce();
+  reel.watch(show, done);
+  workers[0]!.onmessage!({ data: { kind: 'replay', snaps: [] } });
+  await Promise.resolve();
+  expect(workers).toHaveLength(2);
+  expect((pb as unknown as { replayGate: string }).replayGate).toBe('loading');
+  pb.destroy();
+  expect(workers[1]!.terminate).toHaveBeenCalledOnce();
+  await Promise.resolve();
+  expect(show.mock.calls).toEqual([[null], [null]]);
+  expect(done).not.toHaveBeenCalled();
+  expect(pb.fullTimeHighlights).toBeUndefined();
+  expect(pb.replayFraming()).toBeNull();
 }, 30_000);

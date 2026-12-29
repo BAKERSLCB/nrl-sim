@@ -1,6 +1,6 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, toGrounds, openNav, openLeaguePanel, NO_INSETS, recruitListView, openAllForQA, waitForClubForm, topRightProblems } from '../common.mjs';
+import { confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, toGrounds, openNav, openLeaguePanel, NO_INSETS, recruitListView, openAllForQA, waitForClubForm, topRightProblems, closeRewardCards } from '../common.mjs';
 
 /**
  * The play-test's large-text and tap-target fixes (Wave 4 prompt 12, #399), at 568×320
@@ -161,6 +161,7 @@ export async function runLargeTextTargets(browser) {
         await page.locator('[data-screen-key="build"] [data-facility="trainingPaddock"]').tap();
         await page.locator('[data-screen-key="build"] [data-place-facility="trainingPaddock"]').tap(); // Build opens in Cards (#1115)
         await page.waitForSelector('.nrl-placebar:not([hidden])');
+        await closeRewardCards(page); // the building's Now open card
         await page.locator('.nrl-placebar [data-place-go]').tap(); // the ghost starts on a free spot (#395)
         return undoClear(rec, 'build');
       });

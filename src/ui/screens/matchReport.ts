@@ -11,6 +11,7 @@
 // summary in the ticker's voice (N15.2, match/view/commentary.ts), the plan
 // changes (#351 P0), and "The numbers": five rows, the rest a tap away. A match
 // finished with no match screen up (the soak) opens the report on its own.
+import { careerMoments, careerRow, type CareerMoment } from '../careerMoments';
 import { inFinalsTrial, SEMI_WEEK } from '../../prologue/finalsTrial';
 import { cardWeekPlayLine, showCardWeekPlay } from '../../match/league/cardWeekPlay';
 import { bus } from '../../core/events';
@@ -35,6 +36,8 @@ import { hasStructuralCalendar, sameFixtureIdentity } from '../../systems/compet
 import { preferredCardOffer } from '../../systems/cardWeek';
 import { openLastMatchImpact } from './lastMatchImpact';
 import { readFullTimeLadder, showFullTimeLadder } from './fullTimeLadder';
+import { offerHighlights } from './matchHighlights';
+import type { FullTimeHighlights } from '../../match/view/fullTimeHighlights';
 import { CARD_MOTION } from '../tokens';
 import { lossReasons, type LossReason, type ReasonScreen } from '../../systems/lossReasons';
 import { el, button, mount, openModal, closeModal, closeScreen, activeScreen, dialogOpen, getRoot } from '../dom';
@@ -86,6 +89,7 @@ export interface ReportRow {
 }
 
 export interface MatchReport {
+  moments?: CareerMoment[];
   miniMission?: MissionFixture;
   lessons?: string[];
   walls?: string[];
@@ -390,10 +394,12 @@ function countUpScore(pts: HTMLElement, first: number, second: number): void {
 
 /** How Back to Club leaves the match (MatchScene sets it; nothing in the soak). */
 let fullTimeExit: (() => void) | null = null;
+let watched: { readonly fullTimeHighlights: FullTimeHighlights | undefined } | undefined;
 
 /** The match scene's way back to the club, for the full-time card and the report. Null when it goes. */
-export function setFullTimeExit(fn: (() => void) | null): void {
+export function setFullTimeExit(fn: (() => void) | null, playback?: typeof watched): void {
   fullTimeExit = fn;
+  watched = playback;
 }
 
 function backToClub(): void {
@@ -649,9 +655,13 @@ export function showFullTime(r: MatchReport, result: MatchResult, fixture: Fixtu
   const cup = r.cup ? rewardMomentEl(r.cup) : undefined;
   const mission = miniMissionReport(r.miniMission, backToClubThen);
   const card = el('div', { class: 'nrl-ft-card nrl-potm-modal' }, head, score, ...(finals ? [finals] : []), ...(cup ? [cup] : []),
+    ...(r.moments ?? []).filter(m => m.kind === 'farewell').map(careerRow),
     ...(!finals && !cup && line ? [line] : []), chips, ...(mission ? [mission.row] : []), ...(potm ? [potm] : []), el('div', { class: 'nrl-ft-actions' }, report, back));
   const wrap = el('div', { class: 'nrl-mo-ft', attrs: { role: 'dialog', 'aria-label': `Full time, ${r.round}` } }, card);
   mount(wrap);
+  const highlights = watched?.fullTimeHighlights;
+  const stopHighlights = highlights?.clips.length && sameFixtureIdentity(highlights.fixture, fixture)
+    ? offerHighlights(wrap, chips, highlights, r.home.name, r.away.name, revealLadderWhenReady) : undefined;
 
   let offWeek: (() => void) | undefined;
   let opened = false;
@@ -706,6 +716,7 @@ export function showFullTime(r: MatchReport, result: MatchResult, fixture: Fixtu
   if (beatMs > 0) endBeat = holdForBeat(wrap, beatMs, open);
   else open();
   closeWithMatch(wrap, () => {
+    stopHighlights?.();
     opened = true;
     endBeat?.(true);
     mission?.off();
@@ -855,6 +866,7 @@ export function openMatchReport(r: MatchReport, opts: ReportOpts = {},
     ...(wonIt ? [wonIt] : []),
     sideBlock(r.home, colours.home, r.home.score >= r.away.score, r.home.id === PLAYER_ID),
     sideBlock(r.away, colours.away, r.away.score >= r.home.score, r.away.id === PLAYER_ID),
+    ...(r.moments ?? []).map(careerRow),
     ...(r.finals ? [finalsReceipt(r.finals, r.premiership)] : []),
     ...(r.cup ? [rewardMomentEl(r.cup)] : []),
     ...(r.note ? [el('p', { class: 'nrl-report-note', text: r.note })] : []),
@@ -943,12 +955,13 @@ export function clubNames(): Record<string, string> {
  */
 export function initMatchReport(opts: ReportOpts = {}): () => void {
   // The sheets from kick-off feed "Why did I lose?" (#368).
-  let kickOff: { fixture: Fixture; home: TeamSheet; away: TeamSheet; ladder: ReturnType<typeof readFullTimeLadder> } | null = null;
-  const offStarted = bus.on('match:started', ({ fixture, home, away, weekStartLadder }) => {
+  let kickOff: { fixture: Fixture; home: TeamSheet; away: TeamSheet; ladder: ReturnType<typeof readFullTimeLadder>;
+    career: ReturnType<typeof careerMoments> } | null = null;
+  const offStarted = bus.on('match:started', ({ fixture, home, away, live, weekStartLadder }) => {
     // Rival results can land before kick-off. Use the last settled standings
     // for both calendar careers and the round-based match path.
     const ladder = readFullTimeLadder(leagueIntervalStart() ?? getState(), weekStartLadder);
-    kickOff = { fixture, home, away, ladder };
+    kickOff = { fixture, home, away, ladder, career: careerMoments(getState(), fixture, live, { home, away }) };
   });
   // The trait and special tally, and the beat before the card (#1728), come with 'match:finished'; a calendar career's report waits for 'match:committed', so keep them for then (#1585).
   let tally: { fixture: Fixture; whatWon?: WhatWon; beatMs?: number } | null = null;
@@ -972,6 +985,10 @@ export function initMatchReport(opts: ReportOpts = {}): () => void {
     const report = buildMatchReport(result, fixture, clubNames(), p, reasons, accepted,
       readIncome?.(), sheets ? { home: sheets.home, away: sheets.away } : undefined);
     if (accepted && actual?.status === 'completed' && actual.result && actual.result.decider !== 'forfeit') {
+      if (sheets?.career && kept && actual.result.homeScore === result.homeScore && actual.result.awayScore === result.awayScore) {
+        const read = sheets.career.reader();
+        report.moments = [...result.events.map(read).filter((m): m is CareerMoment => !!m), ...sheets.career.farewells];
+      }
       const mission = miniMissionFixture(state, fixture);
       if (mission) report.miniMission = mission;
       const uses = matchLessonUses(state,fixture,accepted.instance.season);

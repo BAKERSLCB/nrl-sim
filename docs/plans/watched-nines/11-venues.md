@@ -8,11 +8,27 @@ Take a photo from the same corner in seasons one, five and ten. The shape of the
 
 On the road, the host’s name and colours come from its club and kit. Rivals have no saved ground name or attendance figure, so the same club name goes on the stand and the existing league picture supplies the crowd. A missing ground name follows that same rule. The boards fit 24 letters, fold accents for the pixel font and shorten longer names. There’s no lettering where the font can’t render a name.
 
-Only a fixture marked neutral gets two equal scarves, split supporter bays and no home flags. Its ground follows the competition tier where known. The [Big Tin Lid](https://github.com/ch-leon/nrl-sim/issues/954) keeps its existing home scoreboard spot after the winning season. The signs claim no honours. The extra scenery below is still a proposal.
+Only a fixture marked neutral gets two equal scarves, split supporter bays and no home flags. Its ground follows the competition tier where known. The [Big Tin Lid](https://github.com/ch-leon/nrl-sim/issues/954) keeps its existing home scoreboard spot after the winning season.
 
-## First useful build
+## From the picnic rug to the members’ gate · 28 December 2026
 
-Map the existing club, venue capacity, match attendance and fixture ownership into a consistent dressing for the home end. Start with the home ground before and after one real upgrade, including an away visit to that club. Use the stadium, surrounds, scoreboard and flags painters. Leave the playing surface, camera anchors and collision boundaries alone. Treat these as art directions until the club economy maps to them.
+[Issue #2060](https://github.com/ch-leon/nrl-sim/issues/2060) uses the four existing Grandstand levels. Look just beyond the corner of the hill for a kelpie eyeing the snags, a pair of camp chairs, an esky and a shade in the club colours. Build the Bleachers and the picnic gives way to a tin gate marked MEMBERS. The Covered Stand gets glazed doors above the seats. The Club Grandstand gets a wider entrance with lamps. At a neutral final the sign reads ENTRY.
+
+The first Premier League season that earned the club the Lid goes above the members’ entrance from the following season. A club that won in season five sees PREMIERS YR 5. A hill has nowhere to hang it. A visit, neutral game, earlier fixture or missing record can’t put it there.
+
+Across the hill, one person joins the pie queue for every 500 through the home gate, rounding up to a maximum of seven. An extra row of seats can spread the crowd out while the same three people wait for pies. Nobody queues without a Canteen or behind closed gates. Closed gates also clear the picnic. Away and neutral grounds have no gate figure to draw a queue from.
+
+The figures and lettering share the fixture background. Changing a name, queue length or winning season repaints it. The lamps use the existing dusk and night light maps. Moving an entrance changes the map. Changing one year to another leaves the lamps in place.
+
+### Viewing checks
+
+- From the same far corner, follow the scarf and nameboard through all four levels. Check the small gate against a full top row. Compare a rival win with a home title and look for daylight between the gold sign, the moving score and the Lid.
+- Pan round to the striped awning. Compare a closed gate, 300 through the gate and 3,060 on the same ground. Look for zero, one and seven customers. Check the empty corner before the Canteen goes up.
+- Try a long name and similar kit colours, a visit and a neutral final. At 568 × 320 in night rain, find the pie warmer and read the entrance. Return to the ball with the score bug on. Check all three pitch lengths and compare a worker painting with the same fixture painted at kick-off.
+
+## Wider art direction
+
+These sketches go beyond the four levels available today. Further work should keep the playing surface, camera anchors and collision boundaries clear.
 
 | Look | Distinctive silhouette | Small detail worth finding |
 |---|---|---|

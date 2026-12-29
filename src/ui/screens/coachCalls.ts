@@ -1,5 +1,5 @@
-// src/ui/screens/coachCalls.ts — the Coach calls page, an Office tile beside
-// Staff & Board (and linked from the Coach's Office's Build card and the Guide).
+// src/ui/screens/coachCalls.ts — the Coach calls page, behind MATCHDAY ▸ Game plan's
+// link (and linked from the Coach's Office's Build card and the Guide).
 // Every coach call, grouped by the Coach's Office level that unlocks it, each
 // group locked or unlocked for this club, with what each call does and when it
 // can be made; the club's level and what the next one unlocks; and the one-a-set

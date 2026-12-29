@@ -35,6 +35,7 @@ import { applyResult, getCurrentFixture, isFinalsRound, PLAYER_ID } from './fixt
 import type { MatchInjury, MatchResult, TeamSheet } from '../sim/events';
 import { makeRng } from '../utils/rng';
 import { runMatch } from '../match/league/match';
+import { withHomeCrowd } from './homeCrowd';
 import { rivalEdge } from '../match/league/spread';
 import { canUseWorker, MatchFallbackError, playMatchFallback, playMatchesInWorker } from './matchJobs';
 import { aiCoachSides, unlockedCalls } from '../match/league/calls';
@@ -462,7 +463,7 @@ export function registerPlayerMatchSystem(): void {
     const resumed = stale ? null : sameFixture;
     const savedSheets = stale ? undefined : recordedSheets;
     if (waiting && !savedSheets) bus.emit('ui:notify', { text: `Preparation held over · ${waiting}`, kind: 'info', match: true });
-    const home = savedSheets?.home ?? (fixture.homeId === PLAYER_ID ? player : opponent);
+    const home = savedSheets?.home ?? withHomeCrowd(matchState, fixture, fixture.homeId === PLAYER_ID ? player : opponent);
     const away = savedSheets?.away ?? (fixture.awayId === PLAYER_ID ? player : opponent);
     const missionMatch = savedSheets ? savedMatch : freshMatch;
     // The match on screen is the match (BAK-207; coach calls #73). The week

@@ -1,6 +1,6 @@
 // Eyes, noses, whiskers and marks that tell two similar faces apart (#1616).
 // The eye centres and mouth stay where every expression expects them.
-import type { Mouth } from '../../../art/portraitHead';
+import type { MatchMouth } from './emotion';
 import { jawTools } from './features';
 import type { ChibiLook } from './identity';
 import { mix, tools, type Colour, type PixelBuffer } from './ink';
@@ -109,7 +109,7 @@ export function partBeard(b: PixelBuffer, a: ChibiLook, c: Colour, side: boolean
   return true;
 }
 
-export function finishFace(b: PixelBuffer, a: ChibiLook, c: Colour, side: boolean, mouth?: Mouth) {
+export function finishFace(b: PixelBuffer, a: ChibiLook, c: Colour, side: boolean, mouth?: MatchMouth) {
   if (a.reference) return;
   const { f, g, l, r } = tools(b);
   const [deep, shadow, base, light] = c.skin;
@@ -137,7 +137,7 @@ export function finishFace(b: PixelBuffer, a: ChibiLook, c: Colour, side: boolea
     if (side) f(healed, 38, 23, 40, 23, 38, 32, 36, 32);
     else f(healed, 27, 22, 29, 22, 26, 32, 24, 32);
     l(shadow, side ? 41 : 30, 23, side ? 39 : 27, 32);
-  } else if (a.mark === 'gap' && mouth && mouth !== 'closed') {
+  } else if (a.mark === 'gap' && mouth && mouth !== 'closed' && mouth !== 'frown') {
     const gum = 0x421e2a;
     if (side) r(gum, 46, 48, 2, 2);
     else if (mouth === 'parted') r(gum, 37, 48, 2, 2);

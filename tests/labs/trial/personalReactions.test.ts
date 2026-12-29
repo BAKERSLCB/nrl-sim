@@ -1,12 +1,18 @@
 import { describe, expect, it, vi } from 'vitest';
 vi.mock('phaser', () => ({ default: { Scenes: { Events: { SHUTDOWN: 'shutdown' } } } }));
-import { drawFrame, frameKey, matchCast } from '../../../src/labs/art/trial/frame';
+import { appearanceFor } from '../../../src/art/prototype/player';
+import { profileAppearanceKey } from '../../../src/data/playerAppearance';
+import { head } from '../../../src/labs/art/chibi/head';
+import { palette } from '../../../src/labs/art/chibi/ink';
+import { drawFrame, frameKey, matchCast, type HeadStore } from '../../../src/labs/art/trial/frame';
+import { FrameStore } from '../../../src/labs/art/trial/store';
 import { matchPose, type PitchPicture } from '../../../src/labs/art/trial/pose';
-import { personalReaction, reactionStyle } from '../../../src/labs/art/trial/reactions';
+import { personalReaction, reactionStyle, type ReactionStyle } from '../../../src/labs/art/trial/reactions';
 import { savePicture } from '../../../src/labs/art/trial/signals';
 import { Tiles } from '../../../src/labs/art/trial/tiles';
 import { TrialView } from '../../../src/labs/art/trial/view';
 import type { PlayerSnap, Snapshot } from '../../../src/match/core/snapshot';
+import { LiveSim } from '../../../src/match/league/live';
 import { pictureContext, playerPicture, REACT_HOLD_TICKS } from '../../../src/match/view/playerPicture';
 import { SCORER_CHEERS } from '../../../src/match/view/tryCheer';
 import { scene, sheet } from './scene';
@@ -18,6 +24,7 @@ const home = { ...sheet('H'), captain: captain.id, roster: [young, captain, { na
 const sheets = { home, away: sheet('A') };
 const cast = matchCast(sheets, club);
 const moments = ['try', 'error', 'save'] as const;
+const styles: ReactionStyle[] = ['arms', 'chest', 'point', 'ear', 'flex', 'clap', 'tuck'];
 type Moment = typeof moments[number];
 
 function passage(moment: Moment, slot = 0) {
@@ -49,10 +56,12 @@ describe('the same man on three occasions (#2030)', () => {
     expect(changed.home.get(captain.id)?.reaction).toBe('arms');
     const reserve = matchCast({ ...sheets, home: { ...home, roster: [captain], bench: [young] } }, club);
     expect(reserve.home.get(young.id)?.reaction).toBe(cast.home.get(young.id)?.reaction);
-    expect(reactionStyle(young.id, young.position, false, 31)).toBe('chest');
+    expect(reactionStyle(young.id, young.position, false, 30)).toBe('point');
+    expect(reactionStyle(young.id, young.position, true, 30)).toBe('chest');
     // Generated sides have neither ages nor a named captain.
-    const picks = Array.from({ length: 16 }, (_, i) => reactionStyle('King ' + i, 'prop', false));
-    expect(new Set(picks)).toEqual(new Set(['arms', 'chest']));
+    const picks = (['prop', 'halfback', 'winger'] as const).flatMap(position =>
+      Array.from({ length: 16 }, (_, i) => reactionStyle('King ' + i, position, false)));
+    expect(new Set(picks)).toEqual(new Set(styles.filter(style => style !== 'chest')));
   });
 
   it.each(moments)('shows a readable %s over the same boots, then a quiet alternative', moment => {
@@ -108,6 +117,10 @@ describe('the same man on three occasions (#2030)', () => {
         expect(draw(s, 2)).toEqual([]);
         preference.matches = false;
         expect(draw(s, 1)).toEqual(live);
+        view.drawing.select(44);
+        expect(draw(s, 1)).toEqual([]);
+        view.drawing.select(88);
+        expect(draw(s, 1)).toEqual(live);
         expect(s).toEqual(before);
       }
     } finally {
@@ -130,6 +143,12 @@ describe('the same man on three occasions (#2030)', () => {
       const busy = { ...base, action };
       expect(personalReaction(busy, man, s, 'arms')).toBe(busy);
     }
+    for (const task of [{ jump: 'receive' as const }, { jink: 0 as const }, { release: { x: 1, y: 0 } }]) {
+      const busy = { ...base, ...task };
+      expect(personalReaction(busy, man, s, 'ear')).toBe(busy);
+    }
+    const biting = { ...man, dummyBite: { startedTick: s.tick, towardY: -1 as const } };
+    expect(personalReaction(base, biting, s, 'clap')).toBe(base);
   });
 
   it('keeps a distant teammate upright and in character for every shared cheer, even when exhausted', () => {
@@ -182,5 +201,144 @@ describe('the same man on three occasions (#2030)', () => {
     s.tick = man.reactTick! + 2;
     s.phase = { kind: 'full-time', since: s.tick };
     expect(personalReaction(base, man, s, 'arms')).toBe(base);
+  });
+});
+
+describe('seven signatures in the match picture (#2059)', () => {
+  it('follows the visiting Kings through an actual swap and a seek back to the starter', () => {
+    const veteran = { ...young, name: 'Mal King', age: 34, id: 'old' };
+    const roster = sheet('H').roster!.slice();
+    roster[0] = veteran;
+    roster[1] = captain;
+    const visitors = { ...home, roster, bench: [young] };
+    const fixture = { home: sheets.away, away: visitors };
+    class Swap extends LiveSim {
+      replace() {
+        const player = this.at('away', 0);
+        this.react(player, 'error');
+        this.swapIn(player, 0);
+      }
+    }
+    const game = new Swap(fixture.home, fixture.away, 1);
+    const first = () => game.snapshot().players.find(p => p.side === 'away' && p.slot === 0)!;
+    const starter = first();
+    game.replace();
+    const reserve = first();
+    expect(reserve.who).toBe(young.id);
+    expect(reserve.react).toBeUndefined();
+    const view = new TrialView(scene({ contact: true }).surface, fixture, { ...club, squad: [...club.squad, veteran] });
+    const frames = vi.spyOn(Tiles.prototype, 'prepare');
+    try {
+      view.drawing.select(88);
+      for (const moment of moments) {
+        const { s, man, holder } = passage(moment);
+        man.side = 'away';
+        holder.side = moment === 'try' ? 'away' : 'home';
+        holder.who = moment === 'try' ? roster[2]!.name : 'A 0';
+        s.ball.holder!.side = holder.side;
+        const draw = (actor: PlayerSnap) => {
+          man.who = actor.who!;
+          frames.mockClear();
+          view.draw(s, s, 1, 1);
+          const [, person, p] = frames.mock.calls.find(([slot]) => slot === 'away-0')!;
+          return [p.who, person.look.number, p.response];
+        };
+        expect(draw(starter)).toEqual([veteran.id, 1, 'point']);
+        expect(draw(reserve)).toEqual([young.id, 10, 'arms']);
+        expect(draw(starter)).toEqual([veteran.id, 1, 'point']);
+        if (moment === 'error') {
+          s.phase = { kind: 'full-time', since: s.tick };
+          expect(draw(starter)).toEqual([veteran.id, 1, undefined]);
+        }
+      }
+    } finally {
+      frames.mockRestore();
+      view.drawing.dispose(false);
+    }
+  });
+
+  it.each(moments)('distinguishes the bodies and faces on the same %s, even in one shirt', moment => {
+    const { s, man, picture } = passage(moment);
+    const person = cast.home.get(young.id)!;
+    const heads: HeadStore = new FrameStore(48, 48 * 60 * 64 * 4);
+    for (const facing of ['front', 'side', 'back'] as const) {
+      const base = { ...picture(), facing };
+      const neutral = matchPose(person.look, base, 0);
+      const keys = new Set<string>(), arms = new Set<string>(), faces = new Set<string>();
+      for (const style of styles) {
+        const p = personalReaction(base, man, s, style);
+        const q = matchPose(person.look, p, 0);
+        expect(p.response).toBe(style);
+        expect([q.hip, q.near, q.far, q.centre]).toEqual([neutral.hip, neutral.near, neutral.far, neutral.centre]);
+        keys.add(frameKey(person, p, 0, 88));
+        arms.add(JSON.stringify([q.carry.wrist, q.free.wrist]));
+        faces.add(JSON.stringify([q.eyes, q.mouth]));
+        const direct = drawFrame(person, p, 0, 88);
+        const reused = drawFrame(person, p, 0, 88, heads);
+        expect(reused.data.every((v, i) => v === direct.data[i])).toBe(true);
+        expect(personalReaction(base, { ...man, blown: true }, s, style).response).toBe('nod');
+      }
+      expect(keys.size).toBe(7);
+      expect(arms.size).toBe(7);
+      expect(faces.size).toBe(7);
+    }
+    expect(heads.stats().hits).toBeGreaterThan(0);
+  });
+
+  it('changes the visible eyes without reusing the previous head for the same grin', () => {
+    const person = cast.home.get(young.id)!;
+    const { man, s, picture } = passage('try');
+    const heads: HeadStore = new FrameStore(12, 12 * 60 * 64 * 4);
+    for (const facing of ['front', 'side'] as const) {
+      const hands = personalReaction({ ...picture(), facing }, man, s, 'arms');
+      const open = { ...hands, frame: 1 };
+      const pose = (p: PitchPicture) => matchPose(person.look, p, 0);
+      expect(pose(open).mouth).toBe(pose(hands).mouth);
+      expect(pose(open).eyes).not.toBe(pose(hands).eyes);
+      for (const p of [open, hands, open]) {
+        const expected = drawFrame(person, p, 0, 88);
+        const reused = drawFrame(person, p, 0, 88, heads);
+        expect(reused.data.every((v, i) => v === expected.data[i])).toBe(true);
+      }
+    }
+    expect(heads.stats()).toMatchObject({ hits: 2, misses: 4 });
+  });
+
+  it('leaves room for high fingers, a tilted quiff and the veteran pointing out on the run', () => {
+    const man = cast.home.get(young.id)!;
+    const look = { ...appearanceFor('Dane Addison', 'halfback'), stature: 2 };
+    const common = { who: young.id, left: false, possession: false, frame: 2 } as const;
+    for (const pose of [
+      { action: 'celebrate', response: 'arms', facing: 'front' },
+      { action: 'celebrate', response: 'ear', frame: 1, facing: 'front' },
+      { action: 'run', response: 'point', signal: 'saveFist', strideFrame: 2, facing: 'back' },
+    ] as const) {
+      const b = drawFrame({ ...man, look }, { ...common, ...pose }, 0, 88);
+      const clipped = b.data.some((v, i) => {
+        if (!v || i % 4 !== 3) return false;
+        const x = Math.floor(i / 4) % b.w;
+        return x === 0 || x === b.w - 1 || i < b.w * 4;
+      });
+      expect(clipped).toBe(false);
+    }
+  });
+
+  it('keeps the hair and scrum cap above the changing face, and the back of the head clear', () => {
+    const kit = cast.home.get(young.id)!.kit;
+    const cap = appearanceFor(profileAppearanceKey('v1-local-135'), 'second-row');
+    const hair = { ...appearanceFor('Dane Addison', 'winger'), head: 'mullet' as const };
+    for (const look of [cap, hair]) {
+      const colours = palette(look, kit);
+      for (const angle of ['front', 'side', 'back'] as const) {
+        const bright = head(look, colours, angle, 0, false, false, 'roar', 'bright');
+        const stern = head(look, colours, angle, 0, false, false, 'roar', 'stern');
+        const grit = head(look, colours, angle, 0, false, false, 'grit', 'stern');
+        const rows = (start: number, end: number, other: typeof bright, base = bright) =>
+          base.data.subarray(0, end * base.w * 4).some((v, i) => i >= start * base.w * 4 && v !== other.data[i]);
+        expect(rows(0, 23, grit)).toBe(false);
+        expect(rows(25, 43, stern)).toBe(angle !== 'back');
+        expect(rows(47, 59, grit, stern)).toBe(angle !== 'back');
+      }
+    }
   });
 });

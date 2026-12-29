@@ -8,12 +8,13 @@ import { SHARE_STATS_KEY } from '../core/storageKeys';
 
 export type ShareChoice = 'yes' | 'no';
 
-/** This page's answer when storage would not keep it (private mode): asked again next time. */
-let unsaved: ShareChoice | null = null;
+// A failed write may leave an old choice behind. Never keep a local yes that
+// can outlive withdrawal in another tab. A new successful choice clears this.
+let writeFailed = false;
 
 /** Their answer, or null when they have not been asked yet. */
 export function shareChoice(): ShareChoice | null {
-  if (unsaved) return unsaved;
+  if (writeFailed) return 'no';
   try {
     const kept = browserStorage()?.getItem(SHARE_STATS_KEY);
     return kept === 'yes' || kept === 'no' ? kept : null;
@@ -23,13 +24,13 @@ export function shareChoice(): ShareChoice | null {
 }
 
 export function keepShareChoice(choice: ShareChoice): void {
-  unsaved = choice;
+  writeFailed = true;
   try {
     const storage = browserStorage();
     if (!storage) return;
     // The old answer goes first: a no that cannot be written (storage full) must not leave a yes behind.
     storage.removeItem(SHARE_STATS_KEY);
     storage.setItem(SHARE_STATS_KEY, choice);
-    unsaved = null;
-  } catch { /* storage full or blocked: the answer holds until the page goes, then they are asked again */ }
+    writeFailed = false;
+  } catch { /* Storage full or blocked: keep sharing off. */ }
 }

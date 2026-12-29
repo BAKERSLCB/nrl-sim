@@ -126,9 +126,9 @@ it.each(['scheduled', 'active', 'completed'] as const)(
     const before = JSON.stringify(getState());
     const hud = createHud();
     try {
-      // SEASON's dot draws from the same list as SEASON ▸ Events (#1378).
       const listed = eventOpportunities(getState()).some(e => e.id === 'open-cup');
-      if (listed) expect(seasonDotLabel(getState())).toContain('event');
+      // A cup already entered is listed, but it isn't on offer: no event on SEASON's dot.
+      expect(seasonDotLabel(getState()) ?? '').not.toContain('event');
       openEvents();
       const row = body().querySelector('[data-opportunity="open-cup"]');
       expect({ listed, events: !!row }).toEqual({
@@ -193,10 +193,11 @@ it('still opens ordinary Cup registration only in Week 6 and keeps a confirmed e
     expect(eventOpportunities(migrated.state)).toContainEqual(expect.objectContaining({ id: 'open-cup', status: 'available' }));
     const entered = chooseOpenCupEntry(migrated.state, { ...preview.preview, choice: 'enter' });
     if (!entered.ok) throw Error(entered.message);
+    expect(seasonDotLabel(migrated.state)).toContain('1 event open');
     loadState(entered.state);
     const hud = createHud();
     try {
-      expect(seasonDotLabel(getState())).toContain('event');
+      expect(seasonDotLabel(getState())).toBeNull(); // entered: nothing left on offer
       openEvents();
       expect(body().querySelector('[data-opportunity="open-cup"]')!.words()).toContain('Entered');
     } finally { hud.destroy(); closeModal(); }

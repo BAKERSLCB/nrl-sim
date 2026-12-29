@@ -11,6 +11,7 @@
 // on this device (soundPrefs): a player who muted the game is not greeted by a band.
 
 import { SOUND_PREFS_KEY } from '../core/storageKeys';
+import { watchPageVisibility } from '../ui/pageVisibility';
 
 /** The title song's level under the master volume: below the full-time stings, as a bed. */
 export const TITLE_MUSIC_GAIN = 0.55;
@@ -68,7 +69,15 @@ export function titleVolume(prefs: SoundPrefs | null): number {
   return prefs.muted ? 0 : prefs.volume * TITLE_MUSIC_GAIN;
 }
 
-let player: { el: HTMLAudioElement; disarm: () => void; fade?: ReturnType<typeof setInterval> | undefined } | null = null;
+interface TitlePlayer {
+  el: HTMLAudioElement;
+  play: () => void;
+  disarm: () => void;
+  offPage?: () => void;
+  fade?: ReturnType<typeof setInterval> | undefined;
+}
+
+let player: TitlePlayer | null = null;
 
 /** Start the title song (idempotent). Safe where there is no DOM or no audio. */
 export function startTitleMusic(): void {
@@ -80,7 +89,7 @@ export function startTitleMusic(): void {
     if (player.fade) clearInterval(player.fade);
     player.fade = undefined;
     player.el.volume = volume;
-    void player.el.play().catch(() => {});
+    player.play();
     return;
   }
   let el: HTMLAudioElement;
@@ -92,23 +101,44 @@ export function startTitleMusic(): void {
   el.loop = true;
   el.preload = 'auto';
   el.volume = volume;
-  const onGesture = (): void => {
-    if (!player || player.el !== el || player.fade) return;
+  let hidden = false;
+  const play = (): void => {
+    if (hidden || player?.el !== el || player.fade) return;
+    for (const g of GESTURES) window.addEventListener(g, play, true);
     void el.play().then(disarm, () => {});
   };
   const disarm = (): void => {
-    for (const g of GESTURES) window.removeEventListener(g, onGesture, true);
+    for (const g of GESTURES) window.removeEventListener(g, play, true);
   };
-  for (const g of GESTURES) window.addEventListener(g, onGesture, true);
-  player = { el, disarm };
+  const p: TitlePlayer = player = { el, play, disarm };
+  if (typeof document !== 'undefined') {
+    p.offPage = watchPageVisibility(away => {
+      if (away === hidden) return;
+      hidden = away;
+      if (!hidden) play();
+      else if (p.fade) release(p);
+      else el.pause();
+    });
+  }
   // Allowed straight away where the browser lets this site autoplay; otherwise the first gesture.
-  void el.play().then(disarm, () => {});
+  play();
+}
+
+function release(p: TitlePlayer): void {
+  clearInterval(p.fade);
+  p.offPage?.();
+  p.disarm();
+  p.el.pause();
+  p.el.removeAttribute('src');
+  p.el.load();
+  if (player === p) player = null;
 }
 
 /** Fade the title song out and let it go. */
 export function stopTitleMusic(): void {
   const p = player;
   if (!p || p.fade) return;
+  if (p.el.paused) return release(p);
   p.disarm();
   const steps = 12;
   const from = p.el.volume;
@@ -117,17 +147,14 @@ export function stopTitleMusic(): void {
     n += 1;
     p.el.volume = Math.max(0, from * (1 - n / steps));
     if (n < steps) return;
-    clearInterval(p.fade);
     // iOS ignores element volume, so the song stops here rather than fading.
-    p.el.pause();
-    p.el.removeAttribute('src');
-    p.el.load();
-    if (player === p) player = null;
+    release(p);
   }, (TITLE_MUSIC_FADE * 1000) / steps);
 }
 
 /** Test helper: drop the player without fading. */
 export function _resetTitleMusicForTest(): void {
+  player?.offPage?.();
   player?.disarm();
   if (player?.fade) clearInterval(player.fade);
   player = null;
