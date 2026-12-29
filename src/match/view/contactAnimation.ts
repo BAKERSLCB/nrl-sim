@@ -1,5 +1,6 @@
 // The view follows contact facts. It never rolls a result or recruits a nearby player.
 import type { ContactPlayer, ContactSnap, PlayerSnap, Snapshot } from '../core/snapshot';
+import { hashString } from '../../art/match/kit';
 import { currentPass, flightPlayer } from './handling';
 
 export type ContactKind = 'wrap' | 'low' | 'dominant' | 'break' | 'steal' | 'offload';
@@ -11,6 +12,16 @@ export type ContactApproach = 'front' | 'side' | 'behind';
  * big hit, the `bump` that busts a tackle, and the `strip`.
  */
 export type ContactVariant = 'square' | 'drag' | 'ankle' | 'stop' | 'bump' | 'strip';
+
+/** A variation on an already selected pair of flying boots. Keep the original
+ * after the break. A score during the fall cannot change the choice. */
+export function bootsGiveChase(s: Snapshot, p: PlayerSnap): boolean {
+  const f = p.fall;
+  if (!f || f.wrestle || f.index !== 0 || !p.who || p.binned || s.phase?.golden ||
+      s.clock?.half !== 1 || s.clock.finished) return false;
+  return hashString(p.side + '/' + p.who + '/' + f.tick) % 3 === 0;
+}
+
 export interface ContactAnimation {
   contact: ContactSnap;
   drive?: Snapshot['wrestle'];

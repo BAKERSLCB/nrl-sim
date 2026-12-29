@@ -142,5 +142,5 @@ export function missedPlayer(person: Uniform, m: MissFrame) {
     pose, kit: person.kit, resolution: 88, blink, possession: false, facing: m.back ? 'back' : 'front',
     left: m.back && m.left,
   });
-  return { pixels: m.back && m.left ? reflected(pixels) : pixels, origin, inset };
+  return { pixels: m.back && m.left ? reflected(pixels) : pixels, pose, origin, inset };
 }

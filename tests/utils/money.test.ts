@@ -82,7 +82,7 @@ describe('fmtMoneyShort (#615)', () => {
 describe('money in a sentence, in debt and on a German device (#615)', () => {
   const solvent: Objective = { id: 's', kind: 'solvent', text: 'Finish the season solvent', target: 0, status: 'pending' };
 
-  it('Staff & Board: "now -$45,000", as the dock writes it', () => {
+  it('a board goal: "now -$45,000", as the dock writes it', () => {
     createNewGame('Test FC', 7);
     germanDevice();
     expect(objectiveLine(solvent, { ...getState(), money: -45_000 })).toBe('Finish the season solvent — now -$45,000');

@@ -525,7 +525,7 @@ export const DOUBLE_TAP = { ms: 400, px: 32 } as const;
 
 /**
  * Double-tap guard (#598), opt-in: put it on the node whose content a tap redraws
- * (Recruit's list, Staff's list, the facility card, the Playbook's body). A tap
+ * (Recruit's list, Staff's list, the facility card, Plays' body). A tap
  * that signs or hires redraws the list, a different action then sits under the
  * finger, and the second tap of a double tap fired it: SIGN signed the next
  * player, HIRE turned into RELEASE. So a click is dropped when it lands within
@@ -1960,6 +1960,8 @@ body:has(.nrl-release-notes) .nrl-store-update { display: none; }
   white-space: nowrap;
 }
 .nrl-update-toast .nrl-btn { flex: 0 0 auto; }
+.nrl-update-toast[data-update-problem] { border-left-color: var(--nrl-alert); flex-wrap: wrap; white-space: normal; }
+.nrl-update-toast[data-update-problem] .nrl-update-text { flex: 1 0 100%; }
 .nrl-modal.nrl-release-notes { width: min(90vw, 620px); max-width: 100%; line-height: 1.35; }
 .nrl-release-notes ul { padding-left: 1.4em; margin: 8px 0; }
 .nrl-release-notes li { margin-bottom: 4px; }

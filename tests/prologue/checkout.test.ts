@@ -41,7 +41,7 @@ afterEach(() => {
 
 it('records completion once for the saved Round 1 result, never on setup, an early advance or reload', async () => {
   // No career observer during Saturday.
-  bus.emit('facility:built', undefined);
+  bus.emit('facility:built', { id: 'f1', defId: 'canteen', level: 1, x: 0, y: 0 });
   const start = await localClub();
   const off = initGameAnalytics(start, true);
   expect(demoStops()).toBe(false);

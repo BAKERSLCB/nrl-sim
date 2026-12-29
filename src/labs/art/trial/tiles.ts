@@ -95,7 +95,7 @@ export class Tiles {
   // Only simultaneous misses need separate wide canvases, regardless of who missed.
   miss(index: number, person: Uniform, m: MissFrame) {
     const tile = this.tile('miss-' + index, MISS_WIDTH, MISS_HEIGHT);
-    const key = JSON.stringify(['miss', person.id, m.reaction, m.highlight, m.frame, m.back, m.fend, m.back && m.left]);
+    const key = JSON.stringify(['miss', person.id, m.reaction, m.highlight, m.chase, m.frame, m.back, m.fend, m.back && m.left]);
     if (tile.last === key) return tile.key;
     return this.submit(tile, key, () => drawMiss(person, m));
   }

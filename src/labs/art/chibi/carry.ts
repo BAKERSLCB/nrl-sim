@@ -5,6 +5,7 @@ import { drawLivePlayer } from '../../../art/match/livePlayer';
 import { appearanceFor, CENTRE, FOOT, HEIGHT, WIDTH, type Appearance, type Facing } from '../../../art/prototype/player';
 import { ball, grasp, rearGrip } from './ball';
 import { showEffort, type Effort } from './effort';
+import type { MatchMouth, ReactionEyes } from './emotion';
 import { head } from './head';
 import { PixelBuffer, cloth, ink, palette, studyPearl, sum, tools, type P } from './ink';
 import { referenceLook, type Carrier, type ChibiLook } from './identity';
@@ -59,14 +60,15 @@ export type CarryPose = ReturnType<typeof stance> & {
   backswing?: number;
   freeAngle?: number;
   nearAngle?: number;
-  nearHand?: 'fist' | 'palm' | 'point';
+  nearHand?: 'fist' | 'palm' | 'point' | 'signal';
   farHand?: 'fist' | 'palm' | 'point' | 'signal';
   ballAngle?: number;
   /** Keep both arms visible for two-handed gathers and the touch judge's flag carry. */
   freeArmOverShirt?: boolean;
   headLift?: number;
   hairSway?: number;
-  mouth?: ChibiLook['restingMouth'];
+  mouth?: MatchMouth;
+  eyes?: ReactionEyes;
   effort?: Effort;
   /** A lean or fall rotates the collar and the face as independent rigid pieces. */
   tilt?: number;
@@ -216,7 +218,7 @@ export function drawCarry(a: ChibiLook, {
   const turned = pose?.look ? 'side' : facing;
   const behind = pose?.look === 'behind';
   const gaze = behind ? -37 : turned === 'side' ? -23 : turned === 'back' ? -28 : -26;
-  const straight = resolution === 44 ? littleHead(a, c, turned, blink) : preparedFace ?? head(a, c, turned, pose?.hairSway, blink, false, pose?.mouth);
+  const straight = resolution === 44 ? littleHead(a, c, turned, blink) : preparedFace ?? head(a, c, turned, pose?.hairSway, blink, false, pose?.mouth, pose?.eyes);
   const face = behind ? reflected(straight) : straight;
   if (pose?.face) tiltedFace(out, face, pose.face, false, pose.headAngle ?? pose.tilt ?? 0);
   else {
@@ -229,6 +231,7 @@ export function drawCarry(a: ChibiLook, {
     if (possession) ball(out, centre, pose?.ballAngle ?? -43);
     forearm(out, carry.elbow, carry.wrist, c, a);
     if (pose?.nearHand === 'fist') fist(out, carry.wrist, pose.nearAngle ?? 176, c);
+    else if (pose?.nearHand === 'signal') callingHand(out, carry.wrist, pose.nearAngle ?? 0, c);
     else if (pose?.nearHand === 'point') pointingHand(out, carry.wrist, pose.nearAngle ?? 0, c);
     else grasp(out, carry.wrist, c, pose?.nearAngle ?? -6);
   }

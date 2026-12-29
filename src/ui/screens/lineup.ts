@@ -44,11 +44,6 @@ import { showSquadPoints, squadPointBadge, squadPointsButton } from './squad';
 import { playersWithSpendablePoints } from '../../systems/training';
 import { ensurePlayerTableStyles } from '../playerTable';
 import { lineupSpecials, type LineupSpecialRow, type LineupSpecials } from '../lineupSpecials';
-import { PLAYS_BY_ID } from '../../data/plays';
-import { PLAYS } from '../../match/league/plays';
-import { ownedPlays, takePlay, validPlays } from '../../systems/playbook';
-import { playFitLine, playFitShort, playWhenLine, todaysNine } from '../playbookText';
-import { openPlaybookScreen } from './playbook';
 import { openPlayerPage } from './player';
 import { DEFAULT_PLAYER_COLORS } from '../../config';
 import { kitFromColors, type Kit } from '../../art/match/kit';
@@ -325,8 +320,6 @@ ${TWO_ROW_HEAD}
 /* MATCHDAY ▸ Game plan and Plays (#342, #326; screens since #1377): the half-time sheet's rows (3r). */
 .nrl-lineup-plan { display: flex; flex-direction: column; gap: 4px; }
 .nrl-matchday-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; container: nrl-matchday / inline-size; }
-.nrl-matchday-body.nrl-lineup-plays { overflow: hidden; }
-.nrl-matchday-body .nrl-lineup-plays-list { flex: 1 1 auto; min-height: 0; max-height: none; }
 .nrl-lineup-plan-head { display: flex; align-items: baseline; gap: 12px; min-width: 0; }
 .nrl-lineup-plan-sub { flex: 0 1 auto; min-width: 0; font-size: 0.8125rem; color: var(--nrl-text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nrl-lineup-opp { margin-left: auto; flex: 0 1 auto; min-width: 0; font-size: 0.75rem; color: var(--nrl-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -363,22 +356,6 @@ ${PLAN_FIT_CSS}
   .nrl-lineup-plan .nrl-lineup-tac > .nrl-btn { flex: 1 1 calc(50% - 4px); }
   .nrl-lineup-rot-row .nrl-seg { flex: 1 1 auto; max-width: 100%; }
 }
-/* The Plays sheet (#326): the plays owned as rows, a numbered tick for each taken, in the order taken. */
-.nrl-lineup-plays-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 6px; max-height: min(52vh, 320px); max-height: min(52dvh, 320px); overflow-y: auto; overscroll-behavior: contain; }
-.nrl-lineup-play { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 4px 10px; border: 0; border-radius: 10px; background: var(--nrl-button); color: var(--nrl-text); text-align: left; cursor: pointer; min-width: 0; font: inherit; }
-.nrl-lineup-play[aria-pressed="true"] { background: var(--nrl-me); }
-/* Pressed (#604): a button's pressed fill, so it shows under reduced motion too (dom.ts adds the scale). */
-.nrl-lineup-play:not([aria-pressed="true"]):active { background: var(--nrl-raised-hover); }
-.nrl-lineup-play[data-full] { opacity: 0.55; }
-.nrl-lineup-play:focus-visible { outline: 2px solid var(--nrl-accent); outline-offset: -2px; }
-.nrl-lineup-play-tick { flex: 0 0 auto; width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--nrl-line); display: flex; align-items: center; justify-content: center; font-family: var(--nrl-f-num); font-size: 0.875rem; font-weight: 700; box-sizing: border-box; }
-.nrl-lineup-play[aria-pressed="true"] .nrl-lineup-play-tick { background: var(--nrl-accent); border-color: var(--nrl-accent); color: var(--nrl-navy); }
-.nrl-lineup-play-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
-.nrl-lineup-play-name { font-size: 0.875rem; font-weight: 600; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
-.nrl-lineup-play-fit { font-size: 0.6875rem; font-weight: 500; color: var(--nrl-pos); }
-.nrl-lineup-play-fit.nrl-lineup-play-short { color: var(--nrl-accent); }
-.nrl-lineup-play-when { font-size: 0.6875rem; color: var(--nrl-muted); overflow-wrap: anywhere; }
-.nrl-lineup-plays-empty { margin: 4px 0; font-size: 0.8125rem; color: var(--nrl-text-2); }
 @media (max-width: 760px) {
   .nrl-lineup-plan .nrl-seg > .nrl-btn { font-size: 0.9375rem; padding: 0 4px; }
 }
@@ -1064,52 +1041,4 @@ export function openPlanScreen(): HTMLElement {
   render();
   const off = bus.on('state:changed', () => { if (plan.isConnected) render(); });
   return openScreen(screen, off, 'plan');
-}
-
-/** MATCHDAY ▸ Plays (#326; a screen since #1377): the plays owned, tap to take or leave out; a way to the Playbook. */
-export function openPlaysScreen(): HTMLElement {
-  ensureLineupStyles();
-  const playsSub = el('span', { class: 'nrl-lineup-plan-sub' });
-  const playsList = el('div', { class: 'nrl-lineup-plays-list', attrs: { 'data-plays-list': '' } });
-  const toBook = button('Playbook ▸', () => openPlaybookScreen({ label: 'Plays', open: openPlaysScreen }), { class: 'nrl-btn-outline' });
-  toBook.setAttribute('data-plays-playbook', '');
-  const body = el('div', { class: 'nrl-lineup nrl-lineup-plan nrl-lineup-plays nrl-matchday-body' },
-    el('div', { class: 'nrl-lineup-plan-head' }, playsSub),
-    playsList,
-    el('div', { class: 'nrl-lineup-plan-foot' }, toBook),
-  );
-  const sheet = el('div', { class: 'nrl-screen nrl-matchday-screen', attrs: { 'data-plays-sheet': '' } },
-    screenHead('', { lead: [matchdayTabs('plays')] }), body);
-  const render = (): void => {
-    const s = getState();
-    const owned = ownedPlays(s);
-    const taken = validPlays(s.lineup.plays, owned);
-    playsSub.textContent = owned.length === 0 ? 'None bought yet' : `${taken.length} of ${PLAYS.takeMax} · your half picks what suits; order breaks ties`;
-    if (owned.length === 0) {
-      playsList.replaceChildren(el('p', { class: 'nrl-lineup-plays-empty', text: 'Buy plays on the Playbook: hire an attack coach and he opens a family of them.' }));
-      return;
-    }
-    const nine = todaysNine(s);
-    playsList.replaceChildren(...owned.flatMap((id) => {
-      const play = PLAYS_BY_ID[id];
-      if (!play) return [];
-      const at = taken.indexOf(id);
-      const full = at < 0 && taken.length >= PLAYS.takeMax;
-      const short = playFitShort(play, nine);
-      const row = el('button', {
-        class: 'nrl-lineup-play',
-        attrs: { type: 'button', 'data-play': id, 'aria-pressed': String(at >= 0), title: full ? 'Three is the most' : playFitLine(play, nine) },
-        onClick: () => takePlay(id),
-      },
-      el('span', { class: 'nrl-lineup-play-tick', attrs: { 'aria-hidden': 'true' }, text: at >= 0 ? String(at + 1) : '' }),
-      el('span', { class: 'nrl-lineup-play-text' },
-        el('span', { class: 'nrl-lineup-play-name' }, play.name, el('span', { class: `nrl-lineup-play-fit${short.ok ? '' : ' nrl-lineup-play-short'}`, text: short.text })),
-        el('span', { class: 'nrl-lineup-play-when', text: full ? 'Three is the most: leave one out first' : playWhenLine(play) })));
-      if (full) row.setAttribute('data-full', '');
-      return [row];
-    }));
-  };
-  render();
-  const off = bus.on('state:changed', () => { if (sheet.isConnected) render(); });
-  return openScreen(sheet, off, 'plays');
 }

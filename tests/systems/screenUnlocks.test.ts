@@ -3,7 +3,7 @@ import { registerScreenUnlockSystem as registerUnlockSystem } from '../../src/sy
 import { SCREEN_UNLOCK_LADDER as UNLOCK_LADDER } from '../../src/systems/screenUnlocks';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { getState, loadState, setState } from '../../src/core/state';
-import { advanceWeek, clearTickHooks, clearSeasonHooks } from '../../src/core/time';
+import { advanceWeek, clearTickHooks, clearSeasonHooks, registerTickHook, TICK_ORDER } from '../../src/core/time';
 import { bus, type Events } from '../../src/core/events';
 import { isScreenOpen, screensDue, screenLockReason } from '../../src/systems/unlocks';
 import { initNewsInbox, NewsInbox } from '../../src/ui/inbox';
@@ -123,4 +123,21 @@ it('clears an already complete shared state without repeating announcements', as
   registerBoth(); advanceWeek();
   expect(getState().unlocks).toBeUndefined();
   expect(notes).toEqual([]);
+});
+
+it('says staff are open on screen in Card Week, which has no "Now open" card, and leaves it to the card in a League career', () => {
+  const said = (cardWeek: boolean): unknown[] => {
+    bus.clear(); clearTickHooks(); clearSeasonHooks();
+    createNewGame('Staff', 42);
+    setState({ season: 2, unlocks: { facilities: [], screens: ['finance'] } });
+    // Just before the hook reads them: a week refuses to start on a stand-in League marker.
+    registerTickHook('stand-in career', TICK_ORDER.autosave - 2, () => setState({ competitions: { ...getState().competitions, leagueCareer: {} } as never,
+      ...(cardWeek ? { cardWeek: {} as never } : {}) }));
+    const notes: Events['ui:notify'][] = [];
+    bus.on('ui:notify', n => notes.push(n));
+    registerUnlockSystem(); advanceWeek();
+    return notes.filter(n => /hire staff/.test(n.text)).map(n => !!n.quiet);
+  };
+  expect(said(true)).toEqual([false]);
+  expect(said(false)).toEqual([true]);
 });

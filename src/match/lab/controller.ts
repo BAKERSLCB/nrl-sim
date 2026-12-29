@@ -177,9 +177,11 @@ export class LabController extends RunControl {
     if (start === 'immediate') this.loadBookmark();
   }
 
-  /** The browser needs the scene's tick observers in place first. A scene restart must not rewind. */
-  loadBookmark(): void {
-    if (this.openingTick > 0) this.seek(this.openingTick);
+  /** True only on the initial seek, once the scene's tick observers are in place. */
+  loadBookmark(): boolean {
+    if (this.openingTick <= 0) return false;
+    this.seek(this.openingTick);
+    return true;
   }
 
   /** Why `side` can't make `call` now, or null (#73). */

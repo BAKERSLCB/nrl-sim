@@ -6,6 +6,9 @@ For a new standalone decision, add a Markdown record here with its date, status,
 
 ## Decisions added in the repo
 
+- **29 December 2026 · Selected from a list.** [Six more "Now open" cards](../../../specs/reward-moments.md#now-open): Events, a player's special, the calls a bigger Coach's Office brings, the first sponsor who comes to you, Camp Week and the salary cap raise. At most one a week apart from new buildings, each in place of the message it covers, and a career already under way only gets cards for what opens from then on.
+- **29 December 2026 · Selected from mock-ups.** [Plays and staff](../../../specs/club-dock.md#plays-and-staff-29-december-2026): attack coaches and plays share MATCHDAY ▸ Plays, staff is a tab in SQUAD beside Recruit, and a ["Now open" card](../../../specs/reward-moments.md#now-open) says what a building or a new week opened. A coach had built a Coach's Office expecting set plays, and buying the first one took eleven taps.
+
 - **26 December 2026 · Direction endorsed for planning.** [Three whole games](three-more-sports-formats-and-timing.md#26-december-2026--whole-game-planning). Plan the club decision and phone season in each fork. The [launch hold and open questions](../../../plans/2026-12-three-sport-forks.md#questions-for-leon) remain.
 
 - **25 December 2026 · Private implementation started.** Leon requested [spoken nicknames](../../../specs/caller-c-career-stories.md#spoken-nicknames-in-the-player-editor) for edited players and asked to start the work in parallel. Keep the written name, spoken choice and player ID independent. The [trial](https://github.com/ch-leon/nrl-sim/issues/1912) offers three existing recordings. The final nickname list, longer career tracking and public release remain open.

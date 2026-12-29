@@ -85,16 +85,16 @@ describe('LabController', () => {
     const r = c.runner, art = r.onStep;
     r.onEvents = () => { throw new Error('live event during seek'); };
     r.onStep = () => { art?.(); steps.push((r.onEvents ? 'live ' : 'seek ') + r.tick); };
-    c.loadBookmark();
+    expect(c.loadBookmark()).toBe(true);
     expect(c.tick).toBe(3);
     expect(r.playing).toBe(false);
     expect(steps).toEqual(['art 1', 'seek 1', 'art 2', 'seek 2', 'art 3', 'seek 3']);
     c.step();
-    c.loadBookmark();
+    expect(c.loadBookmark()).toBe(false);
     expect(c.tick).toBe(4);
     expect(steps.slice(6)).toEqual(['art 4', 'live 4']);
     c.restart();
-    c.loadBookmark();
+    expect(c.loadBookmark()).toBe(false);
     expect(c.tick).toBe(0);
   });
 

@@ -2,6 +2,7 @@
 import type { GameState, Objective } from '../core/state';
 import { fmtMoney } from '../utils/money';
 import { coachAddress } from './coachName';
+import { activeBoardObjectives } from '../systems/boardEligibility';
 
 export const OPENING_ADVICE = "I’d get a Training Paddock for drills (Club ▸ Build) and sign a player (Squad ▸ Recruit). Or hit Play Week for Round 1.";
 
@@ -19,5 +20,10 @@ export const EXPANSION_COPY = {
 export const expansionIntroMood = (line: number): { mood?: 'pleased' } => (line === 0 ? { mood: 'pleased' } : {});
 
 export function expansionIntroLines(state: GameState, objectives: readonly Objective[]): string[] {
-  return [EXPANSION_COPY.admitted(state.clubName), EXPANSION_COPY.bank(state.money), EXPANSION_COPY.objectives(objectives, coachAddress(state))];
+  const active = activeBoardObjectives({ facilities: state.facilities, objectives: [...objectives] });
+  return [
+    EXPANSION_COPY.admitted(state.clubName),
+    EXPANSION_COPY.bank(state.money),
+    ...(active.length ? [EXPANSION_COPY.objectives(active, coachAddress(state))] : []),
+  ];
 }

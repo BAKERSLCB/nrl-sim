@@ -3,7 +3,7 @@
 **Issue:** [#326](https://github.com/ch-leon/nrl-sim/issues/326) · **Plan:** [build plan](../plans/2026-12-set-plays.md) · **Written:** 23 December 2026, against `main` at `f948c3558` (engine revision 50, save version 65). Rechecked at `351607c6e`: nothing in the set-play code has changed since
 **Status:** Proposed. The direction is agreed. The numbers marked *starting point* are defaults Leon can change before the issue that uses them starts.
 
-Phases 1 to 3 shipped: ten plays, four attack coaches, the Playbook, the Lineup picker and live calling. This spec covers what is left: making the plays work, making them worth buying, showing the coach what happened, and giving them to rivals.
+Phases 1 to 3 shipped: ten plays, four attack coaches, the Playbook, the Lineup picker and live calling. (Since 29 December 2026 the coaches, the Playbook and the picker are one screen, MATCHDAY ▸ Plays.) This spec covers what is left: making the plays work, making them worth buying, showing the coach what happened, and giving them to rivals.
 
 ## What is wrong today
 
@@ -92,7 +92,7 @@ From the plays that fit the field position and tackle, and are off cooldown, he 
 
 `plays.auto.suits` 0 puts the old rule back (the first in the list). The Hard rival coach and scrums use the same rule; a scrum still looks for a shift before a solo move.
 
-No dice are rolled for this. The cap of four plays a half and the two-set cooldown stay. Lineup, the Playbook and the guide page say that the half picks the one that suits and that the order breaks ties.
+No dice are rolled for this. The cap of four plays a half and the two-set cooldown stay. MATCHDAY ▸ Plays and the guide page say that the half picks the one that suits and that the order breaks ties.
 
 ### R4. Each family of plays is worth buying
 
