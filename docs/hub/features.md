@@ -279,6 +279,7 @@ What's in the game, with the PR that added each.
 - **Real pictures on the club's cards.** Build cards show the building at its level, drills show your own players at it, and every sponsor and outreach day has its own scene. Tags, levels and prices sit clear of the picture, and anything still locked is grey. [#1722](https://github.com/ch-leon/nrl-sim/issues/1722)
 
 - **Save & quit.** If the game can’t save, your club stays open. Retry the save or keep playing. ([PR #1685](https://github.com/ch-leon/nrl-sim/pull/1685))
+- **Web updates save your club first.** Reload from the update bar or Guide. The game waits for the match screen to close and checks that your current career is saved. If it can’t save, choose **Retry update** or **Keep playing**. [#2123](https://github.com/ch-leon/nrl-sim/issues/2123)
 - **Shorter Roguelite stat labels.** Cards show 46.1 → 56.1 instead of long decimal tails. Saves and matches keep their full precision. [#1388](https://github.com/ch-leon/nrl-sim/issues/1388)
 
 - **Same name, separate stats.** Two teammates can share a name without sharing tries, match XP or awards. Curfew Cover, commentary and match reports credit the player who made the play. ([PR #1686](https://github.com/ch-leon/nrl-sim/pull/1686))
