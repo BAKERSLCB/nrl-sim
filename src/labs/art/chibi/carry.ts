@@ -65,6 +65,8 @@ export type CarryPose = ReturnType<typeof stance> & {
   ballAngle?: number;
   /** Keep both arms visible for two-handed gathers and the touch judge's flag carry. */
   freeArmOverShirt?: boolean;
+  /** From behind, keep the near arm in view as he reaches for the ball, before he has it. */
+  nearArmInFront?: boolean;
   headLift?: number;
   hairSway?: number;
   mouth?: MatchMouth;
@@ -196,7 +198,24 @@ export function drawCarry(a: ChibiLook, {
     else if (pose?.farHand === 'point') pointingHand(out, free.wrist, pose.freeAngle ?? 0, colour);
     else fist(out, free.wrist, pose?.freeAngle ?? 176, colour);
   }
+  function nearForearm() {
+    forearm(out, carry.elbow, carry.wrist, c, a);
+    if (pose?.nearHand === 'fist') fist(out, carry.wrist, pose.nearAngle ?? 176, c);
+    else if (pose?.nearHand === 'signal') callingHand(out, carry.wrist, pose.nearAngle ?? 0, c);
+    else if (pose?.nearHand === 'point') pointingHand(out, carry.wrist, pose.nearAngle ?? 0, c);
+    else grasp(out, carry.wrist, c, pose?.nearAngle ?? -6);
+  }
+  const tucked = facing === 'back' && possession && !pose?.nearHand;
+  // From behind, his back and shorts hide whatever his empty arms do in front of him.
+  // Hands on the back of his head stay in view. So does anything he holds, and both arms
+  // as they reach for a ball on the turf, so nothing jumps forward when he gathers it.
+  const behindBody = facing === 'back' && !possession && !pose?.equipment && !pose?.freeArmOverShirt
+    && !pose?.nearArmInFront && carry.wrist[1] > neck[1] - 12;
   if (!pose?.freeArmOverShirt) freeArm(shade);
+  if (behindBody) {
+    upperArm(out, carry.shoulder, carry.elbow, c, a);
+    nearForearm();
+  }
   const lower = reverseLegs ? new PixelBuffer(out.w, out.h) : out;
   leg(lower, far, shade, a, false);
   const { f, g } = tools(lower, ...hip);
@@ -206,14 +225,13 @@ export function drawCarry(a: ChibiLook, {
   leg(lower, near, c, a, true);
   if (reverseLegs) out.blit(reflected(lower), 2 * X - out.w, 0);
   // Keep the grip behind the shirt. Only the returning elbow clears the ribs.
-  const tucked = facing === 'back' && possession && !pose?.nearHand;
   if (tucked) tuckedArm(out, carry, c, a, pose?.backswing);
   jersey(out, hip, neck, c, a, facing, pose?.twist, pose?.tilt);
   if (pose?.tilt && facing === 'back' && a.number !== undefined) {
     tiltedNumber(out, [(neck[0] + hip[0]) / 2, (neck[1] + hip[1]) / 2], a.number, c.top[2], left, pose.tilt);
   }
   if (pose?.freeArmOverShirt) freeArm(c);
-  if (!tucked) upperArm(out, carry.shoulder, carry.elbow, c, a);
+  if (!tucked && !behindBody) upperArm(out, carry.shoulder, carry.elbow, c, a);
 
   const turned = pose?.look ? 'side' : facing;
   const behind = pose?.look === 'behind';
@@ -229,11 +247,7 @@ export function drawCarry(a: ChibiLook, {
   pose?.equipment?.(out);
   if (!tucked) {
     if (possession) ball(out, centre, pose?.ballAngle ?? -43);
-    forearm(out, carry.elbow, carry.wrist, c, a);
-    if (pose?.nearHand === 'fist') fist(out, carry.wrist, pose.nearAngle ?? 176, c);
-    else if (pose?.nearHand === 'signal') callingHand(out, carry.wrist, pose.nearAngle ?? 0, c);
-    else if (pose?.nearHand === 'point') pointingHand(out, carry.wrist, pose.nearAngle ?? 0, c);
-    else grasp(out, carry.wrist, c, pose?.nearAngle ?? -6);
+    if (!behindBody) nearForearm();
   }
   // Turn about the foot point before reduction. Otherwise equally close shades
   // break ties in reverse order and the planted boot shimmers during a pass.
