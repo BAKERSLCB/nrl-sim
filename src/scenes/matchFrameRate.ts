@@ -9,7 +9,7 @@ type FrameClock = {
   canvas: EventTarget;
 };
 
-/** Pause holds the match already. During live play carry elapsed game time
+/** Pause and Skip already hold the match. During live play carry elapsed game time
  * into the next frame so drawing less often leaves the simulation rate alone. */
 export function matchFrameRate(game: FrameClock, paused: () => boolean, saving = batterySaverOn): () => void {
   const { loop, scale, canvas } = game;

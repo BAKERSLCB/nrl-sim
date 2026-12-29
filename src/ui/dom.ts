@@ -678,7 +678,7 @@ interface ModalOptions {
 const TAB_STOPS = 'a[href], button, input, select, textarea, summary, [tabindex], [contenteditable="true"]';
 
 /** Inert the game and covered UI, including chrome mounted after a save resumes. */
-function coverModalBackground(root: HTMLElement, modal: HTMLElement, allowToasts: boolean): () => void {
+export function coverModalBackground(root: HTMLElement, modal: HTMLElement, allowToasts: boolean): () => void {
   const game = document.getElementById('game-root');
   const covered = new Set<Element>();
   const cover = (node: Element): void => {

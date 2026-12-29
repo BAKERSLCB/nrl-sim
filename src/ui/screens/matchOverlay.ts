@@ -1305,6 +1305,8 @@ export interface MatchOverlayHandle {
   setTackle?(count: number | null, side?: 'home' | 'away', scrum?: boolean, stakes?: string, shot?: BallWords['shot']): void;
   /** Discard historical announcements once the resumed match has caught up. */
   caughtUp?(): void;
+  /** Tally a Skip's synchronous event burst and redraw the scoreboard once. */
+  batchSkippedEvents?(batching: boolean): void;
   /** Repeat sets ended with the attack losing the ball. */
   lineHeld?(defence: 'home' | 'away', sets: number): void;
   /** The live sim's running clock (match seconds and half), finer than the events' whole minutes. */
@@ -1712,11 +1714,16 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
 
   /** Events received since the last task tick — more than one means Skip. */
   let burst = 0;
+  let batchingSkip = false;
+  let skipMomentumDirty = false;
   const onEvent = (ev: MatchEvent): void => {
     if (burst++ === 0) setTimeout(() => (burst = 0), 0);
     const redrawMomentum = tallyEvent(ev, clockMin);
-    render();
-    if (redrawMomentum) drawMomentum();
+    if (batchingSkip) skipMomentumDirty ||= redrawMomentum;
+    else {
+      render();
+      if (redrawMomentum) drawMomentum();
+    }
     const moment = nextMoment?.(ev);
     const b = scoreBanner(ev, homeId, [home.name, away.name]);
     if (b) {
@@ -1810,6 +1817,15 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
     caughtUp(): void {
       queued = null;
       burst = 0;
+    },
+    batchSkippedEvents(batching): void {
+      batchingSkip = batching;
+      if (batching) return;
+      const redrawMomentum = skipMomentumDirty;
+      skipMomentumDirty = false;
+      if (active !== handle) return;
+      render();
+      if (redrawMomentum) drawMomentum();
     },
     lineHeld(defence, sets): void {
       if (finalClock !== null || queued || (!banner.hidden && banner.dataset.tone !== 'stand')) return;

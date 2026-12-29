@@ -1,6 +1,6 @@
 # Features
 
-Last updated: 2026-12-28
+Last updated: 2026-12-29
 
 What's in the game, with the PR that added each.
 
@@ -71,6 +71,8 @@ What's in the game, with the PR that added each.
 - Android test APK ([PR](https://github.com/ch-leon/nrl-sim/pull/394)); CI ([PR](https://github.com/ch-leon/nrl-sim/pull/442))
 
 ## Recently added
+
+- **Starting a club and skipping a match on a phone.** The loader stays over the dock until the league picker can take focus. Both Skip buttons slow the stadium animation while the result is calculated and update the scoreboard together at full time. The web download is smaller. [Performance checks](../status/2026-12-chibi-art.md#club-setup-skip-and-download--29-december-2026)
 
 - **Season's red dot means something's on offer.** It goes out once you've booked or entered an event, and no longer stays lit for a goal on the go or for finals.
 

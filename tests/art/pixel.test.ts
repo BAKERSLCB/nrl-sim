@@ -23,6 +23,51 @@ describe('PixelBuffer', () => {
     expect(b.get(0, 0).alpha).toBe(0);
   });
 
+  it('fills fractional rectangles with the same clipped pixels and blending as individual writes', () => {
+    const b = new PixelBuffer(4, 5);
+    const expected = new PixelBuffer(4, 5);
+    const rects = [
+      { x: -1.5, y: 1.2, w: 7.4, h: 2.9, color: 0x4723b1, alpha: 1 },
+      { x: 1.2, y: -2.5, w: 7, h: 8.5, color: 0xe47209, alpha: 0.37 },
+      { x: 3.2, y: 4.8, w: 0.2, h: 3, color: 0x106347, alpha: 1 },
+    ];
+    for (const { x, y, w, h, color, alpha } of rects) {
+      b.fillRect(x, y, w, h, color, alpha);
+      for (let yy = Math.floor(y); yy < Math.floor(y + h); yy++) {
+        for (let xx = Math.floor(x); xx < Math.floor(x + w); xx++) expected.set(xx, yy, color, alpha);
+      }
+    }
+    expect(b.data).toEqual(expected.data);
+  });
+
+  it('gives solid and constant-shaded fills the same coverage through clipped concave spans', () => {
+    const points = [{ x: -2, y: 0 }, { x: 6, y: 0 }, { x: 6, y: 5 },
+      { x: 3, y: 1 }, { x: 1, y: 4 }, { x: -2, y: 5 }];
+    const solid = new PixelBuffer(5, 5);
+    const shaded = new PixelBuffer(5, 5);
+    solid.fillPoly(points, 0xc28335);
+    shaded.fillPoly(points, 0, () => 0xc28335);
+    expect(solid.data).toEqual(shaded.data);
+  });
+
+  it('blits opaque, transparent and translucent pixels across a clipped edge', () => {
+    const src = new PixelBuffer(4, 2);
+    src.set(0, 0, 0xffffff);
+    src.set(1, 0, 0xabcdef);
+    src.set(2, 0, 0xe496b2, 0);
+    src.set(3, 0, 0xffffff, 0.5);
+    src.set(2, 1, 0x123456, 0.5);
+    const dest = new PixelBuffer(3, 2);
+    dest.set(1, 0, 0xfedcba);
+    dest.set(2, 0, 0x000000);
+    dest.blit(src, -1, 0);
+    expect(dest.get(0, 0)).toEqual({ color: 0xabcdef, alpha: 255 });
+    expect(dest.get(1, 0)).toEqual({ color: 0xfedcba, alpha: 255 });
+    expect(dest.get(2, 0)).toEqual({ color: 0x808080, alpha: 255 });
+    expect(dest.get(1, 1)).toEqual({ color: 0x123456, alpha: 128 });
+    expect(dest.opaqueCount()).toBe(4);
+  });
+
   it('sprite maps palette chars, treats . as transparent, and can flip', () => {
     const b = fromGrid(['ab.', '..b'], { a: 0x111111, b: 0x222222 });
     expect(b.w).toBe(3);
@@ -39,6 +84,17 @@ describe('PixelBuffer', () => {
     expect(b.opaqueCount()).toBe(5);
     expect(b.get(2, 1).color).toBe(0x000000);
     expect(b.get(1, 1).alpha).toBe(0);
+  });
+
+  it('outlines partial opacity without wrapping past the row edge or growing outward', () => {
+    const b = new PixelBuffer(4, 3);
+    b.set(3, 0, 0xfabcda, 0.5);
+    b.outline(0x123456);
+    expect(b.get(3, 0)).toEqual({ color: 0xfabcda, alpha: 128 });
+    expect(b.get(2, 0)).toEqual({ color: 0x123456, alpha: 255 });
+    expect(b.get(3, 1)).toEqual({ color: 0x123456, alpha: 255 });
+    expect(b.get(0, 1).alpha).toBe(0);
+    expect(b.opaqueCount()).toBe(3);
   });
 
   it('line covers both endpoints', () => {
