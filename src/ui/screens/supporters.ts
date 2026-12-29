@@ -17,6 +17,7 @@ import { clubLoopOn, milestoneNoticeText, SUPPORTERS_PER_SNAG, weeklyClubIncome,
 import { SPONSOR_IDS, SPONSORS } from '../../data/sponsors';
 import { outreachBlockText, outreachGain, outreachNow, outreachOptions, type OutreachBlock, type OutreachOption, type OutreachPreview } from '../../systems/outreach';
 import { captureOutreachPreview, confirmOutreach, outreachHeldProblem } from '../../systems/outreachCommit';
+import { homeCrowdPoints, nextHomeCrowdStep } from '../../systems/homeCrowd';
 import { fmtSupporters, supporterCount, supportersText } from '../../systems/supporters';
 import { cardFace, ensureCardPartStyles, priceBadge, type CardPrice } from '../cards';
 import { outreachPicture } from '../cards/clubPictures';
@@ -98,9 +99,15 @@ export const SUPPORTERS_MOVES = [
   `An outreach day brings ${OUTREACH_GAINS.map(n => fmtSupporters(n)).join(' or ')}.`,
 ];
 
+/** "The crowd: at home your starters get +1 to their four main stats. At 1,800 supporters it's +2. Match cash doesn't change." */
+export function homeCrowdText(supporters: number): string {
+  const next = nextHomeCrowdStep(supporters);
+  return `The crowd: at home your starters get +${homeCrowdPoints(supporters)} to their four main stats.${next ? ` At ${fmtSupporters(next.supporters)} supporters it's +${next.points}.` : ''} Match cash doesn't change.`;
+}
+
 function alreadyDoes(state: GameState): string[] {
   return [
-    'The crowd: home crowds and the fans on the grounds follow the count. Match cash does not.',
+    homeCrowdText(supporterCount(state.reputation)),
     `Recruits: the free-agent list is about one rating point better for every 300 supporters above ${supportersText(REP_BASELINE)}, each time it refreshes.`,
     `The board: ${boardAskText(state)}`,
   ];

@@ -1,5 +1,5 @@
 // src/match/league/boost.ts — plays a starter's own lift for the day (the
-// twins, #1890), written beside his stats on the sheet.
+// twins, #1890, and the home crowd, systems/homeCrowd.ts), written beside his stats on the sheet.
 import { STAT_MAX } from '../../config';
 import { shownStats } from '../../data/player';
 import { mapMen } from '../../data/morale';

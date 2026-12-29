@@ -44,7 +44,7 @@ describe('coachSays (#477)', () => {
   });
   it('4: names the worst board objective', () => {
     s.objectives = [{ id: 'cash', kind: 'solvent', text: 'Keep $300,000', target: 300_000, status: 'pending' }];
-    expect(coachSays(s, ctx)).toEqual({ text: "The board's getting twitchy about this one. Keep $300,000.", screen: 'staff', mood: 'worried' });
+    expect(coachSays(s, ctx)).toEqual({ text: "The board's getting twitchy about this one. Keep $300,000.", screen: 'ladder', mood: 'worried' });
   });
   it('5: counts fit natural players against the lineup’s positional needs', () => {
     s.squad = s.squad.map((p) => p.position === 'winger' ? { ...p, position: 'centre' } : p);
@@ -76,7 +76,7 @@ describe('coachSays (#477)', () => {
     s.objectives = [{ id: 'cash', kind: 'solvent', text: 'Keep $300,000', target: 300_000, status: 'pending' }];
     expect(coachSays(s, { ...ctx, runwayWeeks: 3 }).screen).toBe('finance');
     s.squad = s.squad.map((p) => p.position === 'winger' ? { ...p, position: 'centre' } : p);
-    expect(coachSays(s, ctx).screen).toBe('staff');
+    expect(coachSays(s, ctx).screen).toBe('ladder');
     s.objectives = [];
     expect(coachSays(s, ctx).screen).toBe('recruit');
   });
@@ -87,7 +87,7 @@ describe('coachSays (#477)', () => {
     it('skips locked Finance and continues to an open Staff suggestion', () => {
       atRisk(s);
       s.unlocks!.screens = ['staff'];
-      expect(coachSays(s, { ...ctx, runwayWeeks: 3 }).screen).toBe('staff');
+      expect(coachSays(s, { ...ctx, runwayWeeks: 3 }).screen).toBe('ladder');
       s.unlocks!.screens.push('finance');
       expect(coachSays(s, { ...ctx, runwayWeeks: 3 }).screen).toBe('finance');
     });
@@ -97,7 +97,7 @@ describe('coachSays (#477)', () => {
       s.unlocks!.screens = [];
       expect(coachSays(s, ctx).screen).toBe('recruit');
       s.unlocks!.screens.push('staff');
-      expect(coachSays(s, ctx).screen).toBe('staff');
+      expect(coachSays(s, ctx).screen).toBe('ladder');
     });
     it('skips both locked destinations and reaches the next applicable rule', () => {
       atRisk(s);
@@ -116,7 +116,7 @@ describe('coachSays (#477)', () => {
       }
       atRisk(s);
       expect(coachSays(s, { ...ctx, runwayWeeks: 3 }).screen).toBe('finance');
-      expect(coachSays(s, ctx).screen).toBe('staff');
+      expect(coachSays(s, ctx).screen).toBe('ladder');
     });
   });
   it('is deterministic and leaves its inputs unchanged', () => {

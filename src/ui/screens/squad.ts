@@ -17,6 +17,7 @@ import { DEFAULT_PLAYER_COLORS } from '../../config';
 import { playersWithSpendablePoints } from '../../systems/training';
 import { ensurePlayerTableStyles, fitChips, posShort, tableRow, traitChips, whoCell } from '../playerTable';
 import { openRecruitScreen } from './recruit';
+import { openStaffScreen } from './board';
 import { openSpendPointsScreen, type SpendOrigin } from './spendPoints';
 import { openPlayerPage, positionLabel, squadNumbers } from './player';
 import { capTotals, contractActionView } from '../../systems/cap';
@@ -42,11 +43,12 @@ import { gearIcon } from '../clubLoop';
 import { ensureDrillStyles } from './drills';
 import { appendFatigueBar, FATIGUE_LEGEND } from '../weeklyFatigue';
 
-export type SquadTab = 'squad' | 'recruit';
-/** SuperCOOKED 30: Players and Recruit, the screen's main switch (orange), SQUAD's segments (#1377). */
+export type SquadTab = 'squad' | 'recruit' | 'staff';
+/** SuperCOOKED 30: Players, Recruit and Staff, the screen's main switch (orange), SQUAD's segments (#1377). */
 const SQUAD_TABS: readonly { id: SquadTab; label: string; title: string }[] = [
   { id: 'squad', label: 'Players', title: 'Your players: Cards or List' },
   { id: 'recruit', label: 'Recruit', title: 'Free agents' },
+  { id: 'staff', label: 'Staff', title: 'Who runs the club behind the players' },
 ];
 
 /** The summary's wage line (#1647): the salary cap used, as Finance puts it. Wages never touch the cash. */
@@ -55,11 +57,11 @@ export function squadCapText(used: number, cap: number): string {
 }
 
 /**
- * PLAYERS / RECRUIT: the segmented control at the left of the sheets' header row. Players
- * opens the coach's preferred view; the dock lights SQUAD for both.
+ * PLAYERS / RECRUIT / STAFF: the segmented control at the left of the sheets' header row. Players
+ * opens the coach's preferred view; the dock lights SQUAD for all three.
  */
 export function squadTabs(selected: SquadTab): HTMLElement {
-  return segmented(SQUAD_TABS, selected, (id) => (id === 'recruit' ? openRecruitScreen() : openSquadScreen()),
+  return segmented(SQUAD_TABS, selected, (id) => (id === 'recruit' ? openRecruitScreen() : id === 'staff' ? openStaffScreen() : openSquadScreen()),
     { class: 'nrl-sq-tabs', label: 'Squad', main: true }).el;
 }
 
@@ -540,6 +542,16 @@ ${LIST_WRAPPED_HEAD}
   .nrl-squad .nrl-squad-fit, .nrl-squad .nrl-squad-group > .nrl-squad-stat-head + :not(.nrl-squad-stat-head) { padding-left: 4px; }
   .nrl-squad .nrl-squad-list > .nrl-row > .nrl-row-who { flex-wrap: wrap; align-content: center; gap: 1px 4px; }
   .nrl-squad .nrl-squad-list > .nrl-row > .nrl-row-who > .nrl-row-name { order: -1; flex: 1 1 100%; min-width: 0; white-space: normal; line-height: 1.15; }
+}
+/* Three tabs, CAMP WEEK, the view and Sort keep to one row: the padding goes first, then a little of the words. */
+@container nrl-squad (max-width: 32rem) {
+  html:root .nrl-squad .nrl-screen-head { column-gap: 3px; }
+  html:root .nrl-squad .nrl-screen-head :is(.nrl-screen-tools, .nrl-camp-tools) { column-gap: 3px; }
+  html:root .nrl-squad .nrl-screen-head :is(.nrl-sq-tabs > .nrl-btn, [data-sort-menu]) { padding-inline: 3px; letter-spacing: 0; }
+  html:root .nrl-squad .nrl-screen-head .nrl-sq-tabs > .nrl-btn { min-width: 44px; }
+}
+@container nrl-squad (max-width: 28rem) {
+  html:root .nrl-squad .nrl-screen-head :is(.nrl-sq-tabs > .nrl-btn, [data-sort-menu]) { font-size: 0.72rem; }
 }
 /* An iPhone SE at Larger, or 568×320: the name needs the room more. His page and Lineup say where he is in the side. */
 @container nrl-squad (max-width: 26.5rem) {

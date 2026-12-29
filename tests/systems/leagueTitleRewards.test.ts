@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildNewGameState, type GameState, type SeasonRecord } from '../../src/core/state';
 import { leagueTitleRewards, titleRewardsEarnedIn } from '../../src/systems/leagueTitleRewards';
-import { premierTrophyAtMatch } from '../../src/art/match/ground';
+import { groundForMatch, premierTrophyAtMatch } from '../../src/art/match/ground';
 import { competitions, progress } from '../data/leagueCareerFixtures';
 import { settleMinorPremiership } from '../../src/systems/minorPremiership';
 import { goldLacesSnags } from '../../src/systems/gear';
@@ -59,12 +59,29 @@ describe('League title rewards', () => {
     const fixture = instance.fixtures.find(f => f.homeId === state.clubId)!;
     const home = { round: fixture.round, homeId: fixture.homeId, awayId: fixture.awayId, id: fixture.id, competitionId: instance.id };
     expect(premierTrophyAtMatch(state, home)).toBe(true);
-    expect(premierTrophyAtMatch(state, { ...home, homeId: home.awayId, awayId: home.homeId })).toBe(false);
+    expect(groundForMatch(state, home).premierSeason).toBeUndefined(); // the hill has no entrance
+    state.facilities = [{ id: 'g', defId: 'grandstand', level: 1, x: 15, y: 0 }];
+    expect(groundForMatch(state, home).premierSeason).toBe(5);
+    const visit = { ...home, homeId: home.awayId, awayId: home.homeId };
+    expect(premierTrophyAtMatch(state, visit)).toBe(false);
+    expect(groundForMatch(state, visit).premierSeason).toBeUndefined();
+    expect(groundForMatch(state, { ...home, competitionId: 'unknown' }).premierSeason).toBeUndefined();
+    for (const record of [
+      recordTitle(state, 3, 1), { ...recordTitle(state, 3, 2, 'rival'), premiership: true },
+      { ...recordTitle(state, 3, 2), premiership: false }, recordTitle(state, 7, 2),
+    ]) {
+      expect(groundForMatch({ ...state, history: [record] }, home).premierSeason).toBeUndefined();
+    }
+    const earlier = { ...state, history: [...state.history, recordTitle(state, 2, 2)] };
+    expect(groundForMatch(earlier, home).premierSeason).toBe(2);
     fixture.neutral = true;
     expect(premierTrophyAtMatch(state, home)).toBe(false);
+    expect(groundForMatch(state, home).premierSeason).toBeUndefined();
     fixture.neutral = false;
     instance.season = 5;
     expect(premierTrophyAtMatch(state, home)).toBe(false);
+    state.season = 5;
+    expect(groundForMatch(state, home).premierSeason).toBeUndefined();
   });
 });
 

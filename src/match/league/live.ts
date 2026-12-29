@@ -41,7 +41,8 @@ import { stepLook } from '../core/look';
 import { CARRY_LIFT, flightAt, landed } from '../core/ball';
 import { BENCH } from './bench';
 import { GROUND_PICKUP_TICKS, INTERCEPT_TICKS, INTERCHANGE_EXIT_TICKS, QUICK_TAP_PICTURE_TICKS, REACT_SNAP_TICKS, type ClockSnap, type GroundPickupSnap, type PlayerSnap, type Snapshot } from '../core/snapshot';
-import type { Vec } from '../core/vec';
+import { lerp, type Vec } from '../core/vec';
+import { FIELD_LENGTH } from '../core/field';
 import { clockText } from './rules';
 import { isSpecialsHold } from './calls';
 import type { MatchEventFrame } from './events';
@@ -366,13 +367,18 @@ export class LiveSim extends LivePositioning implements MatchSim {
       const lying = h.pose === 'tackled' || h.pose === 'down' || h.pose === 'dive';
       ball = { x: h.body.pos.x, y: h.body.pos.y, lift: lying ? 0.3 : CARRY_LIFT, holder: { side: h.side, slot: h.slot } };
     } else if (b.kind === 'flight') {
-      const f = flightAt(b, this.tick);
+      // goalAim encodes the lateral aim at the posts in a dead-ball target
+      // six metres beyond them. For the picture, cross at that width on the
+      // descent (80% of the flight), then carry on along the same straight line.
+      // Keep the sim's original flight, clock and adjudication untouched.
+      const to = this.goalUp ? lerp(b.from, { x: b.to.x > FIELD_LENGTH ? FIELD_LENGTH : 0, y: b.to.y }, 1 / .8) : b.to;
+      const f = flightAt(this.goalUp ? { ...b, to } : b, this.tick);
       const receiver = b.receiver === null ? undefined : this.players[b.receiver];
       const spill = b.via === 'bounce' && this.visualSpill?.tick === b.t0 ? this.visualSpill : undefined;
       const launch = b.via === 'pass' && b.t0 <= this.tick && this.tick < b.t0 + b.ticks && this.visualPass?.tick === b.t0 ? this.visualPass : null;
       const source = launch && this.players.find(p => p.side === launch.player.side && p.slot === launch.player.slot && p.key === launch.player.who);
       ball = { x: f.pos.x, y: f.pos.y, lift: f.lift, holder: null, flight: {
-        via: b.via, from: { ...b.from }, to: { ...b.to }, startedTick: b.t0, arrivesTick: b.t0 + b.ticks, fromLift: b.fromLift,
+        via: b.via, from: { ...b.from }, to: { ...to }, startedTick: b.t0, arrivesTick: b.t0 + b.ticks, fromLift: b.fromLift,
         ...(b.via === 'kick' && !b.bounces ? { kick: { peak: b.peak,
           endOverEnd: !!this.goalUp || ph.kind === 'conversion' || !!restartKicker } } : {}),
         ...(b.via === 'kick' && b.bounces > 0 ? { grubber: { peak: b.peak, bounces: b.bounces } } : {}),

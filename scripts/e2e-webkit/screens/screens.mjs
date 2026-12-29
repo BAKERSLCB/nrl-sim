@@ -1,6 +1,6 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, toGrounds, openNav, reachProblems, recruitListView, openAllForQA, waitForClubForm, slotMenu, unlockDevSettings, holdDate } from '../common.mjs';
+import { checkpointAndReturn, confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, toGrounds, openNav, reachProblems, recruitListView, openAllForQA, waitForClubForm, slotMenu, unlockDevSettings, holdDate } from '../common.mjs';
 
 // ── Landscape screens (#336, #344, #347, #343, #351) ─────────────────────────
 // Every nav screen and the main popups on a phone held sideways. Each must show
@@ -46,9 +46,9 @@ const NAV_SCREENS = [
   { id: 'build', box: '.nrl-screen-region', rows: '.nrl-build-list > *', card: '.nrl-build-card-grid [data-build-card]', primary: ['.nrl-build-list > :first-child'] },
   // #610: THIS WEEK's seven lines all show; the seventh, Home gates, was under the sheet's foot.
   { id: 'finance', box: '.nrl-screen-region', rows: '.nrl-finance-row', all: '.nrl-finance-lines > .nrl-finance-row', card: '.nrl-finance-tile', primary: ['[data-finance-contracts]'] },
-  // The card catalogue scrolls on short phones. The Staff/Board switch and
+  // The card catalogue scrolls on short phones. SQUAD's switch and
   // the dock's exit stay in reach even when a full card needs scrolling.
-  { id: 'staff', box: '.nrl-screen-region', rows: '[data-staff-card]', minRows: 0, primary: ['[data-seg="staff"]', '[data-seg="board"]'] },
+  { id: 'staff', box: '.nrl-screen-region', rows: '[data-staff-card]', minRows: 0, primary: ['[data-seg="staff"]', '[data-seg="recruit"]'] },
   { id: 'contracts', box: '.nrl-screen-region', rows: '.nrl-contracts-table tbody tr', primary: ['[data-back]'] },
   { id: 'history', box: '.nrl-screen-region', rows: '.nrl-history-body tr, .nrl-history-empty', card: '.nrl-history-body' },
   // The Guide is in the ⚙ menu (#1377): no tab is lit for it, and a dock tab is its way out on a phone.
@@ -548,9 +548,9 @@ export async function runScreens(browser, { w: W, h: H, safe }) {
         if (player?.deal) player.deal.endSeason = endSeason;
         s.money = money;
         Object.assign(s.lineup, { kicker, captain });
-        // Role changes save immediately. Save the restored fixture at the page checkpoint.
-        window.dispatchEvent(new Event('pagehide'));
       }, fixture);
+      // Role changes save immediately. Save the restored fixture at the page checkpoint.
+      await page.evaluate(checkpointAndReturn);
       if (await page.locator('.nrl-player-modal [data-back]').count()) await tap('.nrl-player-modal [data-back]');
       if (await toast.count()) await toast.tap();
       await toGrounds(page);

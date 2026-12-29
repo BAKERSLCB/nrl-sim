@@ -521,6 +521,7 @@ describe('unused match boosters', () => {
 });
 
 // Pin the unboosted match and rival sheet for each version-one canonical opening.
+// Revision 65 (the home crowd's lift) moves both; with homeCrowd.start and .rival at 0 the old pins still hold.
 it.each([577, 911])('matches the canonical opening snapshots without Card Week and for a rival sheet (seed %i)', async seed => {
   await beforeLeagueMatch(seed, false);
   const plain = kickoff();

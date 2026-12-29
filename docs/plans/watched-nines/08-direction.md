@@ -29,3 +29,15 @@ For a Wrecking Ball carry use the short pass, first hit, second join and last dr
 A run can widen once per necessary zoom step. It stays wide through the last stride. An early 667 × 320 check caught the camera switching back twice as a pair of boots crossed the edge. Holding the widest framing removes that twitch. Manual control, replay, a kick, the try shot and Reduce Motion take precedence. A pass, a change of possession, contact or the end of open play clears the shot. The view adds no pauses or speed changes.
 
 [Camera and ground tests](../../../tests/match/view/chase.test.ts) · [Seek, resume, speed, replay and skip](../../../tests/match/view/livePlaybackKeyMoments.test.ts)
+
+## The last set and golden point · 29 December 2026
+
+[Decision #2110](https://github.com/ch-leon/nrl-sim/issues/2110) builds the final minute in stages when one bonus try and kick could level it. At 60, 30 and 10 seconds the same supporters stay up and more join them. The clock gains one, two and three marks beside the half. They fit inside the existing scoreboard for a close view where the stands disappear. The last stage runs past the siren while play continues.
+
+At 18–18 in [the Lab final](https://ch-leon.github.io/nrl-sim/?artTrial=88#lab?seed=4&final=1&tick=9705), watch the hands stay down through the drop. Follow the eyes as the kick goes up. The loop dips under the boot. A block gets a brief response for the defender’s side and the ball remains live. A miss, a point and a try get their own reactions on the actual call. A tied whistle gets no winner. [The field goal picture](https://github.com/ch-leon/nrl-sim/pull/2106) owns kick timing and framing.
+
+Reduce Motion leaves the extra crowd movement out. The clock marks stay still and the coached side can still hear the ground. Pausing and replaying take the extra mix out. Seeking or resuming uses the picture on screen. The score, deadlines, camera and coaching decisions are unchanged.
+
+After Skip, the stands follow the returned result. A comeback sends the right end up even if the old score still leads on the parked clock. Both sides stand for a draw.
+
+[Stand and kick checks](../../../tests/match/view/finishCrowd.test.ts) · [Clock and replay](../../../tests/ui/screens/matchOverlayWrites.test.ts) · [Crowd mix](../../../tests/fx/audio.test.ts) · [Skip and the final score](../../../tests/scenes/matchMotion.test.ts)

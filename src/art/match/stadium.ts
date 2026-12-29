@@ -30,6 +30,7 @@ import { FIELD_LONG, FIELD_WIDE, IN_GOAL_DEPTH, TEN_METRES, bonusZoneGrid } from
 import { Canvas3D, isoProject, isoUnproject, noiseTile, sampleTile, whiteTile, type NoiseTile, type P3 } from './iso3d';
 import { drawText, textWidth } from './font';
 import { NAMEBOARD_W, paintNameboard, type VenueSigns } from './venue';
+import { kiosk, paintMembers, paintPicnic, paintQueue, QUEUE_LIMIT } from './venueLife';
 import { layParkland, paintSurrounds, surroundGround, type StadiumFootprint } from './surrounds';
 import type { Kit } from './kit';
 import type { StadiumSigns } from '../../content/pack';
@@ -82,6 +83,10 @@ export interface GroundLook {
   canteen: GroundLevel;
   fill: number;
   signs?: VenueSigns;
+  /** Visible people at the canteen, from the home gate. No headcount for rival clubs. */
+  queue?: number;
+  /** The home club's first Premier League title, in a past season. */
+  premierSeason?: number;
 }
 
 /**
@@ -101,13 +106,21 @@ function asLevel(n: number, fallback: GroundLevel): GroundLevel {
 /** Clamp a ground so a bad message cannot paint a fourth roof or a fill past full. */
 export function normalizeGround(ground?: GroundLook | null): GroundLook {
   const g = ground ?? CLASSIC_GROUND;
-  const fill = Number.isFinite(g.fill) ? Math.min(1, Math.max(0, g.fill)) : 1;
+  const fill = Number.isFinite(g.fill) ? Math.round(Math.min(1, Math.max(0, g.fill)) * 1000) / 1000 : 1;
+  const stand = asLevel(g.stand, 3);
+  const canteen = asLevel(g.canteen, 2);
+  const host = g.signs?.kind === 'host';
+  const count = g.queue ?? 0;
+  const queue = host && canteen && fill && Number.isFinite(count) ? Math.min(QUEUE_LIMIT, Math.floor(count)) : 0;
+  const season = g.premierSeason;
   return {
-    stand: asLevel(g.stand, 3),
+    stand,
     sponsor: asLevel(g.sponsor, 0),
-    canteen: asLevel(g.canteen, 2),
-    fill: Math.round(fill * 1000) / 1000,
+    canteen,
+    fill,
     ...(g.signs ? { signs: g.signs } : {}),
+    ...(queue > 0 ? { queue } : {}),
+    ...(host && stand && season && season > 0 && Number.isSafeInteger(season) ? { premierSeason: season } : {}),
   };
 }
 
@@ -162,10 +175,9 @@ const TRY_B = FIELD_LONG - IN_GOAL_DEPTH;
 const ZONE_R = bonusZoneGrid(1);
 export const POST_GY = [ZONE_R.y0, ZONE_R.y1] as const;
 export const POST_GX = [TRY_A, TRY_B] as const;
-export const POST_H = 84;
+export { POST_H, CROSSBAR_Z } from '../../scenes/matchField';
 /** How far (grid tiles, along +gx) a post's shadow falls: the light's direction and slope, which every other shadow on the field follows. */
 export const POST_SHADOW_TILES = 2.6;
-export const CROSSBAR_Z = 30;
 
 // The painted extent: generous margins so the camera never shows the void.
 const EXT = { gx0: -8, gx1: 36, gy0: -8.5, gy1: 24, zTop: 190 };
@@ -669,17 +681,20 @@ function paintSponsorSign(cv: Canvas3D, home: Kit, ground: GroundLook): void {
   });
 }
 
-/** The club keeps the rail as the ground grows. The ground name sits on posts
- * behind the hill or bleachers, then on the new roof, clear of the scoreboard. */
+/** The ground name sits on posts behind the hill or bleachers, then on
+ * the new roof. The stadium lights pick it out in the same place. */
+export function venueBoard(p: StandProfile) {
+  const posts = p.wall ? 7 : p.tiers ? 46 : 12;
+  const base = p.wall ? p.roofZ : 0;
+  return { gx: 7, gy: p.far ?? Y0 - 0.45, z: base + posts, posts };
+}
+
 function paintVenue(cv: Canvas3D, home: Kit, away: Kit, look: GroundLook): void {
   const signs = look.signs;
   if (!signs) return;
   if (signs.kind === 'host') {
-    const p = standProfile(look);
-    const posts = p.wall ? 7 : p.tiers ? 46 : 12;
-    const gy = p.far ?? Y0 - 0.45;
-    const base = p.wall ? p.roofZ : 0;
-    paintNameboard(cv, cv.at(7, gy, base + posts), 1, home, signs.ground || signs.club, posts);
+    const { gx, gy, z, posts } = venueBoard(standProfile(look));
+    paintNameboard(cv, cv.at(gx, gy, z), 1, home, signs.ground || signs.club, posts);
   }
   for (const dir of [1, -1] as const) {
     // Both far rails face the camera. Leave the near terraces and field alone.
@@ -769,11 +784,10 @@ function paintCornerBlocks(cv: Canvas3D, home: Kit, canteen: GroundLevel): void 
 /** The food stall by the hill. Level 2 is the old pie kiosk; 1 is a hatch, 3 adds a cart. */
 function paintCanteen(cv: Canvas3D, level: GroundLevel): void {
   if (level <= 0) return;
+  const { side: k1, hatch: ky1 } = kiosk(level, Y1);
   if (level === 1) {
     const k0 = HILL_FAR + 1.1;
-    const k1 = X0 - 0.9;
     const ky0 = Y1 + 0.55;
-    const ky1 = Y1 + 1.45;
     cv.face({ gx: k0, gy: ky1 }, { gx: k1, gy: ky1 }, 0, 14, PAL.wall, (u, v) => {
       const px = Math.floor(u * (k1 - k0) * 32);
       if (v > 4 && v < 11 && px % 22 > 3 && px % 22 < 18) return v > 9 ? 0x2a2733 : 0x4e5f7a;
@@ -797,9 +811,7 @@ function paintCanteen(cv: Canvas3D, level: GroundLevel): void {
   }
   // Left corner (near the hill's front): a pie kiosk with a striped awning.
   const k0 = HILL_FAR + 0.6;
-  const k1 = X0 - 0.4;
   const ky0 = Y1 + 0.3;
-  const ky1 = Y1 + 2.0;
   cv.face({ gx: k0, gy: ky1 }, { gx: k1, gy: ky1 }, 0, 20, PAL.wall, (u, v) => {
     const px = Math.floor(u * (k1 - k0) * 32);
     if (v > 6 && v < 15 && px % 26 > 3 && px % 26 < 22) return v > 13 ? 0x2a2733 : 0x4e5f7a; // serving hatch
@@ -1018,6 +1030,12 @@ export function paintBackground(offsetX: number, home: Kit, away: Kit, ground: G
   paintCornerBlocks(cv, stand, look.canteen);
   paintBackStand(cv, stand, look);
   paintHill(cv);
+  if (look.signs) {
+    const profile = standProfile(look);
+    if (profile.far !== null) paintMembers(cv, stand, look, profile);
+    else if (look.fill && look.signs.kind === 'host') paintPicnic(cv, stand);
+    if (look.canteen) paintQueue(cv, stand, look.queue ?? 0, look.canteen, Y1);
+  }
   const panels = panelsFor(home, away, look.signs?.kind === 'neutral');
   // Back hoardings: along the top-right touchline, then the top-left end.
   blitBoard(cv, { gx: -HOARD, gy: -HOARD }, FIELD_LONG + 2 * HOARD, 1, panels, 0);

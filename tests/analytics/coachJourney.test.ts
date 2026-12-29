@@ -57,7 +57,7 @@ it('keeps real firsts through reloads, the same fixture resuming, and a later da
   bus.emit('match:halftime-plan', { fixture: f, action: 'shown' });
   bus.emit('match:halftime-plan', { fixture: f, action: 'changed' });
   bus.emit('player:signed', state.squad[0]!);
-  bus.emit('facility:built', undefined);
+  bus.emit('facility:built', { id: 'f1', defId: 'canteen', level: 1, x: 0, y: 0 });
   bus.emit('commercial:demoEnded', { season: 1, week: 4 });
   expect(names()).not.toContain('first_starting_nine_change');
   const old = getState().lineup;
@@ -85,7 +85,7 @@ it('keeps real firsts through reloads, the same fixture resuming, and a later da
     bus.emit('match:halftime-plan', { fixture: reloaded, action: 'shown' });
     bus.emit('match:halftime-plan', { fixture: reloaded, action: 'changed' });
     bus.emit('player:signed', state.squad[0]!);
-    bus.emit('facility:built', undefined);
+    bus.emit('facility:built', { id: 'f1', defId: 'canteen', level: 1, x: 0, y: 0 });
     bus.emit('commercial:demoEnded', { season: 1, week: 4 });
     start(fixture(2)); off();
   }

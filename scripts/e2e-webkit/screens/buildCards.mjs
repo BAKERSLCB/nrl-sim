@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, IPHONE_UA, OUT_ROOT, toGrounds, closeWeekSummary, confirmStartingLeague, pictureProblems, reachProblems, recruitListView, waitForClubForm } from '../common.mjs';
+import { BASE, IPHONE_UA, OUT_ROOT, toGrounds, closeWeekSummary, confirmStartingLeague, cardOverlapProblems, pictureProblems, reachProblems, recruitListView, waitForClubForm } from '../common.mjs';
 
 const screen = '[data-screen-key="build"]';
 const card = (id) => `${screen} [data-build-card="${id}"]`;
@@ -78,6 +78,7 @@ export async function runBuildCards(browser) {
         const paddock = page.locator(card('trainingPaddock'));
         assert.match(await paddock.textContent(), /Chase the Ute and Hot Potato/);
         assert.deepEqual(await pictureProblems(page, screen), []);
+        assert.deepEqual(await cardOverlapProblems(page, screen), []);
         assert.ok(await paddock.locator('.nrl-loop-icon').count());
         assert.ok(await paddock.locator('.nrl-cardpart-inner').evaluate(el => el.scrollWidth <= el.clientWidth), 'facility copy fits its face');
         const id = width === 667 ? 'weightsRoom' : 'trainingPaddock';

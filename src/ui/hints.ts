@@ -12,7 +12,7 @@ type Settings = GameState['settings'];
 export const HINTS: Readonly<Record<string, string>> = {
   lineup: 'Pick your nine on the Pitch and open Roles to appoint your captain or goal-kicker.',
   news: 'Your inbox: decisions on top (one due this week turns Play Week red), then results and warnings.',
-  finance: "See where every dollar comes and goes here, and find the board's season goals in Staff & Board.",
+  finance: "See where every dollar comes and goes here, and find the board's season goals on Season ▸ Ladder.",
   contracts: 'Keep an eye on expiry dates so you can re-sign a bloke before he walks or sell him for a fee.',
 };
 

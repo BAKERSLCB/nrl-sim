@@ -46,7 +46,7 @@ export function coachSays(state: GameState, ctx: CoachContext): CoachSuggestion 
     return { text: `${weeks} weeks of cash in the tin. Put the building plans away till that's sorted.`, screen: 'finance', mood: 'worried' };
   }
   const board = worstObjective(state, ctx.runwayWeeks);
-  if (board && isScreenOpen(state, 'staff')) return { text: `The board's getting twitchy about this one. ${board.objective.text}.`, screen: 'staff', mood: 'worried' };
+  if (board && isScreenOpen(state, 'staff')) return { text: `The board's getting twitchy about this one. ${board.objective.text}.`, screen: 'ladder', mood: 'worried' };
   for (const position of new Set(LINEUP_SLOTS)) {
     const needed = LINEUP_SLOTS.filter((p) => p === position).length;
     if (state.squad.filter((p) => p.position === position && isFieldable(p) && !away?.has(p.id)).length < needed) {

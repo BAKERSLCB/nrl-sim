@@ -1,12 +1,12 @@
 import { bus } from '../core/events';
-import { saveForQuit } from '../core/save';
+import { checkpointCareerForReload } from '../core/save';
 import { reloadApp } from './back';
 import type { Nav } from './nav';
 import { confirmDialog } from './parts';
 
 export function registerSaveAndQuit(nav: Nav, reload = reloadApp): void {
   const quit = (): void => {
-    const result = saveForQuit();
+    const result = checkpointCareerForReload();
     if (result.kind === 'saved') {
       reload();
       return;
