@@ -393,6 +393,22 @@ ${MOTION_CSS}
   .nrl-title-details { grid-template-columns: minmax(0, 1fr); }
   .nrl-title-modes, .nrl-title-starting-clubs { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* With a landscape keyboard the resized WebView can be just 100px high (#2097).
+   Give that space to one whole name at a time, including its validation. */
+@media (max-height: 280px) {
+  .nrl-title:has(.nrl-title-names:focus-within) {
+    padding-top: var(--nrl-safe-t, env(safe-area-inset-top, 0px));
+    padding-bottom: var(--nrl-safe-b, env(safe-area-inset-bottom, 0px));
+  }
+  .nrl-title-main-setup:has(.nrl-title-names:focus-within) :is(.nrl-title-head, .nrl-title-setupfoot,
+    .nrl-title-kit, .nrl-title-colours, .nrl-title-tests) { display: none; }
+  .nrl-title-panel-club:has(.nrl-title-names:focus-within) { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+  .nrl-title-details:has(.nrl-title-names:focus-within) { display: block; scroll-snap-type: y mandatory; }
+  .nrl-title-names:focus-within { height: 100%; }
+  .nrl-title-names:focus-within .nrl-title-field { flex: none; min-height: 100%; justify-content: center;
+    scroll-snap-align: center; scroll-snap-stop: always; }
+}
 `;
 
 // The commercial entries' row (#364), added to the sheet with the commercial flag on only.
@@ -1232,7 +1248,22 @@ export function showTitleFlow(root: HTMLElement, error?: string | { retrySlot: n
       // The phone keyboard (#609): names start with a capital and are not "corrected", and the
       // return key says what it does: on to the next name, then done (the keyboard goes away).
       const nameInputs = [input, coachInput, ground];
+      // Back resizes the WebView with the field still focused. Done blurs it
+      // first. In either case reveal the whole last row in the restored panel.
+      let edited: HTMLInputElement | undefined;
+      const revealName = (): void => {
+        const row = edited?.closest<HTMLElement>('.nrl-title-field');
+        // Done can leave just the scroller's padding for a frame before Gboard retracts.
+        if (!row || details.clientHeight < row.offsetHeight) return;
+        row.scrollIntoView({ block: 'nearest' });
+        if (document.activeElement !== edited) edited = undefined;
+      };
+      if (typeof ResizeObserver !== 'undefined') new ResizeObserver(revealName).observe(details);
       nameInputs.forEach((box, i) => {
+        box.addEventListener('focus', () => {
+          edited = box;
+          revealName();
+        });
         const after = nameInputs[i + 1];
         box.setAttribute('autocapitalize', 'words');
         box.setAttribute('autocorrect', 'off');
