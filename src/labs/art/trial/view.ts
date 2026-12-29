@@ -39,6 +39,7 @@ import { movement, travelView } from './plant';
 import { canPaint, passage, sharedContact } from './passage';
 import { matchPose, substep, type PitchPicture } from './pose';
 import { standing } from './standing';
+import { effortPicture } from './heavyLegs';
 import type { Sight } from './sight';
 import { DEFAULTS, Tiles, type TrialOptions } from './tiles';
 
@@ -379,7 +380,9 @@ class Drawing {
         }
         let misses = 0;
         for (const r of this.order) {
-          if (!r.hidden) r.texture = r.miss ? tiles.miss(misses++, r.who!, r.miss)
+          if (r.hidden) continue;
+          if (!r.miss) r.picture = effortPicture(r.picture!, r.person!, this.snapshot);
+          r.texture = r.miss ? tiles.miss(misses++, r.who!, r.miss)
             : tiles.prepare(r.slot, r.who!, r.picture!, substep(r.person!, r.picture!));
         }
         const land = state && landingTick(state);

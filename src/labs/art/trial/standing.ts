@@ -71,20 +71,25 @@ function held(p: PitchPicture): PitchPicture {
   return { ...still, frame: p.action === 'ready' && p.frame === 2 ? 2 : 0 };
 }
 
+/** A quiet patch for a gesture or a breather. Nobody rests under a live kick. */
+export function canRest(player: PlayerSnap, s: Snapshot) {
+  if (player.speed > STANDING.stillSpeed) return false;
+  const kind = s.phase?.kind ?? '';
+  if (STANDING.dead.includes(kind)) return !s.ball.flight || kind !== 'restart';
+  return STANDING.quiet.includes(kind) && !s.ball.flight &&
+    Math.hypot(s.ball.x - player.x, s.ball.y - player.y) >= STANDING.quietM;
+}
+
 export function standing(p: PitchPicture, player: PlayerSnap, previous: PlayerSnap | undefined, s: Snapshot,
   screenDir: number, reduced: boolean, wetHooker = false): PitchPicture {
   if (reduced) return held(p);
   if (p.action !== 'idle' || p.possession) return p;
   if (p.stop || p.lookUp || p.movement || p.turn || player.kick || player.goalKick || player.binned) return p;
-  if (player.speed > STANDING.stillSpeed || (previous?.speed ?? 0) > STANDING.stillSpeed) return p;
+  if (!canRest(player, s) || (previous?.speed ?? 0) > STANDING.stillSpeed) return p;
   const kind = s.phase?.kind ?? '';
   const { ball } = s;
   const dead = STANDING.dead.includes(kind);
-  if (!dead && !STANDING.quiet.includes(kind)) return p;
-  // Everyone is in the game once a ball is on its way, except a kick for goal or touch: nobody can contest that.
-  if (ball.flight && (!dead || kind === 'restart')) return p;
   const dx = ball.x - player.x, dy = ball.y - player.y;
-  if (!dead && Math.hypot(dx, dy) < STANDING.quietM) return p;
 
   const who = `${player.side}/${player.slot}/${p.who}`;
   const own = hashString(who) >>> 7;
