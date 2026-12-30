@@ -532,6 +532,30 @@ describe('Cards and new grants', () => {
     expect(getState().cardWeek!.owed).toBe(2);
   });
 
+  it('keeps the first pick unseen under the league loader and opens it afterwards', async () => {
+    const s = await fresh();
+    vi.useFakeTimers();
+    loadState(s);
+    const loading = el('div', { attrs: { 'data-nrl-league-loading': '' } });
+    document.body.appendChild(loading);
+    const stop = initCardWeekPick();
+    try {
+      vi.advanceTimersByTime(1000);
+      expect(pick()).toBeNull();
+      expect(getState().cardWeek!.offers[0]!.seen).toBeUndefined();
+      loading.remove();
+      openModal(el('p', { text: 'League choice' }));
+      vi.advanceTimersByTime(400);
+      expect(document.body.querySelector('[data-card-pick]')).toBeNull();
+      closeModal();
+      vi.advanceTimersByTime(400);
+      expect(pick().getAttribute('data-card-grant')).toBe('1');
+    } finally {
+      loading.remove();
+      stop();
+    }
+  });
+
   it('keeps older match grants unshown when opening a newer match first', async () => {
     const s = await fresh();
     const matchOffers = [4, 5].map(grant => ({ ...s.cardWeek!.offers[0]!, kind: 'match' as const, grant }));
