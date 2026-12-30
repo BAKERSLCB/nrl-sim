@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { SimEvent } from '../../../src/match/core/snapshot';
 import { HALF_BREAK } from '../../../src/match/view/lineBreak';
-import { MOST_TAGS, WORD_MS, WordBoard, paidWord, wordFor, type Word } from '../../../src/match/view/bigWords';
+import { MOST_TAGS, WORD_MS, WordBoard, wordFor, type Word } from '../../../src/match/view/bigWords';
 
 const ev = (kind: string, over: Partial<SimEvent> = {}): SimEvent =>
   ({ tick: 1, kind, text: '', side: 'home', slot: 3, player: 'Cruz Goalby', ...over }) as SimEvent;
@@ -70,9 +70,6 @@ describe('what earns a word', () => {
   it('says nothing for an event with nobody on it', () => {
     const { slot: _, ...nobody } = ev('try');
     expect(wordFor(nobody as SimEvent, [], 'home')).toBeNull();
-  });
-  it('says a paid call as its result alone', () => {
-    expect(paidWord('Fresh legs: Smith off, Jones on', 'home', 4)).toMatchObject({ text: 'Fresh legs: Smith off, Jones on', size: 'tag', slot: 4 });
   });
 });
 

@@ -15,7 +15,7 @@ export interface WordFrame {
 const STYLE_ID = 'nrl-big-words-style';
 /** A tag's middle stays this far from each side of the window, CSS px, and its foot this far below the top. */
 const SIDE_ROOM = 56;
-const TOP_ROOM = 104;
+const TOP_ROOM = 124;
 /** A frame that took longer than this (a load, a phone waking) does not eat a word nobody has seen, ms. */
 const LONGEST_FRAME = 100;
 

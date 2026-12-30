@@ -36,7 +36,8 @@ coach's own called play made it.
 - **Said once.** The try and line-held banners wait for the word to clear, or for a replay to end; a quick
   conversion brings the try's forward and joins it. The
   field-goal, penalty-goal, sin-bin, goal-line-stand and set-play result banners give way to the word,
-  and a screen reader still hears them. The CALLED banner stays.
+  and a screen reader still hears them. The CALLED banner stays, and a call that paid off is
+  said by the result chip over COACH alone.
 
 The words are the ones in `popups.ts`. The table is in `src/match/view/bigWords.ts` and the drawing
 in `bigWordLayer.ts`.

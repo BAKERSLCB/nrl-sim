@@ -39,7 +39,7 @@ import { heldUpCarrier } from './contactAnimation';
 import { BreakClock, breakKind, fullTimeBeat, whistleFrame, whistlePicture } from './walkOff';
 import { RUN_DONE, runOnMs, type RunOn } from './runOn';
 import { BigWordLayer, type WordFrame } from './bigWordLayer';
-import { paidWord, wordFor } from './bigWords';
+import { wordFor } from './bigWords';
 import { PopupLayer } from './popupLayer';
 import { callPaidPopup, playBreakPopup, popupFor, surnameOf } from './popups';
 import { impactTier, playImpact, reducedMotion, reducedMotionQuery, saveKind } from './impact';
@@ -1047,9 +1047,8 @@ export class LivePlayback {
         // A called play that broke the line or scored has its banner and shout already (#825).
         const shown = v.call === 'set-play' && this.playShown !== null && this.playShown !== 'bust' && (v.how === 'line-break' || v.how === 'try');
         if (who !== undefined && !shown) {
-          const result = callResultText(v);
-          if (this.words) this.words.say(paidWord(result, v.side, who));
-          else this.popups.show(callPaidPopup(result), v.side, who);
+          // Big words: the result chip over COACH says it, once.
+          if (!this.words) this.popups.show(callPaidPopup(callResultText(v)), v.side, who);
         }
         bus.emit('match:call-paid', { call: v.call, ...(this.opts.fixture ? { fixture: this.opts.fixture } : {}) });
       }
