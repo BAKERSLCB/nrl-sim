@@ -54,4 +54,9 @@ const config: CapacitorConfig = {
   },
 };
 
+// Purchases needs App.getInfo on both platforms to verify the installed ID.
+for (const shell of [config.android, config.ios]) {
+  shell?.includePlugins?.push('@revenuecat/purchases-capacitor');
+}
+
 export default config;

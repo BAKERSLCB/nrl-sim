@@ -37,11 +37,12 @@ import { BRAND, type Brand } from '../brand';
 import { COLOR_TOKENS as C } from './tokens';
 import { titleArt } from './titleArt';
 import { fillParentLine, fillWordmark } from './wordmark';
+import { gameEntitlements, nativeStore, paidCareerGate } from '../commercial/gameStore';
 import { COMMERCIAL_AVAILABLE, commercialEnabled } from '../commercial/flags';
 import { claimedClub, needsDemo, readPrologue, type Prologue } from '../prologue/session';
-import { getEntitlementService } from '../commercial/entitlements';
 import { finalsJustEnded, showPrologueEntry } from './prologue/entry';
 import { openLoginDialog, openPaywall } from './screens/paywall';
+import { openCareerOffer } from './screens/careerOffer';
 import { HOVER_FILL, listenForPress, MOTION_CSS } from './dom';
 import { HINTS } from './hints';
 import { bus } from '../core/events';
@@ -702,6 +703,15 @@ export function showTitleFlow(root: HTMLElement, error?: string | { retrySlot: n
               return;
             }
           }
+          if (commercialEnabled() && paidCareerGate() && needsDemo()) {
+            // A Local club always reopens: its offer waits for a Week 2 advance (#2021).
+            // A former tester can still export the original from the slot menu.
+            const { result } = capturePlayerSlot(s.slot);
+            if (result.status === 'ok' && !result.state.prologue) {
+              openCareerOffer({ reason: 'demo' });
+              return;
+            }
+          }
           void finish(s.slot, { mode: 'continue' });
         });
         card.appendChild(cont);
@@ -871,6 +881,15 @@ export function showTitleFlow(root: HTMLElement, error?: string | { retrySlot: n
           demo.addEventListener('click', () => showPrologue(getSlotSummaries()));
           brand.appendChild(demo);
         }
+        if (nativeStore && needsDemo()) {
+          const offer = mkButton('Get the full game', 'data-nrl-full-game');
+          offer.addEventListener('click', () => void openCareerOffer({ reason: 'title' }));
+          const actions = mk('div', 'nrl-title-buy');
+          actions.appendChild(offer);
+          foot.appendChild(actions);
+        }
+      }
+      if (commercialEnabled() && !nativeStore) {
         const buy = mk('div', 'nrl-title-buy');
         const full = mkButton('Get the full game', 'data-nrl-full-game');
         full.addEventListener('click', () => void openPaywall({ reason: 'title' }));
@@ -1343,9 +1362,18 @@ export function showTitleFlow(root: HTMLElement, error?: string | { retrySlot: n
       else if (summaries.every(x => x.status === 'empty')) prepareSetup(summaries[0]!, summaries);
       else showSlots(undefined, 'danger', inspection);
     };
-    if (commercialEnabled()) unsubscribe = getEntitlementService().onChange(() => {
-      if (!settled && !needsDemo() && main.classList.contains('gf-entry')) showSlots();
-    });
+    if (commercialEnabled()) {
+      let locked = needsDemo();
+      unsubscribe = gameEntitlements().onChange(() => {
+        const next = needsDemo();
+        if (settled || next === locked) return;
+        locked = next;
+        // A late owner check, restore or refund changes the available actions.
+        // A routine refresh must not interrupt a replay or a save operation.
+        if ((!locked && main.classList.contains('gf-entry'))
+          || (nativeStore && main.classList.contains('nrl-title-main-slots'))) showSlots();
+      });
+    }
     if (slotWriterLocksSupported()) void retireClassicSavesForPlayer(currentCareerMode).then(renderTitle, () => renderTitle(false));
     else renderTitle(retireClassicSaves());
 

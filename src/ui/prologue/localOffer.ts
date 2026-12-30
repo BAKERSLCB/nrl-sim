@@ -5,12 +5,13 @@ import { kitFromColors } from '../../art/match/kit';
 import { LOOKS, drawPlayerFrame } from '../../art/match/players';
 import { encodeCanvas } from '../../art/portrait';
 import { localDemoEnded } from '../../commercial/demo';
-import { getEntitlementService } from '../../commercial/entitlements';
+import { gameEntitlements } from '../../commercial/gameStore';
 import { DEFAULT_PLAYER_COLORS } from '../../config';
 import { getState, type GameState } from '../../core/state';
 import { setBackLayer } from '../back';
 import { closeModal, el, openModal } from '../dom';
-import { buildPaywall, ensurePaywallStyles } from '../screens/paywall';
+import { buildCareerOffer } from '../screens/careerOffer';
+import { ensurePaywallStyles } from '../screens/paywall';
 import { LOCAL_CSS } from './localStyle';
 
 function clubDetails(initial: GameState) {
@@ -42,11 +43,11 @@ export function showLocalOffer(): void {
   const { root, area } = localPanel('Unlock the full career');
   ensurePaywallStyles();
   const dismiss = () => { if (root.isConnected) closeModal(); };
-  const offer = buildPaywall({
+  const offer = buildCareerOffer({
     reason: 'demo', club: { name, ground, jersey, later: dismiss }, devLogin: import.meta.env.DEV,
   }, dismiss);
   area.append(el('div', { class: 'gf-local-panel gf-local-offer' }, offer));
-  const release = getEntitlementService().onChange(() => {
+  const release = gameEntitlements().onChange(() => {
     if (!localDemoEnded(getState())) dismiss();
   });
   openModal(root, { fullScreen: true, onRemove: release });

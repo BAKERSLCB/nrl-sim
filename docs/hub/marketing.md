@@ -1,6 +1,6 @@
 # Marketing
 
-Pricing updated 27 December 2026. Other status as of 20 December 2026.
+Pricing and payments updated 30 December 2026. Other status as of 20 December 2026.
 
 Sources: `src/brand.ts`, `src/commercial/`, `docs/specs/commercial-*.md` and the
 issues on [apps](https://github.com/ch-leon/nrl-sim/issues/335),
@@ -55,18 +55,25 @@ continue the same club without losing progress. Honour existing entitlements.
   Show the saved result before offering the one-off unlock on a Week 2 advance.
   **Not now** keeps the club open. Only older demos without a Local receipt keep
   their three-week allowance. Recheck the original 8–12 minute target on a phone.
-- **Today's web players: Open.** Code placeholder: careers already on a device keep
-  the full game.
+- **Existing free testers.** They keep the save and see the offer when they continue it.
+  A slot or club name gives no ownership in a paid build
+  ([#835](https://github.com/ch-leon/nrl-sim/issues/835), Leon, 27 December).
 
 ## Payments
 
-- **RevenueCat: planned** for who owns what across Apple, Google and web. Today
-  the game uses a local stub with a RevenueCat-shaped seam: no account, SDK or keys.
+- **RevenueCat: built for iPhone and Android, not yet proven on a store.** The app reads
+  its price, buys, restores and handles refunds through RevenueCat
+  ([#1961](https://github.com/ch-leon/nrl-sim/issues/1961), [setup and tests](../specs/native-purchases.md)).
+  It stays off until the store products and keys exist and a phone has bought and restored.
 - **Web checkout: Open.** Paddle or Stripe?
 - Each store offers its own unlock and restore. Keep web checkout on the web,
   even where the [store rules](../../src/commercial/storeRules.ts) permit links.
 - The demo gate, paywall and login sit behind the commercial switch, which is off on
   the live build. The storage adapter, content packs and brand config are in use.
+
+[Native setup and device checks](../specs/native-purchases.md) cover anonymous
+same-store restore. A verified [web session](https://github.com/ch-leon/nrl-sim/issues/1679)
+can only unlock web. No account or checkout link on native.
 
 ### Ratings guardrail for IAP and shops
 

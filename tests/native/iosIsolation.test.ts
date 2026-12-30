@@ -56,14 +56,20 @@ describe('iPhone code stays out of the website and Android', () => {
     expect(main).not.toMatch(/^import [^\n]*native\//m);
   });
 
-  it('limits Capacitor imports to iOS plugins, storage, native updates and Android Back', () => {
+  it('limits Capacitor imports to iOS plugins, storage, native updates, purchases and Android Back', () => {
     const back = join('src', 'ui', 'back.ts');
     const source = readFileSync(back, 'utf8');
     expect(specifiers(source).filter(s => s.startsWith('@capacitor/'))).toEqual(['@capacitor/app']);
     expect(staticSpecifiers(source).filter(s => s.startsWith('@capacitor/'))).toEqual([]);
     expect(source).toContain("if (APP_PLATFORM === 'android') void installAndroidBack()");
     const users = SRC.filter((f) => specifiers(readFileSync(f, 'utf8')).some((s) => s.startsWith('@capacitor/')));
-    const expected = [back, NATIVE_UPDATES, join('src', 'native', 'clubWidgetsPlugin.ts'),
+    const purchases = join('src', 'commercial', 'revenuecat.ts');
+    const adapter = readFileSync(purchases, 'utf8');
+    expect(specifiers(adapter).filter(s => s.startsWith('@capacitor/'))).toEqual(['@capacitor/core', '@capacitor/app']);
+    expect(staticSpecifiers(adapter).filter(s => s.startsWith('@capacitor/'))).toEqual([]);
+    expect(adapter).toContain("await import('@revenuecat/purchases-capacitor')");
+    expect(adapter).toContain('!Capacitor.isNativePlatform()');
+    const expected = [back, NATIVE_UPDATES, purchases, join('src', 'native', 'clubWidgetsPlugin.ts'),
       join('src', 'native', 'liveMatchPlugin.ts'), ...(existsSync(CAPACITOR_FILES) ? [CAPACITOR_FILES] : [])];
     expect(users.sort()).toEqual(expected.sort());
   });

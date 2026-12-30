@@ -167,9 +167,9 @@ is intended, not observed.
   in the app colour with the pitch, like Android's splash. `tests/brand.test.ts` pins the
   launch colour and the app name.
 - **Commercial only when asked.** `npm run build:ios` alone leaves the paywall off. Build
-  with `VITE_COMMERCIAL=1 npm run build:ios` to play as a player's install will (Grand
-  Final Week, the demo and the paywall, buying through the local test store at no
-  charge), as the Android test APK does. **Developer settings is in Settings**, the same
+  with `VITE_APP_ENV=ios-test VITE_COMMERCIAL=1 npm run build:ios` to play as a player's install will (Grand
+  Final Week, the demo and the paywall, buying through the local mock at no
+  charge, separate from [RevenueCat testing](specs/native-purchases.md)), as the Android test APK does. **Developer settings is in Settings**, the same
   as the Android test build.
 - **Obfuscated** the same way as the APK's JavaScript: names renamed everywhere, and
   no string hiding, which slowed matches and week advances (#1708, #1626; see

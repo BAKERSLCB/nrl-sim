@@ -4,9 +4,6 @@ import {
   CACHE_KEY, EntitlementService, LocalStubProvider, PLATFORMS, STUB_KEY,
   entitlementsFor, getEntitlementService, hasFullGame, __resetEntitlementService,
 } from '../../src/commercial/entitlements';
-import {
-  type RcCustomerInfo, type RcPurchasesClient, RC_ENTITLEMENT_IDS, RevenueCatProvider, entitlementsFromCustomerInfo,
-} from '../../src/commercial/revenuecat';
 import { __setCommercial } from '../../src/commercial/flags';
 import { stubLocalStorage, type MemStorage } from './memStorage';
 
@@ -118,19 +115,6 @@ describe('purchase (#364)', () => {
     expect(heard).toContain('allPlatforms');
     expect(storage.map.get(STUB_KEY)).toBe('allPlatforms');
   });
-
-  it("RevenueCat's purchase is not wired yet, and the service fails open on it", async () => {
-    const client: RcPurchasesClient = {
-      logIn: async () => ({ customerInfo: info(), created: true }),
-      getCustomerInfo: async () => info('standard_web'),
-      restorePurchases: async () => info(),
-    };
-    const rc = new RevenueCatProvider(client);
-    await expect(rc.purchase('standard')).rejects.toThrow(/not wired/);
-    const service = new EntitlementService(rc);
-    await service.current();
-    expect((await service.purchase('allPlatforms')).tier).toBe('standard');
-  });
 });
 
 describe('EntitlementService fail-open cache (#362)', () => {
@@ -166,65 +150,6 @@ describe('EntitlementService fail-open cache (#362)', () => {
     service.onChange((e) => heard.push(e.tier));
     await service.restore();
     expect(heard).toEqual(['standard']);
-  });
-});
-
-/** A CustomerInfo with these entitlement ids active. */
-function info(...active: string[]): RcCustomerInfo {
-  return { entitlements: { active: Object.fromEntries(active.map((id) => [id, { identifier: id, isActive: true }])) } };
-}
-
-describe('RevenueCat seam (#362)', () => {
-  it('maps CustomerInfo to our entitlements', () => {
-    expect(entitlementsFromCustomerInfo(info(), 7)).toEqual({ tier: 'demo', platforms: [], source: 'revenuecat', checkedAt: 7 });
-    expect(entitlementsFromCustomerInfo(info('standard_web'), 7)).toEqual({ tier: 'standard', platforms: ['web'], source: 'revenuecat', checkedAt: 7 });
-    expect(entitlementsFromCustomerInfo(info('standard_ios', 'standard_android')).platforms).toEqual(['ios', 'android']);
-    expect(entitlementsFromCustomerInfo(info('standard_ios', 'all_platforms')))
-      .toMatchObject({ tier: 'allPlatforms', platforms: [...PLATFORMS] });
-    expect(entitlementsFromCustomerInfo(info('some_other_thing')).tier).toBe('demo');
-    // An entitlement listed but not active doesn't count.
-    const lapsed: RcCustomerInfo = { entitlements: { active: { standard_web: { identifier: 'standard_web', isActive: false } } } };
-    expect(entitlementsFromCustomerInfo(lapsed).tier).toBe('demo');
-  });
-
-  it('keeps the RevenueCat ids in one config object', () => {
-    expect(RC_ENTITLEMENT_IDS).toEqual({
-      allPlatforms: 'all_platforms',
-      standard: { web: 'standard_web', ios: 'standard_ios', android: 'standard_android' },
-    });
-  });
-
-  it('drives a fake Purchases client: logIn, getCustomerInfo, restorePurchases and updates', async () => {
-    let push: ((i: RcCustomerInfo) => void) | undefined;
-    const client: RcPurchasesClient = {
-      logIn: vi.fn(async () => ({ customerInfo: info('standard_web'), created: false })),
-      getCustomerInfo: vi.fn(async () => info('standard_web')),
-      restorePurchases: vi.fn(async () => info('all_platforms')),
-      addCustomerInfoUpdateListener: (cb) => { push = cb; },
-    };
-    const rc = new RevenueCatProvider(client, () => 42);
-    expect(await rc.logIn('supabase-user-id')).toMatchObject({ tier: 'standard', platforms: ['web'], checkedAt: 42 });
-    expect(client.logIn).toHaveBeenCalledWith('supabase-user-id');
-    expect((await rc.current()).tier).toBe('standard');
-    expect((await rc.refresh()).tier).toBe('standard');
-    expect((await rc.restore()).tier).toBe('allPlatforms');
-
-    const service = new EntitlementService(rc);
-    push!(info('all_platforms'));
-    expect(service.snapshot()).toMatchObject({ tier: 'allPlatforms', source: 'revenuecat' });
-  });
-
-  it('fails open through the service when the client throws', async () => {
-    const client: RcPurchasesClient = {
-      logIn: async () => ({ customerInfo: info(), created: true }),
-      getCustomerInfo: vi.fn<() => Promise<RcCustomerInfo>>()
-        .mockResolvedValueOnce(info('standard_web'))
-        .mockRejectedValueOnce(new Error('network')),
-      restorePurchases: async () => info(),
-    };
-    const service = new EntitlementService(new RevenueCatProvider(client));
-    expect((await service.current()).tier).toBe('standard');
-    expect((await service.current()).tier).toBe('standard');
   });
 });
 
