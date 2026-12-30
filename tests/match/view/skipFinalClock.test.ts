@@ -152,12 +152,19 @@ it('keeps the full-time clock and period through local and worker Skip', async (
           expect(pb.finished).toBe(false);
           pb.skip();
           if (mode === 'worker Skip') {
+            expect(pb.skipPending).toBe(true);
+            const momentum = (document.body as unknown as OverlayNode).querySelectorAll('.nrl-mo-momentum-fill')[0]!;
+            const drawMomentum = vi.spyOn(momentum, 'setAttribute');
             pb.skip();
             worker.deliver();
             await Promise.resolve();
             await Promise.resolve();
             worker.deliver();
             pb.skip();
+            expect(pb.skipPending).toBe(false);
+            // Apply the burst before drawing, with at most one more draw for the final clock.
+            expect(drawMomentum.mock.calls.filter(([attr]) => attr === 'points').length).toBeLessThanOrEqual(2);
+            drawMomentum.mockRestore();
           }
         }
         const lastClock = clock.mock.lastCall;

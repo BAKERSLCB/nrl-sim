@@ -13,7 +13,7 @@ import { initLeague, PLAYER_ID } from '../../src/systems/fixtures';
 import { registerAllSystems } from '../../src/qa/soak';
 import { runMatch } from '../../src/match/league/match';
 import { teamSheetFromRival } from '../../src/match/league/sheets';
-import { MatchFallbackError, matchSimulationPending, playMatchesInWorker, type MatchJob, type MatchLane } from '../../src/systems/matchJobs';
+import { MatchFallbackError, matchSimulationPending, playMatchesInWorker, prepareSkipWorker, type MatchJob, type MatchLane } from '../../src/systems/matchJobs';
 
 type Mode = 'play' | 'error' | 'first-silent';
 const g = globalThis as { Worker?: unknown; window?: unknown };
@@ -129,6 +129,20 @@ describe('one worker for the session (N10.3)', () => {
     const [a, b] = getState().league.clubs.filter((c) => c.id !== PLAYER_ID);
     return [{ home: teamSheetFromRival(a!), away: teamSheetFromRival(b!), opts: { seed } }];
   };
+
+  it('loads the Skip worker early without starting a simulation', async () => {
+    newGame(31);
+    stubWorker('play');
+    prepareSkipWorker();
+    prepareSkipWorker();
+    expect(built).toBe(1);
+    expect(posted).toBe(0);
+    expect(matchSimulationPending()).toBe(false);
+    const jobs = jobsFor(14);
+    expect(await playMatchesInWorker(jobs, 60_000, 'skip')).toEqual(jobs.map((j) => runMatch(j.home, j.away, j.opts)));
+    expect(built).toBe(1);
+    expect(posted).toBe(1);
+  }, 60_000);
 
   it('requests share one worker and each gets its own answer, in order', async () => {
     createNewGame('Shared', 6);

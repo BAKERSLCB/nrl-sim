@@ -67,7 +67,7 @@ import { ON_FIELD, SET_TACKLES } from '../config';
 import type { Events, LiveMatchData } from '../core/events';
 import { CALL_RESULT_MS, COACH_CALLS, callIsBench, callMoment, callIsKickoff, callIsPenalty, callResultText, unlockLevel, type CallVerdict, type CoachCall } from '../match/league/calls';
 import { runMatch } from '../match/league/match';
-import { canUseWorker, playMatchesInWorker } from '../systems/matchJobs';
+import { canUseWorker, playMatchesInWorker, prepareSkipWorker } from '../systems/matchJobs';
 
 import { inFinalsTrial } from '../prologue/finalsTrial';
 import { showBiff, type BiffHandle } from '../match/biff/dialog';
@@ -671,6 +671,12 @@ export class MatchScene extends Phaser.Scene {
     this.cameras.main.setVisible(true);
     this.overlay?.setVisible?.(true);
     this.buildPhase = 'ready';
+    if (this.live && canUseWorker()) {
+      const token = this.buildToken;
+      const prepare = () => { if (token === this.buildToken) prepareSkipWorker(); };
+      if (typeof requestIdleCallback === 'function') requestIdleCallback(prepare, { timeout: 500 });
+      else setTimeout(prepare, 250);
+    }
     this.offZoom = bus.on('match:event', (ev) => {
       const beat = zoomForEvent(ev.kind);
       // The close-up holds until the moment ends (#627): the tackle and play-the-ball
@@ -722,7 +728,8 @@ export class MatchScene extends Phaser.Scene {
 
   private preparePlayback(): void {
     if (this.live) {
-      this.restoreFrameRate = matchFrameRate(this.game, () => !!this.sheet || !!this.settingsWatch);
+      this.restoreFrameRate = matchFrameRate(this.game,
+        () => !!this.sheet || !!this.settingsWatch || !!this.playback?.skipPending);
       // The overlay reads Nines halves and the sim's running clock.
       const live = this.live;
       const mine = live.coachSide ?? live.planSide;

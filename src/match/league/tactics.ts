@@ -18,15 +18,26 @@ const MAX_DRIFT_M = 10;
  * line, or away from a lone defender, else straight ahead.
  */
 export function gapTarget(carrier: Vec, dir: 1 | -1, defenders: readonly Vec[]): Vec {
-  const ahead = defenders
-    .filter((d) => {
-      const dx = (d.x - carrier.x) * dir;
-      return dx > 0.5 && dx < GAP_RANGE_M;
-    })
-    .sort((a, b) => Math.abs(a.y - carrier.y) - Math.abs(b.y - carrier.y));
+  let a: Vec | undefined;
+  let b: Vec | undefined;
+  let first = Infinity;
+  let second = Infinity;
+  for (const defender of defenders) {
+    const dx = (defender.x - carrier.x) * dir;
+    if (!(dx > 0.5 && dx < GAP_RANGE_M)) continue;
+    const distance = Math.abs(defender.y - carrier.y);
+    // Keep the field order when two defenders are equally close to the line.
+    if (!a || distance < first) {
+      b = a;
+      second = first;
+      a = defender;
+      first = distance;
+    } else if (!b || distance < second) {
+      b = defender;
+      second = distance;
+    }
+  }
   let y = carrier.y;
-  const a = ahead[0];
-  const b = ahead[1];
   if (a && b) y = (a.y + b.y) / 2;
   else if (a) y = carrier.y + (carrier.y >= a.y ? 1 : -1) * 4;
   y = clamp(y, carrier.y - MAX_DRIFT_M, carrier.y + MAX_DRIFT_M);
@@ -204,7 +215,7 @@ export function intercept(from: Vec, speed: number, pos: Vec, vel: Vec, maxT = 1
       const r = Math.sqrt(disc);
       const t1 = (-b - r) / (2 * a);
       const t2 = (-b + r) / (2 * a);
-      const best = Math.min(...[t1, t2].filter((v) => v > 1e-6));
+      const best = Math.min(t1 > 1e-6 ? t1 : Infinity, t2 > 1e-6 ? t2 : Infinity);
       if (Number.isFinite(best)) t = best;
     }
   }

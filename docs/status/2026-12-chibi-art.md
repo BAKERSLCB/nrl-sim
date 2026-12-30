@@ -2,6 +2,14 @@
 
 [Delivery plan](../plans/2026-12-chibi-art-and-animation.md) · [Tracker #1393](https://github.com/ch-leon/nrl-sim/issues/1393) · [Candidate 819cc1bf](https://github.com/ch-leon/nrl-sim/commit/819cc1bf)
 
+## Club setup, Skip and download · 29 December 2026
+
+Compare the web build against `fe5b841d` for [#1626](https://github.com/ch-leon/nrl-sim/issues/1626). Start a new Management club and watch the loader hand off to the selected league. The dock must stay inactive under the loader. Dismiss the chooser and check that the dock works again. Reload and Continue, then confirm the same league. Repeat with reduced motion. Check both Canvas and WebGL.
+
+For the paired timing check, use the same first-round fixture in a fresh browser per run. Alternate build order. Use the settings in `scripts/e2e-perf.mjs` at 844 × 390, DPR 2 and 4× CPU slowdown, including the simulated worker delay. Time Start through the league choice and welcome card. Check the longest task separately. Try both the pause menu and the speed controls. Time Skip from the confirming tap to the full-time card. Compare all worker events, the clock, score and settled week. Keep real device checks open, including normal match playback at 1× and 2×.
+
+The web minifier now does more work at build time. Run `node scripts/bundle-size.mjs` on each production build and compare the files in the offline manifest without their changing content hashes. The 590 KB warning still applies to all compressed JS and CSS. The initial load covers only the entry, preloaded chunks and styles. The native build retains its existing minifier.
+
 ## Startup pauses and match processing · 20 December 2026
 
 Use `2c733176` as the baseline for this part of [PR #1671](https://github.com/ch-leon/nrl-sim/pull/1671). The loader can repaint between installing the save handlers and building the controls. The resource strip, inbox and card tray use the browser’s size reports where available. Check both dock positions, large text and a pending decision, including a resize. Check that the receipt still reserves space as soon as it appears.
