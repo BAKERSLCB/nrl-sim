@@ -37,6 +37,7 @@ import type { KickoffCall, RestartLane } from '../../match/league/kickoff';
 import { PLAYS_BY_ID, type PlayId } from '../../data/plays';
 import { SPECIALS_BY_ID, type SpecialId } from '../../data/specials';
 import { PLAYS } from '../../match/league/plays';
+import { WORD_MS } from '../../match/view/bigWords';
 import { surnameOf } from '../../match/view/popups';
 import { officeLevelName } from '../coachCallsText';
 import { teamTags } from '../teamTag';
@@ -1309,7 +1310,9 @@ export interface MatchOverlayHandle {
   /** Tally a Skip's synchronous event burst and redraw the scoreboard once. */
   batchSkippedEvents?(batching: boolean): void;
   /** Repeat sets ended with the attack losing the ball. */
-  lineHeld?(defence: 'home' | 'away', sets: number): void;
+  lineHeld?(defence: 'home' | 'away', sets: number, wordUp?: boolean): void;
+  /** Big words: a stretch run through too fast for them, so the banners say everything again. */
+  wordless?(on: boolean): void;
   /** The live sim's running clock (match seconds and half), finer than the events' whole minutes. */
   setClock(matchSeconds: number, half: 1 | 2 | 'gp'): void;
   /** Coach calls made and paid off, home and away, for the stats panel. */
@@ -1354,6 +1357,8 @@ export interface MatchOverlayOptions {
   mine?: 'home' | 'away';
   /** A knockout final, tagged on the score bug for the whole match. */
   occasion?: 'final';
+  /** The big-words experiment: the pitch says it first, so a banner waits its turn and never repeats it. */
+  bigWords?: boolean;
 }
 
 /** A 0xRRGGBB colour as CSS. */
@@ -1549,6 +1554,7 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
     boardFrame = 0;
     const b = board.getBoundingClientRect();
     root.style.setProperty('--nrl-mo-score-right', `${Math.ceil(b.right)}px`);
+    if (opts.bigWords) getRoot().style.setProperty('--nrl-mo-score-right', `${Math.ceil(b.right)}px`);
     // What hangs under the bar (the banner, the replay chip, the stats, the toasts) goes under the ball chip too.
     document.documentElement.style.setProperty(SCORE_FOOT_VAR, `${Math.ceil(b.bottom)}px`);
     const chip = tackleEl.getBoundingClientRect();
@@ -1673,7 +1679,10 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
     void node.offsetWidth;
     node.classList.add('nrl-mo-scored');
   };
-  const showBanner = (b: ScoreBanner, moment?: CareerMoment): void => {
+  const pulseScore = (b: ScoreBanner): void => {
+    if (b.points > 0) pulse(b.side === 0 ? homeCell.pts : awayCell.pts);
+  };
+  const showBanner = (b: ScoreBanner, moment?: CareerMoment, pulsed = false): void => {
     if (b.conversion && bannerWasTry && !banner.hidden) {
       // The conversion straight after the try: it joins the try's banner.
       bannerSub.querySelector('.nrl-mo-banner-extra')?.remove();
@@ -1685,8 +1694,43 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
       bannerWasTry = isTry;
     }
     holdBanner(bannerLife(b.headline));
-    if (b.points > 0) pulse(b.side === 0 ? homeCell.pts : awayCell.pts);
+    if (!pulsed) pulseScore(b);
   };
+  /** Big words: a banner waiting for the word over the pitch to clear. A replay holds it; the next banner brings it forward. */
+  let waiting: (() => void) | null = null;
+  let waitTimer: ReturnType<typeof setTimeout> | null = null;
+  const showWaiting = (): void => {
+    if (waitTimer) clearTimeout(waitTimer);
+    waitTimer = null;
+    if (!waiting || root.classList.contains('nrl-mo-replaying')) return;
+    const show = waiting;
+    waiting = null;
+    show();
+  };
+  const dropWaiting = (): void => {
+    if (waitTimer) clearTimeout(waitTimer);
+    waitTimer = null;
+    waiting = null;
+  };
+  const afterWord = (ms: number, show: () => void): void => {
+    showWaiting();
+    waiting = show;
+    waitTimer = setTimeout(showWaiting, ms);
+  };
+  /** Big words are hidden from screen readers: what a banner would have said is read out from here. */
+  const spoken = opts.bigWords ? el('div', { class: 'nrl-mo-spoken', attrs: { role: 'status', 'aria-live': 'polite' } }) : null;
+  if (spoken) root.append(spoken);
+  let speaking = '';
+  const speak = (t: BannerText): void => {
+    if (!spoken) return;
+    // Two at once (a man binned from each side) are both read out.
+    if (!speaking) setTimeout(() => (speaking = ''), 0);
+    speaking += `${[t.head, t.who, t.sub].filter(Boolean).join(', ')}. `;
+    spoken.textContent = speaking.trim();
+  };
+  const hush = (): void => { if (spoken) spoken.textContent = ''; };
+  /** The words are doing the talking just now. */
+  let worded = !!opts.bigWords;
   const queue = (show: () => void): void => {
     queued = show;
     if (flushScheduled) return;
@@ -1734,17 +1778,27 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
     const moment = nextMoment?.(ev);
     const b = scoreBanner(ev, homeId, [home.name, away.name]);
     if (b) {
-      queue(() => showBanner(b, moment));
+      // The word over the pitch first, then who and what it was worth.
+      if (worded && ev.kind === 'try') {
+        pulseScore(b);
+        afterWord(WORD_MS.score, () => showBanner(b, moment, true));
+      } else if (worded && !b.conversion) {
+        pulseScore(b);
+        speak(bannerText(b));
+      } else queue(() => { showWaiting(); showBanner(b, moment); });
     } else if (moment?.kind === 'hundred') {
       queue(() => {
+        showWaiting();
         showMoment({ head: moment.label, who: moment.player.name, sub: moment.club, tone: 'score' }, moment);
         bannerWasTry = false;
         holdBanner(BANNER_MS.try);
       });
     } else if (ev.kind === 'sin-bin') {
       const team = ev.teamId === homeId ? home.name : away.name;
-      queue(() => {
-        showMoment({ head: 'SIN BIN', who: ev.player?.trim() || team, sub: team, tone: 'bin' });
+      const bin: BannerText = { head: 'SIN BIN', who: ev.player?.trim() || team, sub: team, tone: 'bin' };
+      if (worded) speak(bin);
+      else queue(() => {
+        showMoment(bin);
         bannerWasTry = false;
         holdBanner(BANNER_MS.kick);
       });
@@ -1753,8 +1807,11 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
 
   const offEvent = bus.on('match:event', onEvent);
   const offStand = bus.on('match:goal-line-stand', ({ side }) => {
-    if (finalClock !== null || !banner.hidden || queued) return;
-    showMoment({ head: 'GOAL-LINE STAND', who: side === 'home' ? away.name : home.name, sub: 'Repeat set in the 20', tone: 'stand' });
+    if (finalClock !== null) return;
+    const stand: BannerText = { head: 'GOAL-LINE STAND', who: side === 'home' ? away.name : home.name, sub: 'Repeat set in the 20', tone: 'stand' };
+    if (worded) { speak(stand); return; }
+    if (!banner.hidden || queued) return;
+    showMoment(stand);
     holdBanner(BANNER_MS.kick);
   });
   let offFinished: () => void = () => {};
@@ -1791,6 +1848,7 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
   const handle: MatchOverlayHandle = {
     setVisible(visible) { root.style.visibility = visible ? '' : 'hidden'; },
     destroy(): void {
+      dropWaiting();
       offEvent();
       offStand();
       offFinished();
@@ -1799,6 +1857,7 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
       clearReplayOffer();
       replayTag?.remove();
       document.documentElement.style.removeProperty(BOARD_VAR);
+      if (opts.bigWords) getRoot().style.removeProperty('--nrl-mo-score-right');
       document.documentElement.style.removeProperty(SCORE_FOOT_VAR);
       if (boardFrame) cancelAnimationFrame(boardFrame);
       boardObserver?.disconnect();
@@ -1826,6 +1885,8 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
     },
     caughtUp(): void {
       queued = null;
+      dropWaiting();
+      hush();
       burst = 0;
     },
     batchSkippedEvents(batching): void {
@@ -1837,10 +1898,17 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
       render();
       if (redrawMomentum) drawMomentum();
     },
-    lineHeld(defence, sets): void {
-      if (finalClock !== null || queued || (!banner.hidden && banner.dataset.tone !== 'stand')) return;
-      showMoment({ head: 'LINE HELD', who: defence === 'home' ? home.name : away.name, sub: `${sets} sets. No try.`, tone: 'stand' });
-      holdBanner(BANNER_MS.kick);
+    wordless(on): void { worded = !!opts.bigWords && !on; },
+    lineHeld(defence, sets, wordUp = false): void {
+      if (finalClock !== null || queued) return;
+      const show = (): void => {
+        if (!banner.hidden && banner.dataset.tone !== 'stand') return;
+        showMoment({ head: 'LINE HELD', who: defence === 'home' ? home.name : away.name, sub: `${sets} sets. No try.`, tone: 'stand' });
+        holdBanner(BANNER_MS.kick);
+      };
+      // What ended the stand may have a big word up, in the same corner.
+      if (!wordUp) show();
+      else if (!waiting) afterWord(WORD_MS.big, show);
     },
     setTackle(count, side, scrum = false, stakes = '', shot): void {
       const wasHidden = tackleEl.hidden;
@@ -1916,6 +1984,7 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
         return;
       }
       if (bannerTimer) banner.hidden = false;
+      if (!waitTimer) showWaiting();
     },
     setScore(h: number, a: number): void {
       showScore(h, a);
@@ -1933,6 +2002,7 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
     },
     flashPlayHit(how: 'bust' | 'break' | 'try', play: string, who: string): void {
       if (how === 'try') { tryPlay = play; return; }
+      if (worded) { speak(playHitBanner(how, play, who)); return; }
       if (!banner.hidden && (bannerWasTry || banner.dataset.tone === 'bin')) return;
       showMoment(playHitBanner(how, play, who));
       holdBanner(PLAY_HIT_MS);
@@ -1954,9 +2024,11 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
     // Skip emits the remaining events in one go. A natural finish keeps the last score's banner.
     queued = null;
     if (burst > 1) {
+      dropWaiting();
+      hush();
       if (bannerTimer) clearTimeout(bannerTimer);
       hideBanner();
-    }
+    } else showWaiting();
     tackle.fullTime();
     halfText.set('FT');
     finalClock = clockEl.textContent ?? '';
@@ -2412,6 +2484,7 @@ body.nrl-match-active .nrl-dock-wrap { display: none; }
 .nrl-mo-banner-text { display: flex; flex-direction: column; justify-content: center; gap: 1px; min-width: 0; padding: 0 16px 0 12px; }
 .nrl-mo-banner-who { font-family: var(--nrl-f-label); font-size: 1.1875rem; font-weight: 700; line-height: 1.2; letter-spacing: 0.02em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nrl-mo-banner-sub { font-family: var(--nrl-f-num); font-size: 0.6875rem; color: var(--nrl-text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nrl-mo-spoken { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .nrl-mo-banner-extra { color: var(--nrl-accent); }
 /* A stand happens in open play. Leave the contest in the middle of the pitch visible. */
 @media (orientation: landscape) and (min-width: 540px) {

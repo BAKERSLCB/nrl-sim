@@ -701,6 +701,7 @@ export class MatchScene extends Phaser.Scene {
       ...opts, overlay: this.overlay, fixture: undefined, closeUpDone: () => this.endCloseUp(),
       onCallResult: v => this.showCallResult(v),
       onPlayPayoff: how => this.zoomForCalledPlay(how),
+      ...(experimentOn('big-words') ? { bigWords: true } : {}),
     });
     this.mountPlaybackControls(playback.getSpeed(), pause);
     if (opts.coachSide) this.mountCoach(opts.coachSide, calls);
@@ -723,6 +724,7 @@ export class MatchScene extends Phaser.Scene {
       worn: { home: cssHex(this.markerColors.home), away: cssHex(this.markerColors.away) },
       ...(mine ? { mine } : {}),
       ...(knockout ? { occasion: 'final' as const } : {}),
+      ...(experimentOn('big-words') ? { bigWords: true } : {}),
     });
   }
 
@@ -760,6 +762,7 @@ export class MatchScene extends Phaser.Scene {
         controls: live.controls ?? [],
         ...(live.scuffles ? { scuffles:live.scuffles } : {}),
         ...(experimentOn('match-controls') && live.planSide ? { controlsSide: live.planSide } : {}),
+        ...(experimentOn('big-words') ? { bigWords: true } : {}),
         ...(live.planSide ? { restartSide: live.planSide } : {}),
         ...(live.plans ? { plans: live.plans } : {}),
         ...(live.aiCoach?.length ? { aiCoach: live.aiCoach } : {}),

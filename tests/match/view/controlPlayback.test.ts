@@ -15,10 +15,12 @@ it('set skips retain every event, stop at the last or a change of ball, and resu
   runner.onStep = () => rec.clock((runner.current as LiveSim).matchSeconds);
   while ((runner.current as LiveSim).phaseKind !== 'play') runner.step();
   const side = (runner.current as LiveSim).inPossession;
+  // Big words cannot be read at a skip's pace: the banners take over for the stretch, then hand back.
+  const wordless = vi.fn();
   // Thin view wiring replaced by inert surfaces; this is the production skip method.
   const pb = Object.create(LivePlayback.prototype) as LivePlayback;
   Object.assign(pb, {
-    runner, opts: { controlsSide: side }, holds: 0, finishEmitted: false, awaitingSkip: false,
+    runner, opts: { controlsSide: side, overlay: { wordless } }, holds: 0, finishEmitted: false, awaitingSkip: false,
     replay: null, replayGate: 'off', keyMoments: new KeyMoments(), view: { draw: vi.fn() },
     scene: { fieldToWorld: (x: number, y: number) => ({ x, y }), cameras: { main: { centerOn: vi.fn() } } },
     showClock: vi.fn(), persistProgress: vi.fn(), finish: vi.fn(),
@@ -26,6 +28,7 @@ it('set skips retain every event, stop at the last or a change of ball, and resu
   runner.play();
   const before = runner.tick;
   pb.skipSet();
+  expect(wordless.mock.calls).toEqual([[true], [false]]);
   const sim = runner.current as LiveSim;
   expect(runner.tick).toBeGreaterThan(before);
   expect(sim.tackleCount >= SET_TACKLES - 1 || sim.inPossession !== side || sim.tickEvents.some((e) => e.kind === 'try' || e.kind === 'set-start')).toBe(true);

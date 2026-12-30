@@ -1,0 +1,48 @@
+# Big words: one word at a time (experiment)
+
+**Status: open. Built as an experiment, off by default** (Developer settings → Experiments → Big words). Leon has not signed it off.
+It relates to [#1574](https://github.com/ch-leon/nrl-sim/issues/1574), which is about keeping words
+clear of the action. The view only: the sim, its dice and the recorded events do not change.
+
+## Why
+
+Leon likes the pop-ups in the gridiron fork ("really easy to notice things") and thinks this game
+has too many. The fork's lettering helps, but most of the difference is how little it says.
+
+Pop-ups in a watched match, twelve matches (seeds 1 to 12, lab teams, traits on), counted
+from the events as the view tells them:
+
+| | Now | Big words |
+|---|---|---|
+| Words a match | about 76 | about 36: 19 big, 17 small |
+| Share of watching time with one up, at 1× | 22% | 13% |
+
+A clean line break comes about four times a match. Half breaks stay quiet in both looks, unless the
+coach's own called play made it.
+
+## Rules
+
+- **Big word.** One at a time, beside the score bug. It drops to the foot of the pitch when the
+  ball or its carrier is under it. Points, the ball lost or won in the contest, the whistle and a clean break
+  earn one. Conversions keep their banner. A try stays up 2.4 s, the rest 1.5 s. A lower-ranked word never cuts off a try.
+- **Colour.** Orange under the letters is good for the coached side, blue is bad. It goes by who the
+  moment suits, so your own knock-on is blue and theirs is orange. Tags follow the same rule in
+  yellow and pale blue.
+- **Name line.** The surname, and the skill if one did it, on a small chip with the club's colour.
+- **Tags.** Big hit, bust, regather, run down, an injury, or a skill by name. Small, over the man
+  whose it was, two at most. A set play's result and a gassed player get one on the coached side only.
+- **Quiet.** Steps, fends, darts, kicks, scrums, touch, handovers, taps, offloads and interchanges: the
+  picture already shows them. So are advantage, play on, tackle zero, ball watching and chasing.
+- **Said once.** The try and line-held banners wait for the word to clear, or for a replay to end; a quick
+  conversion brings the try's forward and joins it. The
+  field-goal, penalty-goal, sin-bin, goal-line-stand and set-play result banners give way to the word,
+  and a screen reader still hears them. The CALLED banner stays.
+
+The words are the ones in `popups.ts`. The table is in `src/match/view/bigWords.ts` and the drawing
+in `bigWordLayer.ts`.
+
+## Open questions
+
+- Does it replace today's pop-ups? Leon's call after playing it.
+- Which quiet words does he miss?
+- Not checked on a physical phone.

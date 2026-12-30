@@ -38,6 +38,8 @@ import { LiveView, type ViewSurface } from './liveView';
 import { heldUpCarrier } from './contactAnimation';
 import { BreakClock, breakKind, fullTimeBeat, whistleFrame, whistlePicture } from './walkOff';
 import { RUN_DONE, runOnMs, type RunOn } from './runOn';
+import { BigWordLayer, type WordFrame } from './bigWordLayer';
+import { paidWord, wordFor } from './bigWords';
 import { PopupLayer } from './popupLayer';
 import { callPaidPopup, playBreakPopup, popupFor, surnameOf } from './popups';
 import { impactTier, playImpact, reducedMotion, reducedMotionQuery, saveKind } from './impact';
@@ -307,6 +309,8 @@ export interface LivePlaybackOptions {
   knockout?: boolean;
   /** The selected speed for a resumed match. */
   speed?: PlaybackSpeed;
+  /** The big-words experiment (bigWords.ts): one big word at a time instead of the pop-ups. */
+  bigWords?: boolean;
   /** Spoken commentary for this watched match. */
   voice?: VoiceCommentary;
   caller?: CallerContext;
@@ -352,6 +356,7 @@ export class LivePlayback {
   private whistleSpeed = 1;
   private whistleShot: { view: { width: number; height: number }; frame: Frame | null } | null = null;
   private readonly popups: PopupLayer;
+  private readonly words: BigWordLayer | null;
   private readonly wrestleBar: WrestleBar;
   private readonly sprintLayer: SprintLayer;
   /** Reused only when large-player art is selected; normal matches allocate no ground canvas. */
@@ -539,6 +544,8 @@ export class LivePlayback {
     this.playWhenReady();
     this.checkScrum();
     this.popups = new PopupLayer(scene, DEPTH_POPUP);
+    const css = (side: Side): string => `#${(scene.sideColors?.[side] ?? 0xffffff).toString(16).padStart(6, '0')}`;
+    this.words = opts.bigWords ? new BigWordLayer({ home: css('home'), away: css('away') }) : null;
     this.wrestleBar = new WrestleBar(scene, DEPTH_POPUP);
     this.sprintLayer = new SprintLayer(scene, DEPTH_POPUP - 1);
     this.sprintLayer.setRoster(new TraitRoster({ home, away }));
@@ -674,6 +681,8 @@ export class LivePlayback {
     this.keyMoments.clear();
     this.opts.voice?.stop();
     this.skipping = 'seek';
+    // Nobody sees a word go by at this pace: the banners say it all, as they do without the experiment.
+    this.opts.overlay?.wordless?.(true);
     try {
       do {
         this.runner.step();
@@ -682,7 +691,7 @@ export class LivePlayback {
           if (this.sim.inPossession !== side || (!lastAlready && this.sim.tackleCount >= SET_TACKLES - 1) || this.sim.tickEvents.some((e) => e.kind === 'try' || e.kind === 'set-start')) break;
         } else if (this.sim.inPossession === side && (this.sim.phaseKind === 'play' || this.sim.phaseKind === 'ruck' || this.sim.tickEvents.some((e) => e.kind === 'set-start'))) break;
       } while (!this.runner.finished && this.runner.tick - start < CONTROLS_SKIP_MAX_TICKS);
-    } finally { this.pursuit = null; this.skipping = null; this.playWhenReady(); }
+    } finally { this.pursuit = null; this.skipping = null; this.opts.overlay?.wordless?.(false); this.playWhenReady(); }
     this.checkScrum();
     this.view.draw(this.runner.prev, this.runner.cur, 1, 0.001);
     const ball = this.runner.cur.ball;
@@ -1037,7 +1046,11 @@ export class LivePlayback {
         const who = this.lastActor[v.side];
         // A called play that broke the line or scored has its banner and shout already (#825).
         const shown = v.call === 'set-play' && this.playShown !== null && this.playShown !== 'bust' && (v.how === 'line-break' || v.how === 'try');
-        if (who !== undefined && !shown) this.popups.show(callPaidPopup(callResultText(v)), v.side, who);
+        if (who !== undefined && !shown) {
+          const result = callResultText(v);
+          if (this.words) this.words.say(paidWord(result, v.side, who));
+          else this.popups.show(callPaidPopup(result), v.side, who);
+        }
         bus.emit('match:call-paid', { call: v.call, ...(this.opts.fixture ? { fixture: this.opts.fixture } : {}) });
       }
     }
@@ -1282,6 +1295,28 @@ export class LivePlayback {
     this.showClockFrom(this.runner.cur.clock);
   }
 
+  /** Where the men and the ball are in the window, for the big words. The canvas fills it. */
+  private wordFrame(zoom: number): WordFrame {
+    const frame = this.scene.popupFrame?.();
+    const v = this.scene.cameras.main.worldView;
+    const { left, top } = frame?.view ?? { left: v.x, top: v.y };
+    const tall = this.view.largePlayers ? 74 : 40;
+    const at = (x: number, y: number): { x: number; y: number } => ({ x: (x - left) * zoom, y: (y - top) * zoom });
+    const head = (side: Side, slot: number): { x: number; y: number } | null => {
+      const a = this.scene.players[side][slot];
+      // A man in a tackle is drawn by the pair's picture, but his own sprite still stands where he is.
+      return a ? at(a.sprite.x, a.sprite.y - tall) : null;
+    };
+    const { ball } = this.runner.cur;
+    const man = ball.holder && this.scene.players[ball.holder.side][ball.holder.slot];
+    const on = toFieldPt(ball);
+    const w = man ? man.sprite : this.scene.fieldToWorld(on.fx, on.fy);
+    // Whoever has it, or the ball and a little air round it.
+    const mid = at(w.x, w.y);
+    const half = (man ? 18 : 10) * zoom, up = (man ? tall : 20) * zoom;
+    return { head, keepClear: [{ left: mid.x - half, top: mid.y - up, width: 2 * half, height: up }] };
+  }
+
   /** Pop-ups, the wrestle bar and sprint streaks, once the camera has moved this frame. */
   late(deltaMs: number): void {
     if (this.replayStill) return;
@@ -1293,6 +1328,7 @@ export class LivePlayback {
       const a = this.scene.players[side][slot];
       return a ? { x: a.sprite.x, y: a.sprite.y } : null;
     };
+    if (this.words?.active) this.words.update(deltaMs, this.wordFrame(zoom));
     if (this.popups.active) {
       const frame = this.scene.popupFrame?.();
       const v = cam.worldView;
@@ -1337,6 +1373,7 @@ export class LivePlayback {
     this.abortReplay();
     this.runner.onEvents = null;
     this.popups.destroy();
+    this.words?.destroy();
     this.wrestleBar.destroy();
     this.sprintLayer.destroy();
     this.groundMarks.destroy();
@@ -1493,8 +1530,13 @@ export class LivePlayback {
       // A bonus try: the zone it was grounded in lights up under the pop-up (#77).
       const end = this.skipping ? null : bonusTryEnd(e, cur);
       if (end) this.zone.flash(end);
+      if (this.words && !this.skipping && !bannered) {
+        // Off the coach's own play, a half break is the clean break's word (#825).
+        const word = wordFor(payoff && e.kind === 'line-break' ? { ...e, detail: 'clean' } : e, events, this.opts.coachSide, cur.ball.holder);
+        if (word) this.words.say(word);
+      }
       if (p && e.side !== undefined && e.slot !== undefined) {
-        this.popups.show(p, e.side, e.slot);
+        if (!this.words) this.popups.show(p, e.side, e.slot);
         const tier = impactTier(e, p);
         if (tier && playImpact(tier, { runner: this.runner, camera: this.scene.cameras.main })) this.closeupUntil = this.now + CLOSEUP_MS;
       }
@@ -1539,7 +1581,7 @@ export class LivePlayback {
       const { side, sets, outcome } = stands[this.standsSeen++]!;
       const heldOnLast = outcome === 'held-up' && this.runner.cur.events.some(e => e.kind === 'handover');
       if (!silent && (heldOnLast || outcome === 'turnover' || outcome === 'strip' || outcome === 'error')) {
-        this.opts.overlay?.lineHeld?.(side === 'home' ? 'away' : 'home', sets);
+        this.opts.overlay?.lineHeld?.(side === 'home' ? 'away' : 'home', sets, ...(this.words?.saying ? [true] : []));
       }
     }
   }
@@ -1623,6 +1665,7 @@ export class LivePlayback {
     this.replayKicks.clear();
     this.traits.clear();
     this.popups.clear();
+    this.words?.clear();
     this.contest.clear();
     this.replayStill = null;
     this.replay = { snaps, index: 0, acc: 0 };
@@ -1721,6 +1764,7 @@ export class LivePlayback {
     if (!wasActive) return;
     this.traits.clear();
     this.popups.clear();
+    this.words?.clear();
     this.contest.clear();
     this.opts.overlay?.setReplaying(false);
     this.opts.overlay?.showLiveScore();
