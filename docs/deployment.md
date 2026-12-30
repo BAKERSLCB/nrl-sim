@@ -29,7 +29,10 @@ The other builds, and which of them a `vX.Y.Z` tag touches (only the Play bundle
   changes (`android/**`, `capacitor.config.ts`, `android-apk.yml`, `android-aab.yml`), and
   then also checks the unsigned Play bundle builds; game-only PRs skip it.
 - `android-aab.yml` builds the Play Store App Bundle (`au.straightcooked.bigrugbycoach`),
-  signed with the upload key from the repo secrets `ANDROID_UPLOAD_*`, and uploads it as
+  only for an explicit free closed test or [paid test](specs/native-purchases.md#release-build)
+  while public billing is on hold (#1677).
+  Tags and normal dispatches currently stop before signing. A successful closed run
+  signs with the upload key from repo secrets `ANDROID_UPLOAD_*` and uploads it as
   the `nrl-sim-play-aab` artifact for the Play Console closed test (#940,
   docs/android-test-build.md). It runs only when asked: by hand (Actions → "Android release
   bundle (Play)" → Run workflow) or on a `vX.Y.Z` release tag, which builds the tagged

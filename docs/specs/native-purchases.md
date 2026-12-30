@@ -127,8 +127,18 @@ this local test. Build one target at a time because both share `dist/`.
 
 `NRL_RC_MODE=live` with `VITE_RELEASE=1` and the store's own public key makes the build
 the public gets. Each needs the other: a paid release cannot carry a test store, and a
-test build cannot carry `live`. No workflow sets it yet. TestFlight and Play's test tracks
-charge nothing for the same build, so prove the live build there before submitting it.
+test build cannot carry `live`. Prove this build on a phone before submitting it.
+
+- **iPhone.** On the Mac, set `NRL_RC_PRODUCT_ID` and `NRL_RC_PUBLIC_KEY`, then run
+  `npm run testflight -- --paid`. TestFlight never charges.
+- **Android.** Set the repository variables `NRL_RC_PRODUCT_ID_ANDROID` and
+  `NRL_RC_PUBLIC_KEY_ANDROID` (the public `goog_` key, not a secret). Run Actions →
+  Android release bundle (Play) with **paid_test** and a version code. **Google charges
+  anyone on a test track who isn't a [licence tester](https://developer.android.com/google/play/billing/test).**
+  Keep the tester list and the licence list the same.
+
+Asking for either build uploads or publishes nothing to the public. A `vX.Y.Z` tag still
+stops before signing, so it can't ship the whole game free.
 App Review also buys through the sandbox, so `live` accepts a sandbox purchase and records
 it as `test`, never as a sale. A tester who bought free in TestFlight can stay unlocked
 after updating to the public app. RevenueCat's sandbox access setting controls that.

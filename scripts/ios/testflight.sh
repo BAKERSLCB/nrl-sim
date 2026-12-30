@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 #
-# testflight.sh [--no-upload]
+# testflight.sh [--paid] [--no-upload]
 # Builds the current commit as the free internal iPhone app and uploads it to TestFlight,
-# for internal testers only. Run it on the Mac where Xcode is signed in to the paid team.
+# for internal testers only. --paid builds it with the real store purchase instead, which
+# TestFlight never charges for: set NRL_RC_PRODUCT_ID and NRL_RC_PUBLIC_KEY (the public
+# appl_ key) first (docs/specs/native-purchases.md). Run it on the Mac where Xcode is signed in to the paid team.
 # --no-upload stops after building, signing and checking. See docs/ios-release.md, section 2.
 #
 set -euo pipefail
@@ -12,11 +14,20 @@ id=au.straightcooked.bigrugbycoach
 fail() { echo "$1" >&2; exit 1; }
 
 upload=yes
-case "$*" in
-  '') ;;
-  --no-upload) upload=no ;;
-  *) fail "Unknown option: $*. The only one is --no-upload." ;;
-esac
+build_script=build:ios:internal
+for option in "$@"; do
+  case "$option" in
+    --no-upload) upload=no ;;
+    --paid) build_script=build:ios:paid ;;
+    *) fail "Unknown option: $option. Use --paid or --no-upload." ;;
+  esac
+done
+# `npm run testflight --paid`, without the extra --, must not quietly upload the free app.
+[ -z "${npm_config_paid:-}" ] || build_script=build:ios:paid
+if [ "$build_script" = build:ios:paid ]; then
+  [ -n "${NRL_RC_PRODUCT_ID:-}" ] || fail "Set NRL_RC_PRODUCT_ID to the App Store product."
+  [[ "${NRL_RC_PUBLIC_KEY:-}" =~ ^appl_[A-Za-z0-9]+$ ]] || fail "Set NRL_RC_PUBLIC_KEY to RevenueCat's public App Store key (it starts with appl_)."
+fi
 # `npm run testflight --no-upload`, without the extra --, keeps the flag for npm and only sets this.
 [ -z "${npm_config_upload+set}" ] || upload=no
 
@@ -33,7 +44,7 @@ archive="$out/BigCoach.xcarchive"
 mkdir -p "$out"
 
 npm ci --no-audit --no-fund
-npm run build:ios:internal
+npm run "$build_script"
 [ -z "$(git status --porcelain)" ] || fail "The build changed tracked files. Commit them first: $(git status --porcelain)"
 
 xcodebuild archive -quiet -project ios/App/App.xcodeproj -scheme App -configuration Release \
@@ -51,7 +62,7 @@ for pair in "$app|$id" "$app/PlugIns/BigCoachWidgets.appex|$id.widgets"; do
   [ "$(value "$target" BigCoachAppGroup)" = "group.$id" ] || fail "Wrong App Group in $target"
   codesign -d --entitlements - --xml "$target" 2>/dev/null | grep -qF "<string>group.$id</string>" || fail "App Group isn't signed into $target"
 done
-echo "Built $(git rev-parse --short HEAD) as $(value "$app" CFBundleShortVersionString) ($build)."
+echo "Built $(git rev-parse --short HEAD) (${build_script#build:ios:}) as $(value "$app" CFBundleShortVersionString) ($build)."
 
 if [ "$upload" = no ]; then
   echo "Checked, not uploaded: $PWD/$archive"

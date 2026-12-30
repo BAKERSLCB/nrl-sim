@@ -8,6 +8,7 @@ import { releaseFrom, devSettingsFrom } from './src/labs/flags';
 import callerManifest from './scripts/caller-c-lines.json';
 import { VitePWA } from 'vite-plugin-pwa';
 import { formatBuildLabel } from './src/ui/buildInfo';
+import { playProfilePlugin } from './scripts/playProfile';
 import { claudeDirIgnored } from './src/utils/devWatch';
 import { minifyCssConsts } from './src/utils/cssMinify';
 import { PWA_MANIFEST, brandIndexHtml } from './src/brandBuild';
@@ -177,6 +178,7 @@ export default defineConfig(({ command, mode }) => ({
       },
     },
     callerCAssets(),
+    platform === 'android' && playProfilePlugin(closedTest),
     // Emit these module workers in the page's graph. Rollup then shares the
     // simulation and painters instead of bundling a copy for each worker.
     // Dev and the obfuscated native build keep Vite's standard worker URLs.

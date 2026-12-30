@@ -202,36 +202,53 @@ The run carries on through Skip and three ×4 advances, with rows for the hand-o
 a week, so a cost only the Workers of the app build carry fails it too (#1626).
 `device:perf` (above) is the check on a real phone.
 
+## Which Android build should I test?
+
+Use **Big Coach (Test)**, the sideloaded `.test` APK, to test developer tools.
+On the careers screen tap the Big Coach wordmark five times in two seconds,
+then open Settings → Developer settings. The separate app ID keeps its data
+apart from the Play install. A test career, a mock buy or a stored switch
+never qualifies as a production purchase (#835).
+
+| Profile | How to select it | What to expect |
+| --- | --- | --- |
+| Local tools | Use [Locally](#locally) with `assembleDebug`, release and closed-test switches unset and no commercial flag. | Free play, five taps, Labs, test careers and overrides. |
+| Private demo QA | Use the Android test APK or build Debug with `VITE_APP_ENV=android-test`, `VITE_COMMERCIAL=1`, release and closed-test switches unset, no store keys. | Developer tools and the simulated checkout, no real purchase. Leave `VITE_POSTHOG_KEY` empty for offline QA. |
+| Designated store QA (#1961) | Only after the adapter and account setup are verified. The isolated sandbox uses `NRL_RC_MODE=sandbox` and the matching store configuration. Leave `VITE_APP_ENV`, `VITE_RELEASE` and `NRL_CLOSED_TEST` unset. | Restricted testers only. Tools may remain available in this non-production profile. Verify license testers and test payment instruments first. Never promote it. |
+| Free Play closed rehearsal | `VITE_APP_ENV=android-play` and `NRL_CLOSED_TEST=1` (the workflow's **closed_test** switch). | Free game with developer tools, commerce and reporting disabled. This is the 20 December release-style rehearsal, including when unsigned. |
+| Paid Play test | The workflow's **paid_test** switch: `NRL_RC_MODE=live`, `VITE_RELEASE=1`, `VITE_DEV_SETTINGS=0` and the [store variables](specs/native-purchases.md#release-build). | The release build with the real Google purchase. Licence testers only, or Google charges them. |
+| Public Play candidate | A normal Play dispatch or tag. | Blocked before signing until a paid test is proven on a phone and Leon says go. Require a guest demo, real Play-only unlock, and no developer entry even with saved flags, URL probes or five taps. |
+
+The build profile decides which tools are present. Signing and the Play
+track do not change that choice. A closed audience can be designated for
+developer testing, but **closed_test** specifically rehearses the locked
+interface. Keep diagnostics, build details, privacy and support accessible.
+The unsigned AAB in the APK workflow is a packaging check only. To test
+the locked interface, build the explicit free closed profile below.
+
 ## Play Store bundle (closed testing)
 
 `.github/workflows/android-aab.yml` builds the signed Android App Bundle for the Play
-Console (#940). It does **not** run on every push to `main` any more, only when asked:
+Console (#940). [Play readiness](status/google-play-release.md) tracks #1677.
+A tag or normal dispatch requests a public release. That path **fails before
+signing** until a paid test is proven on a phone (#1959, #1961).
+There is no public free fallback.
 
-- **By hand:** Actions → **“Android release bundle (Play)”** → **Run workflow** (on `main`,
-  optionally with a `version_code`) → **Run workflow**. This is the usual way to get a new
-  bundle for the closed test.
-- **A release tag:** pushing a `vX.Y.Z` tag (the same tags that deploy prod,
-  docs/deployment.md) builds a bundle from that tag's exact commit.
-
-- **Closed-test switch.** Tick **closed_test** (and set `version_code`; the run fails
-  without one) for a free build with no analytics and no Developer settings. It sets
-  `NRL_CLOSED_TEST=1` for the web build, which only takes effect together with `NRL_NATIVE=1`:
-  PostHog, the commercial lock and web checkout are off, and a step fails the run if the
-  PostHog client chunk is in `dist`. Unticked, the bundle is the normal one.
-
-Either way it uploads `big-coach-play.aab` as the `nrl-sim-play-aab` artifact on the run
-page: download it (a zip), unzip it, and drag the `.aab` into the Play Console release. The bundle is signed with the **upload key**
-(Play App Signing re-signs it for users).
-
-- **Version.** versionName is the tag without its `v` on a tag run (`v1.2.3` → `1.2.3`),
-  else `0.1.0`. versionCode is the dispatch input `version_code`, else the workflow's run
-  number, so it rises on every run, manual or tag (Play rejects a repeated one). The first
-  run was versionCode 1 and builds 1–3 came from pushes to `main` before this change, so the
-  next run is 4 or higher. A "Re-run" of a run reuses its run number, so after uploading a
-  bundle, dispatch with a higher `version_code` instead of re-running it. The non-tag
-  versionName is set in the workflow's "Set the version name" step, so a manual run after a
-  tagged one shows `0.1.0` again (Play accepts that; only versionCode must rise). A
-  suffixed tag such as `v1.1.0-rc.1` fails the run and builds nothing.
+- **Free closed test only.** On an authorised run from main, select **closed_test**
+  and enter an explicit version code above the highest in Play Console. Re-running
+  an old job reuses its code. Check the output version name (manual default
+  `0.1.0`), upload certificate and track before any upload. Never promote this
+  unlocked test artifact to production.
+- **Rehearse locally without credentials.** Export `VITE_APP_ENV=android-play` and
+  `NRL_CLOSED_TEST=1` for the whole shell. Run `npm run build:android`, then
+  `npx cap sync android`, `sh scripts/check-play-profile.sh android/app/src/main/assets/public`,
+  `node scripts/e2e-play-closed.mjs` and `./android/gradlew -p android bundleRelease`.
+  The browser check reads the copied assets, blocks external requests and uses
+  `CHROMIUM_PATH` if set. It cannot exercise the native shell.
+- **Signed builds.** The upload-key Gradle path requires the matching copied
+  profile. Unsigned local packaging alone does not prove that signing is allowed.
+  A successful authorised closed run produces `nrl-sim-play-aab` with
+  `big-coach-play.aab`. Play App Signing re-signs it for users.
 - **Capacitor or build-config changes.** PRs that only bump `@capacitor/*` in
   `package.json`, or change `vite.config.ts`, don't run the Android check (a PR that changes
   `scripts/obfuscate-dist.mjs` does, #1708). Before merging, check out the PR branch locally and follow [Locally](#locally)
@@ -241,7 +258,7 @@ page: download it (a zip), unzip it, and drag the `.aab` into the Play Console r
 - **Secrets** (repo secrets, names only): `ANDROID_UPLOAD_KEYSTORE_BASE64`,
   `ANDROID_UPLOAD_KEYSTORE_PASSWORD`, `ANDROID_UPLOAD_KEY_ALIAS`,
   `ANDROID_UPLOAD_KEY_PASSWORD`. Optional `POSTHOG_PROJECT_TOKEN` (a public `phc_` token)
-  turns analytics on for the build.
+  is ignored by the free closed build.
 - **No secrets, no problem for Gradle.** `./android/gradlew -p android bundleRelease`
   builds an unsigned bundle without them, and the debug APK flow never signs with the
   upload key. Locally, set `ANDROID_UPLOAD_KEYSTORE_FILE` plus the three other variables
