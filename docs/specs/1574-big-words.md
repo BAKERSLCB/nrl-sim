@@ -37,7 +37,8 @@ coach's own called play made it.
   conversion brings the try's forward and joins it. The
   field-goal, penalty-goal, sin-bin, goal-line-stand and set-play result banners give way to the word,
   and a screen reader still hears them. The CALLED banner stays, and a call that paid off is
-  said by the result chip over COACH alone.
+  said by the result chip over COACH alone. With coach calls off there is no chip, so a restart
+  kick that pays off gets a tag.
 
 The words are the ones in `popups.ts`. The table is in `src/match/view/bigWords.ts` and the drawing
 in `bigWordLayer.ts`.

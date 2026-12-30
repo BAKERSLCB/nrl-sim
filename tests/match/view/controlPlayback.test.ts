@@ -36,3 +36,22 @@ it('set skips retain every event, stop at the last or a change of ball, and resu
   while (!runner.finished) runner.step();
   expect(rec.result(runner.current as LiveSim)).toEqual(runMatch(home, away, { seed: 3 }));
 }, 30_000);
+
+it('says a paid call once: on the chip, or by a tag when there is no chip; and as a pop-up without big words', () => {
+  const verdict = { side: 'home', call: 'kickoff-long', paid: true, metres: 0, how: 'kick' };
+  const pay = (chip: boolean, big: boolean) => {
+    const say = vi.fn(), show = vi.fn();
+    const pb = Object.create(LivePlayback.prototype) as LivePlayback;
+    Object.assign(pb, {
+      runner: { current: { verdicts: [verdict] } }, opts: { coachSide: 'home', onCallResult: () => chip },
+      words: big ? { say } : null, popups: { show }, lastActor: { home: 4 }, verdictsSeen: 0, skipping: null, playShown: null,
+    });
+    (pb as unknown as { passVerdicts(): void }).passVerdicts();
+    return { say, show };
+  };
+  expect(pay(true, true).say).not.toHaveBeenCalled();
+  const { say, show } = pay(false, true);
+  expect(say).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ size: 'tag', tone: 'hot', side: 'home', slot: 4, text: expect.stringMatching(/^Long kick/) }));
+  expect(show).not.toHaveBeenCalled();
+  expect(pay(true, false).show).toHaveBeenCalledOnce();
+});

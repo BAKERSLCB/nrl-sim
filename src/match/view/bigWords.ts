@@ -109,6 +109,11 @@ export function wordFor(e: SimEvent, sameTick?: readonly SimEvent[], mine?: Side
   return good ? tag(sentence(p.word), good, 2) : null;
 }
 
+/** A coach's call that paid off, when the chip over COACH did not say so: its result (callResultText), over the man who made it count. */
+export function paidWord(result: string, side: Side, slot: number): Word {
+  return { text: result, size: 'tag', tone: 'hot', side, slot, rank: 3, ms: WORD_MS.big };
+}
+
 /** What is up, on real time. Give it each word as it happens and the ms since the last frame. */
 export class WordBoard {
   big: { word: Word; age: number } | null = null;

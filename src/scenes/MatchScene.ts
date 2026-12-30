@@ -2009,9 +2009,9 @@ export class MatchScene extends Phaser.Scene {
   private callResultEl: HTMLDivElement | null = null;
   private callResultTimer: ReturnType<typeof setTimeout> | null = null;
 
-  /** Show the latest result of a call made by the player. */
-  private showCallResult(v: CallVerdict): void {
-    if (!this.coachBtn || v.side !== this.callSide || this.finished) return;
+  /** Show the latest result of a call made by the player. Whether it is on show. */
+  private showCallResult(v: CallVerdict): boolean {
+    if (!this.coachBtn || v.side !== this.callSide || this.finished) return false;
     let tag = this.callResultEl;
     if (!tag) {
       tag = document.createElement('div');
@@ -2026,6 +2026,7 @@ export class MatchScene extends Phaser.Scene {
     tag.hidden = this.trayOpen();
     if (this.callResultTimer) clearTimeout(this.callResultTimer);
     this.callResultTimer = setTimeout(() => this.clearCallResult(), CALL_RESULT_MS);
+    return !tag.hidden;
   }
 
   private clearCallResult(): void {

@@ -39,7 +39,7 @@ import { heldUpCarrier } from './contactAnimation';
 import { BreakClock, breakKind, fullTimeBeat, whistleFrame, whistlePicture } from './walkOff';
 import { RUN_DONE, runOnMs, type RunOn } from './runOn';
 import { BigWordLayer, type WordFrame } from './bigWordLayer';
-import { wordFor } from './bigWords';
+import { paidWord, wordFor } from './bigWords';
 import { PopupLayer } from './popupLayer';
 import { callPaidPopup, playBreakPopup, popupFor, surnameOf } from './popups';
 import { impactTier, playImpact, reducedMotion, reducedMotionQuery, saveKind } from './impact';
@@ -319,7 +319,7 @@ export interface LivePlaybackOptions {
   /** Slow down for big moments (#366), read as the match plays so the setting can change mid-match. Absent: off. */
   keyMoments?: () => boolean;
   /** A call was judged, paid or not (#366): every side's, as it happens on screen. */
-  onCallResult?: (v: CallVerdict) => void;
+  onCallResult?: (v: CallVerdict) => unknown;
   /** The coach's set play came off (#825): a brief zoom. Reduced motion is the scene's to drop. */
   onPlayPayoff?: (how: PlayHit) => void;
   /**
@@ -1040,15 +1040,18 @@ export class LivePlayback {
     }
     while (this.verdictsSeen < vs.length) {
       const v = vs[this.verdictsSeen++]!;
-      this.opts.onCallResult?.(v);
+      // True when the result went up on the chip over COACH; with coach calls off there is no COACH to put it over.
+      const chip = this.opts.onCallResult?.(v) === true;
       // The player's own call paying off: a pop-up over the man who made it count, and the rising tone (#639).
       if (v.paid && v.side === this.opts.coachSide) {
         const who = this.lastActor[v.side];
         // A called play that broke the line or scored has its banner and shout already (#825).
         const shown = v.call === 'set-play' && this.playShown !== null && this.playShown !== 'bust' && (v.how === 'line-break' || v.how === 'try');
         if (who !== undefined && !shown) {
-          // Big words: the result chip over COACH says it, once.
-          if (!this.words) this.popups.show(callPaidPopup(callResultText(v)), v.side, who);
+          const result = callResultText(v);
+          if (!this.words) this.popups.show(callPaidPopup(result), v.side, who);
+          // Big words say it once: the chip has it, or a tag does.
+          else if (!chip) this.words.say(paidWord(result, v.side, who));
         }
         bus.emit('match:call-paid', { call: v.call, ...(this.opts.fixture ? { fixture: this.opts.fixture } : {}) });
       }
