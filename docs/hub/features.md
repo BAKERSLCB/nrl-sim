@@ -145,6 +145,8 @@ What's in the game, with the PR that added each.
 
 - **You can see the overlap before the pass.** A support runner can lift a hand and look back as a defender points across. On a break, the inside man tips forward into the chase. Sometimes the carrier keeps it. [What to watch](../plans/watched-nines/04-support.md).
 
+- **You can pick a side by the way it runs.** On Tight, watch a forward tuck the ball in close and drop a shoulder as the defence meets him. On Expansive, watch the carrier turn towards the winger running outside him. A marked winger keeps his hands down. [#2114](https://github.com/ch-leon/nrl-sim/issues/2114)
+
 - **Watch the drive through the tackle.** See the runner's knees work against the first defender. Watch the hooker get low and the markers set before the heel. On a quick or slow ruck the runner's recovery and the pickup change pace. [What to look for](../plans/watched-nines/03-ruck.md) · [#2004](https://github.com/ch-leon/nrl-sim/issues/2004)
 - **Play Round 1 with the squad you’ve got.** Mick suggests a Training Paddock and a signing. Spend in either order, do just one or keep the cash. Play Week is ready straight away. There’s no guided tour or weekly fee. [Opening rules](../specs/demo-prologue.md#local-opening) · [#2021](https://github.com/ch-leon/nrl-sim/issues/2021)
 

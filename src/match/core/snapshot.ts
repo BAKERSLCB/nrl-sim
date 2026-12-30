@@ -310,7 +310,7 @@ export interface Snapshot {
   /** While the scrum forms, the player whose error was called back and his current captain. */
   scrumError?: { player: ContactPlayer; captain: ContactPlayer };
   /** Current attacking direction and whether this passage has already broken the line. */
-  openRun?: { dir: 1 | -1; through: boolean };
+  openRun?: { dir: 1 | -1; through: boolean; style?: 'grind' | 'expansive' };
   /** The pace the referee's restart already uses. Never inferred from the hit. */
   ruckPace?: 'quick' | 'slow';
   dummyPass?: DummyPassSnap;

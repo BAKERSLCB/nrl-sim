@@ -4,6 +4,9 @@ import type { PlayerSnap, Snapshot } from '../core/snapshot';
 import { inGoal } from '../core/field';
 import { inPassWindow } from '../league/tactics';
 import { LIVE } from '../league/live/knobs';
+// The watched art uses the same passing window as the support signals.
+export { inPassWindow };
+
 export interface Signals {
   ask?: PlayerSnap;
   warn?: PlayerSnap;
