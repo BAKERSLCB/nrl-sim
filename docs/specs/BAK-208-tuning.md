@@ -1,5 +1,7 @@
 # BAK-208 — Match tuning reference
 
+**26 December 2026.** [Normal only](1313-roguelite-start.md) for current tuning and experiments. The Easy and Hard comparisons below are historical. Their sweep plans have been retired.
+
 **Companion to** `BAK-208-match-rules-and-skills.md` (the *why* and the design numbers) and
 `BAK-207-live-match-sim.md` (the architecture). This page is the *where*: every knob the
 live match sim exposes, its current value, what moving it does, and how to check the
@@ -68,6 +70,15 @@ Live separation uses on-field players in their existing order, with locked playe
 | `live.onsideM` | `live/knobs.ts` | 10 | The defensive line stands 10 m off the ruck. |
 | `live.holdGoalLine` | `live/knobs.ts` | 1 | Cap the line and winger cover at their own try line on a play-the-ball and the ensuing rush. The fullback still sweeps behind. Set to 0 to replay pre-revision-44 matches (#1629; it shipped as revision 44 after #1625 took 43). |
 | `live.meetPassM` | `live/knobs.ts` (`positioning.ts` `assignTargets`) | 10 | Meet the pass (#1629, revision 57). While a pass is in the air to a receiver this close to the try line, the nearest free defender goes to him instead of holding his lane. Before this, nobody reacted until the catch, and most close-range tries were runners reaching the line untouched. 400 seeds, even 60 v 60, 60 m field, no set plays: the next play scores from inside 5 m 20.9% of the time (was 33.2%) and from inside 10 m 17.5% (was 24.7%); 4.52 → 4.19 tries and 23.1 → 21.5 points a match. Two men going gave 17.2%, 14.5% and 4.05 tries, too near the bottom of the 4–7 target. The style, set-play and uneven-side rows of `balance/plans/meet-the-pass.json` moved by 3 points of win share or less. 0 is off and replays the matches from before it. |
+| `live.finishFromM` | `live/knobs.ts` (`live/finish.ts`, `play.ts` `backsHimself`) | 10 | Back himself (revision 61). Within this distance of the try line, a carrier about to pass keeps the ball when no defender who could tackle him can get within tackling reach before he is over, running straight at the line. It covers an ordinary pass, a wide shift, a shift on the last and a set play's pass; an offload in the tackle and a pass the coach steers are untouched. No dice. 400 seeds, even 60 v 60: 4.6 → 4.8 tries and 23.4 → 24.7 points a match; every style, set-play and uneven-side row of `balance/plans/finish-the-try.json` stays between 4.4 and 5.0 tries, with win shares moving 3 points at most. 0 is off and replays the matches from before it. |
+| `live.finishSlackM` | `live/finish.ts` | 0.5 m | He still counts as clear when the quickest cover would get this far inside tackling reach. In 600 matches, the pass from there scored 34% of the time and running it instead 80%. With the cover 0.5 to 1 m inside reach the run scored 50% (pass 36%), at 1 to 1.5 m 33% (28%), and past that the pass was better. |
+| `live.runOnOn` | `live/knobs.ts` (`play.ts` `runsOn`) | 1 | Run on (revision 62). 1 = a carrier about to throw an ordinary pass keeps the ball when the nearest defender is level with him (or, rarely, behind), and nobody in front is within `live.engageM`. He plays on as a man who has decided to run. Wide shifts, shifts on the last and set plays are left alone. No new dice; 0 replays the matches before it. |
+| `live.runOnAheadM` | `play.ts` `runsOn` | 0.5 m | A defender counts as in front once he is more than this far ahead of the carrier. Up makes more men count as level, so fewer passes. |
+| `live.holeM` | `play.ts` `runsOn` | 8 m | Through the hole (revision 63). Further out than `live.finishFromM`, a carrier about to throw an ordinary pass keeps the ball when exactly one defender is within this distance in front of him, and that man is more across than ahead. A beaten man behind makes no difference. Up asks for a bigger hole, so fewer runs. No new dice; 0 replays the matches before it. |
+| `live.freeManPass` | `play.ts` `freeMan` | 0.4 | The free man (revision 64). Added to the pass chance when there is a wall in front and a team-mate free outside it, and the pass goes to the free man with most room. Handling and the style's lean still count. Up passes out of a wall more. No new dice; 0 is off, and with `live.markedM` 0, `lastTackle.readOn` 0 and `kickContest.chip.on` 0 too it replays the matches before it. |
+| `live.freeManM` | `play.ts` `freeMan` | 8 m | He counts as free with no defender this close. |
+| `live.wallMen` / `live.wallM` | `play.ts` `freeMan` | 3 / 8 m | A wall is this many defenders within this distance in front of him, the nearest more ahead than across. |
+| `live.markedM` | `play.ts` `isMarked` | 5 m | The marked man (revision 64). A carrier keeps an ordinary pass when a defender is this close to the man he picked. Wide shifts, shifts on the last and set plays are left alone. No new dice; 0 is off. |
 | `live.shortLineBust` | `live/knobs.ts` (`noteShortLine`, used in `contact.ts` `contest`) | 0.6 | Caught short (#1630, revision 46). After a quick play-the-ball, each defender still short of the 10 m line as the ball is played is noted with how far short he was (a share of `live.onsideM`, 0–1). Until the next tackle, kick or restart, a tackle he makes adds `0.6 × that share` to the contest's break chance. Normal and slow rucks are untouched. 400 seeds, even 60 v 60, 60 m field: the play after a quick play-the-ball goes from 6.19 to 7.93 m and line breaks from 7.7% to 15.2% (normal 5.17 m, 9.0%); 4.15 → 4.21 tries a match. 1.0 gives 9.7 m and about 20% breaks; 0 is off and replays revision 44's matches. |
 | `live.markerReleaseTicks` | `live/knobs.ts` | 14 | Markers hold at the ruck this long after the heel (× defence preset `markerHold`). Dropped marker tackles from ~50% to ~25%. |
 | `live.markerStandM` / `live.markerGapM` | `live/knobs.ts` | 1.8 / 1.8 m | First marker stands this far toward the defending goal line from the mark; second stands this much farther behind him. Both stay on the mark's lateral coordinate. Each default gap is one body diameter, avoiding separation pushing a settled ruck sideways. See BAK-208 §5.2 and `tests/match/league/markers.test.ts`. |
@@ -174,6 +185,9 @@ Weighting only open play (`live.receiverAtRuck` 0) leaves the first receiver as 
 | `secondKicker.kickingPerPointM` / `secondKicker.bigBootM` | `lastTackle.ts`, `live/restarts.ts` | 0.06 / 1 m | The five-eighth's advantage in Kicking and Big Boot reduces the extra room needed, up to half of `extraSpaceM`. The halfback's advantage raises that threshold by the same amounts. |
 | Zone weights (`lastTackle.zones.<zone>.kick / run / pass`) | `lastTackle.ts` | own 20 1 / 0.025 / 0.025 · own half 1 / 0.05 / 0.06 · midfield 1 / 0.07 / 0.11 · attacking half 1 / 0.15 / 0.15 · red zone 1 / 0.22 / 0.22 | The share of each is its weight over the three. Raise a run or pass weight for more of it in that zone. The old "1 in 5 inside 40" is folded into the attacking-half and red-zone run weights (the kicker's own run is now about 1 in 8 there, with as many passes wide; darts and a kicker not there to take it add more runs). These are the first cut's run and pass weights × 0.6: at full strength All-out won 55.8% (400 seeds both ways). |
 | `lastTackle.closeM` | `lastTackle.ts` | 6 m | Inside this the kick weight is 0: run or pass only (was `RUN_CLOSE_M`, which ran every one). |
+| `lastTackle.readOn` | `lastTackle.ts`, `play.ts` `lastIsOn` | 1 | Is it on? (revision 64). A kicker who meant to run or shift the last looks up once and kicks when nothing is on. Not when behind in the last `lateS` seconds, on the coach's Run it, or past a ball-watching marker. 0: he goes whatever is in front of him. |
+| `lastTackle.readFromM` | `lastTackle.ts` | 10 m | He only looks up further out than this; closer in he goes. |
+| `lastTackle.runRoomM` / `lastTackle.passRoomM` | `lastTackle.ts` | 9 / 12 m | A run is on with no defender in front within the first; a shift is on when nobody is within the second of the man it goes to. Down keeps more runs and shifts. |
 | Style lean (`lastTackle.presets.<preset>.kick / pass`) | `lastTackle.ts` | Tight 1.15 / 0.8 · Balanced 1 / 1 · Expansive 0.8 / 1.6 · Kick-chase 1.8 / 0.6 · All-out 0.6 / 1.6 | × the zone's kick and pass weights (run ×1). Kick-chase kicks the last most, All-out least; the kick type is still the preset's `kickBias`. |
 | `lastTackle.lateS` / `lastTackle.trailRun` / `lastTackle.leadKick` | `lastTackle.ts` | 60 s / ×2 / ×2 | In the match's last 60 s (or golden point) a side behind doubles its run and pass weights, a side in front its kick weight. 1 / 1 neutralises these baseline weights. |
 | `lastTackle.scoreClock.on` / `.chaseMargin` / `.chaseM` / `.chaseKeep` | `lastTackle.ts` | 1 / 6 points / 40 m / ×3 | #651 first slice. In the same late window on the final tackle, multiply run and pass weights again when behind by at most this margin and within this range. `on` at 0 restores the preceding last-tackle weights. |
@@ -865,7 +879,7 @@ ticket price, which no match reads). Rival-v-rival rounds (§24) have no difficu
 
 | Knob | File | Value | Effect |
 |---|---|---|---|
-| `difficulty.hard.rivalEdge` | `src/config.ts` (`DIFFICULTY`) | +0.5 | Rating points on every stat of Hard's rival, after the spread. A point moves the player's even-rated win rate about 6 points. |
+| `difficulty.hard.rivalEdge` | `src/config.ts` (`DIFFICULTY`) | +1.5 | Rating points on every stat of Hard's rival, after the spread. A point moves the player's even-rated win rate about 6 points. |
 | `difficulty.easy.rivalEdge` | `src/config.ts` (`DIFFICULTY`) | −2 | The same for Easy's rival (negative: he plays weaker). |
 | `difficulty.normal.rivalEdge` | `src/config.ts` (`DIFFICULTY`) | 0 | Normal: no edge, the match as before. |
 
@@ -889,8 +903,8 @@ player's win rate and margin a game, a draw not a win):
 | 2 | 35.7%, −3.9 | 61.0%, +6.2 |
 | 3 | 31.7%, −5.4 | 66.0%, +8.3 |
 
-With no edge, Hard's and Easy's new-game squads already win about 4 points less than
-Normal's against a level rival (below), so Hard's rival needs half a point and Easy's two.
+With no edge, Hard's and Easy's new-game squads then won about 4 points less than Normal's
+against a level rival (below), so Hard's rival got half a point and Easy's two.
 Confirmed on fresh seeds (`20261021-081159-difficulty`, seeds 1001–1200, and
 `20261021-082512-difficulty-2001`, the same plan on 2001–2200; 800 matches a difficulty, ±1.8):
 
@@ -899,6 +913,19 @@ Confirmed on fresh seeds (`20261021-081159-difficulty`, seeds 1001–1200, and
 | Easy (−2) | 51.0% | **63.6%** | **+8.4** | +1.6 → +5.4 |
 | Normal (0) | 55.2% | 55.2% | — | +2.6 |
 | Hard (+0.5) | 50.9% | **47.9%** | **−7.3** | +1.9 → +0.9 |
+
+**Hard re-tuned to +1.5 (25 December 2026, [#1909](https://github.com/ch-leon/nrl-sim/issues/1909)).** The match has moved since October, and at
++0.5 Hard had drifted level with Normal. Measured again with `difficulty.json`'s Normal and Hard
+scenarios (seeds 9001–9300 and 20001–20300, 1,200 matches a row, ±1.4, a draw not a win):
+
+| Difficulty | Player win | Against Normal |
+|---|---|---|
+| Normal (0) | 48.3% | — |
+| Hard at +0.5 (before) | 47.2% | −1.1 |
+| Hard at **+1.5** | **41.1%** | **−7.2** |
+
+In 20 Hard test careers (105 seasons, with the board rule of #1901), +1.5 took the win rate from 58.7% to 54.3%,
+titles from 31 in 105 seasons to 25 in 101, and sackings from 4 to 6. Easy stays at −2.
 
 Tests: `tests/match/league/spread.test.ts` (the spread; the edge: bench included, clamped,
 every man's edge over his teammates kept, none on Normal); `tests/systems/matchday.test.ts`
@@ -1713,6 +1740,8 @@ catcher's Skill for both the bomb and the Short kick-off's regather (#397,
 | `kickContest.grubber.forceDropOut` | `kickContest.ts` | 1 | With automatic grounding enabled, when the defence wins and grounds the ball, restart with a drop-out. Set to 0 to replay the old 20 m tap. |
 | `kickContest.grubber.raceM` | `kickContest.ts` | 14 m | A grubber at rest in the in-goal is raced for when the attacker quickest to it is this close; otherwise it is the defender's alone to gather. |
 | `kickContest.grubber.bounceS` | `kickContest.ts` | 0.45 s | Each man's time to the ball (distance ÷ top speed) decides the race; the bounce moves the gap by up to this either way, so a man 0.45 s quicker always wins and a dead heat is a coin toss. The attacker first is a regather and the try; the defender can run it out. 0.3 and 0.6 measured the same. |
+| `kickContest.chip.on` | `kickContest.ts`, `live/kicks.ts` `contestChip` | 1 | A chip that comes down with a man from each side within `live.kickCatchReach` is contested on one draw (revision 64). 0: the nearer man takes it, with the kicker favoured on a near-tie, which he nearly always won. Set-play and late-chase chips keep their own odds. |
+| `kickContest.chip.won` | `kickContest.ts` | 40% + 0.4%/pt (chaser's Speed − defender's Skill), 20–60% | The chaser takes it. Otherwise the defender has it, and can still spill it with a man on him. |
 | `kickContest.grubber.kickChaseS` | `kickContest.ts` | 0.15 s | A Kick-chase side's edge in the race. |
 | `kickContest.scramble.nearM` | `kickContest.ts` | 6 m | A loose ball both sides have a man this close to is a scramble: LOOSE BALL!, the winner named, counted in the report (`scrambles` in the harness). No dice. |
 
@@ -2593,6 +2622,37 @@ winger, so those coaches get the least. Real squads aren't level either, so a ca
 
 `balance/plans/twins.json` reruns every row. `TWIN_BOOST` is a constant, not a harness knob: the plan names
 the positions to boost. Tests: `tests/match/league/boost.test.ts`, `tests/systems/miniMissionTwins.test.ts`.
+
+## The home crowd's lift
+
+The side at its own ground gets points on each starter's four shown stats, for that match only. The
+coach's grows with his supporters; every rival's is the same. Management careers only, and never on
+neutral ground. It rides on the sheet as `boost`, added to a twin's own, so `src/match/league/boost.ts`
+applies it after the rating spread and stops at 100. There are no new dice. The sheets change, so this is
+engine revision 65.
+
+| Knob | File | Value | Effect |
+|---|---|---|---|
+| `homeCrowd.start` / `.song` / `.town` | `src/data/supporters.ts` | 1 / 2 / 3 | The coach's lift at home: to start, from 1,800 supporters and from 3,000. A point is worth about 5 more wins in 100. |
+| `homeCrowd.rival` | `src/data/supporters.ts` | 1 | Every rival's lift at home. It cancels the coach's first step over a season, so only growing the crowd gains him wins. |
+
+**Measured 29 December 2026** on engine revision 64, flat 60 v 60, 500 seeds each way round (1,000
+matches a row), all nine starters lifted. Each win figure is good to about ±3:
+
+| Home lift | Won | Drawn |
+|---|---:|---:|
+| +1 | 52.4% | 4.9% |
+| +2 | 58.5% | 4.0% |
+| +3 | 63.6% | 3.5% |
+| +4 | 67.4% | 2.9% |
+
+In full careers the gap between home and away is easier to see than the extra wins. 48 matched careers
+with and without it (the scripted coach who uses everything, Normal, up to four seasons, climbing) won
+72.4% of decided League games at home and 63.6% away, against 66.8% and 66.3% before (1,344 games a
+figure, about ±2.5). Over four seasons that was 0.8 more wins a career, ±1.7, so no clear change in how
+hard the game is.
+
+`balance/plans/home-crowd.json` reruns every row. Tests: `tests/systems/homeCrowd.test.ts`.
 
 ## Ball-watching (#1203)
 

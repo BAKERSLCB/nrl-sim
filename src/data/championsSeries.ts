@@ -2,6 +2,7 @@ import {
   competitionFixtureId, createCompetitionInstance, type CompetitionDefinition, type CompetitionInstance,
 } from './competition';
 
+import { ROUND_ONE_VERSION, SERIES_WEEKS } from '../content/career/calendar';
 export const CHAMPIONS_SERIES_NAME = 'Champions Series';
 export const CHAMPIONS_SERIES_WEEKS = [1, 3, 4] as const;
 export const DEFERRED_TRIAL_PAY_WEEK = CHAMPIONS_SERIES_WEEKS[2];
@@ -12,10 +13,11 @@ export const isChampionsSeries = (instance: CompetitionInstance | undefined): bo
 
 export function buildChampionsSeries(premier: CompetitionInstance, champion: string, rival: string, rivalWinsDraw: boolean): CompetitionInstance {
   const profileId = premier.definition.id.slice(0, premier.definition.id.lastIndexOf(':'));
+  const weeks = premier.definition.version === ROUND_ONE_VERSION ? SERIES_WEEKS : CHAMPIONS_SERIES_WEEKS;
   const definition: CompetitionDefinition = {
     id: championsSeriesDefinitionId(profileId), version: 1, pack: premier.definition.pack, name: CHAMPIONS_SERIES_NAME,
     format: { kind: 'series', winsRequired: 2 }, minEntrants: 2, maxEntrants: 2, slotCount: premier.definition.slotCount,
-    stages: [{ id: 'series', name: CHAMPIONS_SERIES_NAME, kind: 'series', rounds: 3, slotIds: [...CHAMPIONS_SERIES_WEEKS] }],
+    stages: [{ id: 'series', name: CHAMPIONS_SERIES_NAME, kind: 'series', rounds: 3, slotIds: [...weeks] }],
     matchRules: premier.definition.matchRules, lineup: premier.definition.lineup, eligibility: { kind: 'open' },
     venues: { rounds: 'alternating', final: 'same-as-rounds' }, drawnKnockout: 'seeded-draw', rewards: [],
   };
@@ -23,7 +25,7 @@ export function buildChampionsSeries(premier: CompetitionInstance, champion: str
   instance.status = 'scheduled';
   instance.stageId = 'series';
   if (rivalWinsDraw) instance.tieOrder.reverse();
-  instance.fixtures = CHAMPIONS_SERIES_WEEKS.map((slot, index) => ({
+  instance.fixtures = weeks.map((slot, index) => ({
     id: competitionFixtureId(instance.id, index), competitionId: instance.id, stageId: 'series',
     round: index + 1, slot, homeId: index === 1 ? rival : champion, awayId: index === 1 ? champion : rival,
     neutral: false, status: 'scheduled',

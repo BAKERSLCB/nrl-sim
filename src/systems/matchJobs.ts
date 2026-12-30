@@ -119,6 +119,12 @@ function laneWorker(name: MatchLane): Lane {
   return s;
 }
 
+/** Load the player worker while the coach is watching, before the first Skip. */
+export function prepareSkipWorker(): void {
+  if (!canUseWorker()) return;
+  try { laneWorker('skip'); } catch { /* The request will try again or fall back. */ }
+}
+
 /** A try's replay (N15.5): re-simulate one range off the main thread. Not a match job. */
 export interface ReplayRequest {
   kind: 'replay';
@@ -171,8 +177,8 @@ function replayWorker(): NonNullable<typeof replayLane> {
  * Worker, one replay is already in flight, or the worker fails or stays silent:
  * the caller plays the range here. The match lanes are left alone.
  */
-export function playReplayInWorker(req: Omit<ReplayRequest, 'kind'>, timeoutMs: number): Promise<Snapshot[] | null> {
-  if (!canUseWorker()) return Promise.resolve(null);
+export function playReplayInWorker(req: Omit<ReplayRequest, 'kind'>, timeoutMs: number, signal?: AbortSignal): Promise<Snapshot[] | null> {
+  if (signal?.aborted || !canUseWorker()) return Promise.resolve(null);
   return new Promise((resolve) => {
     let lane: NonNullable<typeof replayLane>;
     try {
@@ -190,10 +196,13 @@ export function playReplayInWorker(req: Omit<ReplayRequest, 'kind'>, timeoutMs: 
       if (settled) return;
       settled = true;
       clearTimeout(timer);
+      signal?.removeEventListener('abort', abandon);
       if (lane.pending === finish) lane.pending = null;
       resolve(snaps);
     };
-    const timer = setTimeout(() => {
+    // Back while a replay loads: retire only its worker. An old reply
+    // must never be delivered to a later clip in this or another match.
+    const abandon = () => {
       if (settled) return;
       try {
         lane.worker.terminate();
@@ -202,7 +211,9 @@ export function playReplayInWorker(req: Omit<ReplayRequest, 'kind'>, timeoutMs: 
       }
       if (replayLane === lane) replayLane = null;
       finish(null);
-    }, timeoutMs);
+    };
+    const timer = setTimeout(abandon, timeoutMs);
+    signal?.addEventListener('abort', abandon, { once: true });
     lane.pending = finish;
     try {
       lane.worker.postMessage({ kind: 'replay', ...req } satisfies ReplayRequest);

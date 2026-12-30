@@ -1,3 +1,5 @@
+import { repDuty } from './repDuty';
+import { recordWeek } from '../core/financeWeeks';
 import { careerActionClock } from '../core/season';
 // Real club-to-club transfers: quote without writes, then revalidate and commit once.
 import { getState, setState, stateInstallation, type GameState, type Player } from '../core/state';
@@ -46,6 +48,7 @@ export function transferCommitments(state: GameState, buyerId: string, p: Player
 }
 /** Seller refusals apply to every candidate and must remain visible in quotes. */
 function checkSeller(state: GameState, sellerId: string, playerId: string, fee: number): Refusal | null {
+  if (repDuty(state)?.get(sellerId)?.has(playerId)) return refuse('assignment', 'This player is on rep duty.');
   if (sellerId === state.clubId) {
     const assignment = campDisposalProblem(state,playerId);
     if (assignment) return refuse('assignment',assignment);
@@ -182,9 +185,11 @@ export function confirmPlayerSale(offer: SaleOffer): SignResult {
   if (!owner || owner.state !== state || owner.installation !== stateInstallation() || owner.slot !== getActiveSlot() || owner.namespace !== careerNamespace())
     return refuse('stale-offer','The career changed. Review the sale again.');
   const result = applyPlayerSale(state, offer); if (!result.ok) return result;
-  setState(result.state);
+  const stamp = { season: offer.season, week: offer.week };
+  const financeWeeks = recordWeek(result.state.financeWeeks, { ...stamp, line: 'transfers' }, offer.fee);
+  setState({ ...result.state, financeWeeks });
   for (const notice of result.notices) bus.emit('ui:notify', notice);
-  bus.emit('money:changed', { delta: offer.fee, reason: `sell:${offer.playerId}`, balance: result.state.money, booked: true, stamp: { season: offer.season, week: offer.week } });
+  bus.emit('money:changed', { delta: offer.fee, reason: `sell:${offer.playerId}`, balance: result.state.money, booked: true, weeklyBooked: true, stamp });
   const buyer = result.state.league.clubs.find(c => c.id === offer.buyerId)!;
   const player = buyer.squad!.find(p => p.id === offer.playerId)!;
   bus.emit('ui:notify', { text: `Sold ${player.name} to ${buyer.name} for ${fmtMoney(offer.fee)}.`, kind: 'success' });

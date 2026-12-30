@@ -8,6 +8,7 @@ import {
 import { beforeSend } from '../../src/analytics/clientConfig';
 import { sanitizeExceptionProperties } from '../../src/analytics/exceptions';
 import { HANDLED_MAX, HANDLED_TYPE, sanitizeHandledProperties } from '../../src/analytics/handledFailures';
+import { stubLocalStorage } from '../commercial/memStorage';
 import { keepShareChoice } from '../../src/analytics/consent';
 import type { AnalyticsEnv, AnalyticsPage } from '../../src/analytics/config';
 import { noteSaveFailure, observeSaveFailures, writeFailureCode, type SaveFailure } from '../../src/core/saveFailures';
@@ -53,7 +54,6 @@ describe('save.ts reports failed writes and reads, never refusals, empties or re
     removeItem: (k) => { map.delete(k); },
   });
   beforeEach(() => {
-    keepShareChoice('yes'); // #455: so a page read for real is refused for the reason under test
     bus.clear();
     map = new Map();
     failSet = null;
@@ -137,13 +137,15 @@ describe('reportHandledFailure and the early start (index.ts)', () => {
   });
   const opts = (page: AnalyticsPage = PAGE, env: AnalyticsEnv = PROD) => ({ env, page, load, defer: (run: () => void) => run() });
   beforeEach(() => {
+    stubLocalStorage();
+    keepShareChoice('yes');
     __resetAnalytics();
     failures = [];
     events = [];
     exceptions = 0;
     load = vi.fn<ClientLoader>(async () => ({ createClient: client }));
   });
-  afterEach(() => { __resetAnalytics(); });
+  afterEach(() => { __resetAnalytics(); vi.unstubAllGlobals(); });
 
   it('queues a failure before the SDK, sends it once the title is up, with only the agreed context', async () => {
     installExceptionTracking({ env: PROD, page: PAGE }, new EventTarget());

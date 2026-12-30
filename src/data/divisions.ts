@@ -1,3 +1,4 @@
+import { ROUND_ONE_VERSION } from '../content/career/calendar';
 import { installPlayerHistory } from '../systems/playerCareer';
 // Dormant regional world construction (#573). Calling this does not select a
 // pack, replace a career, activate a calendar or apply financial rules.
@@ -36,7 +37,7 @@ export interface RegionalCareerProfile {
   pack: string;
   slotCount: number;
   calendarSlots: readonly CompetitionCalendarSlot[];
-  trialSlots: readonly [number, number];
+  trialSlots: readonly [] | readonly [number, number];
   startingDivisionId: string;
   startingSquad: { firstGrade: number; depthGap: number; heroes: number; size: number };
   clubs: readonly CareerClubIdentity[];
@@ -64,7 +65,7 @@ export function validateRegionalCareerProfile(profile: RegionalCareerProfile, pa
   const problems: string[] = [];
   if (!present(profile.id) || !integer(profile.version, 1) || profile.pack !== pack.id || !integer(profile.slotCount, 1)) problems.push('career profile identity');
   if (profile.calendarSlots.length !== profile.slotCount || profile.calendarSlots.some((s, i) => s.id !== i + 1 || !['preseason', 'competition', 'rest'].includes(s.kind))) problems.push('career calendar');
-  if (profile.trialSlots.length !== 2 || !profile.trialSlots.every((slot, index) => integer(slot, 1, profile.slotCount)
+  if (profile.trialSlots.length !== (profile.version === ROUND_ONE_VERSION ? 0 : 2) || !profile.trialSlots.every((slot, index) => integer(slot, 1, profile.slotCount)
     && (index === 0 || slot > profile.trialSlots[index - 1]!) && profile.calendarSlots[slot - 1]?.kind === 'preseason')) problems.push('career trial dates');
   const clubIds = new Set<string>();
   for (const club of profile.clubs) {
@@ -87,7 +88,7 @@ export function validateRegionalCareerProfile(profile: RegionalCareerProfile, pa
     const dates = [...division.regularSlots, ...division.finalsSlots];
     if (division.regularSlots.length !== division.regularRounds || division.finalsSlots.length !== finalsRounds
       || !dates.every((slot, i) => integer(slot, 1, profile.slotCount) && (i === 0 || slot > dates[i - 1]!)
-        && profile.calendarSlots[slot - 1]?.kind === 'competition' && !profile.trialSlots.includes(slot))) problems.push('division stage dates');
+        && profile.calendarSlots[slot - 1]?.kind === 'competition' && !profile.trialSlots.some(t => t === slot))) problems.push('division stage dates');
     for (const entrant of division.entrants) {
       if ((entrant.clubId !== 'player' && !clubIds.has(entrant.clubId)) || assigned.has(entrant.clubId) || !rating(entrant.strength)) problems.push('division entrant ownership');
       assigned.add(entrant.clubId);

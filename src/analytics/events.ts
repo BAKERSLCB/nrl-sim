@@ -132,9 +132,9 @@ export function sanitize(name: unknown, props: Record<string, unknown>): Record<
 
 /** Every screen key and the tab it sits under (club-dock.md rule 6). */
 const TAB_OF: Readonly<Record<string, DockTab>> = {
-  squad: 'squad', recruit: 'squad',
+  squad: 'squad', recruit: 'squad', staff: 'squad',
   training: 'training', drills: 'training', kitbag: 'training',
-  lineup: 'matchday', plan: 'matchday', plays: 'matchday', calls: 'matchday', playbook: 'matchday',
+  lineup: 'matchday', plan: 'matchday', plays: 'matchday', calls: 'matchday',
   events: 'season', missions: 'season', fixtures: 'season', ladder: 'season', history: 'season',
   office: 'club',
 };

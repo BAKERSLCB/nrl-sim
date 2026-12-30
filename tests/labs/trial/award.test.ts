@@ -24,7 +24,7 @@ function record({ seed, tick }: { seed: number; tick: number }) {
   if (!ticks) {
     // The tries were found with the hooker always at dummy-half (before engine revision 48)
     // and nobody going to meet a pass near the line (before revision 57).
-    const restore = applyTuning({ 'dhCover.on': 0, 'live.restartChaseOn': 0, 'live.meetPassM': 0 });
+    const restore = applyTuning({ 'dhCover.on': 0, 'live.restartChaseOn': 0, 'live.meetPassM': 0, 'live.finishFromM': 0, 'live.runOnOn': 0, 'live.holeM': 0, 'live.freeManPass': 0, 'live.markedM': 0, 'lastTackle.readOn': 0, 'kickContest.chip.on': 0 });
     const sim = new LiveSim(sheets.home, sheets.away, seed, { touchJudges: true, scuffles: { mode: 'occasional' } });
     ticks = [];
     while (sim.snapshot().tick < tick + 52) {

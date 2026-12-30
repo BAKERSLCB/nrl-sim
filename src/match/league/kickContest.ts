@@ -30,6 +30,12 @@ export const KICK_CONTEST = {
     /** A Kick-chase side's chasers (BAK-208 §5.1) get this much more. */
     kickChase: 0.03,
   },
+  chip: {
+    /** A chip with a man from each side under it is contested (1), or always the kicker's on a near-tie (0). */
+    on: 1,
+    /** The chaser takes it this often, by his Speed over the defender's Handling. */
+    won: { base: 0.4, perPoint: 0.004, min: 0.2, max: 0.6 } as ChaseOdds,
+  },
   grubber: {
     /** Defence wins the in-goal race: drop-out (1) or the former 20 m tap (0). */
     forceDropOut: 1,

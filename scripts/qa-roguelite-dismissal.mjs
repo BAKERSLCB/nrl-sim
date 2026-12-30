@@ -1,3 +1,4 @@
+import { checkPublicClubForm } from './e2e-webkit/newClub.mjs';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
@@ -122,8 +123,7 @@ export async function checkDismissal(browser, base, exportPath) {
     await newClub.focus();
     await page.keyboard.press('Enter');
     await page.locator('[data-nrl-new-2]').tap();
-    await page.locator('[data-nrl-next]').tap();
-    assert.ok(await page.locator('[data-nrl-management]').isChecked(), 'New club should default to Management');
+    await checkPublicClubForm(page);
     assert.ok((await slot()) === original, 'New club changed the dismissed career');
     assert.deepEqual(errors, []);
   } finally {

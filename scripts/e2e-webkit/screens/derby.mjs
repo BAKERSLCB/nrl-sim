@@ -1,7 +1,7 @@
 // Real new-game setup and watched/skip result, with screenshots in the CI artifact only.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { advanceOnce, confirmStartingLeague, playTrials, BASE, OUT_ROOT, openNav, closeWeekSummary, log, setupStep, holdDate } from '../common.mjs';
+import { advanceOnce, confirmStartingLeague, checkRoundOne, BASE, OUT_ROOT, openNav, openLeaguePanel, closeWeekSummary, log, openAllForQA, waitForClubForm, holdDate } from '../common.mjs';
 
 export async function runFormerDerby(browser) {
   const out = join(OUT_ROOT, 'webkit', 'former-derby');
@@ -20,21 +20,20 @@ export async function runFormerDerby(browser) {
       await page.addInitScript(closeWeekSummary);
       // Setup uses Date.now() >>> 0: seed 7 has Launceston at home in round one.
       await holdDate(page, 417 * 4294967296 + 7);
+      await page.addInitScript(openAllForQA);
       await page.goto(BASE);
       await page.waitForFunction(() => !document.querySelector('[data-nrl-start]')?.disabled);
-      await setupStep(page);
-      await page.locator('[data-nrl-open-all]').check(); // expose Staff & Board for its screenshot
+      await waitForClubForm(page);
       await page.locator('[data-nrl-start]').tap();
       await confirmStartingLeague(page);
       await page.locator('[data-expansion-work]').tap();
       await page.waitForFunction(() => window.__nrlState);
-      await page.locator('.nrl-tutorial-skip').tap();
-      await playTrials(page);
+      await checkRoundOne(page);
       const state = await page.evaluate(() => window.__nrlState());
       if (state.home || state.objectives.some(o => /derby rival/i.test(o.text))) throw new Error('Geographic setup or objective is still active');
-      await openNav(page, 'staff');
-      await page.locator('.nrl-staff [data-seg="board"]').tap();
-      const objective = page.locator('[data-board-wants="staff"] .nrl-board-goal').filter({ hasText: 'our derby rival' });
+      await openNav(page, 'ladder');
+      await openLeaguePanel(page, 'board');
+      const objective = page.locator('[data-board-wants] .nrl-board-goal').filter({ hasText: 'our derby rival' });
       if (await objective.count()) throw new Error('Geographic Board objective is visible');
       await shot('board');
       // Launceston is not always week 1. Walk the calendar until that week, then play it.

@@ -19,22 +19,28 @@ import { clubLoopOn } from '../systems/clubLoop';
 //  - The context starts suspended; initAudio() registers a one-time, self-removing
 //    pointer/key listener that resume()s it on the first user gesture.
 
-import { openAllUnlocks } from '../systems/unlocks';
 import { spendsPointsMyself, setSpendPointsMyself } from '../systems/training';
-import { commentaryMode, devSettingsEntryVisible } from '../labs/flags';
+import { openers, surnames } from './callerFinals';
+import { contactJokeClips, conversionClips, playClips, reactionClips } from './callerCPlay';
+import { situationClips } from './callerCSituations';
+import { devCalls } from './callerCGeneral';
+import { currentTrial } from '../labs/callerTrial';
+import { syncDevMarker } from '../labs/marker';
+import { callerCEnabled, commentaryMode, devCommentaryOn, devSettingsEntryVisible, setCommentaryMode } from '../labs/flags';
 import { unlockPhoneVoice } from './voiceCommentary';
 import { musicAllowed, writeSoundPrefs } from './titleMusic';
 import { bus, type Events } from '../core/events';
 import type { MatchEvent } from '../sim/events';
 import { applyMomentumEvent, decayMomentum } from '../sim/weather';
 import { getState, setState, setMatchSettings, type GameState } from '../core/state';
-import { el, button, openModal, closeModal, screenKey, segmented } from '../ui/dom';
+import { el, button, openModal, screenKey, segmented } from '../ui/dom';
 import { TEXT_SIZES, textSizeOf } from '../ui/textSize';
+import { watchPageVisibility, type ListenTarget } from '../ui/pageVisibility';
+import { batterySaverOn, setBatterySaver } from '../ui/batterySaver';
 import { haptic, hapticsAvailable } from '../ui/haptics';
 import { applyNamesFile, deleteRetiredClassicSave, downloadNames, downloadRetiredClassicSave, downloadSave, getActiveSlot, importIntoSlotForPlayer, listRetiredClassicSaves, pickSaveFile, save } from '../core/save';
 import { CLASSIC_RETIRED_TEXT, isClassicSave } from '../core/classicSave';
 import { BRAND } from '../brand';
-import { startTutorial } from '../ui/tutorial';
 import { leagueSeasonView } from '../systems/leagueSeasonView';
 import { canInstall, promptInstall } from './pwa';
 import { privacyLink } from '../ui/privacyLink';
@@ -43,12 +49,14 @@ import { careerNamespace } from '../core/storage/local';
 import { currentCareerMode } from '../labs/coordinateSwitch';
 import { withSlotWriter } from '../core/storage/writerSession';
 
+const devSupplementPaths = new Set([...devCalls, ...openers, ...surnames, ...playClips, ...conversionClips, ...reactionClips, ...contactJokeClips, ...situationClips].map(key => key + '.m4a'));
+
 // ── Public sfx names (BAK-200) ─────────────────────────────────────────────
 
 export type SfxName =
   | 'click' | 'coin' | 'build' | 'tackle' | 'try' | 'groan'
   // The match (#635): the referee, the boot, the posts, a break, a big hit and the full-time stings.
-  | 'whistle' | 'whistleLong' | 'siren' | 'boot' | 'catch' | 'goal' | 'miss' | 'whoosh' | 'tackleBig'
+  | 'whistle' | 'whistleLong' | 'siren' | 'boot' | 'catch' | 'turf' | 'spill' | 'goal' | 'miss' | 'whoosh' | 'tackleBig'
   | 'stingWin' | 'stingDraw' | 'stingLoss'
   // A coach's call paid off (#639).
   | 'callPaid'
@@ -76,6 +84,8 @@ export interface SfxSample {
   files: readonly string[];
   /** Level under the master volume. The files are all cut to the same peak, so this is the whole mix. */
   gain: number;
+  /** Reuse the weight of the football recording for softer or glancing contact. */
+  rate?: number;
   /** The stands have one voice: a new reaction fades the last one out, so a skipped match is one roar, not six. */
   stands?: true;
 }
@@ -93,6 +103,8 @@ export const SFX_SAMPLES: Readonly<Record<SfxName, SfxSample>> = {
   boot: { files: takes('boot', 3), gain: 0.6 },
   // A kick taken on the full: the ball into hands and chest, softer than the boot that sent it.
   catch: { files: takes('catch', 3), gain: 0.45 },
+  turf: { files: takes('catch', 3), gain: 0.22, rate: 0.78 },
+  spill: { files: takes('catch', 3), gain: 0.32, rate: 1.24 },
   whoosh: { files: takes('whoosh', 2), gain: 0.4 },
   // The referee and the timekeeper.
   whistle: { files: ['whistle'], gain: 0.26 },
@@ -144,7 +156,7 @@ export interface SoundEvent {
 /**
  * Every sound a match event makes (#635), in order. `cheers` is whether a try for this event's side is
  * one the crowd cheers (see sfxForTry). The whistle kinds are the referee's: kick-off, half-time (and golden
- * point), full time, a man to the sin bin. A kick of any kind is a boot; the stands answer a kick at goal,
+ * point), full time, a man to the sin bin. The view plays the strike. The stands answer the goal ruling,
  * cheering ours going over and theirs missing, and groaning at the other two. An ordinary tackle is softer
  * than a big hit, which has its own heavier recordings.
  */
@@ -158,12 +170,10 @@ export function soundsForMatchEvent(ev: SoundEvent, cheers: boolean): SfxCue[] {
       return [{ name: 'tackleBig', vary: true }];
     case 'kickoff':
       return [{ name: 'whistle' }];
-    case 'kick':
-      return [{ name: 'boot', vary: true }];
     case 'conversion':
     case 'penalty-goal':
     case 'field-goal':
-      return [{ name: 'boot' }, { ...crowdForGoalKick(ev.detail === 'good', cheers), delay: 0.6 }];
+      return [crowdForGoalKick(ev.detail === 'good', cheers)];
     case 'half-time':
     case 'full-time':
       return [{ name: 'whistleLong' }, { name: 'siren', delay: 0.5 }];
@@ -350,7 +360,8 @@ export class AudioEngine {
   private limiter: DynamicsCompressorNode | null = null;
   private crowdBus: GainNode | null = null;
   private commentaryDucking = false;
-  private crowd: { src: AudioBufferSourceNode; filter: BiquadFilterNode; gain: GainNode } | null = null;
+  private crowd: { src: AudioBufferSourceNode; filter: BiquadFilterNode; gain: GainNode; bed: GainNode } | null = null;
+  private bedLevel = 1;
   /** Steady crowd level from where the ball is and the momentum; swells ride on top of it. */
   private crowdBase = CROWD_BASE;
   private crowdStandUntil = 0;
@@ -392,7 +403,7 @@ export class AudioEngine {
     }
     if (!ctx) return;
 
-    const gain = masterGainFor(this.preview ?? getState().settings);
+    const gain = this.outputGain;
     try {
       this.master = ctx.createGain();
       this.master.gain.value = gain;
@@ -418,9 +429,16 @@ export class AudioEngine {
     return this.ctx !== null;
   }
 
-  /** True when the context is actually running (not suspended, or interrupted by a call or the lock screen). */
+  /** Ready to play in the foreground. The device can stay running after a failed suspend. */
   get running(): boolean {
-    return this.ctx?.state === 'running';
+    return !this.hidden && this.ctx?.state === 'running';
+  }
+
+  private hidden = false;
+  private suspendCount = 0;
+
+  get pageHidden(): boolean {
+    return this.hidden;
   }
 
   /**
@@ -428,7 +446,8 @@ export class AudioEngine {
    * lock screen), which resumes the same way. Call it synchronously inside a gesture: iOS only honours that.
    */
   async resume(): Promise<void> {
-    if (!this.ctx) return;
+    if (!this.ctx || this.hidden) return;
+    const before = this.suspendCount;
     const state = this.ctx.state as string;
     if (state === 'suspended' || state === 'interrupted') {
       try {
@@ -437,16 +456,34 @@ export class AudioEngine {
         /* refused outside a gesture: the unlock listeners try again on the next tap */
       }
     }
-    this.loadSamples();
+    // A first tap can finish unlocking after pagehide but before the browser
+    // sends 'running'. Don't start fetching the sound bank on that stale tap.
+    if (!this.disposed && before === this.suspendCount) this.loadSamples();
   }
 
-  /** Call `fn` whenever the context drops to suspended or interrupted. Returns the unsubscribe. */
-  onStalled(fn: () => void): () => void {
+  /** Silence the whole mix before asking the browser to stop the clock. Suspension
+   * can be delayed or refused. Never write this temporary mute to the career. */
+  async setPageHidden(hidden: boolean): Promise<void> {
+    this.hidden = hidden;
+    this.syncMaster();
+    if (!hidden) return;
+    this.suspendCount++;
+    if (this.ctx?.state !== 'running') return;
+    try {
+      await this.ctx.suspend();
+    } catch {
+      /* The browser may already have taken the audio device away. */
+    }
+  }
+
+  /** A delayed start can also complete after the player switched apps. */
+  onStalled(fn: () => void, onRunning?: () => void): () => void {
     const ctx = this.ctx;
     if (!ctx || typeof ctx.addEventListener !== 'function') return () => {};
     const h = (): void => {
       const state = ctx.state as string;
       if (state === 'suspended' || state === 'interrupted') fn();
+      if (state === 'running') onRunning?.();
     };
     ctx.addEventListener('statechange', h);
     return () => ctx.removeEventListener('statechange', h);
@@ -465,11 +502,18 @@ export class AudioEngine {
     this.applyMasterGain();
   }
 
+  private get outputGain(): number {
+    return this.hidden ? 0 : masterGainFor(this.preview ?? getState().settings);
+  }
+
+  private syncMaster(): void {
+    if (this.ctx) this.master?.gain.setValueAtTime(this.outputGain, this.ctx.currentTime);
+  }
+
   /** Re-read settings and push master gain (also used after external changes). */
   applyMasterGain(): void {
     if (!this.ctx || !this.master) return;
-    const target = masterGainFor(this.preview ?? getState().settings);
-    this.master.gain.setValueAtTime(target, this.ctx.currentTime);
+    this.syncMaster();
     if (!this.preview) writeSoundPrefs(getState().settings);
     this.loadSamples(); // the game may have just been unmuted
   }
@@ -504,14 +548,63 @@ export class AudioEngine {
   }
 
   get commentaryVolume(): number {
-    return masterGainFor(this.preview ?? getState().settings);
+    return this.outputGain;
+  }
+
+  // The private full-mix comparison changes decoder concurrency only. Network
+  // requests stay parallel, and the same limit applies with Caller C turned off.
+  private decoding = 0;
+  private readonly speechQueue: (() => void)[] = [];
+  private readonly sampleQueue: (() => void)[] = [];
+
+  // Decode speech at the files' native rate. Otherwise a 48 kHz output device
+  // spends half as much again on every cached line. Playback stays on the live
+  // context, which resamples just the sounds currently playing.
+  private speechDecoder: BaseAudioContext | undefined;
+
+  private callerDecoder(ctx: AudioContext): BaseAudioContext {
+    if (this.speechDecoder) return this.speechDecoder;
+    this.speechDecoder = ctx;
+    if (devCommentaryOn() && ctx.sampleRate > 32000 && typeof OfflineAudioContext !== 'undefined') {
+      try {
+        this.speechDecoder = new OfflineAudioContext(1, 1, 32000);
+      } catch {
+        // Reserve at the live rate on devices without a separate decoder.
+      }
+    }
+    return this.speechDecoder;
+  }
+
+  private async decodePilotClip(ctx: BaseAudioContext, data: ArrayBuffer, signal?: AbortSignal): Promise<AudioBuffer | null> {
+    if (this.decoding < 2) this.decoding++;
+    else await new Promise<void>(ready => (signal ? this.speechQueue : this.sampleQueue).push(ready));
+    try {
+      if (this.disposed || signal?.aborted) return null;
+      return await ctx.decodeAudioData(data);
+    } finally {
+      // Hand the slot straight to a waiter, even if this decode failed.
+      const next = this.speechQueue.shift() ?? this.sampleQueue.shift();
+      if (next) next();
+      else this.decoding--;
+    }
   }
 
   async loadCommentaryClip(url: string, signal?: AbortSignal): Promise<AudioBuffer | null> {
     if (!this.ctx) return null;
     try {
+      const trial = currentTrial();
+      const prefix = import.meta.env.BASE_URL + 'audio/caller-c/';
+      if (trial && url.startsWith(prefix)
+        && !(devCommentaryOn() && devSupplementPaths.has(url.slice(prefix.length)))) {
+        const clip = trial.clips.get(url);
+        // decodeAudioData takes ownership. Keep the verified original for later matches.
+        return clip && !signal?.aborted ? await this.decodePilotClip(this.callerDecoder(this.ctx), clip.slice(0), signal) : null;
+      }
       const response = await fetch(url, signal ? { signal } : undefined);
-      return response.ok ? await this.ctx.decodeAudioData(await response.arrayBuffer()) : null;
+      if (!response.ok) return null;
+      const data = await response.arrayBuffer();
+      const decoder = url.startsWith(prefix) ? this.callerDecoder(this.ctx) : this.ctx;
+      return callerCEnabled() ? await this.decodePilotClip(decoder, data, signal) : await this.ctx.decodeAudioData(data);
     } catch {
       return null; // Missing media and interrupted loads leave the ticker (or the music cue) out.
     }
@@ -628,18 +721,41 @@ export class AudioEngine {
     }
   }
 
-  playCommentaryClip(buffer: AudioBuffer, onEnd: () => void): (() => void) | null {
-    if (!this.ctx || !this.master || !this.running || !this.commentaryVolume) return null;
-    const source = this.ctx.createBufferSource();
-    source.buffer = buffer;
-    source.connect(this.master);
-    source.onended = onEnd;
-    source.start();
-    return () => {
-      source.onended = null;
-      source.stop();
-      source.disconnect();
+  get commentarySampleRate(): number {
+    return this.ctx && !this.disposed ? this.callerDecoder(this.ctx).sampleRate : 0;
+  }
+
+  /** Schedule both parts on the audio clock. A frame or a timer between them would change the pause. */
+  playCommentaryClip(buffer: AudioBuffer, onEnd: () => void, name?: AudioBuffer, gap = 0): (() => void) | null {
+    const ctx = this.ctx, master = this.master;
+    if (!ctx || !master || !this.running || !this.commentaryVolume) return null;
+    const sources: AudioBufferSourceNode[] = [];
+    const stop = () => {
+      for (const source of sources) {
+        source.onended = null;
+        try { source.stop(); } catch { /* A partial start can leave a node unscheduled. */ }
+        source.disconnect();
+      }
     };
+    const prepare = (part: AudioBuffer) => {
+      const source = ctx.createBufferSource();
+      sources.push(source);
+      source.buffer = part;
+      source.connect(master);
+      return source;
+    };
+    try {
+      const prefix = name && prepare(name);
+      const phrase = prepare(buffer);
+      phrase.onended = onEnd;
+      const now = ctx.currentTime;
+      prefix?.start(now);
+      phrase.start(name ? now + name.duration + gap : now);
+      return stop;
+    } catch {
+      stop();
+      return null;
+    }
   }
 
   /** Leave the match's crowd swells and fades running underneath the gain change. */
@@ -660,7 +776,7 @@ export class AudioEngine {
   /** Play a one-shot SFX. No-op if muted, unavailable, or context suspended. */
   playSfx(name: SfxName, opts: { gain?: number; delay?: number; vary?: boolean } = {}): void {
     if (!this.ctx || !this.master) return;
-    if (this.ctx.state !== 'running') return;
+    if (!this.running) return;
     if ((this.preview ?? getState().settings).muted) return;
     const now = this.ctx.currentTime;
     // A skipped match lands the rest of its events in one go (N10.4): hundreds of the same few
@@ -676,7 +792,7 @@ export class AudioEngine {
     this.nextTake.set(name, take + 1);
     const src = this.ctx.createBufferSource();
     src.buffer = buffer;
-    if (opts.vary) src.playbackRate.value = pitchVariation(this.sfxCount++);
+    if (opts.vary || sample.rate) src.playbackRate.value = (sample.rate ?? 1) * (opts.vary ? pitchVariation(this.sfxCount++) : 1);
     const gain = this.ctx.createGain();
     gain.gain.value = sample.gain * (opts.gain ?? 1);
     src.connect(gain);
@@ -729,9 +845,22 @@ export class AudioEngine {
     return this.crowd?.gain.gain ?? null;
   }
 
+  /** Ride only the loop. Leave its position, swells, commentary duck and
+   * the one-shot reactions alone, including a decision on the very next tick. */
+  private setBedLevel(level: number): void {
+    if (this.bedLevel === level) return;
+    this.bedLevel = level;
+    if (!this.crowd || !this.ctx) return;
+    const g = this.crowd.bed.gain;
+    const now = this.ctx.currentTime;
+    g.cancelScheduledValues(now);
+    g.setValueAtTime(g.value, now);
+    g.linearRampToValueAtTime(level, now + (level < 1 ? 0.08 : g.value < 1 ? 0.18 : 0.65));
+  }
+
   /** Start the looping crowd if the context is running, or as soon as its recording arrives. Idempotent. */
   startCrowd(): void {
-    if (!this.ctx || !this.master || this.crowd || this.ctx.state !== 'running') return;
+    if (!this.ctx || !this.master || this.crowd || !this.running) return;
     this.crowdWanted = true;
     this.loadSamples();
     const buffer = this.samples.get(CROWD_LOOP.file);
@@ -750,14 +879,18 @@ export class AudioEngine {
     gain.gain.value = 0;
     src.connect(filter);
     filter.connect(gain);
-    gain.connect(this.standsBus()!);
+    const bed = this.ctx.createGain();
+    bed.gain.value = this.bedLevel;
+    gain.connect(bed);
+    bed.connect(this.standsBus()!);
     src.start(now, CROWD_LOOP.start);
-    this.crowd = { src, filter, gain };
+    this.crowd = { src, filter, gain, bed };
     this.setCrowdBase(this.crowdBase, 0, 0.8);
   }
 
   /** Fade the crowd out. */
   stopCrowd(fade = 1.5): void {
+    this.bedLevel = 1;
     this.crowdStandUntil = 0;
     this.crowdWanted = false;
     const c = this.crowd;
@@ -775,6 +908,7 @@ export class AudioEngine {
     this.later(() => {
       try {
         c.gain.disconnect();
+        c.bed.disconnect();
       } catch {
         /* gone */
       }
@@ -831,6 +965,10 @@ export class AudioEngine {
     this.playSfx('whistle');
   }
 
+  onKickContact(contact: Events['match:kick-contact']): void {
+    this.playSfx(contact.kind, contact.kind === 'turf' ? { gain: contact.strength } : { vary: true });
+  }
+
   /** A kick taken on the full. The crowd has nothing to say about it: its level follows the ball there slowly. */
   onKickCaught(): void {
     this.playSfx('catch', { vary: true });
@@ -843,7 +981,7 @@ export class AudioEngine {
   }
 
   onGoalLineStand(x: number): void {
-    if (!this.ctx || this.ctx.state !== 'running') return;
+    if (!this.ctx || !this.running) return;
     this.ballX = x;
     this.crowdStandUntil = this.ctx.currentTime + CROWD_STAND.seconds;
     this.startCrowd();
@@ -891,6 +1029,7 @@ export class AudioEngine {
   dispose(fade = 0): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.speechDecoder = undefined;
     for (const off of this.unsubs) off();
     this.unsubs = [];
     for (const t of this.timers) clearTimeout(t);
@@ -898,11 +1037,24 @@ export class AudioEngine {
     this.crowd = null;
     const ctx = this.ctx;
     if (!ctx || ctx.state === 'closed') return;
-    if (fade > 0 && this.master && this.running) {
+    if (fade > 0 && this.master && this.running && (typeof document === 'undefined' || document.visibilityState !== 'hidden')) {
       const g = this.master.gain;
       g.setValueAtTime(g.value, ctx.currentTime);
       g.linearRampToValueAtTime(0, ctx.currentTime + fade);
-      setTimeout(() => void ctx.close(), fade * 1000);
+      // The departing scene has removed its unlock listeners. Keep the crowd
+      // fade only while visible, and never bring it back with the next screen.
+      let offPage: (() => void) | undefined;
+      const finish = (): void => {
+        clearTimeout(timer);
+        offPage?.();
+        g.cancelScheduledValues(ctx.currentTime);
+        g.setValueAtTime(0, ctx.currentTime);
+        void ctx.close();
+      };
+      const timer = setTimeout(finish, fade * 1000);
+      if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+        offPage = watchPageVisibility(hidden => { if (hidden) finish(); });
+      }
     } else void ctx.close();
   }
 
@@ -917,7 +1069,14 @@ export class AudioEngine {
     this.unsubs.push(bus.on('match:event', (ev) => this.onMatchEvent(ev)));
     this.unsubs.push(bus.on('match:penalty', () => this.onPenalty()));
     this.unsubs.push(bus.on('match:kick-caught', () => this.onKickCaught()));
+    this.unsubs.push(bus.on('match:kick-contact', contact => this.onKickContact(contact)));
     this.unsubs.push(bus.on('match:clean-break', () => this.onCleanBreak()));
+    this.unsubs.push(bus.on('match:crowd-bed', level => this.setBedLevel(level)));
+    this.unsubs.push(bus.on('match:field-goal-blocked', ({ teamId }) => {
+      const swell = this.cheersFor(teamId) ? CROWD_SWELL['big-hit'] : 0;
+      this.setCrowdBase(crowdLevel(this.ballX, this.momentum), swell);
+      this.playSfx('miss', { gain: 0.45 }); // the short crowd “ooh”, with the rebound still live
+    }));
     this.unsubs.push(bus.on('match:try-saved', ({ teamId }) => {
       const swell = this.cheersFor(teamId) ? CROWD_SWELL['clean-break'] : CROWD_SWELL['big-hit'];
       this.setCrowdBase(crowdLevel(this.ballX, this.momentum), swell);
@@ -944,6 +1103,7 @@ export class AudioEngine {
         this.momentum = 0;
         this.ballX = null;
         this.crowdStandUntil = 0;
+        this.setBedLevel(1);
         this.startCrowd();
         if (this.coaching && musicAllowed()) {
           void this.loadMusic('restart'); // ready for the second half
@@ -975,16 +1135,11 @@ let removeUnlockListeners: (() => void) | undefined;
 /** The gestures that can unlock audio. touchend and click are the ones iOS accepts; pointerdown alone is not enough there. */
 export const UNLOCK_EVENTS = ['pointerdown', 'keydown', 'touchend', 'click'] as const;
 
-interface ListenTarget {
-  addEventListener(type: string, fn: () => void, opts?: unknown): void;
-  removeEventListener(type: string, fn: () => void): void;
-}
-
 /**
  * Keep audio unlocked (#636). Listens for a gesture until the context is actually running (a gesture
  * that leaves it suspended keeps the listeners), then stands down. If the context is later suspended or
- * interrupted (a call, the lock screen, switching apps), or the page comes back to the foreground and it
- * is not running, it tries `resume()` and arms the listeners again. `onUnlocked` runs each time it gets going.
+ * interrupted, retry only in the foreground. Deliberately suspending on app switch
+ * must not trigger our own recovery. `onUnlocked` runs each time it gets going.
  * Returns a remover. `win` and `doc` are injectable for the unit test.
  */
 export function installAudioUnlock(
@@ -994,6 +1149,7 @@ export function installAudioUnlock(
   onUnlocked: () => void = () => {},
 ): () => void {
   let armed = false;
+  let removed = false;
   const disarm = (): void => {
     if (!armed) return;
     armed = false;
@@ -1005,31 +1161,31 @@ export function installAudioUnlock(
     for (const t of UNLOCK_EVENTS) win.addEventListener(t, onGesture);
   };
   function onGesture(): void {
+    if (eng.pageHidden || removed) return;
     void eng.resume().then(() => {
-      if (!eng.running) return; // still asleep: stay armed for the next tap
+      if (removed || !eng.running) return;
       disarm();
       onUnlocked();
     });
   }
   const retry = (): void => {
-    if (eng.running) return;
+    if (eng.pageHidden || removed || eng.running) return;
     arm();
-    void eng.resume().then(() => {
-      if (eng.running) {
-        disarm();
-        onUnlocked();
-      }
-    });
-  };
-  const onVisible = (): void => {
-    if (doc.visibilityState === 'visible') retry();
+    onGesture();
   };
   arm();
-  doc.addEventListener('visibilitychange', onVisible);
-  const offStalled = eng.onStalled(retry);
+  const offStalled = eng.onStalled(retry, () => {
+    if (eng.pageHidden) void eng.setPageHidden(true);
+  });
+  const offPage = watchPageVisibility(away => {
+    void eng.setPageHidden(away);
+    if (away) disarm();
+    else retry();
+  }, win, doc);
   return () => {
+    removed = true;
     disarm();
-    doc.removeEventListener('visibilitychange', onVisible);
+    offPage();
     offStalled();
   };
 }
@@ -1038,9 +1194,9 @@ export function installAudioUnlock(
  * Create (once) the AudioEngine singleton, subscribe it to the bus, and register
  * a one-time self-removing gesture listener that resumes the context. Safe in non-browser envs (engine exists but has no context).
  */
-export function initAudio(): AudioEngine {
+export function initAudio(primed?: AudioContext): AudioEngine {
   if (engine) return engine;
-  engine = new AudioEngine();
+  engine = new AudioEngine(primed);
   engine.subscribeBus();
   writeSoundPrefs(getState().settings); // the next title screen follows this career's mute and volume
 
@@ -1058,6 +1214,8 @@ export function initAudio(): AudioEngine {
     };
   }
 
+  // Check the initial visibility before a context from the title can fetch recordings.
+  if (primed && engine.running) engine.loadSamples();
   return engine;
 }
 
@@ -1069,11 +1227,29 @@ export function _resetAudioForTest(): void {
   engine = null;
 }
 
+/** A 44px switch with what it does under its name. */
+const toggle = (name: string, hint: string, get: () => boolean, set: (on: boolean) => void, cls = ''): { row: HTMLElement; sync: () => void } => {
+  const box = el('input', { class: 'nrl-switch', attrs: { type: 'checkbox', 'aria-label': name } });
+  box.addEventListener('change', () => set(box.checked));
+  const row = el('label', { class: `nrl-audio-row nrl-settings-toggle${cls ? ` ${cls}` : ''}` },
+    box, el('span', { class: 'nrl-settings-text' }, el('b', { text: name }), ...(hint ? [el('small', { text: hint })] : [])));
+  return { row, sync: () => { box.checked = get(); } };
+};
+
+function callerSwitch() {
+  if (!devCommentaryOn()) return;
+  return toggle('Match commentary', 'Changes apply from the next match',
+    () => commentaryMode() === 'caller-c', on => {
+      setCommentaryMode(on ? 'caller-c' : 'off');
+      syncDevMarker();
+    });
+}
+
 /**
  * Build the Settings dialog (#349 E1) and return its opener, for the ⚙ menu's
  * Settings item and the match's pause sheet: sound, the
  * match settings (coach calls, rival matches on the engine, #350 X3: they were
- * on Fixtures), the tutorial's Replay, saves and the PWA Install. Every switch is
+ * on Fixtures), saves and the PWA Install. Every switch is
  * read from getState().settings when the dialog opens; sound flows through the
  * engine (which persists via setState), the match settings are saved at once.
  * No-op in non-browser envs. GitHub #9 / BAK-202 S6 + BAK-204 Install button.
@@ -1105,18 +1281,12 @@ export function initAudioUi(): () => void {
   });
   showVolume();
 
-  /** A 44px switch with what it does under its name. */
-  const toggle = (name: string, hint: string, get: () => boolean, set: (on: boolean) => void, cls = ''): { row: HTMLElement; sync: () => void } => {
-    const box = el('input', { class: 'nrl-switch', attrs: { type: 'checkbox', 'aria-label': name } });
-    box.addEventListener('change', () => set(box.checked));
-    const row = el('label', { class: `nrl-audio-row nrl-settings-toggle${cls ? ` ${cls}` : ''}` },
-      box, el('span', { class: 'nrl-settings-text' }, el('b', { text: name }), ...(hint ? [el('small', { text: hint })] : [])));
-    return { row, sync: () => { box.checked = get(); } };
-  };
   const setSetting = (patch: Partial<Pick<GameState['settings'], 'keyMoments' | 'weekSummary' | 'teamLetters' | 'textSize' | 'haptics'>>): void => {
     setState({ settings: { ...getState().settings, ...patch } });
     save(getState());
   };
+  const caller = callerSwitch();
+  const batterySaver = toggle('Battery Saver', 'Draw matches at 30 fps on this device. Match speed stays the same.', batterySaverOn, setBatterySaver);
   const mute = toggle('Mute', '', () => getState().settings.muted, (on) => eng.setMuted(on));
   const coachCalls = toggle('Coach calls', 'Nudge your side mid-match: hit-up, shift, kick early…',
     () => getState().settings.coachCalls !== false, (on) => { setMatchSettings({ coachCalls: on }); save(getState()); }, 'nrl-live-toggle');
@@ -1168,11 +1338,6 @@ export function initAudioUi(): () => void {
     window.addEventListener('beforeinstallprompt', () => setTimeout(syncInstallVisibility, 0));
     window.addEventListener('appinstalled', () => setTimeout(syncInstallVisibility, 0));
   }
-
-  const replayBtn = button('Replay tutorial', () => {
-    closeModal();
-    startTutorial(true);
-  }, { class: 'nrl-btn-outline' });
 
   const exportBtn = button('Export save', () => downloadSave(getState()), { class: 'nrl-btn-outline' });
   // Import replaces the slot being played and reloads, so it asks first, on its own row.
@@ -1239,23 +1404,6 @@ export function initAudioUi(): () => void {
     }, { class: 'nrl-btn-outline' }), button('Names file…', () => namesAsk(), { class: 'nrl-settings-names nrl-btn-outline' }));
   };
 
-  const openAllRow = el('div', { class: 'nrl-audio-row nrl-unlocks-row' });
-  const syncUnlocks = (): void => {
-    openAllRow.replaceChildren();
-    const { cardWeek, unlocks } = getState();
-    const available = !!unlocks && (!cardWeek || unlocks.screens !== undefined);
-    openAllRow.hidden = !available;
-    openAllRow.style.display = available ? '' : 'none';
-    if (!available) return;
-    openAllRow.append(button(cardWeek ? 'Open Club tiles now' : 'Open everything now', () => {
-      openAllRow.replaceChildren(
-        el('span', { text: cardWeek ? 'Open every Club tile now? Locked facilities still need blueprints.' : 'Open every facility and Club tile now?' }),
-        button('Confirm', () => { openAllUnlocks(); syncUnlocks(); }),
-        button('Cancel', syncUnlocks),
-      );
-    }, { class: 'nrl-unlocks-open' }));
-  };
-
   // SuperCOOKED 62: sound and the match switches on the left; text size, the weekly summary and the
   // save tools on the right. Every switch the game has stays, in the column it belongs to.
   const label = (text: string, cls = ''): HTMLElement => el('span', { class: `nrl-settings-label nrl-num${cls ? ` ${cls}` : ''}`, text });
@@ -1267,27 +1415,28 @@ export function initAudioUi(): () => void {
     el('div', { class: 'nrl-settings-cols' },
       el('div', { class: 'nrl-settings-col' },
         el('label', { class: 'nrl-audio-row nrl-audio-volume' }, el('b', { text: 'Volume' }), slider, volumeNum),
-        mute.row, coachCalls.row, liveRivals.row, keyMoments.row, spendPoints.row, teamLetters.row, ...(vibration ? [vibration.row] : [])),
+        mute.row, ...(caller ? [caller.row] : []), batterySaver.row, coachCalls.row, liveRivals.row, keyMoments.row, spendPoints.row, teamLetters.row, ...(vibration ? [vibration.row] : [])),
       el('div', { class: 'nrl-settings-col' },
         label('Text size', 'nrl-settings-textsize-label'),
         textSizeRow,
         weekSummary.row,
         // The launch demo's club is not a career to take away or swap out (#1321).
         ...(inFinalsTrial() ? [] : [label('Your save', 'nrl-settings-save-label'),
-          el('div', { class: 'nrl-audio-row nrl-audio-btnrow nrl-settings-pair' }, exportBtn, replayBtn), importRow]),
-        installRow, openAllRow, changesRow(), ...(shareStats ? [shareStats.row] : []), privacyLink()),
+          el('div', { class: 'nrl-audio-row nrl-audio-btnrow' }, exportBtn), importRow]),
+        installRow, changesRow(), ...(shareStats ? [shareStats.row] : []), privacyLink()),
     ),
     // #398: text only, so it costs the popup no row; under the right column, as in the mockup.
     el('p', { class: 'nrl-settings-disclaimer', text: BRAND.disclaimer }),
   );
 
   // Developer settings (was Labs: match controls, Leon, 30 Oct; #519). Load the sheet only when opened.
-  const labs = developerSettingsButton();
+  const labs = developerSettingsButton(undefined, true);
   const retiredSaves = el('section', { class: 'nrl-retired-saves' });
   content.append(retiredSaves);
   ensureAudioStyles();
   return () => {
-    syncUnlocks();
+    caller?.sync();
+    batterySaver.sync();
     labs.remove();
     if (devSettingsEntryVisible()) content.querySelector('.nrl-settings-col:last-child')?.append(labs);
     syncInstallVisibility();
@@ -1350,10 +1499,10 @@ function renderRetiredSaves(section: HTMLElement, onDelete?: () => void): void {
   }
 }
 
-function developerSettingsButton(onRemove?: () => void): HTMLButtonElement {
+function developerSettingsButton(onRemove?: () => void, inCareer = false): HTMLButtonElement {
   const labs = button('Developer settings', () => {
     void import('../labs/panel').then((m) => {
-      if (labs.isConnected) m.openLabsPanel(onRemove);
+      if (labs.isConnected) m.openLabsPanel(onRemove, inCareer && !inFinalsTrial());
     });
   }, { class: 'nrl-audio-row nrl-labs-open' });
   labs.style.minHeight = '44px';
@@ -1366,6 +1515,11 @@ export function openTitleSettings(onRemove?: () => void, onArchiveDelete?: () =>
   const content = el('div', { class: 'nrl-audio-settings' },
     el('div', { class: 'nrl-audio-title nrl-settings-head' }, el('h2', { text: 'Settings' })),
     el('p', { class: 'nrl-settings-text', text: 'Career options are in ⚙ ▸ Settings once a career is open.' }));
+  const caller = callerSwitch();
+  if (caller) {
+    caller.sync();
+    content.append(caller.row);
+  }
   if (devSettingsEntryVisible()) content.append(developerSettingsButton(onRemove));
   if (canInstall()) {
     const install = button('Install app', () => {
@@ -1448,7 +1602,7 @@ function ensureAudioStyles(): void {
 .nrl-retired-save > [role="status"]:empty { display: none; }
 @media (max-width: 560px) { .nrl-settings-disclaimer { margin-left: 0; } }
 /* 956x330, 844x390, 667x375: columns of three rows, so every switch and the Import question sit on screen unscrolled.
-   The hints go, which no longer fit. Each column one group, read down: sound and text size, the
+   Hide the hints to fit the switches. Each column one group, read down: sound and text size, the
    match switches, the in-match looks and the weekly summary, the save tools. */
 @media (max-height: 400px) {
   .nrl-dialog-region .nrl-settings-modal { width: min(100%, 940px); }

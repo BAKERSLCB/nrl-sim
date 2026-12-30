@@ -3,7 +3,7 @@
 // The unit rules are in tests/systems/sponsorMatchCash.test.ts.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { bus, type Events } from '../../src/core/events';
-import { installImportedSave, loadSlot, pendingLeagueSaveProblem, retryPendingLeagueSave } from '../../src/core/save';
+import { saveIfChanged, installImportedSave, loadSlot, pendingLeagueSaveProblem, retryPendingLeagueSave } from '../../src/core/save';
 import { getState, loadState, setState, type GameState } from '../../src/core/state';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { slotKey } from '../../src/core/storageKeys';
@@ -160,6 +160,8 @@ describe('nothing pays twice', () => {
     await careerWith(THREE);
     toMatchWeek();
     const key = slotKey(1);
+    // Round 1 no longer has any earlier autosave after the sponsors were signed.
+    expect(saveIfChanged(getState())).toBe(true);
     const before = bytes.get(key)!;
     let fail = true;
     vi.spyOn(localStorage, 'setItem').mockImplementation((k: string, v: string) => { if (fail && k === key) throw new Error('quota'); bytes.set(k, v); });

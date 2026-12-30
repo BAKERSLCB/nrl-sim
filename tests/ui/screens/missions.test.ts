@@ -22,6 +22,8 @@ import { bestPlayerId, firstGradeIds, missionBlockText, previewMission } from '.
 import { missionOfferNotices } from '../../../src/systems/missionOffers';
 import { applyGear, grantGear, previewGear } from '../../../src/systems/gear';
 import { SQUAD_CSS } from '../../../src/ui/screens/squad';
+import { REP_SIDES } from '../../../src/data/repFooty';
+import { withRepDuty } from '../../../src/systems/repDuty';
 import { clubReservations } from '../../../src/systems/playerAvailability';
 import { closeModal, closeScreen } from '../../../src/ui/dom';
 import { openEvents } from '../../../src/ui/eventOpportunities';
@@ -375,29 +377,33 @@ describe('the screen lists', () => {
     }
   });
 
-  it('what else can turn up and how, and what a locked one needs', () => {
+  it('lists only jobs on offer, away or back, never the ones that could turn up later', () => {
     install({ offers: [], scout: 0 });
     open();
-    const more = q('[data-missions-more]')!;
-    expect(more.querySelector('[data-missions-more-row="roundabout"]')!.words()).toMatch(/Turns up now and then\. 1 week away · free · \$3,000\./);
-    const bus = more.querySelector('[data-missions-more-row="bushBus"]')!;
-    expect(bus.words()).toMatch(/or when someone’s out for three weeks or more\. 2 weeks away · 16 Electrolytes · a recruit\./);
-    expect(bus.querySelector('[data-mission-needs]')!.textContent).toBe('Needs a Scout Office.');
+    expect(q('[data-missions-more]')).toBeNull();
+    const words = q('[data-missions-screen]')!.words();
+    expect(words).not.toMatch(/Could turn up|Bush Bus|Long Lunch|Show and Tell|Needs a/);
     expect(q('[data-missions-offers]')!.words()).toMatch(/No jobs on/);
+    expect(q('[data-missions-away]')!.words()).toMatch(/Nobody’s away/);
   });
 
-  it('shows the earliest school visit and whether the Canteen is in place', () => {
-    install({ offers: [], extra: s => ({ facilities: s.facilities.filter(f => f.defId !== 'canteen') }) });
+  it('lists a mission and rep duty together, with just one Call home', () => {
+    install();
     open();
-    const tell = () => q('[data-missions-more-row="showAndTell"]')!;
-    expect(tell().words()).toContain('from Week 5');
-    expect(tell().querySelector('[data-mission-needs]')!.textContent).toBe('Needs a Canteen.');
-    closeScreen();
-    install({ offers: [], extra: s => ({ facilities: [...s.facilities.filter(f => f.defId !== 'canteen'),
-      { id: 'tell-canteen', defId: 'canteen', level: 1, x: 0, y: 14 }] }) });
-    open();
-    expect(tell().words()).toContain('In place: Canteen.');
-    expect(tell().querySelector('[data-mission-needs]')).toBeNull();
+    const goer = ace();
+    const rep = reserve();
+    send('roundabout');
+    pick(goer.id);
+    confirm()!.querySelector('[data-mission-confirm]')!.click();
+    const s = getState();
+    loadState(withRepDuty(s, [{ clubId: s.clubId, playerId: rep.id, side: REP_SIDES[0], rating: 70 }]));
+    const away = q('[data-missions-away]')!;
+    expect(away.words()).toContain(goer.name);
+    expect(away.words()).toContain(rep.name);
+    expect(away.words()).toContain(`Rep duty · Back W${s.week + 1}`);
+    expect(away.querySelectorAll('[data-mission-call-home]')).toHaveLength(1);
+    expect(away.querySelectorAll('[data-assignment-player]')).toHaveLength(1);
+    expect(q('[data-missions-booked]')).toBeNull();
   });
 
   it('the last few receipts, newest first', () => {
@@ -778,17 +784,14 @@ describe('The Long Lunch (#1002)', () => {
     expect(call.querySelector('[data-call-smarts]')).toBeNull();
   });
 
-  it('too few Snags blocks the offer in Snags, and with none open it sits under Could turn up with its Sponsor Board', () => {
+  it('too few Snags blocks the offer in Snags, and the offer goes when it lapses', () => {
     installLunch(39);
     open();
     expect(offerCard('longLunch').querySelector('[data-mission-why]')!.words()).toContain('Need 1 more Snags.');
     closeScreen();
     install({ offers: [] });
-    const more = missionsView(getState()).more.find(m => m.missionId === 'longLunch')!;
-    expect(more).toMatchObject({ name: 'The Long Lunch', needs: 'Needs a Sponsor Board.', missing: true });
-    expect(more.how).toContain("From Week 5, Crackin' Backs Physio, Studs & Duds Sports, Bolts & All Hardware, Big Reg's Worm Farm can each ask once.");
-    expect(more.how).toContain('at least half full with 2 or more steps to go and keep a sign space free');
-    expect(more.terms).toContain('Your best player, 1 week away');
+    open();
+    expect(offerCard('longLunch')).toBeNull();
   });
 
   it('the Guide’s Missions section says what it is and what it costs', () => {

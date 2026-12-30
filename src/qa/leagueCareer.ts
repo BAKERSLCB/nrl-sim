@@ -168,6 +168,11 @@ async function exerciseLeagueCareer(options: LeagueQAOptions, control?: { target
         && i.definition.format.kind === 'league' && i.entrantIds.includes(start.clubId));
       const regularSlots = ownLeague?.definition.stages.find(s => s.kind === 'league')?.slotIds ?? [];
       const lastRegular = regularSlots[regularSlots.length - 1];
+      const seriesYear = start.competitions!.instances.some(i => i.season === year && isChampionsSeries(i));
+      assert(start.week === 1 && !start.preseason && regularSlots[0] === 1 && regularSlots.length === 14
+        && slotCount === (seriesYear ? 24 : 21) && start.competitions!.calendar!.slots.every(s => s.kind === 'competition')
+        && !start.competitions!.instances.some(i => i.season === year && i.definition.format.kind === 'exhibition'),
+        'expected Round 1 without trials or preseason rests');
       // Exercise one genuine signed renewal when available, leaving other deals to expire naturally.
       let renewed = 0;
       for (const player of start.squad.filter(p => p.deal?.endSeason === year && !p.deal.renewal)) {
@@ -198,19 +203,29 @@ async function exerciseLeagueCareer(options: LeagueQAOptions, control?: { target
           else if (control) controlledSportingInterval(year <= control.winSeasons && !(splitSeries && interval === 2));
           else advanceWeekAsTapped();
         } finally { offGrant?.(); }
-        result.intervals++;
         const state = getState(); check(state);
+        if (interval === 0) {
+          const opener = state.matchIncome.find(r => r.season === year && r.fixture.slot === 1
+            && [r.fixture.homeId, r.fixture.awayId].includes(state.clubId));
+          assert(opener?.fixture.stageId === 'regular' && opener.fixture.round === 1 && !!opener.receipt,
+            'Week 1 did not settle Round 1');
+          if (opener?.receipt && opener.receipt.home.base) {
+            const base = opener.matchBase * (seriesYear ? 1 : 1.5);
+            assert(opener.receipt.home.base === base && opener.receipt.away.base === base, 'opening grant mismatch');
+          }
+        }
+        result.intervals++;
         if (testingSeriesWeek) {
           const attempt = state.competitions!.instances.find(i => i.id === series.id)!;
           const paid = state.matchIncome.filter(r => r.fixture.competitionId === attempt.id && r.receipt)
             .map(r => r.receipt!.home.total);
           const expected = interval === 2 ? [4500] : splitSeries ? [4500, 4500, 0] : [4500, 4500];
-          assert(same(paid, expected), 'Series receipts missed their trial weeks');
+          assert(same(paid, expected), 'Series receipts missed their payment dates');
           const decider = splitSeries ? (interval === 2 ? 'scheduled' : 'completed') : 'cancelled';
           assert(attempt.fixtures[2]?.status === decider, 'the decider status did not match the first two results');
           assert(attempt.status === (decider === 'scheduled' ? 'active' : 'completed'), 'the Series ended with the wrong number of games');
-          const trialEntries = grants.filter(grant => grant.delta === 4500 && grant.stamp?.season === year);
-          assert(same(trialEntries.map(grant => grant.stamp?.week), interval === 2 ? [] : [4]),
+          const seriesEntries = grants.filter(grant => grant.delta === 4500 && grant.stamp?.season === year);
+          assert(same(seriesEntries.map(grant => grant.stamp?.week), interval === 2 ? [] : [4]),
             'the Finance movement for Game 2 must appear once in Week 4');
           roundTrip(`season-${year}-series-week-${interval + 1}`);
         }

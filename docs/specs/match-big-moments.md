@@ -248,7 +248,11 @@ where each man is drawn and fades him; the sim's positions are untouched.
   some losers (up to three), clear of the score bug and nearest the ball on a tie. If the
   match's own zoom cannot hold three winners and two losers it stands one step further out.
   After a late conversion the winners are nowhere near the ball. A pinch still has the camera.
-- **Skip** has no beat. A Skip played in the Worker leaves this match where it was, so
+- **Skip** has no beat. While either Skip control waits for the worker, the parked
+  stadium redraws twice a second, as it does under Pause. The scoreboard tallies every
+  remaining event in order, then redraws once for that batch. The final clock and
+  live stadium resume their normal updates when the result arrives. A Skip played
+  in the worker leaves this match where it was, so
   `whistlePicture` stands the men up at full time with the final score, and the winners
   celebrate behind the card.
 - **Golden point:** in the break before it each side gathers in a loose huddle round its

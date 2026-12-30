@@ -77,7 +77,8 @@ coaches, later ticket). Rival clubs roll theirs the same way from the club seed.
 Level scales the trait's upside: **I ×1.0 · II ×1.6 · III ×2.2** of the base bonus.
 Names are footy slang (decision 2026-10-17). Every firing is announced: the pop-up word
 gets the trait under it in its own colour (*STEP!* / *KAVANAGH* / *DANCING FEET II*),
-the commentary line names it, and the lab stats strip counts them (`Skill n`).
+the commentary line names it, and the lab stats strip counts them (`Skill n`). In a match with
+[big words](1574-big-words.md) the skill's name is a small tag, or on the big word's name line.
 
 Keep the word, name and optional trait together. In live play and Match Lab, use the
 current camera and the measured text to find space clear of players, the ball and
@@ -168,6 +169,32 @@ Completion by passer Skill and pressure (defender inside 2 m when thrown): base 
 −4% under pressure; in rain the knock-on chance is ×1.6 (BAK-207 2f, tuning §18). Failure = knock-on (turnover). **Intercept**: a defender
 within 1.5 m of the pass line has 6% (+trait) to pick it off — shown and often a try.
 Cut-out passes (Playmaker) skip a receiver: higher reward, 2× intercept exposure.
+
+**Back himself** (`live.finishFromM` 10, engine revision 61).
+Within 10 m of the try line a carrier about to pass first checks whether anyone can
+stop him. If no defender can reach him before he is over, he keeps it and runs. Before
+this he decided on how near a defender was, so a man chasing from behind or sliding
+across too late could still make him pass a metre out. An offload in the tackle is
+unchanged: by then he has been caught. Evidence:
+[close-range tries](../status/2026-12-close-range-tries.md).
+
+**Run on** (`live.runOnOn` 1, engine revision 62).
+Anywhere on the field, a carrier about to throw an ordinary pass keeps the ball and runs
+when the nearest defender is level with him (or behind, which is rare: men behind rank
+last) and nobody in front is within `live.engageM`. With a man close in front he still
+passes, even with a beaten man behind him. See [running on](../status/2026-12-running-on.md).
+
+**Through the hole** (`live.holeM` 8, engine revision 63).
+More than `live.finishFromM` out, he also keeps it when only one defender is near in
+front of him and that man is off to the side (more across than ahead). See
+[through the hole](../status/2026-12-through-the-hole.md).
+
+**The free man and the marked man** (`live.freeManPass` 0.4, `live.markedM` 5, engine revision
+64 — *awaiting Leon's look*). With three or more defenders within 8 m in front of him, the
+nearest in his path, and a team-mate he can reach with nobody within 8 m, the carrier is 40
+points likelier to pass and it goes to the man with most room. His style and Skill still count,
+so Tight takes the wall on more often. He also keeps an ordinary pass when a defender is
+within 5 m of the man he picked. No new dice. See [better choices](../status/2026-12-better-choices.md).
 
 **On the move** (lab feedback round 2). A pass is thrown to where the receiver will be,
 allowing for his run-up (current forward speed, then acceleration to top speed, over
@@ -326,7 +353,17 @@ with its chance leaning on his boot and, for a territory kick, the late score; f
 any side may go early (+5%). Numbers and
 what they measured: tuning reference §6. Off (`lastTackle.on` 0), as before: inside 6 m he
 runs it; inside 40 m he runs it one time in five; otherwise a kick by zone, each announced by
-type. On the second-last tackle inside 25 m he goes early 35% of the time (grubber 60 / chip
+type.
+
+**Is it on?** (`lastTackle.readOn`, engine revision 64 — *awaiting Leon's look*.) Further
+than 10 m out, a kicker who meant to run it looks up as he would strike a kick, and one who
+meant to shift it as he can pass. He runs only with 9 m clear in front of him, and shifts only
+to a man with nobody within 12 m; otherwise he takes the kick roll. A side behind in the last
+minute, a coach's Run it and a man facing a ball-watching marker still go. Kicks still score
+better on average even then; what is left is kept so teams aren't predictable. See
+[better choices](../status/2026-12-better-choices.md).
+
+On the second-last tackle inside 25 m he goes early 35% of the time (grubber 60 / chip
 40), if the ball finds him.
 
 **Score and clock on the last (#651, first slice).** In the same last-minute window,
@@ -388,7 +425,7 @@ style also affects the draw.
 | **Bomb** | Beyond 50 m (15%), 40–50 m (50%), 22–40 m (30%). Inside 22 m the kicker considers it when a winger can chase | Peak 20 m. A chaseable attacking bomb goes to a winger's corner. Otherwise the kicker can aim away from a wide fullback. Both use the catch contest (§4.3) |
 | **Cross-field** | 40–50 m (30%), 22–40 m (35%), inside 22 m (30%) | Peak 13 m, to the far winger, 2 m short of the line; winger vs winger under it |
 | **Grubber** | 22–40 m (20%), inside 22 m (50%) | From inside 16 m, skids about 3 m into the in-goal; from further out, about 8 m short of the line, aimed at a winger's lane pulled back toward the kicker. The wingers start their run on the second-last. A try or a repeat set sometimes; usually the defence gets it |
-| **Chip** | 22–40 m (15%), inside 22 m (20%) | 10–13 m over the rushing line, the kicker chases his own |
+| **Chip** | 22–40 m (15%), inside 22 m (20%) | 10–13 m over the rushing line, the kicker chases his own. With a man from each side under it, one roll of the chaser's Speed against the defender's Skill settles it: 40% to the chaser at even stats, 20–60% (`kickContest.chip`, revision 64). A set play's or a late chasing side's chip keeps its own odds |
 | **40/20** | An eligible long kick on the last from behind the marked 40 has a 90% chance of an attempt, boosted by Big Boot and Playmaker | Aim for the marked 23, 3 m in from touch. On the 60 m field this means kicking from at least 36 m out, aiming 13.8 m out and finding touch after a bounce within 12 m of their line. Success earns a tap 10 m in from touch. |
 | **Touch-finder** | Territory kick from deep: own 20 60%, own half 50%, midfield 35%, attacking half 15% | *Implemented in BAK-207 2d:* aims to land 4 m in from the nearer touchline (± 5 m × Boot), rolls 9–13 m for the line; out on the full → the other side's play-the-ball level with the kick |
 | **Field goal** | Last 3 minutes, his side level or a point behind, inside 30 m, tackle 3 or later | *Implemented in BAK-207 2c:* a drop kick, odds by angle, distance, Skill and Boot; charge-down 8%; a miss is a 20 m restart |
@@ -431,7 +468,7 @@ recoveries, aimed touch kicks, in-goal catches and restarts follow their existin
 resolution. `kickReturn.on:0` preserves the preceding match and RNG sequence.
 The standalone kick-return engine uses recovery revision 14.
 
-Every kick pop-ups its type (BOMB!, GRUBBER!, CHIP!, CROSS-FIELD!, plain KICK! for
+In the lab and the old pop-ups, every kick pop-ups its type (BOMB!, GRUBBER!, CHIP!, CROSS-FIELD!, plain KICK! for
 territory); REGATHER! and DROPPED! follow. **The camera goes wide** (N15.3, #297): from the kick's
 third tick in the air the view reads where it will land (the sim flies it on a fixed curve)
 and frames the landing, the kicker and the top of the flight at the widest whole-number
@@ -829,6 +866,8 @@ tackle to release, up from 0.76 seconds. The other speeds are unchanged.
 Sim timing stays the same. The quick play-the-ball's attacking edge (caught
 short, revision 46) is in §8.1; its call is "up quickly — the line is short".
 
+The words below are the lab's and the old pop-ups'. A match says fewer of them, one big one at a time: [big words](1574-big-words.md).
+
 | Event | Pop-up | Extra |
 |---|---|---|
 | Step / fend / bust / offload | word + player surname over his head, 1.2 s | a bust is impact tier 2 (freeze, shake, dust); a clean line break shows LINE BREAK! (tier 1: 0.9 s eased slow-mo and the close-up, as do tries and 40/20s) |
@@ -836,7 +875,7 @@ short, revision 46) is in §8.1; its call is "up quickly — the line is short".
 | Intercept / strip | word + name | camera snaps to the ball |
 | Signature play (#663) | POSTS CHARGE! + the prop's full name | The commentary credits a real bust, fend or try once per launch. |
 | Repeat duel (#662) | Existing action pop-up and a short line linking the two players at their feet | A first win keeps the commentator's own line. A repeat names both players. The pair's second win holds the strip; a later repeat is an ordinary line. A repeat that lands on a tactic counter or any line already held is said after it. |
-| Trait firing | "SIDESTEP II!" in the trait colour under the word | commentary names the trait; every on-field trait draws a cue on the pitch when it fires (N15.4, #654; `traitLayer.ts`, `sprintLayer.ts`; the player page's "You will see it as …" is each trait's `seen`): the fend's arm, the step's cut, Big Boot's wider trail, the Playmaker's line, the Wrecking Ball's drive, the Hitman's shock, **Offload King** an arc out the back of the tackle to the actual support receiver, **Razzle Dazzle** sparkles and a wobbling arc on the flick (offload event, whether or not it is later spilled), **Pickpocket** a spark on the carrier and a line to the thief (strip), **Poacher** the pass lane back to the passer and a spark at the thief (intercept; a read that misses emits nothing, so only the success shows), **Gambler** a lunge and a tumbling die, gold on the intercept and red on the `gamble` miss, **Hothead** a red temper mark and flare after a penalty against him, **Jets** a longer streak in the trait colour and dust laid by his stride while he sprints, **Brick Wall** a brick wall and a shock where a two-man tackle stops the carrier, **Last Line** a marker and ring on the last line's tackle of a runner who has beaten four of his defence, with a held frame (impact tier 2, only when the moment has no beat of its own), **Workhorse** a horseshoe on his third tackle of a set (counted in the view from tackle events, reset on any change of possession). Brick Wall, Last Line, Workhorse and Jets are never named by a sim event (the sim only moves odds, speed or drain), so their cues read the tackle or sprint plus the sheets' traits; nothing was added to the sim |
+| Trait firing | "SIDESTEP II!" in the trait colour under the word | commentary names the trait; every on-field trait draws a cue on the pitch when it fires (N15.4, #654; `traitLayer.ts`, `sprintLayer.ts`; the player page's "You will see it as …" is each trait's `seen`): the fend's arm, the step's cut, Big Boot's wider trail, the Playmaker's line, the Wrecking Ball's drive, the Hitman's shock, **Offload King** an arc out the back of the tackle to the actual support receiver, **Razzle Dazzle** sparkles and a wobbling arc on the flick (offload event, whether or not it is later spilled), **Pickpocket** a spark on the carrier and a line to the thief (strip), **Poacher** the pass lane back to the passer and a spark at the thief (intercept; a read that misses emits nothing, so only the success shows), **Gambler** a lunge and a tumbling die, gold on the intercept and red on the `gamble` miss, **Hothead** a red temper mark and flare after a penalty against him, **Jets** a longer streak in the trait colour and dust laid by his stride while he sprints, **Brick Wall** a white flash where a two-man tackle stops the carrier (no brick symbol, #2111), **Last Line** a marker and ring on the last line's tackle of a runner who has beaten four of his defence, with a held frame (impact tier 2, only when the moment has no beat of its own), **Workhorse** a horseshoe on his third tackle of a set (counted in the view from tackle events, reset on any change of possession). Brick Wall, Last Line, Workhorse and Jets are never named by a sim event (the sim only moves odds, speed or drain), so their cues read the tackle or sprint plus the sheets' traits; nothing was added to the sim |
 | Kick | type (BOMB!, 40/20!) | wide camera, trail |
 | Try | existing banner (#82) | scorer's traits listed |
 | Try-saving dive or ankle tap | TRY-SAVER! or ANKLE TAP! and the defender’s name | Tier 1 slow motion through the fall. The defending end celebrates. |

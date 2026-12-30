@@ -26,7 +26,7 @@ export interface Brand {
   shortName: string;
   /** The title heading and the stadium sign, in the pixel font's capitals. */
   titleText: string;
-  /** The parent-brand line under the title heading ("a SuperCOOKED game"), shown only when `show`. */
+  /** The parent-brand line under the title heading ("a Straight Cooked game"), shown only when `show`. */
   parentBrand: { name: string; show: boolean };
   colors: {
     /** The page behind the game: index.html's background and theme-color. */
@@ -56,7 +56,7 @@ export const BRAND: Brand = {
   name: 'Big Coach', // DECISION (Leon): game name (docs/specs/ui-supercooked.md §2)
   shortName: 'BigCoach',
   titleText: 'BIG COACH',
-  parentBrand: { name: 'SuperCOOKED', show: true },
+  parentBrand: { name: 'Straight Cooked', show: true },
   colors: {
     // Ink, as the title and the loading screen are, so a cold start shows no navy
     // before the first frame (SuperCOOKED §2; Leon, 18 Nov).

@@ -1,7 +1,64 @@
 import { describe, expect, it } from 'vitest';
-import { pollCoachCall } from '../../scripts/e2e-coach-call.mjs';
+import { pollCoachCall, setCoachSpeed } from '../../scripts/e2e-coach-call.mjs';
 
 const made = { call: 'hit-up', made: true, badge: 'Hit-up', lit: true };
+describe('QA match speed around a coach call', () => {
+  const blocked = Object.assign(new Error('speed button covered'), { name: 'TimeoutError' });
+  const live = {
+    halfTimePending: async () => false,
+    playHalfTime: async () => { throw new Error('unexpected half-time'); },
+    finished: async () => false,
+  };
+  it('continues the half once when the first tap lands but the next hits the sheet', async () => {
+    let pending = false;
+    let speed = 1;
+    const actions: string[] = [];
+    const restored = await setCoachSpeed(8, {
+      ...live,
+      halfTimePending: async () => pending,
+      playHalfTime: async () => { actions.push('Continue'); pending = false; },
+      matchSpeed: async target => {
+        actions.push(`${speed}→${target}`);
+        if (speed === 1) { speed = 2; pending = true; throw blocked; }
+        speed = target;
+      },
+    });
+    expect(restored).toBe(true);
+    expect(actions).toEqual(['1→8', 'Continue', '2→8']);
+    expect(speed).toBe(8);
+  });
+  it('plays an already open half-time before trying the button', async () => {
+    const actions: string[] = [];
+    await setCoachSpeed(1, { ...live, halfTimePending: async () => true,
+      playHalfTime: async () => { actions.push('Continue'); },
+      matchSpeed: async speed => { actions.push(`×${speed}`); } });
+    expect(actions).toEqual(['Continue', '×1']);
+  });
+  it('stops at a real final whistle, including one during the tap', async () => {
+    let over = false;
+    let attempts = 0;
+    const options = { ...live, finished: async () => over,
+      matchSpeed: async () => { attempts++; over = true; throw blocked; } };
+    expect(await setCoachSpeed(8, options)).toBe(false);
+    expect(await setCoachSpeed(8, options)).toBe(false);
+    expect(attempts).toBe(1);
+  });
+  it('propagates an unrelated timeout, a wrong speed and a failed retry', async () => {
+    await expect(setCoachSpeed(8, { ...live, matchSpeed: async () => { throw blocked; } })).rejects.toBe(blocked);
+    let pending = false;
+    const options = { ...live, halfTimePending: async () => pending, playHalfTime: async () => { pending = false; } };
+    await expect(setCoachSpeed(8, { ...options, matchSpeed: async () => {
+      pending = true; throw new Error('wrong speed');
+    } })).rejects.toThrow('wrong speed');
+    pending = false;
+    let attempts = 0;
+    await expect(setCoachSpeed(8, { ...options, matchSpeed: async () => {
+      attempts++; pending = true; throw blocked;
+    } })).rejects.toBe(blocked);
+    expect(attempts).toBe(2);
+  });
+});
+
 describe('QA coach-call polling across half-time', () => {
   it('continues a half-time sheet that appears after the initial check, then requires a real call', async () => {
     let halfTime = false; let continued = 0; let attempts = 0;

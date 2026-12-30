@@ -1,15 +1,15 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { advanceToMatch, confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, toGrounds, openNav, skipFromPill, setMatchSpeed, setupStep, unlockDevSettings } from '../common.mjs';
+import { advanceToMatch, checkpointAndReturn, confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, toGrounds, openNav, skipFromPill, setMatchSpeed, waitForClubForm, unlockDevSettings } from '../common.mjs';
 
 /**
  * Developer settings (#519), the real route on an iPhone, in landscape:
  *   - Settings shows Developer settings with no `?labs=1` (the build switch is on, and the
  *     title-logo unlock is set before load: unlockDevSettings). Nothing
  *     on the page is on, and opening it does not change the career. `?labs=1` still shows it.
- *     The page has its Screens, Playtest career, Short Roguelite run, Experiments (Match controls, off) and
+ *     The page has its Screens, New club, Playtest career, Short Roguelite run, Experiments (Match controls, off) and
  *     Reset parts, 44px targets, and fits at 844×390, 667×375 and 568×320;
- *   - the screen override opens Staff & Board on the dock's CLUB with a DEV tag and
+ *   - the screen override opens the jobs on SQUAD ▸ Staff with a DEV tag and
  *     writes no career key; off locks it again;
  *   - Set up playtest career, with a change not saved yet, saves it with its meta into the backup
  *     and reloads into a TEST CAREER with Block play bought and picked, every normal key equal
@@ -54,7 +54,7 @@ export async function runDevSettings(browser) {
       const panel = document.querySelector('.nrl-labs-panel');
       const problems = [];
       const heads = [...panel.querySelectorAll('h2, h3')].map((h) => h.textContent);
-      if (heads.join('|') !== 'Developer settings|Screens|Playtest career|Short Roguelite run|Experiments|Reset|Hide') problems.push(`headings ${heads.join('|')}`);
+      if (heads.join('|') !== 'Developer settings|Screens|New club|Playtest career|Short Roguelite run|Experiments|Reset|Hide') problems.push(`headings ${heads.join('|')}`);
       for (const t of panel.querySelectorAll('button, label, select')) {
         const r = t.getBoundingClientRect();
         if (r.height < 44 - 0.5) problems.push(`"${t.textContent.slice(0, 24)}" is ${r.height.toFixed(1)}px tall`);
@@ -76,12 +76,11 @@ export async function runDevSettings(browser) {
     // 1. Settings shows Developer settings with no ?labs=1. Nothing is on, so no tag,
     //    and the career just started is unchanged.
     await page.goto(BASE);
-    await setupStep(page);
+    await waitForClubForm(page);
     await page.locator('[data-nrl-start]').tap();
     await confirmStartingLeague(page);
     await page.locator('[data-expansion-work]').tap();
-    if (await page.locator('.nrl-tutorial-skip').count()) await page.locator('.nrl-tutorial-skip').tap();
-    await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+    await page.evaluate(checkpointAndReturn);
     const startedCareer = await careerKeys();
     if (!startedCareer['nrl-sim-save-slot-1']) throw new Error('no normal save in slot 1');
     await openNav(page, 'settings');
@@ -99,9 +98,8 @@ export async function runDevSettings(browser) {
     await page.goto(`${BASE}&labs=1`);
     await page.locator('[data-nrl-continue-1]').tap();
     await page.waitForFunction(() => typeof window.__nrlState === 'function');
-    if (await page.locator('.nrl-tutorial-skip').count()) await page.locator('.nrl-tutorial-skip').tap();
     const clubName = await page.evaluate(() => window.__nrlState().clubName);
-    await page.evaluate(() => window.dispatchEvent(new Event('pagehide'))); // whatever is unsaved lands now, as a backgrounded tab would
+    await page.evaluate(checkpointAndReturn);
     let normal = await careerKeys();
     if (!normal['nrl-sim-save-slot-1']) throw new Error('no normal save in slot 1');
     await openPanel();
@@ -120,34 +118,32 @@ export async function runDevSettings(browser) {
     if (problems.length) throw new Error(problems.join('; '));
     step('?labs=1 shows it; fits 844x390, 667x375, 568x320 with 44px targets');
 
-    // 3. The screen override: Staff & Board opens on screen only.
-    const staffLocked = () => page.evaluate(() => document.querySelector('.nrl-nav-sheet [data-screen="staff"]')?.classList.contains('nrl-office-locked'));
-    const showOffice = async () => {
-      await toGrounds(page);
-      if (!(await page.locator('.nrl-nav-sheet:not([hidden])').count())) await page.locator('.nrl-nav [data-nav-more]').tap();
-      await page.locator('.nrl-nav-sheet [data-screen="staff"]').waitFor();
+    // 3. The screen override: Staff opens on screen only.
+    const staffLocked = async () => (await page.locator('[data-staff-card="attackCoach"]').getAttribute('aria-disabled')) === 'true';
+    const showStaff = async () => {
+      await openNav(page, 'staff');
+      await page.locator('[data-staff-card="attackCoach"]').waitFor();
     };
-    const hideOffice = async () => { if (await page.locator('.nrl-nav-sheet:not([hidden])').count()) await page.locator('.nrl-nav [data-nav-more]').tap(); };
-    await showOffice();
-    if (!(await staffLocked())) throw new Error('Staff & Board is open at round 1 with the override off');
-    await hideOffice();
+    await showStaff();
+    if (!(await staffLocked())) throw new Error('Staff is open at round 1 with the override off');
+    await toGrounds(page);
     await openPanel();
     await page.locator('[data-override="open-screens"]').check();
     await closePanel();
-    await showOffice();
-    if (await staffLocked()) throw new Error('the override did not open Staff & Board');
+    await showStaff();
+    if (await staffLocked()) throw new Error('the override did not open Staff');
     if ((await page.locator('.nrl-dev-marker').textContent()) !== 'DEV') throw new Error('no DEV tag with the override on');
-    await page.screenshot({ path: join(OUT, 'override-office.png') });
-    await hideOffice();
+    await page.screenshot({ path: join(OUT, 'override-staff.png') });
+    await toGrounds(page);
     if (!same(await careerKeys(), normal)) throw new Error('the override wrote a career key');
     await openPanel();
     await page.locator('[data-override="open-screens"]').uncheck();
     await closePanel();
-    await showOffice();
-    if (!(await staffLocked())) throw new Error('Staff & Board stayed open with the override off');
-    await hideOffice();
+    await showStaff();
+    if (!(await staffLocked())) throw new Error('Staff stayed open with the override off');
+    await toGrounds(page);
     if (await page.locator('.nrl-dev-marker').count()) throw new Error('the DEV tag stayed with everything off');
-    step('screen override opens Staff & Board on screen only');
+    step('screen override opens Staff on screen only');
 
     // 4. Set up the playtest career, with a change not saved yet: the setup saves it (as Save &
     // quit would) and its meta, written after the current task, must be in the backup too.
@@ -184,14 +180,9 @@ export async function runDevSettings(browser) {
     await page.setViewportSize({ width: 844, height: 390 });
     await page.waitForTimeout(300);
     if (await page.locator('[data-nrl-league-selection]').count()) await confirmStartingLeague(page);
-    // The intro is mounted after confirm returns. Wait for it, then the tutorial.
+    // The intro is mounted after confirm returns. Wait for it.
     const work = page.locator('[data-expansion-work]');
     if (await work.waitFor({ timeout: 15000 }).then(() => true).catch(() => false)) await work.tap();
-    const skipTut = page.locator('.nrl-tutorial-skip');
-    if (await skipTut.waitFor({ timeout: 15000 }).then(() => true).catch(() => false)) {
-      await skipTut.tap();
-      await page.locator('.nrl-tutorial').waitFor({ state: 'detached' });
-    }
     await advanceToMatch(page);
     await page.locator('.nrl-mo-bar [data-coach]').waitFor({ timeout: 30000 });
     if ((await page.locator('.nrl-mo-controls .nrl-mo-speed').getAttribute('data-speed')) !== '1') throw new Error('the match did not open at ×1');
@@ -264,14 +255,13 @@ export async function runDevSettings(browser) {
     await page.locator('[data-nrl-continue-1]').tap();
     // Continue resolves the title before async boot installs the E2E hooks (main.ts).
     await page.waitForFunction(() => typeof window.__nrlState === 'function');
-    if (await page.locator('.nrl-tutorial-skip').count()) await page.locator('.nrl-tutorial-skip').tap();
     const back = await page.evaluate(() => window.__nrlState().clubName);
     if (back !== clubName) throw new Error(`continued into ${back}, want ${clubName}`);
     step('Return: title, normal keys byte for byte, no playtest key left');
 
     // 7. Reset all.
     const hints = await page.evaluate(() => JSON.parse(localStorage.getItem('nrl-sim-labs')).hintsSeen);
-    await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+    await page.evaluate(checkpointAndReturn);
     const beforeReset = await careerKeys();
     await openPanel();
     await page.locator('[data-override="open-screens"]').check();

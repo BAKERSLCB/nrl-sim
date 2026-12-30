@@ -225,27 +225,28 @@ and the same save, as the slot.
   the two balances. Protein and Electrolytes each show their label and a pixel icon,
   drawn in code (`src/ui/clubLoop.ts`): an energy drink can and a light bulb. Snags
   never show in Stage 1.
-- **The Drills screen** (`src/ui/screens/drills.ts`) has the bank in its header,
-  the seven drills on the left, and the squad for the drill picked on the right.
+- **The Drills screen** (`src/ui/screens/drills.ts`) has the bank in its header and
+  the seven drills as cards. Running one takes two steps (decided 29 December 2026:
+  pick the drill, tap RUN DRILL, then pick the players on the matchday field).
   - A drill shows its effect and its price. A locked one says which building it
     needs; one the bank can't pay says what it is short ("Need 4 more Electrolytes").
-  - Each player who can train shows his stat before and after to one decimal and
-    the gain (Ice baths: injury weeks). A player whose session takes him to his
-    ceiling is marked "ceiling". A player who can't be picked says why
-    (`drillBlockText`: away, injured, not one of his four stats, at his ceiling, not
-    injured). A fourth pick is refused.
-  - CLEAR and RUN DRILL sit in the header, as other sheets' controls do; the bar
-    under it shows the session price and the balance left. (The week's toasts land
-    at the bottom of a sheet, where a button would lose its tap to them; the lists
-    there scroll clear of a toast.) RUN DRILL is off, with the reason in the bar,
-    until the drill is unlocked and affordable, one to three players are picked, and
+  - The bar at the foot shows the price and the balance left. RUN DRILL is on as soon
+    as the drill picked is unlocked and affordable and somebody can do it, and
     no settling slot, parked match or unsaved settlement holds the career
-    (`drillHeldProblem`).
-  - The player list previews each gain and the bar shows the price and balance
-    left. RUN DRILL captures the live preview and calls `confirmDrill` in the
-    same tap. A refused or failed drill shows its reason in the bar. On success,
-    each drill plays its selected players’ 3.3-second scene before the gains
-    appear. Skip and reduced motion show the gains immediately. With reduced
+    (`drillHeldProblem`). Otherwise the bar gives the reason. It spends nothing.
+  - RUN DRILL opens the pitch from Matchday (`src/ui/screens/drillPicker.ts`): the saved
+    nine in their lanes, the bench, then every other squad member as a reserve, so nobody
+    is missing. Each card has his face, his stat now and what the session adds (Ice
+    baths: injury weeks). A player who can't be picked is dimmed with a short reason, and
+    a tap gives the whole one (`drillBlockText`: away, injured, not one of his four stats,
+    at his ceiling, not injured). A fourth pick is refused. DRILLS or Back returns to the cards.
+  - START DRILL captures the live preview and calls `confirmDrill` in the
+    same tap. A refused or failed drill shows its reason beside the drill's name.
+  - The gains have RUN AGAIN beside DONE, with the price: the same drill and players in one
+    tap, as often as the bank covers it. There is no limit on repeats, and gains still shrink near a
+    ceiling. If one of the players can't go again, the pitch opens with the rest still picked.
+  - On success, each drill plays its selected players’ 3.3-second scene before the
+    gains appear. Skip and reduced motion show the gains immediately. With reduced
     motion the results include a still chosen for that drill. The extra time is
     for the reactions after each effort. The drill commits once before playback.
 - **Build and the facility card.** In a club loop career a Build tile says what the

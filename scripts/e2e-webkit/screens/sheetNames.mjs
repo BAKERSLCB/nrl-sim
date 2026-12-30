@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, IPHONE_UA, OUT_ROOT, confirmStartingLeague, holdDate, log, openNav, setupStep, toGrounds } from '../common.mjs';
+import { BASE, IPHONE_UA, OUT_ROOT, confirmStartingLeague, holdDate, log, openNav, openAllForQA, waitForClubForm, toGrounds } from '../common.mjs';
 
 /**
  * Phones on their side, by the room the rail and the notch leave the sheet: an iPhone 17e, an 18 Pro Max,
@@ -72,16 +72,13 @@ export async function runSheetNames(browser) {
   await holdDate(page, Date.UTC(2026, 11, 24));
   let failed = 0;
   try {
+    await page.addInitScript(openAllForQA);
     await page.goto(BASE);
-    await setupStep(page, 1);
+    await waitForClubForm(page);
     await page.fill('[data-nrl-clubname]', CLUB);
-    await setupStep(page, 2);
-    await page.locator('[data-nrl-open-all]').check();
     await page.locator('[data-nrl-start]').tap();
     await confirmStartingLeague(page);
     await page.locator('[data-expansion-work]').tap();
-    await page.locator('.nrl-tutorial-skip').tap();
-    await page.waitForSelector('.nrl-tutorial', { state: 'detached' });
     // Points to spend put a badge on a card and a row, which takes room from the name.
     await page.evaluate(() => { for (const p of window.__nrlState().squad.slice(0, 4)) p.unspentPoints = 2; });
     for (const { w, h, side, foot } of RUNS) {

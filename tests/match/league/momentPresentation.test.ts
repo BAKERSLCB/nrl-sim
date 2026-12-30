@@ -9,10 +9,10 @@ describe('moment presentation facts', () => {
   it('reports actual kicks, successful high takes and the scored try, without render reads affecting play', () => {
     const home = labSheet(DEFAULT_HOME); const away = labSheet(DEFAULT_AWAY);
     const opts = { length: { halves: 2 as const, halfMinutes: 7 } };
-    const sim = new LiveSim(home, away, 2, opts); const control = new LiveSim(home, away, 2, opts);
+    const sim = new LiveSim(home, away, 3, opts); const control = new LiveSim(home, away, 3, opts);
     const found = new Set<string>();
     const restarts = new Map<number, number>();
-    // Seed 2 under current rules (engine revision 27) has every kind below. Seed 1 now hits a penalty punt struck while the ball is still held, which this check does not cover.
+    // Seed 3 under current rules (engine revision 63) has every kind below. Seed 2 now hits a kick struck while the ball is still held, which this check does not cover.
     while (!sim.finished) {
       sim.step(); control.step();
       const s = sim.snapshot(); sim.snapshot();
@@ -73,7 +73,7 @@ describe('moment presentation facts', () => {
     ];
     for (const { seed, overrides } of historical) {
       // Rev 41 bigger tank and second wind: put the old gas back too.
-      const restore = applyTuning({ 'scrum.on': 0, 'live.holdGoalLine': 0, 'live.meetPassM': 0, 'live.shortLineBust': 0, 'gas.tankBase': 0.5, 'gas.breakRefill': 0, ...overrides });
+      const restore = applyTuning({ 'scrum.on': 0, 'live.holdGoalLine': 0, 'live.meetPassM': 0, 'live.finishFromM': 0, 'live.runOnOn': 0, 'live.holeM': 0, 'live.freeManPass': 0, 'live.markedM': 0, 'lastTackle.readOn': 0, 'kickContest.chip.on': 0, 'live.shortLineBust': 0, 'gas.tankBase': 0.5, 'gas.breakRefill': 0, ...overrides });
       try { expect(facts(seed)).toEqual(found); } finally { restore(); }
     }
   }, 60_000);

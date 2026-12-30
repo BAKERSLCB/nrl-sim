@@ -13,7 +13,7 @@ describe('canonical League Career openings', () => {
   it('records the selected fixed players, deals different clubs and saves identities', async () => {
     const opening = await prepare();
     const same = await prepare();
-    const other = await prepare({ seed: 27, difficulty: 'hard' });
+    const other = await prepare({ seed: 27 });
     expect(opening.squad).toEqual(same.squad);
     expect(opening.squad.map(p => p.catalogueId)).not.toEqual(other.squad.map(p => p.catalogueId));
     expect(opening.freeAgents).toHaveLength(12);
@@ -48,10 +48,10 @@ describe('canonical League Career openings', () => {
   });
 
   it('keeps the same opening competition schedule when the roster settings vary', async () => {
-    const easy = await prepare({ difficulty: 'easy' });
-    const hard = await prepare({ difficulty: 'hard' });
-    expect(easy.squad).not.toEqual(hard.squad);
-    expect(easy.competitions?.instances).toEqual(hard.competitions?.instances);
+    const local = await prepare({ roguelite: true, startingClub: 'local' });
+    const academy = await prepare({ roguelite: true, startingClub: 'academy' });
+    expect(local.squad).not.toEqual(academy.squad);
+    expect(local.competitions?.instances).toEqual(academy.competitions?.instances);
   });
 
   it('retains admissions and identity when a player retires', async () => {

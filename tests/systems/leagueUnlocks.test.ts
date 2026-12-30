@@ -74,7 +74,7 @@ describe('League career season-one unlocks (#831)', () => {
     expect(s0.unlocks).toEqual({ facilities: ['trainingPaddock', 'weightsRoom', 'canteen', 'sponsorBoard'], screens: [] });
     const rounds = leagueFixtures(s0);
     expect(rounds.map((f) => f.round)).toEqual(Array.from({ length: 14 }, (_, i) => i + 1));
-    expect(rounds[0]!.slot).toBe(5); // league round 1 is calendar week 5
+    expect(rounds[0]!.slot).toBe(1);
     /** Week after which "round N" items are due: league round N-1 has been played. */
     const dueAfter = (n: number) => rounds[n - 2]!.slot!;
     registerAllSystems();
@@ -91,7 +91,7 @@ describe('League career season-one unlocks (#831)', () => {
     let homeWeek: number | undefined;
     let sawHomeTrial = false;
     // Through the first finals week; the season close then waits on a league choice.
-    for (let week = 1; week <= 24; week++) {
+    for (let week = 1; week <= 20; week++) {
       expect(getState().week).toBe(week);
       play();
       expect(getState().week).toBe(week + 1);
@@ -108,12 +108,12 @@ describe('League career season-one unlocks (#831)', () => {
       for (const [name, isOpen, n] of rows) expect(isOpen(), `${name} after week ${week}`).toBe(week >= dueAfter(n));
       if (week === rounds[13]!.slot) expect(leagueUnlockProgress(s)!.round).toBe(15);
     }
-    expect(sawHomeTrial).toBe(true); // a home trial was played and did not count
+    expect(sawHomeTrial).toBe(false);
     expect(homeWeek).toBeDefined();
-    expect(homeWeek!).toBeGreaterThanOrEqual(5);
+    expect(homeWeek!).toBeLessThanOrEqual(rounds.find(f => f.homeId === s0.clubId)!.slot!); // Cup may be home first.
   }, 90000);
 
-  it('counts a first win or home game in the Open Cup, but never in the trials', async () => {
+  it('counts a first win or home game in the Open Cup before a League win', async () => {
     await start();
     const s = getState();
     const trial = instances(s).flatMap((i) => i.fixtures).find((f) => isTrial(s, f) && f.homeId === s.clubId)!;
@@ -121,10 +121,10 @@ describe('League career season-one unlocks (#831)', () => {
       instances: state.competitions!.instances.map((i) => i.id !== fixture.competitionId ? i : { ...i, status: 'active',
         fixtures: i.fixtures.map((f) => f.id !== fixture.id ? f : { ...f, status: 'completed',
           result: { homeScore: f.homeId === s.clubId ? 24 : 0, awayScore: f.homeId === s.clubId ? 0 : 24, winnerId: s.clubId, decider: 'score' } }) }) } });
-    const afterTrial = finish(s, trial);
-    expect(leagueUnlockProgress(afterTrial)).toMatchObject({ home: false, win: false, round: 1, regularRounds: 14 });
-    expect(unlocksDue(afterTrial)).toEqual([]);
-    expect(screensDue(afterTrial)).toEqual([]);
+    expect(trial).toBeUndefined();
+    expect(leagueUnlockProgress(s)).toMatchObject({ home: false, win: false, round: 1, regularRounds: 14 });
+    expect(unlocksDue(s)).toEqual([]);
+    expect(screensDue(s)).toEqual([]);
 
     // The cup is drawn later in the year; graft its first tie onto the pre-round-1 state.
     registerAllSystems();
@@ -133,28 +133,28 @@ describe('League career season-one unlocks (#831)', () => {
     for (let week = 1; week <= 12 && !cupOf(); week++) play();
     const cup = structuredClone(cupOf()!);
     const cupTie = cup.fixtures.find((f) => mine(s, f) && f.status === 'scheduled')!;
-    const withCup: GameState = { ...afterTrial, competitions: { ...afterTrial.competitions!,
-      instances: [...afterTrial.competitions!.instances.filter((i) => i.id !== cup.id), cup] } };
+    const withCup: GameState = { ...s, competitions: { ...s.competitions!,
+      instances: [...s.competitions!.instances.filter((i) => i.id !== cup.id), cup] } };
     expect(leagueUnlockProgress(withCup)).toMatchObject({ home: false, win: false, round: 1 });
     const afterCup = finish(withCup, cupTie);
     const home = cupTie.homeId === s.clubId;
     expect(leagueUnlockProgress(afterCup)).toMatchObject({ home, win: true, round: 1 });
     expect(unlocksDue(afterCup)).toEqual(home ? ['videoRoom', 'physioCentre', 'coachsOffice'] : ['videoRoom', 'physioCentre']);
     expect(screensDue(afterCup)).toEqual(home ? ['finance'] : []);
-    // The calendar week does not move a League ladder: week 25 is still before round 1 here.
-    expect(screensDue({ ...afterTrial, week: 25 }, 26)).toEqual([]);
-    expect(unlocksDue({ ...afterTrial, week: 25 })).toEqual([]);
-    expect(unlocksDue({ ...afterTrial, reputation: 40 })).toEqual(['grandstand']);
+    // The calendar week does not move a League ladder: week 21 is still before round 1 here.
+    expect(screensDue({ ...s, week: 21 }, 26)).toEqual([]);
+    expect(unlocksDue({ ...s, week: 21 })).toEqual([]);
+    expect(unlocksDue({ ...s, reputation: 40 })).toEqual(['grandstand']);
   });
 
-  it('names league rounds and the trials in its lock reasons', async () => {
+  it('names league rounds without trials in its lock reasons', async () => {
     await start();
     const s = getState();
-    expect(screenLockReason(s, 'finance')).toBe('Opens after your first home game once the trials are done');
+    expect(screenLockReason(s, 'finance')).toBe('Opens after your first home game');
     expect(screenLockReason(s, 'staff')).toBe('Opens at league round 4');
     expect(screenLockReason(s, 'contracts')).toBe('Opens at league round 12');
-    expect(unlockReason('coachsOffice', s)).toBe('Opens after your first home game once the trials are done');
-    expect(unlockReason('videoRoom', s)).toBe('Opens at league round 2, or after your first win once the trials are done');
+    expect(unlockReason('coachsOffice', s)).toBe('Opens after your first home game');
+    expect(unlockReason('videoRoom', s)).toBe('Opens at league round 2, or after your first win');
     expect(unlockReason('scoutOffice', s)).toBe('Opens at league round 5');
     expect(unlockReason('teamGym', s)).toBe('Opens at league round 8');
     expect(unlockReason('grandstand', s)).toBe('Opens at league round 14, or 1,500 supporters');

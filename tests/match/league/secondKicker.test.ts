@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished } from 'vitest';
 import { SET_TACKLES } from '../../../src/config';
 import type { PlayId } from '../../../src/data/plays';
 import { FIELD_LENGTH, MID_Y } from '../../../src/match/core/field';
@@ -237,6 +237,8 @@ describe('second last-tackle kicker (#650)', () => {
     fiveEighth.body.pos.x = FIELD_LENGTH - 3;
     expect(run.makeLastPlay([0])).toBe('run');
 
+    // The weighted call itself: with the look at the room off, he shifts it whatever is out there.
+    onTestFinished(applyTuning({ 'lastTackle.readOn': 0 }));
     const shift = new HalvesSim();
     shift.setup('home');
     shift.release();

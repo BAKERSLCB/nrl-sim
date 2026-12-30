@@ -95,7 +95,7 @@ export interface Nav {
    */
   setDot(id: string, on: boolean, label?: string): void;
   /**
-   * Open directly, bypassing tile locks (the HUD, tutorial and warning links). Every
+   * Open directly, bypassing tile locks (the HUD and warning links). Every
    * registered key, plus OFFICE_ID (CLUB's tiles) and HOME_ID (back to the grounds).
    */
   open(id: string): void;
@@ -237,9 +237,9 @@ export const OFFICE_ID = 'office';
  * (club-dock.md rule 4). main.ts registers them; the dock lights the tab for any of them.
  */
 export const TAB_HOLDS: Readonly<Record<'squad' | 'training' | 'lineup' | 'events', readonly string[]>> = {
-  squad: ['recruit'],
+  squad: ['recruit', 'staff'],
   training: ['drills', 'kitbag'],
-  lineup: ['plan', 'plays', 'calls', 'playbook'],
+  lineup: ['plan', 'plays', 'calls'],
   events: ['missions', 'fixtures', 'ladder', 'history'],
 };
 

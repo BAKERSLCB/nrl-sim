@@ -11,7 +11,7 @@
 // e2e-output/webkit/scouts/.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, OUT_ROOT, buildListView, closeWeekSummary, confirmStartingLeague, log, openNav, reachProblems, recruitListView, setupStep } from '../common.mjs';
+import { BASE, OUT_ROOT, buildListView, closeWeekSummary, confirmStartingLeague, log, openNav, reachProblems, recruitListView, waitForClubForm, closeRewardCards } from '../common.mjs';
 import { textSize } from '../text/textSize.mjs';
 
 const SCREEN = '[data-screen-key="recruit"]';
@@ -138,13 +138,11 @@ export async function runScouts(browser) {
     const shot = (name) => page.waitForTimeout(300).then(() => page.screenshot({ path: join(out, `${tag}-${name}.png`) }));
     try {
       await page.goto(BASE);
-      await setupStep(page, 1);
+      await waitForClubForm(page);
       await page.locator('[data-nrl-clubname]').fill('Scout Club');
-      await setupStep(page, 2);
       await page.locator('[data-nrl-start]').tap();
       await confirmStartingLeague(page);
       await page.locator('[data-expansion-work]').tap();
-      await page.locator('.nrl-tutorial-skip').tap();
       // No Scout Office yet: off, and it says so, at both sizes.
       await openNav(page, 'recruit');
       await page.locator(BUTTON).waitFor();
@@ -171,6 +169,7 @@ export async function runScouts(browser) {
       if (!/the scouts: 4 new faces/.test(await office.textContent())) rec.problems.push('the Scout Office tile does not say what the scouts bring');
       await office.tap();
       await page.waitForSelector('.nrl-placebar:not([hidden])');
+      await closeRewardCards(page); // the building's Now open card
       await page.locator('.nrl-placebar [data-place-go]').tap();
       await page.waitForFunction(() => window.__nrlState().facilities.some((f) => f.defId === 'scoutOffice'));
       await openNav(page, 'recruit');

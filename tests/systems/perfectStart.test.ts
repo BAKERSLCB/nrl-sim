@@ -71,8 +71,8 @@ it('shows 5–0 on the club, then freezes it through game six with no new reward
   const before = JSON.stringify(state.cardWeek);
   expect(openingRecord(state)).toEqual({ wins: 0, losses: 0, draws: 0, played: 0, fixtureIds: [] });
   loadState(state);
-  // The record shows in "The board wants" (SEASON ▸ Ladder and CLUB ▸ Staff & Board), not on the grounds (#1378).
-  const chip = () => (boardWantsBlock(getState(), 'ladder') as unknown as StubNode | null)?.querySelector('[data-opening-record]') ?? null;
+  // The record shows in "The board wants" (SEASON ▸ Ladder), not on the grounds (#1378).
+  const chip = () => (boardWantsBlock(getState()) as unknown as StubNode | null)?.querySelector('[data-opening-record]') ?? null;
   expect(chip()!.words()).toContain('Win your first 5 League games');
   const cash = state.money;
   for (let i = 0; i < 5; i++) state = finish(state, i, 'win', i === 0);

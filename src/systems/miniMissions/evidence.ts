@@ -9,7 +9,7 @@ import { MAX_MATCH_TICKS, TICK_S } from '../../match/core/engine';
 import { LIVE } from '../../match/league/live/knobs';
 import { NINES } from '../../match/league/rules';
 import { clubsAt } from './participants';
-import { FEATURED_KINDS, type FeaturedPlay, type MissionEvidence, type MissionFixture, type TeamSheet } from '../../sim/events';
+import { FEATURED_KINDS, type CoachMoment, type FeaturedPlay, type MissionEvidence, type MissionFixture, type TeamSheet } from '../../sim/events';
 
 export type UsedLesson = MiniMissionLesson & { firstUse: NonNullable<MiniMissionLesson['firstUse']> };
 type UsedWall = CurfewExchange & {firstUse:NonNullable<CurfewExchange['firstUse']>};
@@ -186,12 +186,47 @@ export function withLessonUses(s: GameState, uses?: MissionUse[]): GameState {
 }
 
 const plays = {offload:'offload to support',kick:'long kick',step:'sidestep',fend:'fend','break-tackle':'tackle break'};
-export function firstUseText(play: UsedLesson['firstUse']): string {
-  const move = play.skill === 'brickWall' ? `team tackle with ${play.teammate}` : plays[play.kind];
+type Sheets = { home: TeamSheet; away: TeamSheet };
+
+/** Add a second name only from this contest's kick-off sheets. A completed
+ * offload has a receiver. The attempted pass on its own proves nothing. */
+function lessonPartner(play: UsedLesson['firstUse'], sheets?: Sheets): string | undefined {
+  if (!sheets || (play.skill !== 'finisher' && play.skill !== 'offloadKing')) return;
+  const own = sheets.home.clubId === play.teamId ? sheets.home : sheets.away;
+  const other = own === sheets.home ? sheets.away : sheets.home;
+  const m = own.mission;
+  const name = (sheet: TeamSheet, id: string) => [...(sheet.roster ?? []), ...(sheet.bench ?? [])].find(p => p.id === id)?.name;
+  if (own.clubId !== play.teamId || !m || m.teamId !== play.teamId || m.competitionId !== play.competitionId ||
+      m.fixtureId !== play.fixtureId || m.week !== play.week || m.season !== play.season || !name(own, play.actorId) ||
+      !m.lessons.some(l => l.actorId === play.actorId && l.skill === play.skill)) return;
+  const id = play.skill === 'offloadKing' ? play.receiverId : play.defenderId;
+  return id === play.actorId ? undefined : name(play.skill === 'offloadKing' ? own : other, id);
+}
+
+function lessonMove(play: UsedLesson['firstUse'], sheets?: Sheets): string {
+  if (play.skill === 'brickWall') return `team tackle with ${play.teammate}`;
+  const partner = lessonPartner(play, sheets);
+  if (!partner || play.skill === 'bigBoot') return plays[play.kind];
+  if (play.skill === 'offloadKing') return `offload to ${partner}`;
+  return play.kind === 'step' ? `sidestep past ${partner}` : play.kind === 'fend' ? `fend on ${partner}` : `broke ${partner}’s tackle`;
+}
+
+export function firstUseText(play: UsedLesson['firstUse'], sheets?: Sheets): string {
+  const move = lessonMove(play, sheets);
   return `First use · S${play.season} W${play.week} v ${play.opponent} · ${play.minute}:${String(play.second).padStart(2,'0')} · ${move}`;
 }
 
-export function lessonReport(l: MissionUse): string {
+/** A call and a lesson can tell the same story. Link only the very pass
+ * that reached this receiver, never two involvements in the same minute. */
+export function calledLesson(l: UsedLesson, sheets: Sheets | null, calls?: readonly CoachMoment[]): CoachMoment | undefined {
+  const p = l.firstUse;
+  if (!sheets || p.skill !== 'offloadKing' || l.pupil.id !== p.actorId || l.skill !== p.skill ||
+      !lessonPartner(p, sheets)) return;
+  return calls?.find(c => c.paid && c.how === 'offload' && sheets[c.side].clubId === p.teamId &&
+    c.playerId === p.actorId && c.offload?.receiverId === p.receiverId && c.offload.arrivesTick === p.tick && c.tick < p.tick);
+}
+
+export function lessonReport(l: MissionUse, sheets?: Sheets): string {
   if ('player' in l) return `${l.player.name} · ${traitLabel({id:l.to,level:l.level})} · ${firstUseText(l.firstUse)}`;
-  return `${l.pupil.name} · ${TRAITS[l.skill].name} I · Taught by ${l.teacher.name} · ${firstUseText(l.firstUse)}`;
+  return `${l.pupil.name} · ${TRAITS[l.skill].name} I · Taught by ${l.teacher.name} · ${firstUseText(l.firstUse, sheets)}`;
 }

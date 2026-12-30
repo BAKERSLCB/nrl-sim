@@ -6,6 +6,7 @@ import { createNewGame } from '../../../src/core/state';
 import { sideSheet } from '../../../src/match/balance/measure';
 import { TICK_S } from '../../../src/match/core/engine';
 import { LiveSim } from '../../../src/match/league/live';
+import type { CallInput } from '../../../src/match/league/calls';
 import type { SimEvent } from '../../../src/match/core/snapshot';
 import { MatchRecorder, runMatch } from '../../../src/match/league/match';
 import { LivePlayback, type LivePlaybackOptions, type LivePlaybackScene } from '../../../src/match/view/livePlayback';
@@ -87,7 +88,7 @@ it.each([
 it('records only decisive skills with real identities, without changing scores, events or RNG', () => {
   const home = sheet('H',true), away = sheet('A');
   // The kick-off chase (engine revision 51) moved seed 2's decisive Big Boot; so did meeting the pass (revision 57). The test is about the evidence.
-  onTestFinished(applyTuning({ 'live.restartChaseOn': 0, 'live.meetPassM': 0 }));
+  onTestFinished(applyTuning({ 'live.restartChaseOn': 0, 'live.meetPassM': 0, 'live.finishFromM': 0, 'live.runOnOn': 0, 'live.holeM': 0, 'live.freeManPass': 0, 'live.markedM': 0, 'lastTackle.readOn': 0, 'kickContest.chip.on': 0 }));
   const opts = {seed:2}; // Seed 1 has no decisive Big Boot since dummy-half cover (engine revision 48).
   const {missionEvidence,featuredPlay,...ordinary} = runMatch(home,away,opts);
   // Everybody shares a name here. The fans' pick is still the right man.
@@ -114,7 +115,7 @@ it('records only decisive skills with real identities, without changing scores, 
 it('rebuilds the same proof through watching, a worker, Skip and silent replay from a mid-match checkpoint', async () => {
   createNewGame('Lesson test',2);
   const home = sheet('H',true), away = sheet('A');
-  const seed = 1;
+  const seed = 3;
   const headless = playMatchJob(structuredClone({home,away,opts:{seed,weather:'clear' as const}}));
   expect(headless.missionEvidence?.length).toBeGreaterThan(0);
   expect(headless.featuredPlay?.actorId).toBe('H8');
@@ -145,6 +146,41 @@ it('rebuilds the same proof through watching, a worker, Skip and silent replay f
   }
 },15000);
 
+it('keeps paid and failed calls beside the same result on watch, resume and Skip (#2009)', async () => {
+  createNewGame('Call review', 2);
+  const home = sheet('H'), away = sheet('A');
+  const seed = 7, calls: CallInput[] = [];
+  const sim = new LiveSim(home, away, seed, { calls, weather: 'clear' });
+  while (!sim.finished) {
+    for (const call of ['shift-left', 'rush'] as const) {
+      if (!sim.callRefusal('home', call)) calls.push({ tick: sim.tick + 1, side: 'home', call });
+    }
+    sim.step();
+  }
+  const job = { home, away, opts: { seed, weather: 'clear' as const, calls } };
+  const plain = playMatchJob(structuredClone(job));
+  const { whatWon, ...result } = playMatchJob(structuredClone({ ...job, opts: { ...job.opts, includeWhatWon: true } }));
+  expect(result).toEqual(plain);
+  expect(whatWon?.coaching?.some(c => c.paid)).toBe(true);
+  expect(whatWon?.coaching?.some(c => !c.paid)).toBe(true);
+  expect(whatWon?.coaching?.some(c => c.playerId && c.player === 'Same Name')).toBe(true);
+  for (const mode of ['watch', 'resume', 'skip', 'worker']) {
+    const seen: unknown[] = [];
+    const off = bus.on('match:finished', event => { seen.push([event.result, event.whatWon]); });
+    const pb = new LivePlayback(fakeScene(), { home, away, seed, fixture, calls: structuredClone(calls),
+      speed: 8, weather: 'clear', overlay: null, closeUpDone: () => {},
+      ...(mode === 'resume' ? { resumeAt: whatWon!.coaching![0]!.tick + 2 } : {}),
+      ...(mode === 'worker' ? { skipElsewhere: async (next: MatchJob) => structuredClone(playMatchJob(structuredClone(next))) } : {}),
+    });
+    try {
+      if (mode === 'skip' || mode === 'worker') pb.skip();
+      else for (let i = 0; i < 40000 && !pb.finished; i++) pb.update(40);
+      await vi.waitFor(() => expect(seen.length, mode).toBe(1));
+      expect(seen[0], mode).toEqual([plain, whatWon]);
+    } finally { off(); pb.destroy(); }
+  }
+}, 30_000);
+
 it('films the first act that stood, and names a missed kick or forward pass for what it was', () => {
   const home = sheet('H',true);
   const act = (kind: SimEvent['kind'], more: Partial<SimEvent> = {}): SimEvent =>
@@ -171,8 +207,8 @@ it('films the first act that stood, and names a missed kick or forward pass for 
 });
 
 it('never films a passage the referee called back in a real match', () => {
-  // The kick-off chase (engine revision 51) moved seed 24's called-back first act past seed 100; the test is about the filming.
-  onTestFinished(applyTuning({ 'live.restartChaseOn': 0 }));
+  // The kick-off chase (engine revision 51) moved seed 24's called-back first act past seed 100, and so did the better choices with the ball (64); the test is about the filming.
+  onTestFinished(applyTuning({ 'live.restartChaseOn': 0, 'live.freeManPass': 0, 'live.markedM': 0, 'lastTackle.readOn': 0, 'kickContest.chip.on': 0 }));
   // Find real first acts that came back for a scrum or penalty, then play those matches with the cameras on him.
   let wiped = 0;
   for (let seed = 1; seed <= 100 && !wiped; seed++) {

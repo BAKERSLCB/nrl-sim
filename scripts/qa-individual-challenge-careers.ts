@@ -23,7 +23,7 @@ function validate<T extends string>(option: string, value: string | undefined, a
 const filters = {
   pack: validate('pack', values.pack, ['au', 'uk']),
   edition: validate('edition', values.edition, ['showground', 'invitational']),
-  difficulty: validate('difficulty', values.difficulty, ['easy', 'normal', 'hard']),
+  difficulty: validate('difficulty', values.difficulty, ['normal']),
   role: validate('role', values.role, ['starter', 'bench', 'reserve']),
   mode: validate('mode', values.mode, ['auto', 'manual']),
   coaching: validate('coaching', values.coaching, ['manual', 'auto', 'finish']),

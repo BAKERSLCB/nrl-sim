@@ -13,7 +13,7 @@ struct MatchLiveActivity: Widget {
             MatchLockScreenView(attributes: context.attributes, state: context.state)
                 .activityBackgroundTint(BrandColor.ink)
                 .activitySystemActionForegroundColor(BrandColor.text)
-                .widgetURL(MatchActivityAttributes.openURL)
+                .widgetURL(WidgetLink.match)
         } dynamicIsland: { context in
             let a = context.attributes
             let s = context.state
@@ -49,7 +49,7 @@ struct MatchLiveActivity: Widget {
             } minimal: {
                 CaptainBadge(pose: s.pose)
             }
-            .widgetURL(MatchActivityAttributes.openURL)
+            .widgetURL(WidgetLink.match)
             .keylineTint(BrandColor.accent)
         }
     }

@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, IPHONE_UA, OUT_ROOT, closeWeekSummary, confirmStartingLeague, log, toGrounds, openNav, reachProblems, setupStep } from '../common.mjs';
+import { BASE, IPHONE_UA, OUT_ROOT, closeWeekSummary, confirmStartingLeague, log, toGrounds, openNav, reachProblems, openAllForQA, waitForClubForm } from '../common.mjs';
 
 export async function runStaffPlaybookCards(browser) {
   const out = join(OUT_ROOT, 'webkit', 'staff-playbook-cards');
@@ -15,14 +15,12 @@ export async function runStaffPlaybookCards(browser) {
     const page = await ctx.newPage();
     page.setDefaultTimeout(10_000);
     try {
+      await page.addInitScript(openAllForQA);
       await page.goto(BASE);
-      await setupStep(page);
-      await page.locator('[data-nrl-open-all]').check();
+      await waitForClubForm(page);
       await page.locator('[data-nrl-start]').tap();
       await confirmStartingLeague(page);
       await page.locator('[data-expansion-work]').tap();
-      const skip = page.locator('.nrl-tutorial-skip');
-      if (await skip.count()) await skip.tap();
       await openNav(page, 'settings');
       await page.locator(`.nrl-settings-textsize [data-seg="${size}"]`).tap();
       await page.locator(`html[data-text-size="${size}"]`).waitFor();
@@ -55,19 +53,17 @@ export async function runStaffPlaybookCards(browser) {
       await page.locator('[data-staff-card="welfare"]').tap();
       await check('.nrl-staff', '[data-staff-action="welfare"]');
       await page.screenshot({ path: join(out, `staff-${label}.png`) });
-      await page.locator('.nrl-staff [data-seg="board"]').tap();
-      await page.locator('.nrl-staff-board .nrl-board-patience').waitFor();
-      await toGrounds(page);
-      await open('staff');
-      await page.locator('[data-hire-attack="direct"]').tap();
-      await page.locator('[data-staff-action="direct"]').tap();
-      await page.locator('[data-staff-card="attackCoach"]').waitFor();
       await toGrounds(page);
 
-      await open('playbook');
+      await open('plays');
+      await page.locator('[data-hire-attack="direct"]').tap();
+      await check('.nrl-playbook', '[data-staff-action="direct"]');
+      await page.screenshot({ path: join(out, `coaches-${label}.png`) });
+      await page.locator('[data-staff-action="direct"]').tap();
+      await page.locator('[data-plays-coach="direct"]').waitFor();
       await page.locator('[data-play-card="block-play"]').tap();
       await check('.nrl-playbook', '[data-play-buy="block-play"]');
-      await page.screenshot({ path: join(out, `playbook-${label}.png`) });
+      await page.screenshot({ path: join(out, `plays-${label}.png`) });
       log(`ok  staff/playbook cards ${label}`);
     } catch (err) {
       log(`FAIL staff/playbook cards ${label} — ${err.message}`);

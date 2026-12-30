@@ -38,14 +38,33 @@ export function pairPose(layout: TrialContactPose, wearer: Wearer, size: Size): 
   }
   const brace = layout.brace ?? 0;
   const joined = layout.joinedBrace;
-  if (!brace && !joined) return pose;
-  return { ...pose, carrier: crouch(pose.carrier, brace, -1.25, 3), defenders: pose.defenders.map((d, i) => {
-    if (i === 0) return crouch(d, brace, -.5, 3.75);
-    const load = joined?.[i] ?? 0;
+  const push = layout.push ?? 0;
+  if (!brace && !joined && !push) return pose;
+  const load = Math.abs(push);
+  let carrier = crouch(pose.carrier, brace, -1.25, 3);
+  if (push) {
+    // Fold one leg underneath while the other sole stays down. The first
+    // tackler yields at the hips, keeping his grip on the runner.
+    carrier = crouch(carrier, load, 1.6, 1, .65);
+    const p = carrier.pose;
+    const near = push > 0;
+    const hip = add(p.hip, near ? 2 : -2, 0);
+    const knee = add(near ? p.knee : p.farKnee, load * 5, -3 * load);
+    const boot = add(near ? p.foot : p.farFoot, -1.5 * load, -3.5 * load);
+    const step = contactLeg(hip, knee, boot);
+    carrier.pose = near ? { ...p, ...step } : { ...p, farKnee: step.knee, farFoot: step.foot };
+    carrier.tilt += 9 * load;
+  }
+  return { ...pose, carrier, defenders: pose.defenders.map((d, i) => {
+    if (i === 0) {
+      const held = crouch(d, brace, -.5, 3.75);
+      return crouch(held, load * d.grip, 2, 1.75, 1);
+    }
+    const join = joined?.[i] ?? 0;
     // Open a lane for each head while the hands keep the authored grip on the runner.
-    if (d.role === 'low') return crouch(d, load, 3, 4.5, 2);
-    if (d.role === 'far') return crouch(d, load, -3, 1.25, -2.5);
-    return crouch(d, load, 2, 1, 2);
+    if (d.role === 'low') return crouch(d, join, 3, 4.5, 2);
+    if (d.role === 'far') return crouch(d, join, -3, 1.25, -2.5);
+    return crouch(d, join, 2, 1, 2);
   }) };
 }
 
@@ -147,6 +166,11 @@ export function drawPair(layout: TrialContactPose, wearer: Wearer, facing: Facin
     g(c.pants[1], ink, -17, -6, 14, -6, 17, 6, 11, 11, -13, 10, -17, 4);
     f(c.pants[2], -13, -3, 12, -4, 14, 4, 8, 7, -10, 6);
     near(true);
+    if (a === carrier && layout.wetShorts) {
+      // Wet grass on the outside seam, under the shirt and the holding arm.
+      f(0x263930, -15, -2, -9, 1, -4, 0, 1, 5, 9, 5, 6, 9, -11, 8, -15, 4);
+      f(0x586045, -14, 1, -7, 3, -8, 5, -13, 5);
+    }
     // Under pressure the head turns away from the grip. Keep the chin on its own collar.
     const beside = p.shoulder[0] - carrier.pose.shoulder[0];
     const outside = beside < 0 || a.role === 'far' ? -1 : 1;

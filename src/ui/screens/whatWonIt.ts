@@ -11,7 +11,7 @@ import { SPECIALS_BY_ID, TRAIT_LINES, specialLine } from '../../data/specials';
 import { PLAYS_BY_ID, PLAY_WON_LINES } from '../../data/plays';
 import { TRAITS, ROMAN, traitOfLabel, type TraitLevel } from '../../data/traits';
 import { DEFAULT_PLAYER_COLORS } from '../../config';
-import type { MatchResult, PlayCredit, RosterEntry, SpecialRecord, TeamSheet, TraitCredit, WhatWon } from '../../sim/events';
+import type { CoachMoment, MatchResult, PlayCredit, RosterEntry, SpecialRecord, TeamSheet, TraitCredit, WhatWon } from '../../sim/events';
 import { matchActors, matchSideActors } from '../../sim/matchActors';
 import { sheetPortrait } from '../../match/view/specialCard';
 import { surnameOf } from '../../match/view/popups';
@@ -50,6 +50,8 @@ export interface WhatWonIt {
   won: WonRow[];
   /** "What cost it": a rival's special that came off. */
   cost: WonRow[];
+  /** Up to two distinct examples, in match order. */
+  calls?: CoachMoment[];
 }
 
 export interface WonItContext {
@@ -157,6 +159,41 @@ const WON_SOURCES: readonly Source[] = [
 /** The side the report is for: the player's club, else home. */
 const mineSide = (ids: WonItContext['ids']): Side => (ids.home === PLAYER_ID ? 'home' : ids.away === PLAYER_ID ? 'away' : 'home');
 
+const when = (c: CoachMoment): string => `${c.minute}:${String(c.second).padStart(2, '0')}`;
+
+/** Prefer a called move, a named runner or a turnover to a routine restart.
+ * Equal calls keep the first. Never make the home side a stand-in for the user. */
+function yourCalls(w: WhatWon, mine: Side, won: WonRow[]): CoachMoment[] {
+  const rank = (c: CoachMoment) => (c.play || c.special ? 4 : 0) + (c.player ? 2 : 0)
+    + (['try', 'line-break', 'intercept', 'strip', 'offload', 'field-goal'].includes(c.how) ? 1 : 0);
+  const picks = new Map<boolean, CoachMoment>();
+  const timed = new Set<WonRow>();
+  for (const c of w.coaching ?? []) {
+    if (c.side !== mine) continue;
+    // The card already says what happened. Add who called it and when,
+    // only when that credit belongs to the exact player and move.
+    if (c.paid && c.playerId) {
+      const play = c.play && w.plays?.find(p => p.side === mine && p.play === c.play && p.launched === 1);
+      const card = won.find(row => row.playerId === c.playerId && (
+        (c.special && row.kind === 'special' && row.move === SPECIALS_BY_ID[c.special].name &&
+          w.specials.some(s => s.side === mine && s.special === c.special && s.playerId === c.playerId && s.cameOff && s.byCoach)) ||
+        (play && row.kind === 'play' && row.move === PLAYS_BY_ID[play.play].name && c.how === (play.tries ? 'try' : 'line-break'))
+      ));
+      if (card) {
+        // He can pull off the same special in each half. The single card
+        // belongs to the first successful firing, in match order.
+        if (timed.has(card)) continue;
+        timed.add(card);
+        card.verdict += (c.play ? ' · your call' : '') + ' at ' + when(c);
+        continue;
+      }
+    }
+    const last = picks.get(c.paid);
+    if (!last || rank(c) > rank(last)) picks.set(c.paid, c);
+  }
+  return [...picks.values()].sort((a, b) => a.tick - b.tick);
+}
+
 /** What won it and what cost it, or undefined when there is nothing to show. */
 export function buildWhatWonIt(whatWon: MatchResult['whatWon'], ctx: WonItContext): WhatWonIt | undefined {
   if (!whatWon) return undefined;
@@ -168,8 +205,9 @@ export function buildWhatWonIt(whatWon: MatchResult['whatWon'], ctx: WonItContex
   }
   const rival: Side = mine === 'home' ? 'away' : 'home';
   const lost = specialRow(whatWon, rival, mine, ctx, true);
-  const out = { won: won.slice(0, WON_ROWS_MAX), cost: lost ? [lost].slice(0, WON_ROWS_MAX) : [] };
-  return out.won.length || out.cost.length ? out : undefined;
+  const calls = ctx.ids[mine] === PLAYER_ID ? yourCalls(whatWon, mine, won) : [];
+  const out = { won: won.slice(0, WON_ROWS_MAX), cost: lost ? [lost] : [], ...(calls.length ? { calls } : {}) };
+  return out.won.length || out.cost.length || calls.length ? out : undefined;
 }
 
 // ── On screen ───────────────────────────────────────────────────────────────────
@@ -194,16 +232,35 @@ function rowEl(r: WonRow): HTMLElement {
 
 /** The section: "What won it" then "What cost it", each only when it has rows. Null when neither does. */
 export function whatWonItEl(w: WhatWonIt | undefined): HTMLElement | null {
-  if (!w || (!w.won.length && !w.cost.length)) return null;
+  if (!w || (!w.won.length && !w.cost.length && !w.calls?.length)) return null;
   const block = (title: string, rows: WonRow[], attr: string): HTMLElement[] => rows.length
     ? [el('h3', { class: 'nrl-won-title', text: title, attrs: { [attr]: '' } }), ...rows.map(rowEl)] : [];
   return el('section', { class: 'nrl-won', attrs: { 'data-what-won-it': '' } },
+    ...(w.calls?.length ? [el('h3', { class: 'nrl-won-title', text: 'Your calls' }),
+      ...w.calls.map(c => el('div', { class: 'nrl-won-call', attrs: { 'data-call-result': c.paid ? 'paid' : 'miss' } },
+        el('span', { class: 'nrl-call-time', text: when(c) }),
+        el('span', { class: 'nrl-call-play' }, el('strong', { text: c.text }),
+          ...(c.player ? [el('bdi', { text: c.player })] : [])),
+        el('span', { class: 'nrl-call-result', text: c.paid ? 'Paid off' : 'Fell short' })))] : []),
     ...block('What won it', w.won, 'data-won-won'), ...block('What cost it', w.cost, 'data-won-cost'));
 }
 
 export const WON_IT_CSS = `
 .nrl-won { flex: 0 0 auto; display: flex; flex-direction: column; gap: 6px; }
 .nrl-won-title { margin: 2px 0 0; font-family: var(--nrl-f-num); font-size: 0.625rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--nrl-muted); }
+.nrl-won-call {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: baseline; gap: 8px;
+  padding: 6px 9px; background: var(--nrl-panel); border-radius: 8px; font-size: 0.8125rem;
+}
+@media (max-height: 390px) {
+  html[data-text-size] .nrl-won:has(.nrl-won-call) { gap: 4px; }
+  html[data-text-size] .nrl-won-call { column-gap: 6px; padding-block: 4px; }
+}
+.nrl-call-time { font-variant-numeric: tabular-nums; color: var(--nrl-muted); }
+.nrl-call-play { display: flex; flex-wrap: wrap; column-gap: 8px; overflow-wrap: anywhere; color: var(--nrl-text-2); }
+.nrl-call-play strong { color: var(--nrl-text); }
+.nrl-call-result { font-weight: 700; color: var(--nrl-pos); }
+[data-call-result="miss"] .nrl-call-result { color: var(--nrl-neg, #ff6b6b); }
 .nrl-won-row {
   display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; align-items: center; box-sizing: border-box;
   padding: 8px 10px 8px 8px; border-radius: 12px; background: var(--nrl-panel); box-shadow: inset 0 0 0 1px var(--nrl-line); color: var(--nrl-text-2);

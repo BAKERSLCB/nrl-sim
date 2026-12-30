@@ -257,6 +257,20 @@ describe('Runner', () => {
     expect(r.tick).toBe(14);
   });
 
+  it('shows the first slow pose even when one fast frame spans the whole move', () => {
+    const r = new Runner(counter, 1);
+    r.onStep = () => { if (r.tick === 2) r.slowFromStep(650, .125); };
+    r.setSpeed(4);
+    r.play();
+    r.update(TICK_MS * 2);
+    expect(r.tick).toBe(2);
+    expect(r.alpha).toBe(0);
+    r.update(TICK_MS);
+    expect(r.alpha).toBe(.5);
+    r.update(TICK_MS);
+    expect(r.tick).toBe(3);
+  });
+
   it('stops an 8× frame at a decision tick and discards the unplayed time', () => {
     const r = new Runner(counter, 1);
     r.onStep = () => { if (r.tick === 3) r.pause(); };

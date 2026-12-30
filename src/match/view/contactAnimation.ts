@@ -1,5 +1,6 @@
 // The view follows contact facts. It never rolls a result or recruits a nearby player.
 import type { ContactPlayer, ContactSnap, PlayerSnap, Snapshot } from '../core/snapshot';
+import { hashString } from '../../art/match/kit';
 import { currentPass, flightPlayer } from './handling';
 
 export type ContactKind = 'wrap' | 'low' | 'dominant' | 'break' | 'steal' | 'offload';
@@ -11,8 +12,20 @@ export type ContactApproach = 'front' | 'side' | 'behind';
  * big hit, the `bump` that busts a tackle, and the `strip`.
  */
 export type ContactVariant = 'square' | 'drag' | 'ankle' | 'stop' | 'bump' | 'strip';
+
+/** A variation on an already selected pair of flying boots. Keep the original
+ * after the break. A score during the fall cannot change the choice. */
+export function bootsGiveChase(s: Snapshot, p: PlayerSnap): boolean {
+  const f = p.fall;
+  if (!f || f.wrestle || f.index !== 0 || !p.who || p.binned || s.phase?.golden ||
+      s.clock?.half !== 1 || s.clock.finished) return false;
+  return hashString(p.side + '/' + p.who + '/' + f.tick) % 3 === 0;
+}
+
 export interface ContactAnimation {
   contact: ContactSnap;
+  drive?: Snapshot['wrestle'];
+  pace?: Snapshot['ruckPace'];
   joined: { player: ContactPlayer; tick: number }[];
   kind: ContactKind;
   approach: ContactApproach;
@@ -59,6 +72,12 @@ export function heldUpCarrier(s: Snapshot, heldTicks = 0): PlayerSnap | undefine
   if (c?.outcome !== 'held-up' || c.releaseTick === undefined || s.tick + heldTicks >= c.releaseTick || !c.defenders.length
     || !c.defenders.every(p => flightPlayer(s, p))) return undefined;
   return flightPlayer(s, c.carrier);
+}
+
+/** The snapshot as it is drawn: a man still held up over the line keeps the ball, though the sim has already placed it for the restart. */
+export function heldUpPicture(s: Snapshot, heldTicks = 0): Snapshot {
+  const man = heldUpCarrier(s, heldTicks);
+  return man ? { ...s, ball: { x: man.x, y: man.y, lift: 0, holder: s.contact!.carrier } } : s;
 }
 
 /** Modern snapshots are self-contained; older rehearsal data can be folded in tick order. */
@@ -118,7 +137,9 @@ export function advanceContactAnimation(previous: ContactAnimation | null, snap:
   const phase = kind === 'break' || kind === 'steal' ? 'escape' : carrier.pose === 'ptb' ? 'ptb' : carrier.pose === 'down' ? 'ground' : 'contact';
   // Read from this tick's facts alone (never the fold), so a seek draws what playing through drew.
   const approach = contactApproach(carrier, find(contact.defenders[0]!));
-  return { contact, joined, kind, approach, variant: contact.technique ?? contactVariant(kind, approach), resolvedTick, tick: snap.tick,
+  const w = snap.wrestle;
+  const drive = !outcome && w?.side === carrier.side && w.slot === carrier.slot && w.men === joined.length ? w : undefined;
+  return { contact, joined, kind, approach, drive, pace: snap.ruckPace, variant: contact.technique ?? contactVariant(kind, approach), resolvedTick, tick: snap.tick,
     phase, phaseTick: contact.phaseTick ?? (prior?.phase === phase ? prior.phaseTick : snap.tick),
     holder: outcome === 'held-up' ? contact.carrier : snap.ball.holder };
 }

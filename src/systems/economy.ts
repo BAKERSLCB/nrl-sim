@@ -2,6 +2,7 @@
 // Ordinary income settles at the accepted-result boundary (matchIncome.ts).
 // Waiting neither earns income nor pays salaries, staff wages or upkeep.
 
+import { recordWeek } from '../core/financeWeeks';
 import { emptyFinance, getState, setState, type FinanceLine, type Fixture, type GameState, type PlacedFacility } from '../core/state';
 import { bus, type Events } from '../core/events';
 import { ECON, SEASON_ROUNDS, WEEKS_PER_SEASON, difficultyMultipliers } from '../config';
@@ -22,7 +23,7 @@ import { expireEndedDeals, reconcileClubProtection } from './cap';
 import { reconcileMiniMissionRoster } from './miniMissions/participants';
 import { returnDepartingGear } from './gear';
 import { supporterCount } from './supporters';
-import { reconcileMatchEffects, commitMatchState, fixtureIncomeKind, fixtureMatchBase, matchIncomeTier } from './matchIncome';
+import { reconcileMatchEffects, commitMatchState, openingGrant, fixtureIncomeKind, fixtureMatchBase, matchIncomeTier } from './matchIncome';
 
 /**
  * Level of the built facility with `defId`, or 0 if none is built. Placement
@@ -178,7 +179,7 @@ export function fixtureCashQuote(state: GameState, fixture: Fixture): MatchCashQ
   const actual = context?.fixtures.find(f => f.id === fixture.id);
   const matchBase = fixtureMatchBase(state, fixture, actual?.neutral ?? false);
   const home = fixture.homeId === state.clubId;
-  return matchCashQuote({ matchBase,
+  return matchCashQuote({ matchBase, openingGrant: openingGrant(fixture, context?.definition.slotCount),
     kind: fixture.unplayed || actual?.status === 'cancelled' || actual?.result?.decider === 'forfeit' ? 'unplayed' : fixtureIncomeKind(context, fixture),
     venue: actual?.neutral ? 'neutral' : home ? 'home' : 'away', result: 'loss',
     sponsorLevel: facilityLevel(state, 'sponsorBoard') as FinanceLevel,
@@ -340,7 +341,7 @@ export function classifyReason(reason: string): FinanceLine {
   if (reason.startsWith('event: ') || MODIFIER_LABELS.has(reason)) return 'events';
   if (/^(sign|sell):/.test(reason)) return 'transfers';
   if (/^(renew|release):/.test(reason)) return 'contracts';
-  // A set play bought from the Playbook (#326) is spent on the club like a build.
+  // A set play bought from MATCHDAY ▸ Plays (#326) is spent on the club like a build.
   if (/^(build|upgrade|move|demolish|play):/.test(reason)) return 'facilities';
   return 'other';
 }
@@ -394,13 +395,20 @@ export function stampMovement(state: Pick<GameState, 'season' | 'week' | 'financ
  * once from main.ts (and the soak); returns the unsubscribe.
  */
 export function registerFinanceSystem(): () => void {
-  return bus.on('money:changed', ({ delta, reason, booked, stamp }) => {
-    if (booked) return;
+  return bus.on('money:changed', ({ delta, reason, booked, weeklyBooked, stamp }) => {
+    if (weeklyBooked) return; // The settled interval already saved both records.
     const s = getState();
-    const { line, season } = stampMovement(s, reason, stamp);
+    const movement = stampMovement(s, reason, stamp);
+    const financeWeeks = recordWeek(s.financeWeeks, movement, delta);
+    // Match receipts and confirmed operations can arrive with the season books already updated.
+    if (booked) {
+      setState({ financeWeeks });
+      return;
+    }
+    const { line, season } = movement;
     const books = s.finance.some((e) => e.season === season)
       ? s.finance
       : [...s.finance, emptyFinance(season)].sort((a, b) => a.season - b.season);
-    setState({ finance: books.map((e) => (e.season === season ? { ...e, [line]: e[line] + delta } : e)) });
+    setState({ financeWeeks, finance: books.map((e) => (e.season === season ? { ...e, [line]: e[line] + delta } : e)) });
   });
 }

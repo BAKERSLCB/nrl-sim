@@ -27,8 +27,8 @@ describe('the unlock notice', () => {
       supporters: { ...loop.supporters, reached: ['regulars', 'standingRoom', 'gotASong'] },
       sponsors: { ...loop.sponsors, quests: { ...loop.sponsors.quests, outreachDays: 3 } } } } as GameState;
     expect(sponsorsNewlyUnlocked(before, after).map(d => d.id)).toEqual(['wanderingDimSim', 'shedsFm', 'studsAndDuds']);
-    expect(sponsorUnlockNotices(before, after)[0]).toEqual({ text: DIM_SIM_NO_BOARD, kind: 'success', from: 'coach' });
-    expect(sponsorUnlockNotices(before, { ...after, facilities: [BOARD] })[0]).toEqual({ text: DIM_SIM, kind: 'success', from: 'coach' });
+    expect(sponsorUnlockNotices(before, after)[0]).toEqual({ text: DIM_SIM_NO_BOARD, kind: 'success', from: 'coach', about: { sponsor: 'wanderingDimSim' } });
+    expect(sponsorUnlockNotices(before, { ...after, facilities: [BOARD] })[0]).toEqual({ text: DIM_SIM, kind: 'success', from: 'coach', about: { sponsor: 'wanderingDimSim' } });
     expect(sponsorUnlockText(SPONSORS.shedsFm)).toContain('Sheds FM will take a sit-down');
     expect(sponsorUnlockNotices(after, after)).toEqual([]);
     expect(sponsorUnlockNotices(before, before)).toEqual([]);
@@ -51,7 +51,7 @@ describe('the unlock notice', () => {
     const notices: string[] = [];
     bus.on('ui:notify', n => { notices.push(n.text); });
     playSlot();
-    expect(notices.filter(t => t.includes('Physio'))).toEqual([]);
+    expect(notices.filter(t => t.includes("Crackin' Backs Physio"))).toEqual([]);
     setState({ facilities: [...getState().facilities, { id: 'notice-physio', defId: 'physioCentre', level: 1, x: 0, y: 14 }] });
     playSlot();
     playSlot();

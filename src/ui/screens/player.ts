@@ -1,3 +1,4 @@
+import { repDuty } from '../../systems/repDuty';
 import { careerActionClock } from '../../core/season';
 import { TWIN_BOOST, twinBond } from '../../systems/miniMissions/twinBond';
 import { quotePlayerSale } from '../../systems/playerTransfers';
@@ -43,7 +44,7 @@ import { kitFromColors, type Kit } from '../../art/match/kit';
 import { PORTRAIT_H, PORTRAIT_W, TRAINING_KIT, portraitDataUrl } from '../../art/portrait';
 import { RAIL_QUERY, ARMED_CLASS, activeScreen, armGuard, armedTap, backButton, button, closeModal, dialogOpen, el, onScreenChange, openModal, segmented, type SegItem } from '../dom';
 import { cardFace, ensureCardPartStyles } from '../cards';
-import { ensurePartsStyles, fitnessTone, skillIcon, starsEl, statTile, statusPill, type Tone } from '../parts';
+import { ensurePartsStyles, injuryRiskTone, riskLabel, riskWord, skillIcon, starsEl, statTile, statusPill, type Tone } from '../parts';
 import { ensurePlayerTableStyles } from '../playerTable';
 import { statHelp } from '../statHelp';
 import { fmtMoney } from './finance';
@@ -62,10 +63,12 @@ import { xpText, focusLabel, spendPoint, spendPointBlock, spendSquadPoint } from
 import { LINEUP_SLOTS, commitLineup, effectiveRating, resolveLineup, setCaptain, setKicker, learningProp, statsAt } from '../../systems/lineup';
 import { kickerAndCaptain } from '../../match/league/sheets';
 import { potentialView, potentialViewText } from '../../systems/scouting';
+import { commentaryMode, callerCEnabled } from '../../labs/flags';
+import { addCommentaryNickname } from '../commentaryNickname';
 import { renamePlayer } from '../../systems/rename';
 import { nameField, renameButton } from '../rename';
 import { awayPlayerIds, campDisposalProblem } from '../../systems/playerAssignments';
-import { clubReservations, curfewOmitted, lineupAbsences } from '../../systems/playerAvailability';
+import { awayDescription, clubReservations, curfewOmitted, lineupAbsences } from '../../systems/playerAvailability';
 import { challengeHonours } from '../../systems/individualChallenges';
 import { nextReservation, reservationText, tripAttr, tripKind } from '../playerReservations';
 import { ordinal } from '../../utils/ordinal';
@@ -118,8 +121,6 @@ export interface PlayerPageModel {
   morale: { value: number; word: string; reasons: string[]; match: string | null };
   /** "Fit" or "Out 3 weeks". */
   fitness: string;
-  /** Fitness as a %, as the Squad table shows it ({@link fitnessPct}). */
-  fitnessPct: number;
   /** The number he wears this week (squad only, {@link squadNumbers}), or null. */
   number: number | null;
   /** His jobs in the nine (squad only, N11): null for anyone else. */
@@ -156,10 +157,7 @@ export function moraleMatchText(p: Pick<Player, 'morale' | 'stats' | 'position'>
   return parts.length ? `${parts.join(', ')} in matches` : null;
 }
 
-/** Injury risk in a word, by thirds of the 1–100 range. */
-export function riskWord(risk: number): string {
-  return risk < 34 ? 'low' : risk < 67 ? 'moderate' : 'high';
-}
+export { riskWord } from '../parts';
 
 export { positionLabel } from '../../data/player';
 
@@ -246,7 +244,7 @@ export function playerActions(p: Player, ctx: PlayerContext, state: GameState): 
  */
 export function lineupSlotText(state: GameState, playerId: string): string {
   const away = clubReservations(state).find(t=>t.away && t.playerId===playerId);
-  if (away) return `Away at ${away.title}`;
+  if (away) return awayDescription(away.title);
   if (curfewOmitted(state) === playerId) return 'Left out this game';
   if (state.miniMissions?.active?.terms.kind === 'missedCurfew' && state.miniMissions.active.terms.people[0].id === playerId
     && state.squad.find(p => p.id === playerId)?.suspendedWeeks) return 'Suspended';
@@ -257,15 +255,6 @@ export function lineupSlotText(state: GameState, playerId: string): string {
   if (side.bench.some((p) => p.id === playerId)) return 'On the bench';
   const picked = state.lineup.starters.includes(playerId) || state.lineup.bench.includes(playerId);
   return picked ? 'Picked, but injured' : 'Not picked';
-}
-
-/**
- * Fitness, for the Squad table and the player page: 100 less his injury risk
- * (how much his body can take), 0 while he is injured. A ban does not touch it.
- */
-export function fitnessPct(p: Pick<Player, 'injuredWeeks' | 'injuryRisk'>): number {
-  if (p.injuredWeeks > 0) return 0;
-  return Math.max(0, Math.min(100, Math.round(100 - p.injuryRisk)));
 }
 
 /**
@@ -322,7 +311,7 @@ export function playerPageModel(p: Player, ctx: PlayerContext, state: GameState)
     position: positionLabel(p.position),
     age: p.age,
     overall: overallRating(p),
-    where: ctx.kind === 'squad' ? (awayPlayerIds(state).has(p.id) ? 'Your squad' : `Your squad · ${lineupSlotText(state, p.id)}`) : ctx.kind === 'freeAgent' ? (p.junior ? 'Academy prospect' : 'Free agent') : ctx.club.name,
+    where: ctx.kind === 'squad' ? (awayPlayerIds(state).has(p.id) ? 'Your squad' : `Your squad · ${lineupSlotText(state, p.id)}`) : ctx.kind === 'freeAgent' ? (p.junior ? 'Academy prospect' : 'Free agent') : ctx.club.name + (repDuty(state)?.get(ctx.club.id)?.has(p.id) ? ' · Rep duty' : ''),
     assignment,
     // Stats train in fractions; the page shows whole numbers.
     stats: shownStats(p.position).map((key) => ({
@@ -348,7 +337,6 @@ export function playerPageModel(p: Player, ctx: PlayerContext, state: GameState)
     morale: { value: p.morale, word: moraleWord(p.morale), reasons: squad ? moraleReasons(p) : [], match: squad && !state.cardWeek ? moraleMatchText(p) : null },
     fitness: p.injuredWeeks > 0 ? `Out ${weeksText(p.injuredWeeks)}` : (p.suspendedWeeks ?? 0) > 0 ? `Banned ${weeksText(p.suspendedWeeks ?? 0)}` : 'Fit',
     injured: p.injuredWeeks > 0 || (p.suspendedWeeks ?? 0) > 0,
-    fitnessPct: fitnessPct(p),
     number: squad ? squadNumbers(state).get(p.id) ?? null : null,
     roles: squad ? rolesOf(sideRoles(state), p.id) : null,
     injuryRisk: riskWord(p.injuryRisk),
@@ -420,6 +408,18 @@ export const PLAYER_CSS = `
 .nrl-player-foot > .nrl-player-where { flex: 1 1 auto; min-width: 0; }
 .nrl-player-where { font-size: 0.8125rem; color: var(--nrl-text-2); }
 .nrl-player-out { color: var(--nrl-neg); }
+/* The extra picker needs room across the phone and a scrollable page above the keyboard. */
+.nrl-player.nrl-editing-commentary { display: block; overflow-y: auto; overscroll-behavior: contain; }
+.nrl-editing-commentary .nrl-player-head { display: flex; align-items: flex-start; margin-bottom: 8px; }
+.nrl-editing-commentary .nrl-player-head :is(.nrl-stars,.nrl-player-pills,.nrl-player-portrait) { display: none; }
+.nrl-editing-commentary .nrl-player-panel { overflow: visible; margin-top: 8px; }
+.nrl-commentary-nickname { display: grid; gap: 4px; grid-template-columns: minmax(0, 1fr); }
+.nrl-commentary-nickname .nrl-rename-row { justify-content: space-between; flex-wrap: wrap; }
+.nrl-commentary-nickname select.nrl-rename-input { flex: 2 1 12rem; }
+.nrl-commentary-nickname [role=status] { color: var(--nrl-muted); }
+@media (max-width: 480px) {
+  .nrl-editing-commentary .nrl-player-head { flex-direction: column; align-items: stretch; }
+}
 /* Stats: his four as big tiles (00's stat tile); the faint bar is the ceiling. */
 .nrl-player-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
 .nrl-player-stats .nrl-stat-tile { display: grid; grid-template-columns: 1fr auto; grid-template-rows: 1fr auto auto; align-items: center; }
@@ -651,11 +651,10 @@ export function moraleTone(m: number): Tone {
   return m >= 70 ? 'pos' : m >= 50 ? 'muted' : m >= 30 ? 'neg' : 'alert';
 }
 
-/** The fitness pill: "Fit 88%" in its tone, or "Out 3 wk" / "Banned 2 wk" in red. */
-function fitnessPill(p: Player, pct: number): HTMLElement {
+function availabilityPill(p: Player): HTMLElement {
   if (p.injuredWeeks > 0) return statusPill(`Out ${p.injuredWeeks} wk`, 'alert');
   if ((p.suspendedWeeks ?? 0) > 0) return statusPill(`Banned ${p.suspendedWeeks} wk`, 'alert');
-  return statusPill(`Fit ${pct}%`, fitnessTone(pct));
+  return statusPill(riskLabel(p.injuryRisk), injuryRiskTone(p.injuryRisk));
 }
 
 /**
@@ -700,6 +699,7 @@ export function openPlayerPage(player: Player, opened: PlayerContext, opts: {
     closeModal();
   };
   const removed = (): void => {
+    stopPreview?.();
     stopWait?.();
     offState();
     offOwner();
@@ -720,6 +720,9 @@ export function openPlayerPage(player: Player, opened: PlayerContext, opts: {
   };
   // Rename (#398): the field's open, and what's typed survives a re-render.
   let renaming: string | null = null;
+  let editInstallation: number | undefined;
+  let speech: Player['commentaryName'] | 'auto';
+  let stopPreview: (() => void) | undefined;
   const back = backButton(opts.backLabel ?? backLabel(opened), finish);
 
   /** The deals (Sign / Renew / Sell / Release) as buttons, with the two-tap Release and the sale review. */
@@ -767,6 +770,10 @@ export function openPlayerPage(player: Player, opened: PlayerContext, opts: {
   };
 
   const render = (): void => {
+    stopPreview?.();
+    stopPreview = undefined;
+    // Two careers started with the same seed can share player IDs. Keep drafts in their own career.
+    if (editInstallation !== stateInstallation()) renaming = null;
     const state = getState();
     // A club edit replaces the object. Resolve the roster, name and strip together.
     const ctx: PlayerContext = opened.kind === 'rival'
@@ -813,7 +820,8 @@ export function openPlayerPage(player: Player, opened: PlayerContext, opts: {
         onDraft: (text) => { renaming = text; },
         onCancel: () => { renaming = null; render(); },
         onSave: (name) => {
-          const res = renamePlayer(getState(), p.id, name);
+          if (editInstallation !== stateInstallation()) return 'Open this player again.';
+          const res = renamePlayer(getState(), p.id, name, speech);
           if (!res.ok) return res.why;
           renaming = null;
           if (res.patch) {
@@ -824,12 +832,16 @@ export function openPlayerPage(player: Player, opened: PlayerContext, opts: {
           return null;
         },
       });
+    if (rename && speech !== undefined) {
+      stopPreview = addCommentaryNickname(rename, speech, choice => { speech = choice; });
+    }
+    content.classList.toggle('nrl-editing-commentary', !!stopPreview);
     const head = el('div', { class: 'nrl-player-head' }, back, portrait,
       el('div', { class: 'nrl-player-id' },
         ...(rename ? [rename] : [el('div', { class: 'nrl-player-name', text: m.name })]),
         el('div', { class: 'nrl-player-meta', text: meta })),
       el('div', { class: 'nrl-player-pills' },
-        fitnessPill(p, m.fitnessPct),
+        availabilityPill(p),
         statusPill(m.morale.word, moraleTone(m.morale.value))),
       starsEl(m.stars ?? 0));
 
@@ -837,7 +849,12 @@ export function openPlayerPage(player: Player, opened: PlayerContext, opts: {
     const tabs = segmented(PLAYER_TABS, tab, (id) => { tab = id; spending = false; render(); }, { label: 'Player page', class: 'nrl-player-tabs' });
     for (const [id, b] of tabs.buttons) b.setAttribute('data-player-tab', id);
     const bar = el('div', { class: 'nrl-player-bar' }, tabs.el,
-      ...(rename ? [] : [renameButton(() => { renaming = m.name; render(); })]));
+      ...(rename ? [] : [renameButton(() => {
+        editInstallation = stateInstallation();
+        renaming = m.name;
+        speech = callerCEnabled() && commentaryMode() === 'caller-c' ? p.commentaryName ?? 'auto' : undefined;
+        render();
+      })]));
 
     const panel = el('div', { class: 'nrl-player-panel', attrs: { 'data-player-panel': tab } });
     let foot: HTMLElement | null = null;
@@ -1068,7 +1085,7 @@ export function openPlayerPage(player: Player, opened: PlayerContext, opts: {
         el('div', { class: 'nrl-player-line', attrs: { 'data-potential': '' }, text: m.potential }),
         ...(m.trainingFocus ? [line("This week's training", m.trainingFocus)] : []),
         line('Morale', moraleText),
-        line('Injury risk', m.injuryRisk),
+        ...(m.injured ? [line('Injury risk', m.injuryRisk)] : []),
         ...(m.season ? [line('This season', fmtTally(m.season))] : []),
         ...(m.career ? [line('Career', fmtTally(m.career))] : []),
         ...(m.tenure ? [el('div', { class: 'nrl-player-line', text: m.tenure })] : []),
@@ -1116,7 +1133,7 @@ export function openPlayerPage(player: Player, opened: PlayerContext, opts: {
 
   // A full sheet in the band above the dock (#203); ◂ back is the one close (#349 A5).
   // A drill-in from a list: it cuts in, with no dialog's entrance (#606).
-  // nrl-player-free: a free agent's page (Sign on its Deal tab), the one the tutorial's signing step rings (#838).
+  // nrl-player-free: a free agent's page (Sign on its Deal tab).
   const backdrop = openModal(content, { class: `nrl-player-modal${opened.kind === 'freeAgent' ? ' nrl-player-free' : ''}`, region: true, cut: true, onRemove: removed });
   backdrop.addEventListener('click', event => {
     if (event.target === backdrop) returnToOwner = true;

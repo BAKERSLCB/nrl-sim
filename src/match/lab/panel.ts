@@ -29,7 +29,7 @@ export interface LabPanelHooks {
 }
 
 const STYLE_ID = 'nrl-lab-styles';
-/** At or below this viewport height (a phone on its side) the lab panel goes compact and starts collapsed. */
+/** A phone's shorter side determines the initial tools. Compact layout applies in landscape. */
 const SHORT_SCREEN_PX = 480;
 
 export class LabPanel {
@@ -174,7 +174,7 @@ export class LabPanel {
       button(speedLabel(s), () => {
         ctrl.setSpeed(s);
         this.sync();
-      }, { class: 'nrl-lab-mini' }),
+      }, { class: 'nrl-lab-mini nrl-lab-speed' + (s < 1 ? ' nrl-lab-slow' : '') }),
     );
     this.readout = el('span', { class: 'nrl-lab-readout' });
     this.label = el('div', { class: 'nrl-lab-label' });
@@ -246,7 +246,7 @@ export class LabPanel {
       el('div', { class: 'nrl-lab-row nrl-lab-more' }, el('span', { text: 'H' }), hAtk, hDef, hMor),
       el('div', { class: 'nrl-lab-row nrl-lab-more' }, el('span', { text: 'A' }), aAtk, aDef, aMor),
       ...(styles ? [el('div', { class: 'nrl-lab-hint nrl-lab-more', text: styles })] : []),
-      el('div', { class: corner ? 'nrl-lab-row nrl-lab-more' : 'nrl-lab-row' }, ...(corner ? [] : [this.playBtn]), step, whistle, ...this.speedBtns, this.readout),
+      el('div', { class: corner ? 'nrl-lab-row nrl-lab-more' : 'nrl-lab-row nrl-lab-playback' }, ...(corner ? [] : [this.playBtn]), step, whistle, ...this.speedBtns, this.readout),
       ...(hooks.art ? [hooks.art] : []),
       ...callsRow,
       this.scrub,
@@ -271,8 +271,9 @@ export class LabPanel {
       this.playBtn.parentElement?.insertBefore(restart, this.playBtn.nextSibling);
       this.playBtn.setAttribute('aria-label', 'Play or pause match');
     }
-    // A short screen (a phone on its side) starts with just the play controls; + opens the rest.
-    if (corner || MATCH_PREVIEW || window.matchMedia?.(`(max-height: ${SHORT_SCREEN_PX}px)`).matches) {
+    // The panel can mount behind the rotate prompt. Decide once so later turns respect + and –.
+    const phone = window.matchMedia?.(`(max-height: ${SHORT_SCREEN_PX}px), (max-width: ${SHORT_SCREEN_PX}px)`).matches;
+    if (corner || MATCH_PREVIEW || phone) {
       this.root.setAttribute('data-collapsed', '');
       collapse.textContent = '+';
     }
@@ -334,7 +335,8 @@ export class LabPanel {
         ),
       );
     }
-    if (r.tick !== this.lastStatsTick && r.tick % 20 === 0) {
+    // A paused link or scrub can stop between whole seconds. Show its stats when the tools open.
+    if (r.tick !== this.lastStatsTick && (!r.playing || r.tick % 20 === 0)) {
       this.lastStatsTick = r.tick;
       this.stats.textContent = statsLine(statsWindow(r.history, r.tick));
     }
@@ -360,6 +362,7 @@ async function copyText(text: string): Promise<boolean> {
 
 function ensureLabStyles(): void {
   if (document.getElementById(STYLE_ID)) return;
+  const compact = '.nrl-lab[data-collapsed]:not([data-corner], [data-preview])';
   const style = document.createElement('style');
   style.id = STYLE_ID;
   style.textContent = `
@@ -414,11 +417,25 @@ function ensureLabStyles(): void {
 @media (max-height: ${SHORT_SCREEN_PX}px) {
   .nrl-lab { width: min(19rem, calc(100vw - 1rem)); padding: 0.3rem 0.4rem; gap: 0.2rem; font-size: 0.66rem; }
   .nrl-lab-log { max-height: 3.8em; }
-  /* The game's 44px tap targets don't fit the lab on a short screen; 30px still taps. */
+  /* Expanded tools and field previews have extra rows. The collapsed Lab uses full targets below. */
   .nrl-lab .nrl-btn { min-height: 30px; padding: 0.1rem 0.35rem; font-size: 0.66rem; }
   .nrl-lab .nrl-lab-mini { padding: 0.1rem 0.3rem; }
   .nrl-lab-select, .nrl-lab-seed, .nrl-lab-code { padding: 0.05rem 0.2rem; }
   .nrl-lab-title { font-size: 0.7rem; }
+  /* Even a wide phone can have a left inset. Leave room for the ball to
+     run ahead of the camera. The timer gets its own row through tick 10000. */
+  ${compact} {
+    width: clamp(10rem, calc(50vw - 6.5rem - env(safe-area-inset-left, 0px)), 16rem);
+    max-width: calc(50vw - 2.5rem - env(safe-area-inset-left, 0px));
+  }
+  ${compact} .nrl-lab-head { flex-wrap: nowrap; }
+  ${compact} .nrl-btn { min-height: 44px; font-size: 0.8rem; }
+  ${compact} .nrl-lab-playback { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 3px; }
+  ${compact} .nrl-lab-playback .nrl-btn { grid-column: span 2; }
+  ${compact} .nrl-lab-playback .nrl-lab-slow { grid-column: span 3; }
+  ${compact} .nrl-lab-readout { grid-column: 1 / -1; margin: 0; text-align: center; font-size: 0.75rem; }
+  ${compact} .nrl-lab-label { color: #c9d1ea; }
+  ${compact} .nrl-lab-stats { display: none; }
 }`;
   document.head.appendChild(style);
 }

@@ -1,11 +1,11 @@
 import { pollMatchPlay } from '../../e2e-match-play.mjs';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, setMatchSpeed, setupStep } from '../common.mjs';
+import { confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, setMatchSpeed, waitForClubForm } from '../common.mjs';
 
 /** The plays the club takes in: wide launch rules (second-man: any but your 20, tackles 1–4), so one is on most sets. */
 const PLAYS = ['second-man', 'block-play', 'cut-out-winger'];
-/** New-club draw for the first trial, shared across the three phones. */
+/** New-club draw for Round 1, shared across the three phones. */
 const CAREER_SEED = 468;
 /** Every coach call (CALLS.unlocks, all four levels): a top Coach's Office. */
 const ALL_CALLS = ['hit-up', 'hold', 'fresh-legs', 'kickoff-short', 'kickoff-long', 'shift-left', 'shift-right', 'rush', 'offload', 'gang-tackle', 'kick-early', 'run-it', 'grubber', 'take-two', 'tap-go', 'bomb', 'field-goal', 'forty-twenty'];
@@ -221,12 +221,10 @@ export async function runMatchPlays(browser, sizes = [[844, 390], [667, 375], [5
         await page.goto(BASE);
         await page.waitForSelector('[data-nrl-clubname]');
         await page.evaluate(() => window.__restoreMatchPlaysClock());
-        await setupStep(page);
+        await waitForClubForm(page);
         await page.locator('[data-nrl-start]').tap();
         await confirmStartingLeague(page);
         await page.locator('[data-expansion-work]').tap();
-        const skip = page.locator('.nrl-tutorial-skip');
-        if (await skip.count()) await skip.tap();
         if (withPlays) {
           // A club that has bought three plays and taken them in (phase 2's Playbook and Lineup do this by tapping; webkit playbook.mjs checks that).
           await page.evaluate((ids) => { const s = window.__nrlState(); s.playbook.owned = [...ids]; s.lineup.plays = [...ids]; }, PLAYS);

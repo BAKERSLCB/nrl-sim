@@ -32,8 +32,8 @@ import { gunzipSync } from 'node:zlib';
 import { join } from 'node:path';
 import { chromium } from 'playwright-core';
 import { webkit } from 'playwright-core-webkit';
-import { skipFromPill, toGrounds } from './e2e-webkit/common.mjs';
-import { setupStep } from './e2e-webkit/newClub.mjs';
+import { openNav, skipFromPill, toGrounds } from './e2e-webkit/common.mjs';
+import { waitForClubForm } from './e2e-webkit/newClub.mjs';
 import { HOST, requireFreePort, startPreview } from './lib/previewServer.mjs';
 
 const argv = process.argv.slice(2);
@@ -128,17 +128,14 @@ async function answerShare(page, answer) {
 }
 
 async function newCareer(page) {
-  await setupStep(page, 1);
+  await waitForClubForm(page);
   await page.fill('[data-nrl-clubname]', 'Analytics Test FC');
-  await setupStep(page, 2);
   await page.click('[data-nrl-start]');
   await page.locator('[data-nrl-league-selection]').waitFor({ timeout: 60000 });
   await page.locator('[data-nrl-league-confirm]').click();
   await page.locator('[data-nrl-league-selection]').waitFor({ state: 'detached', timeout: 60000 });
   await page.click('[data-expansion-work]');
   await page.waitForSelector('.nrl-dock');
-  const skip = page.locator('.nrl-tutorial-skip');
-  if (await skip.count()) await skip.first().click();
 }
 
 /** A handled failure's $exception (#1663): only the allowlist, handled, no stack or message. */
@@ -203,14 +200,17 @@ async function main() {
         if (await match.isVisible()) break;
         await prompts.first().click();
       }
+      // The first match's intro can still cover the skip pill on a slow phone.
+      const introSkip = page.locator('[data-intro-skip]');
+      await page.addLocatorHandler(introSkip, () => introSkip.tap());
       await skipFromPill(page);
       await page.locator('[data-back-to-club]:visible').first().waitFor({ timeout: 60_000 });
       for (let i = 0; i < 40 && !seen.events.some(e => e.event === 'match_finished'); i++) await wait(500);
       const kickoff = seen.events.filter(e => e.event === 'first_kickoff');
       const finished = seen.events.filter(e => e.event === 'match_finished');
-      if (kickoff.length !== 1 || kickoff[0].properties.fixture_type !== 'trial') fail('first trial did not count once');
+      if (kickoff.length !== 1 || kickoff[0].properties.fixture_type !== 'league') fail('Round 1 did not count once');
       if (finished.length !== 1 || finished[0].properties.finish_method !== 'skip_to_full_time') fail('Skip did not count one skipped result');
-      else ok('Play Week and Skip record one trial start and its actual finish method');
+      else ok('Play Week and Skip record one league start and its actual finish method');
       const names = seen.events.map((e) => e.event);
       for (const want of ['career_started', 'tab_viewed']) {
         if (names.includes(want)) ok(`${want} sent to ${EU}`); else fail(`${want} not sent (saw: ${names.join(', ') || 'nothing'})`);
@@ -287,17 +287,11 @@ async function main() {
           return setItem.call(this, key, value);
         };
       });
-      // Play Week opens the match; the career saves when the skipped match is settled.
-      await page.click('.nrl-dock [data-hud="advance"]');
-      const prompts = page.locator('[data-skip-events]:visible, [data-ask-proceed]:visible, [data-confirm-advance]:visible');
-      const match = page.locator('.nrl-mo-controls [data-skip-pill]');
-      for (let i = 0; i < 5; i++) {
-        await match.or(prompts).first().waitFor({ timeout: 30_000 });
-        if (await match.isVisible()) break;
-        await prompts.first().click();
-      }
-      await skipFromPill(page);
-      await page.locator('[data-back-to-club]:visible').first().waitFor({ timeout: 60_000 }).catch(() => null);
+      // Force a real save without waiting for a random fixture or match overlay.
+      await openNav(page, 'kit');
+      const name = page.locator('[data-club-rename]');
+      await name.fill('Storage Test FC');
+      await name.locator('..').locator('.nrl-rename-save').tap();
       const writes = () => seen.events.filter((e) => e.event === '$exception' && e.properties?.failure_operation === 'save_write');
       for (let i = 0; i < 30 && !writes().length; i++) await wait(500);
       await page.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); window.dispatchEvent(new Event('pagehide')); });

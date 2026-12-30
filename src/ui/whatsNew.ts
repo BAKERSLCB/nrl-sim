@@ -34,7 +34,7 @@ export function changesRow() {
 /** Read at the title so a new install has a baseline even before choosing a club. */
 export function initReleaseNotes(): void {
   if (notice()?.kind !== 'show') return;
-  // League choice and the expansion intro can precede the tutorial. Wait for
+  // League choice and the expansion intro can cover the grounds. Wait for
   // the career to finish guidance before watching for a free dialog slot.
   pending = true;
 }
@@ -46,7 +46,7 @@ export function afterGuidance(): void {
   pending = false;
   const check = (): void => {
     if (dialogOpen() || activeScreen() || document.body.classList.contains(MATCH_ACTIVE_CLASS)
-      || document.querySelector('.nrl-update-toast, .nrl-tutorial, .nrl-toast, [data-expansion-intro]')) return;
+      || document.querySelector('.nrl-update-toast, .nrl-toast, [data-expansion-intro]')) return;
     observer.disconnect();
     const result = notice();
     if (result?.kind !== 'show') return;

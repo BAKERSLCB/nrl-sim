@@ -17,9 +17,9 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-// Found with the kick-off chase as it was before engine revision 51.
+// Found with the kick-off chase as it was before engine revision 51, and choices with the ball as before 64.
 let restoreChase = (): void => {};
-beforeAll(() => { restoreChase = applyTuning({ 'live.restartChaseOn': 0 }); });
+beforeAll(() => { restoreChase = applyTuning({ 'live.restartChaseOn': 0, 'live.freeManPass': 0, 'live.markedM': 0, 'lastTackle.readOn': 0, 'kickContest.chip.on': 0 }); });
 afterAll(() => restoreChase());
 
 it('rebuilds a naturally selected tackle bag on seek and respects reduced motion in a normal fixture', () => {

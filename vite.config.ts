@@ -1,8 +1,11 @@
 /// <reference types="vitest" />
-import { execSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { execFileSync, execSync } from 'node:child_process';
 import { basename, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
+import { releaseFrom, devSettingsFrom } from './src/labs/flags';
+import callerManifest from './scripts/caller-c-lines.json';
 import { VitePWA } from 'vite-plugin-pwa';
 import { formatBuildLabel } from './src/ui/buildInfo';
 import { claudeDirIgnored } from './src/utils/devWatch';
@@ -11,7 +14,7 @@ import { PWA_MANIFEST, brandIndexHtml } from './src/brandBuild';
 import { resolveMatchPreview } from './src/match/preview';
 import { platformFromEnv } from './src/platform';
 
-// BAK-204 (WU-16): installable, offline-capable PWA via generateSW.
+// BAK-204 (WU-16): installable, offline-capable PWA via Workbox.
 // The Phaser chunk is large, so the Workbox precache size cap is raised to ~6MB.
 // devOptions stays disabled so `vite`/`vitest` never register a SW or cache churn.
 // GitHub Pages serves the site from /<repo>/ (GitHub #76): CI sets BASE_PATH
@@ -71,6 +74,15 @@ const PHASER_FLAGS: Record<string, boolean> = {
   PLUGIN_FBINSTANT: false,
   FEATURE_SOUND: false,
 };
+
+// The game draws floodlights and other lighting in its own art. These Phaser
+// pipelines only serve game objects absent from the slim entry.
+const OMITTED_PHASER_PIPELINES = [
+  ['ROPE_PIPELINE', 'RopePipeline'],
+  ['LIGHT_PIPELINE', 'LightPipeline'],
+  ['POINTLIGHT_PIPELINE', 'PointLightPipeline'],
+] as const;
+
 /** A chunk that exists only for the iOS app: the plugins' code, or the module that loads them. */
 function capacitorChunk(chunk: { name: string; moduleIds: readonly string[] }): boolean {
   return chunk.name === 'capacitorFiles' || chunk.moduleIds.some((id) => /[\\/]node_modules[\\/]@capacitor[\\/]/.test(id));
@@ -85,6 +97,36 @@ const sharedWorkers = new Set([
 
 const PHASER_SLIM = fileURLToPath(new URL('./src/vendor/phaser-slim.js', import.meta.url));
 
+// Private listening build only. Do not mount the source folder or put it under public/.
+function callerCAssets(): Plugin {
+  const assets = new Map<string, Buffer>();
+  return {
+    name: 'caller-c-assets',
+    configResolved({ env }) {
+      if (env.VITE_CALLER_C !== '1' || releaseFrom(env) || !devSettingsFrom(env)) return;
+      execFileSync(process.execPath, ['scripts/check-caller-c.mjs'], { stdio: 'inherit' });
+      for (const { key } of callerManifest.lines) {
+        assets.set('audio/caller-c/' + key + '.m4a', readFileSync(resolve(process.env.CALLER_C_DIR!, key + '.m4a')));
+      }
+    },
+    generateBundle() {
+      for (const [fileName, source] of assets) this.emitFile({ type: 'asset', fileName, source });
+    },
+    configureServer(server) {
+      if (!assets.size) return;
+      server.middlewares.use((req, res, next) => {
+        const path = req.url ?? '';
+        const data = path.startsWith(server.config.base) && assets.get(path.slice(server.config.base.length));
+        if (!data) return next();
+        res.setHeader('Content-Type', 'audio/mp4');
+        res.end(data);
+      });
+    },
+  };
+}
+
+const callerCuts = [...callerManifest.lines, ...callerManifest.devLines, ...callerManifest.openers, ...callerManifest.surnames, ...callerManifest.general, ...callerManifest.banter, ...callerManifest.reactions, ...callerManifest.contact, ...callerManifest.situations];
+
 export default defineConfig(({ command }) => ({
   base,
   resolve: command === 'build' ? { alias: [{ find: /^phaser$/, replacement: PHASER_SLIM }] } : {},
@@ -93,6 +135,10 @@ export default defineConfig(({ command }) => ({
   build: {
     // Keep the browser targets previously used by both web and native builds.
     target: ['es2020', 'edge88', 'firefox78', 'chrome87', 'safari14'],
+    // Terser emits a smaller web bundle with the same browser target. Native
+    // builds keep the existing minifier before the separate obfuscation step.
+    minify: native ? 'esbuild' : 'terser',
+    terserOptions: { maxWorkers: 2 },
     // Retain the previous Rollup handling of Phaser's conditional requires.
     commonjsOptions: { strictRequires: 'auto' },
     // Vite 7 strips inline notices by default; distribute dependency notices with every build.
@@ -104,6 +150,8 @@ export default defineConfig(({ command }) => ({
     rollupOptions: { output: { chunkFileNames: (chunk) => capacitorChunk(chunk) ? 'assets/capacitor-[name]-[hash].js' : 'assets/[name]-[hash].js' } },
   },
   define: {
+    __NRL_CALLER_CLIPS__: JSON.stringify(Object.fromEntries(callerCuts.map(({ key, seconds }) => [key, seconds]))),
+    __NRL_CALLER_BYTES__: JSON.stringify(Object.fromEntries(callerCuts.map(({ key, bytes }) => [key, bytes]))),
     __NRL_CLOSED_TEST__: JSON.stringify(closedTest),
     __NRL_BUILD__: JSON.stringify(BUILD_LABEL),
     // #89: src/fx/pwa.ts skips service-worker registration in the native app.
@@ -113,6 +161,7 @@ export default defineConfig(({ command }) => ({
     __NRL_MATCH_PREVIEW__: JSON.stringify(matchPreview),
   },
   plugins: [
+    callerCAssets(),
     // Emit these module workers in the page's graph. Rollup then shares the
     // simulation and painters instead of bundling a copy for each worker.
     // Dev and the obfuscated native build keep Vite's standard worker URLs.
@@ -139,20 +188,34 @@ export default defineConfig(({ command }) => ({
       transform(code, id) {
         if (!/[\\/]node_modules[\\/]phaser[\\/](src|plugins)[\\/]/.test(id)) return null;
         let built = code.replace(/typeof (\w+)/g, (m, flag: string) => (Object.hasOwn(PHASER_FLAGS, flag) ? String(PHASER_FLAGS[flag]) : m));
+        const replace = (original: string | RegExp, replacement = '') => {
+          const found = typeof original === 'string' ? built.includes(original) : original.test(built);
+          if (!found) this.error(`Update the slim Phaser build for ${basename(id)}. Missing ${original}`);
+          built = built.replace(original, replacement);
+        };
         if (/[\\/]renderer[\\/]webgl[\\/]PipelineManager\.js$/.test(id)) {
           // Phaser checks the game config at runtime. Remove the unused effect
           // pipeline imports and let Rollup discard their disabled setup branches.
-          const edits = [
-            ['var disablePreFX = this.game.config.disablePreFX;', 'var disablePreFX = true;'],
-            ['var disablePostFX = this.game.config.disablePostFX;', 'var disablePostFX = true;'],
-            ["var FX = require('./pipelines/fx');", 'var FX;'],
-            ["var FX_CONST = require('../../fx/const');", 'var FX_CONST;'],
-            ["var FXPipeline = require('./pipelines/FXPipeline');", 'var FXPipeline;'],
-          ];
-          for (const [original, replacement] of edits) {
-            if (!built.includes(original)) this.error(`Update the slim Phaser PipelineManager build. Missing ${original}`);
-            built = built.replace(original, replacement);
+          replace('var disablePreFX = this.game.config.disablePreFX;', 'var disablePreFX = true;');
+          replace('var disablePostFX = this.game.config.disablePostFX;', 'var disablePostFX = true;');
+          replace("var FX = require('./pipelines/fx');", 'var FX;');
+          replace("var FX_CONST = require('../../fx/const');", 'var FX_CONST;');
+          replace("var FXPipeline = require('./pipelines/FXPipeline');", 'var FXPipeline;');
+          for (const [key, name] of OMITTED_PHASER_PIPELINES) {
+            replace(`var ${name} = require('./pipelines/${name}');`);
+            replace(`[ CONST.${key}, ${name} ],`);
           }
+        }
+        if (/[\\/]gameobjects[\\/]components[\\/]index\.js$/.test(id)) {
+          replace("FX: require('./FX'),");
+          replace("PathFollower: require('./PathFollower'),");
+        }
+        if (/[\\/]gameobjects[\\/]components[\\/]PostPipeline\.js$/.test(id)) {
+          // The built-in effects are disabled above. Keep the base pipeline
+          // setup and avoid allocating inactive FX controllers for each sprite.
+          replace("var FX = require('../components/FX');");
+          replace('this.postFX = new FX(this, true);');
+          replace(/if \(preFX\)\s*\{\s*this\.preFX = new FX\(this, false\);\s*\}/);
         }
         return built === code ? null : { code: built, map: null };
       },
@@ -181,40 +244,21 @@ export default defineConfig(({ command }) => ({
       // the update bar (src/fx/pwa.ts, src/ui/updatePrompt.ts) instead of
       // swapping itself in mid-session, which could reload a match in progress.
       registerType: 'prompt',
-      strategies: 'generateSW',
+      strategies: 'injectManifest',
+      srcDir: 'src',
+      filename: 'sw.ts',
       manifest: PWA_MANIFEST,
-      workbox: {
+      injectManifest: {
         // The sound effects too: without them an installed game played offline is silent. The music and
         // commentary stay out: they are big, and the game reads fine without them.
         globPatterns: ['**/*.{js,css,html,png,woff2}', 'audio/sfx/*.m4a'],
-        // The privacy page (public/privacy.html, #455) is its own page, not the game: a visit to
-        // /privacy must show it, never the game's index.html fallback.
-        navigateFallbackDenylist: [/\/privacy(?:\.html)?$/],
-        // UK is fetched only for UK careers, including on installed AU builds.
+        // The worker keeps UK out of the precache but needs its exact filename to
+        // prepare updates for players whose UK pack already works offline.
         // The analytics SDK (#450) only when the build has a token and the title is done;
         // offline it simply stays off.
         // The iOS app's Capacitor chunks (named in build.rollupOptions above) load only
         // in the iOS app, which has no service worker, so the web precache stays as it was.
-        globIgnores: ['**/uk-*.js', '**/posthogClient-*.js', '**/capacitor-*.js'],
-        runtimeCaching: [{
-          // Keep the URL hash so a new build can only load its own pack.
-          urlPattern: ({ sameOrigin, url, request }) => {
-            const assets = new URL('assets/', self.location.href).pathname;
-            return sameOrigin && !url.search && (!request.destination || request.destination === 'script')
-              && url.pathname.startsWith(assets) && /^uk-[\w-]+\.js$/.test(url.pathname.slice(assets.length));
-          },
-          handler: 'CacheFirst',
-          options: {
-            cacheName: `nrl-uk-pack-${base}`,
-            expiration: { maxEntries: 4 },
-            plugins: [{
-              // Some hosts answer a missing chunk with the HTML shell and a 200.
-              cacheWillUpdate: async ({ response }) => response.status === 200 && !response.redirected
-                && /^(?:text|application)\/(?:java|ecma)script\b/i.test(response.headers.get('content-type') ?? '')
-                ? response : null,
-            }],
-          },
-        }],
+        globIgnores: ['**/posthogClient-*.js', '**/capacitor-*.js'],
         maximumFileSizeToCacheInBytes: 6_000_000,
       },
       devOptions: { enabled: false },

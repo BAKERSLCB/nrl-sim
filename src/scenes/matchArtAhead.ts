@@ -21,11 +21,12 @@ import { resolveKits } from '../art/match/kitClash';
 import { PixelBuffer, toTexture, type TextureHost } from '../art/pixel';
 import type { IdleSlice } from '../art/grounds';
 import { groundForMatch } from '../art/match/ground';
+import { adoptPitchWear, pitchWear, pitchWearReady, TURF_LAYERS, type TurfPixels } from '../art/match/pitchWear';
 import { CLASSIC_GROUND, type GroundLook } from '../art/match/stadium';
 import { fixtureArtKey, fixtureArtPieces, paintFixtureArt, reviveFixtureArt, type FixtureArt, type FixtureKits } from '../art/match/fixtureArt';
 import { fieldOffsetX } from './matchField';
 import { liveRingPixels } from '../match/view/ringTexture';
-import { atmosphereGrade, cachedLightmap, lightingForFixture } from '../art/match/atmosphere';
+import { atmosphereGrade, cachedLightmap, lightingForFixture, venueLightKey } from '../art/match/atmosphere';
 
 /** How long the art worker gets before the art is painted here instead (ms). */
 const ART_WORKER_TIMEOUT_MS = 20_000;
@@ -144,8 +145,26 @@ function askWorker<T>(request: object, revive: (raw: T) => T, instead: () => T):
   });
 }
 
-function paintElsewhere(offsetX: number, kits: FixtureKits, ground: GroundLook): Promise<FixtureArt> {
-  return askWorker<FixtureArt>({ offsetX, kits, ground, signs: activePack().vocab.stadiumSigns }, reviveFixtureArt, () => paintFixtureArt(offsetX, kits, ground));
+async function paintElsewhere(offsetX: number, kits: FixtureKits, ground: GroundLook): Promise<FixtureArt> {
+  // The queue runs one painting at a time. Ask once per page, independently
+  // of the fixture key, and keep the pixels even if the kits change in flight.
+  const art = await askWorker<FixtureArt & { turf?: TurfPixels }>(
+    { offsetX, kits, ground, signs: activePack().vocab.stadiumSigns, turf: !pitchWearReady() },
+    raw => {
+      if (raw.turf) adoptPitchWear(raw.turf);
+      return reviveFixtureArt(raw);
+    },
+    () => paintFixtureArt(offsetX, kits, ground),
+  );
+  // No worker, a failed worker, or an older reply. Give each condition
+  // its own task here, away from both the stadium paint and scene build.
+  if (!pitchWearReady()) {
+    for (const layer of TURF_LAYERS) {
+      await new Promise<void>(resolve => setTimeout(resolve, 0));
+      pitchWear(layer);
+    }
+  }
+  return art;
 }
 
 /**
@@ -275,29 +294,30 @@ export function initMatchArtAhead(host: ArtAheadHost): () => void {
     const textures = host.textures();
     for (const p of fixtureArtPieces(art)) if (p.texKey && textures?.exists(p.texKey)) textures.remove(p.texKey);
   };
-  let queued = false;
+  let queued: ReturnType<typeof setTimeout> | undefined;
   /** The rings and light maps last warmed for. */
   let warmedFor = '';
   const look = (): void => {
     // Not during a multi-week run, nor under a match: there the fixture is the one on
     // screen (its art already taken) and the worker would compete with Skip's.
     if (advanceInProgress() || host.busy()) {
-      setTimeout(look, 1000);
+      queued = setTimeout(look, 1000);
       return;
     }
-    queued = false;
+    queued = undefined;
     const state = getState();
     const fixture = nextSeasonFixture(state);
     if (!fixture) return;
     const sides = nextFixtureSides(state, fixture);
     if (!sides) return;
     const kits = resolveSideKits(sides[0], sides[1]);
-    void fixtureArtFor(fieldOffsetX(), { home: kits.home, away: kits.away }, groundForMatch(state, fixture));
+    const ground = groundForMatch(state, fixture);
+    void fixtureArtFor(fieldOffsetX(), { home: kits.home, away: kits.away }, ground);
     // The players' rings and, after dark, the light maps (dry or wet: the weather is
     // rolled at kick-off) too, one per idle slice; both are kept for the match.
     const lighting = lightingForFixture(fixture, state.season);
     // Once a fixture: any state change looks again, and the cached art needs no second look.
-    const warmKey = `${kits.ringStyles.home}${kits.rings.home}|${kits.ringStyles.away}${kits.rings.away}|${lighting}`;
+    const warmKey = `${kits.ringStyles.home}${kits.rings.home}|${kits.ringStyles.away}${kits.rings.away}|${lighting}|${venueLightKey(ground)}`;
     if (warmKey === warmedFor) return;
     warmedFor = warmKey;
     const later: (() => void)[] = [
@@ -305,7 +325,7 @@ export function initMatchArtAhead(host: ArtAheadHost): () => void {
       () => liveRingPixels(kits.ringStyles.away, kits.rings.away),
       ...(lighting === 'day' ? [] : (['clear', 'rain'] as const).map((w) => () => {
         const g = atmosphereGrade(w, lighting);
-        if (g.pool !== 0xffffff || g.edge !== 0xffffff) cachedLightmap(fieldOffsetX(), g, 8);
+        if (g.pool !== 0xffffff || g.edge !== 0xffffff) cachedLightmap(fieldOffsetX(), g, 8, ground);
       })),
     ];
     const next = (): void => {
@@ -315,15 +335,15 @@ export function initMatchArtAhead(host: ArtAheadHost): () => void {
     whenIdleSoon(next);
   };
   const soon = (): void => {
-    if (queued) return;
-    queued = true;
-    setTimeout(look, 0);
+    if (queued !== undefined) return;
+    queued = setTimeout(look, 0);
   };
   const offs = [bus.on('week:advanced', soon), bus.on('state:changed', soon)];
   warmMatchArt();
   soon();
   return () => {
     offs.forEach((off) => off());
+    clearTimeout(queued); // A delayed retry must not replace the next host's painting.
     uploadAhead = null;
     dropUploads = null;
   };

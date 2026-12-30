@@ -1,12 +1,12 @@
 // Production command and club-match QA. Call sequentially: the game store and
 // week hooks are process singletons, and each case installs its own memory slot.
-import { PROGRESSION, type Difficulty } from '../config';
+import { PROGRESSION } from '../config';
 import { preparePack } from '../content';
 import { advanceUntil } from '../core/advance';
 import { bus, type Events } from '../core/events';
 import { __setStorage, __unlockSaves, exportSave, flushSaveMeta, getActiveSlot, importSave,
   installImportedSave, loadSlot, saveIfChanged, setActiveSlot } from '../core/save';
-import { emptyFinance, FINANCE_LINES, getState, loadState, setState, type GameState, type Player } from '../core/state';
+import { emptyFinance, FINANCE_LINES, getState, loadState, type GameState, type Player } from '../core/state';
 import { careerNamespace, setCareerNamespace } from '../core/storage/local';
 import { slotKey } from '../core/storageKeys';
 import { advanceWeek, advanceWeeks, clearHeldWeek, clearSeasonHooks, clearTickHooks, failedIntervalProblem, weekHeld } from '../core/time';
@@ -37,7 +37,7 @@ import { advanceWeekAsTapped, checkState, emptyTally, measuredMatch, registerAll
 export interface ChallengeCareerQACase {
   pack: 'au' | 'uk';
   edition: ChallengeEditionId;
-  difficulty: Difficulty;
+  difficulty: 'normal';
   role: AssignmentQARole;
   mode: 'auto' | 'manual';
   coaching: 'manual' | 'auto' | 'finish';
@@ -46,10 +46,10 @@ export interface ChallengeCareerQACase {
 
 export const CHALLENGE_CAREER_QA_CASES: readonly ChallengeCareerQACase[] = [
   { pack: 'au', edition: 'showground', difficulty: 'normal', role: 'starter', mode: 'auto', coaching: 'manual', camp: true },
-  { pack: 'au', edition: 'showground', difficulty: 'easy', role: 'bench', mode: 'auto', coaching: 'finish' },
-  { pack: 'uk', edition: 'showground', difficulty: 'hard', role: 'reserve', mode: 'manual', coaching: 'finish' },
-  { pack: 'uk', edition: 'invitational', difficulty: 'easy', role: 'starter', mode: 'auto', coaching: 'auto' },
-  { pack: 'au', edition: 'invitational', difficulty: 'hard', role: 'bench', mode: 'manual', coaching: 'finish' },
+  { pack: 'au', edition: 'showground', difficulty: 'normal', role: 'bench', mode: 'auto', coaching: 'finish' },
+  { pack: 'uk', edition: 'showground', difficulty: 'normal', role: 'reserve', mode: 'manual', coaching: 'finish' },
+  { pack: 'uk', edition: 'invitational', difficulty: 'normal', role: 'starter', mode: 'auto', coaching: 'auto' },
+  { pack: 'au', edition: 'invitational', difficulty: 'normal', role: 'bench', mode: 'manual', coaching: 'finish' },
   { pack: 'uk', edition: 'invitational', difficulty: 'normal', role: 'reserve', mode: 'manual', coaching: 'manual' },
 ];
 
@@ -499,7 +499,7 @@ async function measureChallengeCareer(options: ChallengeCareerQACase & { source:
       && incoming.competitions.leagueCareer.scheduleSeed === source.careerSeed
       && !incoming.competitions.individualChallenges?.length && !incoming.competitions.assignments?.length,
     'source does not match its recorded pre-entry career');
-    setState({ settings: { ...incoming.settings, difficulty } });
+    requireThat(incoming.settings.difficulty === difficulty, 'loaded career must still be on Normal');
     setSpendPointsMyself(mode === 'manual');
     requireThat(saveIfChanged(getState(), true), 'could not save the paired settings');
     registerAllSystems();

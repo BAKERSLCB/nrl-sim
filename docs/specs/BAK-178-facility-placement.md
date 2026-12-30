@@ -71,6 +71,11 @@ Behaviour:
 - `validatePlacement` reasons (exact strings): `'out-of-bounds'`, `'overlap'`,
   `'insufficient-funds'`. Bounds fail if `x<0 || y<0 || x+w>GRID_W || y+h>GRID_H`.
   Overlap fails if any footprint tile intersects an existing facility footprint.
+- On touch, a tap on a build preview (including the suggested plot) or a drag
+  only aims. **Build here** confirms at the price shown. A mouse click on the
+  ghost and the existing Move shortcut still confirm. The camera keeps the
+  entire preview clear of the measured placement bar, rail and dock after
+  selecting a plot or releasing a drag ([#2096](https://github.com/ch-leon/nrl-sim/issues/2096)).
 - Ghost tint: each footprint tile shows `tile-highlight-ok` if the whole placement
   validates, else `tile-highlight-bad` (all-or-nothing, whole footprint one colour).
 - `confirm()`: re-runs `validatePlacement`; if `!ok` returns it and emits

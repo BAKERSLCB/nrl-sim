@@ -1,6 +1,6 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, toGrounds, openNav, reachProblems, recruitListView, setupStep, slotMenu, unlockDevSettings, holdDate } from '../common.mjs';
+import { checkpointAndReturn, confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, toGrounds, openNav, reachProblems, recruitListView, openAllForQA, waitForClubForm, slotMenu, unlockDevSettings, holdDate } from '../common.mjs';
 
 // ── Landscape screens (#336, #344, #347, #343, #351) ─────────────────────────
 // Every nav screen and the main popups on a phone held sideways. Each must show
@@ -46,13 +46,13 @@ const NAV_SCREENS = [
   { id: 'build', box: '.nrl-screen-region', rows: '.nrl-build-list > *', card: '.nrl-build-card-grid [data-build-card]', primary: ['.nrl-build-list > :first-child'] },
   // #610: THIS WEEK's seven lines all show; the seventh, Home gates, was under the sheet's foot.
   { id: 'finance', box: '.nrl-screen-region', rows: '.nrl-finance-row', all: '.nrl-finance-lines > .nrl-finance-row', card: '.nrl-finance-tile', primary: ['[data-finance-contracts]'] },
-  // The card catalogue scrolls on short phones. The Staff/Board switch and
+  // The card catalogue scrolls on short phones. SQUAD's switch and
   // the dock's exit stay in reach even when a full card needs scrolling.
-  { id: 'staff', box: '.nrl-screen-region', rows: '[data-staff-card]', minRows: 0, primary: ['[data-seg="staff"]', '[data-seg="board"]'] },
+  { id: 'staff', box: '.nrl-screen-region', rows: '[data-staff-card]', minRows: 0, primary: ['[data-seg="staff"]', '[data-seg="recruit"]'] },
   { id: 'contracts', box: '.nrl-screen-region', rows: '.nrl-contracts-table tbody tr', primary: ['[data-back]'] },
   { id: 'history', box: '.nrl-screen-region', rows: '.nrl-history-body tr, .nrl-history-empty', card: '.nrl-history-body' },
   // The Guide is in the ⚙ menu (#1377): no tab is lit for it, and a dock tab is its way out on a phone.
-  { id: 'help', box: '.nrl-screen-region .nrl-modal', rows: '.nrl-guide-body :is(p, li, h3)', prose: '.nrl-guide-body', primary: ['.nrl-guide-replay'], exit: '.nrl-nav [data-nav-more]', gear: true },
+  { id: 'help', box: '.nrl-screen-region .nrl-modal', rows: '.nrl-guide-body :is(p, li, h3)', prose: '.nrl-guide-body', primary: ['.nrl-guide-tab'], exit: '.nrl-nav [data-nav-more]', gear: true },
 ].map((s) => ({ exit: LIT_TAB, ...s }));
 
 /**
@@ -355,14 +355,14 @@ export async function runScreens(browser, { w: W, h: H, safe }) {
     st.setProperty('--nrl-safe-l', `${s.l}px`); st.setProperty('--nrl-safe-t', `${s.t}px`);
     st.setProperty('--nrl-safe-r', `${s.r}px`); st.setProperty('--nrl-safe-b', `${s.b}px`);
   }, insets);
-  // Club names and swatches must be reachable on the Club step, with starting
-  // options clear of the notch on the Start step.
+  // Keep names, swatches and Start reachable and clear of the notch.
   await step('title-setup', async () => {
+    await page.addInitScript(openAllForQA);
     await page.goto(BASE);
     await page.waitForSelector('[data-nrl-clubname]');
     await setInsets();
     await page.waitForTimeout(250);
-    const problems = await controlsProblems(page, ['[data-nrl-clubname]', '[data-nrl-next]', '[data-nrl-back]', '[data-nrl-settings]'], safe);
+    const problems = await controlsProblems(page, ['[data-nrl-clubname]', '[data-nrl-start]', '[data-nrl-back]', '[data-nrl-settings]'], safe);
     await tap('[data-nrl-settings]');
     const developerSettings = page.locator('.nrl-settings-modal .nrl-labs-open');
     await developerSettings.tap({ trial: true });
@@ -372,46 +372,39 @@ export async function runScreens(browser, { w: W, h: H, safe }) {
     await tap('.nrl-dialog-region .nrl-screen-x');
     await page.waitForSelector('.nrl-dialog-region', { state: 'detached' });
     await page.waitForSelector('[data-nrl-clubname]');
-    await setupStep(page, 1);
-    problems.push(...await controlsProblems(page, ['[data-nrl-next]', '[data-nrl-back]'], safe));
+    await waitForClubForm(page);
+    problems.push(...await controlsProblems(page, ['[data-nrl-start]', '[data-nrl-back]'], safe));
     for (const control of await page.locator('.nrl-title-details input, .nrl-title-swatch').all()) {
       await control.evaluate(e => { e.setAttribute('data-nrl-reach-probe', ''); e.scrollIntoView({ block: 'center', inline: 'nearest' }); });
       problems.push(...await controlsProblems(page, ['[data-nrl-reach-probe]'], safe));
       await control.evaluate(e => e.removeAttribute('data-nrl-reach-probe'));
     }
     await page.evaluate(() => { document.querySelector('.nrl-title-details').scrollTop = 0; });
-    await setupStep(page, 2);
-    await page.locator('[data-nrl-open-all]').check();
-    problems.push(...await controlsProblems(page, ['.nrl-title-pick', '[data-nrl-start]'], safe));
+    problems.push(...await controlsProblems(page, ['[data-nrl-start]'], safe));
     return problems;
   });
   await step('hub', async (rec) => {
-    await setupStep(page, 1);
+    await waitForClubForm(page);
     await page.fill('[data-nrl-clubname]', 'Landscape FC');
-    await setupStep(page, 2);
     await tap('[data-nrl-start]');
     await confirmStartingLeague(page);
     await page.locator('[data-expansion-work]').tap();
-    await page.waitForSelector('.nrl-tutorial-skip');
-    await tap('.nrl-tutorial-skip');
-    await page.waitForSelector('.nrl-tutorial', { state: 'detached' });
     const c = await chromeReport(page, null);
     rec.notes.push(c.note);
     return c.problems;
   });
-  // The toast lane (#339): the install hint goes through it, clear of the screen's header;
+  // Keep the install hint out of Week 1. openingRound.mjs checks it on Continue in Week 2.
   // a burst shows one toast at a time with a counter, each in its colour, a tap takes the
   // next, and none touches the nav, the bar's buttons or the open screen and its ✕.
   await step('toast-lane', async (rec) => {
     const out = [];
-    await page.waitForSelector('.nrl-toast', { timeout: 5000 }).catch(() => {});
     await openNav(page, 'news');
     await page.waitForSelector('.nrl-screen-region .nrl-modal');
     await page.waitForTimeout(250);
-    const hint = await toastReport(page, CLUB_AVOID, safe);
-    if (!/Add to Home Screen/.test(hint.text)) out.push(`the install hint is not in the lane (it shows "${hint.text}")`);
-    else if (hint.lane !== 'dock') out.push(`the install hint is in the ${hint.lane} lane, not the dock's`);
-    out.push(...hint.problems.map((p) => `install hint: ${p}`));
+    if (await page.locator('.nrl-toast').filter({ hasText: 'Add to Home Screen' }).count()
+        || await page.evaluate(() => localStorage.getItem('nrlsim.iosInstallHintShown'))) {
+      out.push('the install reminder interrupted opening week');
+    }
     // Clear whatever is queued, then the burst.
     for (let i = 0; i < 10 && (await page.locator('.nrl-toast').count()); i++) await page.locator('.nrl-toast').first().tap();
     await page.evaluate((burst) => { for (const n of burst) window.__nrlNotify(n); }, TOAST_BURST);
@@ -555,9 +548,9 @@ export async function runScreens(browser, { w: W, h: H, safe }) {
         if (player?.deal) player.deal.endSeason = endSeason;
         s.money = money;
         Object.assign(s.lineup, { kicker, captain });
-        // Role changes save immediately. Save the restored fixture at the page checkpoint.
-        window.dispatchEvent(new Event('pagehide'));
       }, fixture);
+      // Role changes save immediately. Save the restored fixture at the page checkpoint.
+      await page.evaluate(checkpointAndReturn);
       if (await page.locator('.nrl-player-modal [data-back]').count()) await tap('.nrl-player-modal [data-back]');
       if (await toast.count()) await toast.tap();
       await toGrounds(page);
@@ -608,7 +601,7 @@ export async function runScreens(browser, { w: W, h: H, safe }) {
     await step(`screen-${spec.id}`, async (rec) => {
       await openNav(page, spec.id);
       await page.waitForSelector(spec.box);
-      // #370: a first visit's hint line is checked in the tutorial walk; the screen is measured without it.
+      // #370: first-visit hints are checked with Mick’s other lines; the screen is measured without it.
       if (await page.locator('.nrl-hint-x').count()) {
         await page.locator('.nrl-hint-x').tap();
         rec.notes.push('first-visit hint dismissed');
@@ -1172,15 +1165,14 @@ export async function runScreens(browser, { w: W, h: H, safe }) {
   await step('title-overwrite-confirm', async () => {
     await slotMenu(page, 1);
     await tap('[data-nrl-new-1]');
-    await setupStep(page);
-    await page.locator('[data-nrl-open-all]').check();
+    await waitForClubForm(page);
     await tap('[data-nrl-start]');
     await page.waitForSelector('[data-nrl-confirm]');
     await page.waitForTimeout(200);
     const out = await controlsProblems(page, ['[data-nrl-back]', '[data-nrl-start-confirm]', '[data-nrl-start-cancel]'], safe);
     await tap('[data-nrl-start-cancel]');
     if (await page.locator('[data-nrl-confirm]').count()) out.push('Cancel left the overwrite question up');
-    await setupStep(page, 0);
+    await page.locator('[data-nrl-back]').click();
     await page.waitForSelector('[data-nrl-continue-1]');
     return out;
   });
@@ -1225,16 +1217,14 @@ export async function runLongNames(browser) {
     };
     try {
       await holdDate(page, Date.parse('2026-11-18T00:00:00Z'));
+      await page.addInitScript(openAllForQA);
       await page.goto(BASE);
-      await setupStep(page, 1);
+      await waitForClubForm(page);
       await page.locator('[data-nrl-clubname]').fill('Long Names FC');
-      await setupStep(page, 2);
-      await page.locator('[data-nrl-open-all]').check();
+      await waitForClubForm(page);
       await press('[data-nrl-start]');
       await confirmStartingLeague(page, press);
       await press('[data-expansion-work]');
-      await press('.nrl-tutorial-skip');
-      await page.locator('.nrl-tutorial').waitFor({ state: 'detached' });
       await page.evaluate(() => {
         const s = window.__nrlState();
         s.lineup.tactics = { attack: 'expansive', defence: 'compressed' };
@@ -1242,7 +1232,7 @@ export async function runLongNames(browser) {
         const picked = new Set([...s.lineup.starters, ...s.lineup.bench]);
         const startersAndBench = s.squad.filter((p) => picked.has(p.id));
         s.squad = [...startersAndBench, ...s.squad.filter((p) => !picked.has(p.id)).slice(0, 16 - startersAndBench.length)];
-        // A 10-player start has no spare reserves: clone up to 16 so the summary still reads 16/16 fit.
+        // A 10-player start has no spare reserves: clone up to 16 so the summary still reads 16 available.
         while (s.squad.length < 16) {
           const src = startersAndBench[s.squad.length % startersAndBench.length];
           s.squad.push({ ...src, id: `long-reserve-${s.squad.length}`, name: `Reserve ${s.squad.length}`, deal: src.deal ? { ...src.deal } : src.deal });
@@ -1295,7 +1285,7 @@ export async function runLongNames(browser) {
             });
             return { count: document.querySelectorAll('.nrl-pitch-cards > .nrl-pcard').length,
               tag: tag?.textContent === 'Fit by kickoff' && tag.scrollWidth <= tag.clientWidth + 1,
-              fit: summary.textContent === '9/9 picked · rated 56 · 16/16 fit' && r.right <= sub.right + 1 && r.bottom <= sub.bottom + 1, names };
+              fit: summary.textContent === '9/9 picked · rated 56 · 16 available' && r.right <= sub.right + 1 && r.bottom <= sub.bottom + 1, names };
           });
           return [...pitch.problems,
             ...(labels.tag ? [] : ['the Fit by kickoff tag is clipped or missing']),

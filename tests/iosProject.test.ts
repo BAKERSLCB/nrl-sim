@@ -1,9 +1,10 @@
+import { readFileSync } from 'node:fs';
 import { describe, it, expect } from 'vitest';
 
 // The iPhone app's Xcode settings (docs/specs/ios.md §1, §2, Phase 1; the widget
 // extension, App Group and Live Activity keys, Phase 3). Xcode rewrites these
 // files when someone clicks through its settings, so a click that changes one fails here.
-// No Node types in the tsconfig: files come in as text through Vite's ?raw glob.
+// Read the committed project and target files directly.
 const raw = (files: Record<string, unknown>): string => Object.values(files)[0] as string;
 const PBXPROJ = raw(import.meta.glob('../ios/App/App.xcodeproj/project.pbxproj', { query: '?raw', import: 'default', eager: true }));
 const INFO_PLIST = raw(import.meta.glob('../ios/App/App/Info.plist', { query: '?raw', import: 'default', eager: true }));
@@ -23,11 +24,40 @@ const plistArray = (key: string): string[] => {
 };
 
 describe('iPhone Xcode project', () => {
-  it('uses the free-account bundle ids in Debug and Release: the app and its widget extension', () => {
-    const ids = settings('PRODUCT_BUNDLE_IDENTIFIER');
-    expect(ids.filter((id) => id === 'au.com.supercooked.bigrugbycoach.dev')).toHaveLength(2);
-    expect(ids.filter((id) => id === 'au.com.supercooked.bigrugbycoach.dev.widgets')).toHaveLength(2);
-    expect(ids).toHaveLength(4);
+  it.each([
+    ['Debug', 'au.com.supercooked.bigrugbycoach.dev', 'bigcoach'],
+    ['Release', 'au.straightcooked.bigrugbycoach', '"$(BIGCOACH_BUNDLE_ID)"'],
+  ])('keeps the %s app, widget and links together', (name, id, scheme) => {
+    // Inspect by configuration name. The widget configuration list is in reverse order.
+    const configs = [...PBXPROJ.matchAll(/isa = XCBuildConfiguration;[\s\S]*?buildSettings = \{([\s\S]*?)\};\s*name = (\w+);/g)]
+      .filter(m => m[2] === name).map(m => m[1]!);
+    expect(configs).toHaveLength(3);
+    const project = configs.find(c => c.includes('BIGCOACH_BUNDLE_ID ='));
+    expect(project).toContain(`BIGCOACH_BUNDLE_ID = ${id};`);
+    expect(project).toContain(`BIGCOACH_APP_GROUP = group.${id};`);
+    expect(project).toContain(`BIGCOACH_URL_SCHEME = ${scheme};`);
+    const app = configs.find(c => c.includes('INFOPLIST_FILE = App/Info.plist;'));
+    const widget = configs.find(c => c.includes('INFOPLIST_FILE = BigCoachWidgets/Info.plist;'));
+    expect(app).toContain('PRODUCT_BUNDLE_IDENTIFIER = "$(BIGCOACH_BUNDLE_ID)";');
+    expect(widget).toContain('PRODUCT_BUNDLE_IDENTIFIER = "$(BIGCOACH_BUNDLE_ID).widgets";');
+    expect(widget).toContain('SKIP_INSTALL = YES;');
+    expect(widget).toContain('APPLICATION_EXTENSION_API_ONLY = YES;');
+    for (const target of [app, widget]) {
+      expect(target).not.toMatch(/BIGCOACH_\w+ =/);
+      expect(target).toContain('CODE_SIGN_STYLE = Automatic;');
+    }
+    for (const key of ['MARKETING_VERSION', 'CURRENT_PROJECT_VERSION']) {
+      const version = new RegExp(key + ' = ([0-9.]+);').exec(app!)?.[1];
+      expect(version).toMatch(key === 'MARKETING_VERSION' ? /^\d+\.\d+\.\d+$/ : /^[1-9]\d*$/);
+      expect(widget).toContain(`${key} = ${version};`);
+    }
+    expect(INFO_PLIST).toContain('<key>CFBundleURLName</key>');
+    expect(INFO_PLIST.match(/<string>\$\(PRODUCT_BUNDLE_IDENTIFIER\)<\/string>/g)).toHaveLength(2);
+  });
+
+  it('links App for native bundle ID and marketing version lookup', () => {
+    expect(CAP_PACKAGE).toContain('.package(name: "CapacitorApp", path: "../../../node_modules/@capacitor/app")');
+    expect(CAP_PACKAGE).toContain('.product(name: "CapacitorApp", package: "CapacitorApp")');
   });
 
   it('has the App target and the BigCoachWidgets extension, embedded in the app', () => {
@@ -45,7 +75,7 @@ describe('iPhone Xcode project', () => {
     expect(new Set(families)).toEqual(new Set(['1']));
   });
 
-  it('commits no signing team (the free Personal Team is picked in Xcode)', () => {
+  it('leaves signing team selection to Xcode', () => {
     expect(PBXPROJ).not.toMatch(/DEVELOPMENT_TEAM/);
   });
 
@@ -56,14 +86,30 @@ describe('iPhone Xcode project', () => {
     ]);
     for (const file of [APP_ENTITLEMENTS, WIDGET_ENTITLEMENTS]) {
       expect([...file.matchAll(/<key>([^<]+)<\/key>/g)].map((m) => m[1])).toEqual(['com.apple.security.application-groups']);
-      expect([...file.matchAll(/<string>([^<]+)<\/string>/g)].map((m) => m[1])).toEqual(['group.au.com.supercooked.bigrugbycoach.dev']);
+      expect([...file.matchAll(/<string>([^<]+)<\/string>/g)].map((m) => m[1])).toEqual(['$(BIGCOACH_APP_GROUP)']);
     }
   });
 
-  it('allows Live Activities, without the frequent-updates key, and opens on the bigcoach:// link', () => {
+  it('uses the containing app scheme for the club, lock screen and Dynamic Island', () => {
     expect(INFO_PLIST).toMatch(/<key>NSSupportsLiveActivities<\/key>\s*<true\/>/);
     expect(INFO_PLIST).not.toMatch(/NSSupportsLiveActivitiesFrequentUpdates/);
-    expect(plistArray('CFBundleURLSchemes')).toEqual(['bigcoach']);
+    expect(plistArray('CFBundleURLSchemes')).toEqual(['$(BIGCOACH_URL_SCHEME)']);
+    const read = (file: string) => readFileSync('ios/App/BigCoachWidgets/' + file, 'utf8');
+    expect(read('Info.plist')).toMatch(/<key>BigCoachURLScheme<\/key>\s*<string>\$\(BIGCOACH_URL_SCHEME\)<\/string>/);
+    expect(read('Info.plist')).not.toContain('CFBundleURLTypes');
+    const link = read('WidgetLink.swift');
+    expect(link).toContain('Bundle.main.object(forInfoDictionaryKey: "BigCoachURLScheme")');
+    expect(link).toContain('guard id == "\\(scheme).widgets"');
+    expect(link).toContain('url("club")');
+    expect(link).toContain('url("match")');
+    expect(read('ClubWidget.swift')).toContain('.widgetURL(WidgetLink.club)');
+    expect(read('MatchLiveActivity.swift').match(/\.widgetURL\(WidgetLink\.match\)/g)).toHaveLength(2);
+  });
+
+  // The game only uses HTTPS, which Apple exempts. Without the answer every TestFlight
+  // build waits for someone to give it in App Store Connect.
+  it('answers the export compliance question', () => {
+    expect(INFO_PLIST).toMatch(/<key>ITSAppUsesNonExemptEncryption<\/key>\s*<false\/>/);
   });
 
   it('runs landscape only, with no status bar, on arm64', () => {

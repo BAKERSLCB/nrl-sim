@@ -1,5 +1,5 @@
 // src/ui/playbookText.ts — the words for set plays on the club's screens (#326,
-// phase 2): the Playbook, the Lineup's Plays sheet, the half-time card's line
+// phase 2): MATCHDAY ▸ Plays, the half-time card's line
 // and the Guide. Every "needs IQ" is playFit's (match/league/plays.ts), read
 // against today's nine as the Lineup has them, so the screens and the sim
 // agree on who is short. Pure: no DOM.

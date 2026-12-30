@@ -22,9 +22,15 @@ export function sampleLeagueDraw(s: GameState, now: number, seed: number) {
   return drawEvent({ ...s, competitions: { ...competitions, leagueCareer } }, now, makeRng(seed));
 }
 
-export async function leagueCareer(seed = 42): Promise<void> {
+// Keep migration and scripted v1 stories on the actual schedules that produced their
+// dated sheets, missed trials and training evidence. All new scenarios default to v2.
+export async function legacyLeagueCareer(seed = 42): Promise<void> {
+  return leagueCareer(seed, true);
+}
+
+export async function leagueCareer(seed = 42, legacyCalendarForQA = false): Promise<void> {
   await preparePack('au');
-  const started = await startLeagueCareer({ clubName: 'Loop FC', seed });
+  const started = await startLeagueCareer({ clubName: 'Loop FC', seed, legacyCalendarForQA });
   if (!started.ok) throw Error(started.message);
   const s = getState();
   const preview = previewLeagueEntry(s, s.competitions!.world!.divisions[0]!.id);

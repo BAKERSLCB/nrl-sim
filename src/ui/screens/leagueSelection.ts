@@ -369,8 +369,9 @@ function renderPreview(detail: HTMLElement, preview: LeagueEntryPreview, state: 
   if (financials) grid.append(financePanel(financials, !preview.eligible));
   grid.append(rewardPanel(state, preview, unlock));
   if (preview.championsSeries) grid.prepend(panel('Champions Series invitation', 'champions-series',
-    el('p', { text: `Confirm ${preview.leagueName} to play ${preview.championsSeries.rivalName} in a preseason best-of-three.` }),
-    el('p', { text: 'Week 1 at home, Week 3 away, and Week 4 at home if needed. Trial payments still arrive in Weeks 1 and 4.' })));
+    el('p', { text: `Confirm ${preview.leagueName} to play ${preview.championsSeries.rivalName} in a best-of-three.` }),
+    el('p', { text: preview.trialSlots.length ? 'Week 1 at home, Week 3 away, and Week 4 at home if needed. Trial payments still arrive in Weeks 1 and 4.'
+      : 'Play Round 1, then face the challengers at home in Week 2, away in Week 3 and at home in Week 4 if needed.' })));
   const invitedLeague = previews.find(p => p.championsSeries);
   if (preview.eligible && invitedLeague && preview.leagueId !== invitedLeague.leagueId) {
     grid.prepend(panel('Champions Series invitation', 'champions-series',
@@ -416,7 +417,8 @@ function formatPanel(preview: LeagueEntryPreview): HTMLElement {
     line(lineup.onField === 9 ? 'Nines' : 'Match format', `${lineup.onField} a side · ${matchRules.halfMinutes}-minute halves`),
     line('Field', `${fieldIds.length} clubs`),
     line('Calendar', weekRanges(slots.map(slot => slot.id))),
-    preview.championsSeries ? line('Champions Series', 'Weeks 1, 3 and 4 if needed') : line('Trials', weekRanges(trialSlots)),
+    preview.championsSeries ? line('Champions Series', trialSlots.length ? 'Weeks 1, 3 and 4 if needed' : 'Weeks 2, 3 and 4 if needed')
+      : trialSlots.length ? line('Trials', weekRanges(trialSlots)) : line('First match', 'Round 1 · Week 1'),
     ...(format.kind === 'league' ? [line('Finals field', format.finalsSize ? `Top ${format.finalsSize} clubs` : 'No finals')] : []),
     ...definition.stages.map(stage => line(
       stage.kind === 'league' ? `${stage.rounds} regular rounds` : `${stage.name} · ${stage.rounds} ${stage.rounds === 1 ? 'round' : 'rounds'}`,

@@ -4,7 +4,7 @@ import { preparePack } from '../content';
 import { bus, type Events } from '../core/events';
 import { __setStorage, __unlockSaves, exportSave, flushSaveMeta, getActiveSlot, importSave,
   installImportedSave, loadSlot, setActiveSlot, saveIfChanged } from '../core/save';
-import { FINANCE_LINES, emptyFinance, getState, loadState, setState, type GameState, type Player, type PlayerStats } from '../core/state';
+import { FINANCE_LINES, emptyFinance, getState, loadState, type GameState, type Player, type PlayerStats } from '../core/state';
 import { careerNamespace, setCareerNamespace } from '../core/storage/local';
 import { slotKey } from '../core/storageKeys';
 import { clearHeldWeek, clearSeasonHooks, clearTickHooks, failedIntervalProblem, weekHeld } from '../core/time';
@@ -34,7 +34,7 @@ interface AssignmentQASource {
 
 export interface AssignmentQAOptions {
   pack: 'au' | 'uk';
-  difficulty: Difficulty;
+  difficulty: 'normal';
   role: AssignmentQARole;
   mode: AssignmentQAMode;
   source: AssignmentQASource & { text: string };
@@ -51,7 +51,7 @@ interface WeekRun {
 interface AssignmentQAResult extends Pick<AssignmentQAOptions, 'pack' | 'difficulty' | 'role' | 'mode'> {
   evidence: 'actual-paired-matches';
   source: AssignmentQASource & { version: number; originalDifficulty: Difficulty };
-  difficultySelection: 'source-save' | 'setting-changed-before-pair';
+  difficultySelection: 'source-save';
   spending: { savedManual: boolean; globalManual: boolean };
   player: { id: string; name: string; age: number; position: Player['position']; traits: Player['traits'];
     ageMultiplier: number; traitMultiplier: number; ceilings: Player['ceilings'] } | null;
@@ -254,7 +254,7 @@ export async function runPlayerAssignmentQA(options: AssignmentQAOptions): Promi
   const result: AssignmentQAResult = {
     evidence: 'actual-paired-matches', pack, difficulty, role, mode,
     source: { ...provenance, version: 33, originalDifficulty: 'normal' },
-    difficultySelection: difficulty === 'normal' ? 'source-save' : 'setting-changed-before-pair',
+    difficultySelection: 'source-save',
     spending: { savedManual: mode === 'saved-manual', globalManual: mode === 'qa-manual' },
     player: null, facilities: [], facilitiesXpMultiplier: 1, camp: null, decline: null, receipt: null,
     campXpMinusDecline: null, problems: [],
@@ -287,7 +287,6 @@ export async function runPlayerAssignmentQA(options: AssignmentQAOptions): Promi
     'source does not match the saved Week 4 opening fixture checkpoint');
     requireThat(!state.competitions.assignments?.length && currentSkillsCamp(state)?.status === 'available',
       'v33 migration created an assignment or removed the Week 4 offer');
-    if (state.settings.difficulty !== difficulty) setState({ settings: { ...state.settings, difficulty } });
     setSpendPointsMyself(result.spending.savedManual);
     const selected = getState();
     requireThat(selected.settings.difficulty === difficulty && (selected.settings.spendPointsMyself === true) === result.spending.savedManual

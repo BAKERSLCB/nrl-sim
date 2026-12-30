@@ -1,5 +1,5 @@
 import type { PlayerStats, TraitInstance, TrainingFocus } from '../core/state';
-import { INITIAL_CALENDAR, INITIAL_REGULAR_SLOTS } from '../content/career/calendar';
+import { CUP_WEEKS, INITIAL_CALENDAR, regularDates, ROUND_ONE_VERSION, ROUND_ONE_YEAR, SERIES_YEAR } from '../content/career/calendar';
 import { PROGRESSION } from '../config';
 import type { CompetitionCareerState } from './competition';
 import { canonicalLeagueJson } from './leagueCareer';
@@ -58,18 +58,20 @@ export function openingCampFixture(c: CompetitionCareerState, season: number, cl
   );
   if (!league) return null;
   const d = league.definition;
+  const regular = regularDates(d.slotCount);
   if (
-    d.slotCount !== 25 ||
+    (d.version === ROUND_ONE_VERSION ? d.slotCount !== ROUND_ONE_YEAR.weeks && d.slotCount !== SERIES_YEAR.weeks
+      : d.slotCount !== INITIAL_CALENDAR.length) ||
     d.lineup.minSquad !== CAMP_RULES.minSquad ||
     d.lineup.onField !== CAMP_RULES.onField ||
     d.lineup.benchSize !== CAMP_RULES.bench ||
-    !same(d.stages[0]?.slotIds, INITIAL_REGULAR_SLOTS)
+    !same(d.stages[0]?.slotIds, regular)
   )
     return null;
   const fixture = league.fixtures.find(
     (f) =>
       f.stageId === d.stages[0]!.id &&
-      f.round === 1 &&
+      f.round === regular.indexOf(CAMP_RULES.departureWeek) + 1 &&
       f.slot === CAMP_RULES.departureWeek &&
       (f.homeId === clubId || f.awayId === clubId)
   );
@@ -80,10 +82,10 @@ export function supportedCampCalendar(c: CompetitionCareerState, pack: string) {
   return (
     (pack === 'au' || pack === 'uk') &&
     c.world?.profile.id === pack + '-career-3x8' &&
-    c.world.profile.version === 1 &&
-    same(c.calendar?.slots, INITIAL_CALENDAR) &&
+    ((c.world.profile.version === 1 && same(c.calendar?.slots, INITIAL_CALENDAR)) ||
+     (c.world.profile.version === ROUND_ONE_VERSION && (same(c.calendar?.slots, ROUND_ONE_YEAR.slots) || same(c.calendar?.slots, SERIES_YEAR.slots)))) &&
     !!c.openCupEntry &&
-    same(c.openCupEntry.current.dates, [7, 10, 13, 16, 19])
+    same(c.openCupEntry.current.dates, CUP_WEEKS)
   );
 }
 export function validAssignmentAward(a: CampAwardReceipt, maximumXp = 210): boolean {

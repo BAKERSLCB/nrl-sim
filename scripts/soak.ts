@@ -1,10 +1,9 @@
 // scripts/soak.ts — headless multi-season soak of the club/league systems.
 //
-//   npm run soak                         5 seasons × 20 seeds, idle + managed + idle Hard
+//   npm run soak                         5 seasons × 20 seeds, idle + managed on Normal
 //   npm run soak -- --shard 1/7 --jobs 4   one partition of the same complete case set
 //   npm run soak -- --seasons 3 --seeds 5
-//   npm run soak -- --difficulties easy,normal,hard   idle + managed on each difficulty (#148)
-//   npm run soak -- --managed-only --difficulties easy,normal,hard   managed career guardrails
+//   npm run soak -- --managed-only      managed career guardrails
 //   npm run soak -- --managed-only --set-plays   the managed club hires an attack coach and carries his plays (#1821)
 //   npm run soak -- --pack uk               UK careers
 //   npm run soak -- --json out.json      also write every run's samples to a file
@@ -53,7 +52,6 @@ import { dirname, join } from 'node:path';
 import { PERSONAS, personaById, STRATEGIES } from '../src/qa/personas';
 import { compareBaseline, makeBaseline, personaDiaryFiles, personaReport, summarisePersonas, type PersonaBaseline } from '../src/qa/personas/report';
 import { attackVsDefence, fieldedTable, levelWinRates, measuredMatch, shapeTable, offTheLevelMean, runSoak, styleTable, summariseSeasons, tallyNet, LEVEL_OFF_MEAN, STYLE_GAP_BAND, type FinanceLine, type SoakOptions, type SoakResult } from '../src/qa/soak';
-import { DIFFICULTIES, type Difficulty } from '../src/config';
 import { FACILITY_CATALOG, type FacilityDefId } from '../src/data/facility';
 import { applyTuning } from '../src/match/league/tuning';
 import { shardCases } from '../src/qa/shard';
@@ -117,10 +115,10 @@ await preparePack(pack);
 const jsonOut = str('json');
 const shard = str('shard');
 if (args.includes('--shard') && !shard) throw new Error('--shard requires i/n');
-// Without --difficulties: idle and managed on Normal plus idle on Hard (the original soak).
-const difficultyNames = str('difficulties')?.split(',');
-if (difficultyNames?.some(d => !DIFFICULTIES.includes(d as Difficulty))) throw new Error('--difficulties must contain easy,normal,hard');
-const difficulties = difficultyNames as Difficulty[] | undefined;
+// Existing jobs may still spell out Normal. Reject retired matrices instead of silently relabelling their results.
+if (args.includes('--difficulties') && str('difficulties') !== 'normal') {
+  throw new Error('Career QA runs on Normal only. Omit --difficulties or use --difficulties normal.');
+}
 const liveRivals = args.includes('--live-rivals');
 // Match knobs by name (#322): set in this process and passed to every --jobs child, so a
 // candidate value can be soaked before its default moves. Never on in the game.
@@ -155,16 +153,11 @@ const specs: SoakOptions[] = [];
 if (agency) specs.push(...careerAgencyCases());
 else for (let seed = firstSeed; seed < firstSeed + seeds; seed++) {
   if (personaConfigs) {
-    for (const config of personaConfigs) for (const difficulty of difficulties ?? config.difficulties) {
-      specs.push({ seed: seed * 7919, seasons, mode: 'persona', persona: config.id, difficulty, pack, ...(leaguePersonas ? {careerMode:'league' as const, cardWeek, ...(bonusEvents ? {bonusEvents} : {}), ...(observeFatigue ? {observeFatigue} : {}), ...(missions ? {missions} : {}), ...(climb ? {climb} : {}), ...(buildings ? {buildings} : {})} : {}), ...live, ...(str('weeks') ? { weeks: opt('weeks', 1) } : {}) });
-    }
-  } else if (difficulties) {
-    for (const difficulty of difficulties) {
-      for (const mode of modes) specs.push({ seed: seed * 7919, seasons, mode, difficulty, ...live, pack });
+    for (const config of personaConfigs) {
+      specs.push({ seed: seed * 7919, seasons, mode: 'persona', persona: config.id, difficulty: 'normal', pack, ...(leaguePersonas ? {careerMode:'league' as const, cardWeek, ...(bonusEvents ? {bonusEvents} : {}), ...(observeFatigue ? {observeFatigue} : {}), ...(missions ? {missions} : {}), ...(climb ? {climb} : {}), ...(buildings ? {buildings} : {})} : {}), ...live, ...(str('weeks') ? { weeks: opt('weeks', 1) } : {}) });
     }
   } else {
-    for (const mode of modes) specs.push({ seed: seed * 7919, seasons, mode, ...live, pack });
-    if (!args.includes('--managed-only')) specs.push({ seed: seed * 7919, seasons, mode: 'idle', difficulty: 'hard', ...live, pack });
+    for (const mode of modes) specs.push({ seed: seed * 7919, seasons, mode, difficulty: 'normal', ...live, pack });
   }
 }
 // Format 24 is new careers only. Historical refusal/preservation is covered

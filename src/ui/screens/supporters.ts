@@ -5,7 +5,7 @@
 import { bus } from '../../core/events';
 import { getState, type GameState } from '../../core/state';
 import { divisionForClub } from '../../data/competitionDivisions';
-import { MISSION_FIRST_WEEK, MISSION_LAST_AWAY_WEEK, MISSIONS, missionCost } from '../../data/missions';
+import { MISSION_FIRST_WEEK, lastAwayWeek, MISSIONS, missionCost } from '../../data/missions';
 import { FACILITY_CATALOG } from '../../data/facility';
 import { gearDef } from '../../data/gear';
 import { missionGearOnOffer } from '../../systems/missions';
@@ -17,6 +17,7 @@ import { clubLoopOn, milestoneNoticeText, SUPPORTERS_PER_SNAG, weeklyClubIncome,
 import { SPONSOR_IDS, SPONSORS } from '../../data/sponsors';
 import { outreachBlockText, outreachGain, outreachNow, outreachOptions, type OutreachBlock, type OutreachOption, type OutreachPreview } from '../../systems/outreach';
 import { captureOutreachPreview, confirmOutreach, outreachHeldProblem } from '../../systems/outreachCommit';
+import { homeCrowdPoints, nextHomeCrowdStep } from '../../systems/homeCrowd';
 import { fmtSupporters, supporterCount, supportersText } from '../../systems/supporters';
 import { cardFace, ensureCardPartStyles, priceBadge, type CardPrice } from '../cards';
 import { outreachPicture } from '../cards/clubPictures';
@@ -98,20 +99,26 @@ export const SUPPORTERS_MOVES = [
   `An outreach day brings ${OUTREACH_GAINS.map(n => fmtSupporters(n)).join(' or ')}.`,
 ];
 
+/** "The crowd: at home your starters get +1 to their four main stats. At 1,800 supporters it's +2. Match cash doesn't change." */
+export function homeCrowdText(supporters: number): string {
+  const next = nextHomeCrowdStep(supporters);
+  return `The crowd: at home your starters get +${homeCrowdPoints(supporters)} to their four main stats.${next ? ` At ${fmtSupporters(next.supporters)} supporters it's +${next.points}.` : ''} Match cash doesn't change.`;
+}
+
 function alreadyDoes(state: GameState): string[] {
   return [
-    'The crowd: home crowds and the fans on the grounds follow the count. Match cash does not.',
+    homeCrowdText(supporterCount(state.reputation)),
     `Recruits: the free-agent list is about one rating point better for every 300 supporters above ${supportersText(REP_BASELINE)}, each time it refreshes.`,
     `The board: ${boardAskText(state)}`,
   ];
 }
 
 /** The school visit is a separate decision, not part of the price of outreach. */
-export function outreachMissionForecast(state: Pick<GameState, 'week' | 'facilities' | 'clubLoop'>, snagsAfter: number): string {
+export function outreachMissionForecast(state: Pick<GameState, 'week' | 'facilities' | 'clubLoop' | 'competitions'>, snagsAfter: number): string {
   const mission = MISSIONS.showAndTell;
   const cost = missionCost(mission.id).snags;
   const nextWeek = state.week + 1;
-  const lastWeek = MISSION_LAST_AWAY_WEEK - mission.weeks + 1;
+  const lastWeek = lastAwayWeek(state.competitions?.calendar?.slots?.length) - mission.weeks + 1;
   const placed = state.facilities.some(f => f.defId === mission.building);
   const timing = nextWeek < MISSION_FIRST_WEEK
     ? `This outreach is too early for Show and Tell. The first possible offer is Week ${MISSION_FIRST_WEEK}, after an outreach day.`

@@ -1,7 +1,7 @@
-import { confirmStartingLeague, playTrials } from '../common.mjs';
+import { confirmStartingLeague, checkRoundOne } from '../common.mjs';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { OUT_ROOT, BASE, IPHONE_UA, log, toGrounds, openNav, openDecisionsFromInbox, setupStep, slotMenu, holdDate, closeRewardCards } from '../common.mjs';
+import { OUT_ROOT, BASE, IPHONE_UA, log, toGrounds, openNav, openDecisionsFromInbox, openAllForQA, waitForClubForm, slotMenu, holdDate, closeRewardCards } from '../common.mjs';
 
 // ── The flow fixes, end to end (#350) ────────────────────────────────────────
 // At 667×375 and at an iPhone SE's 568×320, with Settings › Text size on Larger
@@ -14,7 +14,7 @@ import { OUT_ROOT, BASE, IPHONE_UA, log, toGrounds, openNav, openDecisionsFromIn
 //     nothing, and with a card waiting the ask says it instead; ×4 never asks;
 //   - N4: ×4 runs until one stops on a new card, which opens in place; once
 //     answered, Keep advancing (whole, with a toast up) carries on to the same end;
-//   - F1: Staff & Board from CLUB, objectives beside the staff;
+//   - F1: SQUAD ▸ Staff, its Hire in reach;
 //   - F3: Keep is only open in the last season of a deal, and only when the cash
 //     and next season's cap can hold it. It opens his new deal; signing it marks
 //     that row ("✓ KEPT", "1 season") and leaves the other rows where they were; a second
@@ -116,13 +116,13 @@ export async function runFlow(browser, { w: W, h: H, text }) {
   await step('t1-setup', async () => {
     // Seed 7 gives Flow FC a last-season deal. Some random squads have no eligible renewal (#1129).
     await holdDate(page, 573 * 4294967296 + 7);
+    await page.addInitScript(openAllForQA);
     await page.goto(BASE);
     // Set up the club, then choose the starting options.
     await page.waitForSelector('[data-nrl-clubname]');
-    const out = await flowReach(page, ['[data-nrl-clubname]', '[data-nrl-next]', '[data-nrl-settings]']);
+    const out = await flowReach(page, ['[data-nrl-clubname]', '[data-nrl-start]', '[data-nrl-settings]']);
     await page.fill('[data-nrl-clubname]', 'Flow FC');
-    await setupStep(page, 2);
-    await page.locator('[data-nrl-open-all]').check();
+    await waitForClubForm(page);
     await page.waitForTimeout(250);
     out.push(...await flowReach(page, ['[data-nrl-start]']));
     out.push(...await page.evaluate(() => {
@@ -135,10 +135,7 @@ export async function runFlow(browser, { w: W, h: H, text }) {
     await tap('[data-nrl-start]');
     await confirmStartingLeague(page);
     await page.locator('[data-expansion-work]').tap();
-    await page.waitForSelector('.nrl-tutorial-skip');
-    await tap('.nrl-tutorial-skip');
-      await playTrials(page);
-    await page.waitForSelector('.nrl-tutorial', { state: 'detached' });
+    await checkRoundOne(page);
     await club();
     return out;
   });
@@ -233,16 +230,13 @@ export async function runFlow(browser, { w: W, h: H, text }) {
     await clearToasts();
     return out;
   });
-  await step('f1-staff-board', async () => {
+  await step('f1-staff', async () => {
     await openNav(page, 'staff');
     await page.waitForSelector('[data-staff-card="welfare"]');
     await page.waitForTimeout(400); // the sheet slides in
     await tap('[data-staff-card="welfare"]');
     const out = await flowReach(page, ['[data-staff-action="welfare"]']);
     await shot('f1-at-check');
-    await tap('.nrl-staff [data-seg="board"]');
-    // #1379: the Board segment is "The board wants", the block atop SEASON ▸ Ladder.
-    if (!(await page.locator('[data-board-wants="staff"] .nrl-board-goal:visible, [data-board-wants="staff"] .nrl-board-empty:visible').count())) out.push('no board objectives on Staff & Board');
     await club();
     return out;
   });
@@ -457,7 +451,7 @@ export async function runFlow(browser, { w: W, h: H, text }) {
     // New club over a season is in its slot's ⋯ (SuperCOOKED 11).
     await slotMenu(page, 1);
     await tap('[data-nrl-new-1]');
-    await setupStep(page);
+    await waitForClubForm(page);
     await tap('[data-nrl-start]');
     await page.waitForSelector('[data-nrl-confirm]');
     const ask = (await page.locator('[data-nrl-confirm]').textContent()) ?? '';
@@ -467,7 +461,7 @@ export async function runFlow(browser, { w: W, h: H, text }) {
     await shot('t2-at-check');
     await tap('[data-nrl-start-cancel]');
     if (!(await page.locator('[data-nrl-start]').count())) out.push('Cancel did not bring Start back');
-    await setupStep(page, 0);
+    await page.locator('[data-nrl-back]').click();
     await page.waitForSelector('[data-nrl-continue-1]');
     if (!/Flow FC/.test(await page.locator('[data-nrl-slot-label-1]').textContent())) out.push('the career is gone after Cancel');
     return out;

@@ -26,11 +26,13 @@ import {
 } from '../art/match/bench';
 import { TOUCH_JUDGE_JOG_FRAMES, TOUCH_JUDGE_POSES, drawTouchJudge, type TouchJudgePose } from '../art/match/touchJudge';
 import { CONVERSION_SIGNAL_TICKS, TOUCH_JUDGE_FADE_TICKS, conversionJudges } from '../match/view/conversionJudges';
+import { goalFrame } from '../match/view/kickEnd';
 import { TICK_S } from '../match/core/engine';
 import { clamp, lerp, type Vec } from '../match/core/vec';
 import { toFieldPt } from '../match/core/field';
-import type { PlayerSnap, Side, Snapshot } from '../match/core/snapshot';
-import { BENCH, REF, SIX_AGAIN_POSE_TICKS, benchJog, benchSeat, benchSeated, binSeat, binnedSpot, refCoversCarrier, refereeSignal, refereeSpot, type BenchSheet, type RefSignal } from '../match/view/officials';
+import type { Chase } from '../match/view/chase';
+import type { InterchangeExit, PlayerSnap, Side, Snapshot } from '../match/core/snapshot';
+import { BENCH, REF, SIX_AGAIN_POSE_TICKS, benchJog, benchPoses, benchSeat, benchSeated, binSeat, binnedSpot, refCoversCarrier, refereeSignal, refereeSpot, type BenchPose, type BenchSheet, type RefSignal } from '../match/view/officials';
 import type { MatchArtRegistry } from './matchArt';
 import { BOARD_TEX_H, BOARD_TEX_W, PREMIER_SCOREBOARD_LIFT, boardColor, drawPremierTrophy, drawScoreboard, flashWord, premierTrophyOrigin, scoreboardOrigin, type BoardState } from '../art/match/scoreboard';
 import type { GroundLook } from '../art/match/stadium';
@@ -76,6 +78,7 @@ class Canvas {
 }
 
 export interface OfficialsOptions {
+  chase?: () => Chase | null;
   kits: Record<Side, Kit>;
   sheets: Record<Side, BenchSheet>;
   look: (who: string) => Appearance;
@@ -124,18 +127,18 @@ export interface BenchFrame {
   kit: Kit;
   seats: readonly Vec[];
   who: readonly string[];
+  poses?: readonly BenchPose[];
   width: number;
   height: number;
 }
 interface ExitFrame {
   role: 'exit';
-  side: Side;
+  exit: InterchangeExit;
+  at: Vec;
   seat: number;
-  who: string;
   facing: Facing;
   left: boolean;
   stride: number;
-  tired: 0 | 1 | 2;
 }
 export type SidelineTexture = (frame: OfficialFrame | BenchFrame | ExitFrame) => string | undefined;
 
@@ -158,6 +161,8 @@ export class MatchOfficials {
   private textureFor: SidelineTexture | undefined;
   private refShown = '';
   private readonly judges: readonly [TouchJudgeView, TouchJudgeView];
+  /** Both judge sprites, including the flags that have to fit in the conversion shot. */
+  readonly judgeImages: readonly Phaser.GameObjects.Image[];
   /** Four stationary corner flags and the two line judges in this scene. */
   readonly sideline: Phaser.GameObjects.Image[] = [];
   private readonly windFlags: Phaser.GameObjects.Image[] = [];
@@ -236,7 +241,8 @@ export class MatchOfficials {
       };
     };
     this.judges = [buildJudge(0), buildJudge(1)];
-    for (const judge of this.judges) this.sideline.push(judge.image);
+    this.judgeImages = this.judges.map(judge => judge.image);
+    this.sideline.push(...this.judgeImages);
     // The scoreboard on the grandstand roof (#673): one texture, repainted when what it shows changes.
     this.boardColors = [boardColor(opts.kits.home), boardColor(opts.kits.away)];
     this.boardLift = opts.premierTrophy ? PREMIER_SCOREBOARD_LIFT : 0;
@@ -389,7 +395,11 @@ export class MatchOfficials {
   }
 
   private drawTouchJudges(prev: Snapshot, cur: Snapshot, a: number, heldTicks: number): void {
-    const cue = conversionJudges(cur, heldTicks);
+    // The award already exists while the oval is still on its last
+    // interpolant. Keep both flags down until the same frame as the ruling.
+    const waiting = a < 1 && prev.tick + 1 === cur.tick && prev.conversion && cur.conversion?.decision?.tick === cur.tick;
+    const shown = waiting ? prev : cur;
+    const cue = conversionJudges(shown, heldTicks);
     this.conversionFocus = null;
     if (!cue) {
       this.drawSidelineJudges(prev, cur, a, heldTicks);
@@ -399,14 +409,14 @@ export class MatchOfficials {
     const [far, near] = cue.feet;
     const feet = [this.world(far), this.world(near)] as const;
     for (const [i, judge] of this.judges.entries()) {
-      const arriving = cue.pose === 'ready' && !cur.conversion?.decision;
-      this.placeJudge(judge, feet[i]!, kicker, cue.pose, arriving ? cur.touchJudges?.[i]?.alpha ?? 1 : cue.alpha);
+      const arriving = cue.pose === 'ready' && !shown.conversion?.decision;
+      this.placeJudge(judge, feet[i]!, kicker, cue.pose, arriving ? shown.touchJudges?.[i]?.alpha ?? 1 : cue.alpha);
     }
     const [farWorld, nearWorld] = feet;
-    // Centre on the two flags, with room for their full height. Include the tee while the kick is on.
-    this.conversionFocus = [{ x: (farWorld.x + nearWorld.x) / 2, y: (farWorld.y + nearWorld.y) / 2 - 20 },
+    // Keep the top of the posts in shot when the flags go up, whichever end it is.
+    this.conversionFocus = [...goalFrame(shown.conversion!.toward > 0, p => this.world(p)),
       { x: farWorld.x, y: farWorld.y - 36 }, { x: nearWorld.x, y: nearWorld.y },
-      ...(!cur.conversion?.decision ? [{ x: kicker.x, y: kicker.y - 18 }] : [])];
+      ...(!shown.conversion?.decision ? [{ x: kicker.x, y: kicker.y - 18 }] : [])];
   }
 
   private drawSidelineJudges(prev: Snapshot, cur: Snapshot, a: number, heldTicks: number): void {
@@ -533,7 +543,7 @@ export class MatchOfficials {
       const left = to.x < at.x;
       const facing = to.y < at.y - 2 ? 'back' : 'front';
       const frame = `${key}/${facing}/${run.stride}/${exit.tired}`;
-      const texture = this.textureFor?.({ role: 'exit', side, seat: i, who: key, facing, left, stride: run.stride, tired: exit.tired });
+      const texture = this.textureFor?.({ role: 'exit', exit, at: run, seat: i, facing, left, stride: run.stride });
       if (texture) {
         if (j.image.texture.key !== texture) j.image.setTexture(texture).setDisplaySize(WIDTH, HEIGHT);
       } else if (j.shown !== frame) {
@@ -543,21 +553,23 @@ export class MatchOfficials {
       j.image.setPosition(x, y).setDepth(y + 1).setOrigin((left ? WIDTH - CENTRE : CENTRE) / WIDTH, FOOT / HEIGHT).setFlipX(left);
       j.shadow.setPosition(x, y);
     }
-    const shown = JSON.stringify([!!this.textureFor, ...who]);
+    const poses = benchPoses(who, side, this.opts.chase?.(), cur.injuredOnBench);
+    const shown = JSON.stringify([!!this.textureFor, poses, ...who]);
     if (shown !== b.shown) {
       b.shown = shown;
       const { w, h } = b.canvas;
-      const texture = this.textureFor?.({ role: 'bench', side, kit: this.opts.kits[side], seats: b.seats, who, width: w, height: h });
+      const texture = this.textureFor?.({ role: 'bench', side, kit: this.opts.kits[side], seats: b.seats, who, ...(poses && { poses }), width: w, height: h });
       if (texture) {
         if (b.image.texture.key !== texture) b.image.setTexture(texture).setDisplaySize(w, h);
       } else {
         const people = b.seats.map((_, i) => {
           const w = who[i];
           if (!w) return null;
-          let pic = this.seated.get(`${side}/${w}`);
+          const id = `${side}/${w}/${poses?.[i] ?? 'sit'}`;
+          let pic = this.seated.get(id);
           if (!pic) {
-            pic = drawSeatedPlayer(this.opts.look(w), this.opts.kits[side]);
-            this.seated.set(`${side}/${w}`, pic);
+            pic = drawSeatedPlayer(this.opts.look(w), this.opts.kits[side], poses?.[i]);
+            this.seated.set(id, pic);
           }
           return pic;
         });

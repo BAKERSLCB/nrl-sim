@@ -426,7 +426,8 @@ describe('ball-watching on', () => {
   });
 
   it('takes it himself on the last instead of shifting it wide', () => {
-    tune(sure);
+    // The shift has to go ahead first, so the look at the room out there (engine revision 64) is off.
+    tune({ ...sure, 'lastTackle.readOn': 0 });
     // The kicker (home 5) takes the pass on the last; home 7 is a shift's width out the back.
     const last = (lapse: boolean) => {
       const { sim, passer } = setUp();

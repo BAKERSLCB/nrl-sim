@@ -1,8 +1,8 @@
-// #476: the actual three taps, two weeks and every speaker channel at phone sizes.
+// #476: the optional advice, two weeks and every speaker channel at phone sizes.
 // Included in the screens shard so screenshots are PR CI artifacts, never commits.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { advanceOnce, confirmStartingLeague, OUT_ROOT, BASE, IPHONE_UA, leaveFullTimeForClub, openNav, recruitListView, setupStep, toGrounds } from '../common.mjs';
+import { advanceOnce, confirmStartingLeague, OUT_ROOT, BASE, IPHONE_UA, leaveFullTimeForClub, openNav, waitForClubForm, toGrounds } from '../common.mjs';
 
 export async function runCoachVoice(browser) {
   const out = join(OUT_ROOT, 'webkit', 'coach-voice');
@@ -11,7 +11,6 @@ export async function runCoachVoice(browser) {
   for (const [width, height] of [[667, 375], [844, 390]]) {
     const tag = `${width}x${height}`;
     const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: true, isMobile: true, userAgent: IPHONE_UA });
-    await ctx.addInitScript(recruitListView); // signs from the Recruit List rows
     const page = await ctx.newPage();
     page.setDefaultTimeout(15000);
     const rec = { tag, problems: [], channels: [] };
@@ -19,7 +18,7 @@ export async function runCoachVoice(browser) {
     const faces = {};
     let phase = 'setup';
     const shot = async (channel, selector) => {
-      const block = page.locator(`${selector} [data-coach-line]`).first();
+      const block = channel === 'welcome' ? page.locator(selector) : page.locator(`${selector} [data-coach-line]`).first();
       await block.waitFor();
       const image = await block.locator('img').getAttribute('src');
       const name = await block.locator('.nrl-coach-name').textContent();
@@ -69,26 +68,16 @@ export async function runCoachVoice(browser) {
       await page.screenshot({ path: join(out, `${tag}-receipt-${week}.png`) });
     };
     try {
-      phase = 'tutorial';
+      phase = 'welcome';
       await page.goto(BASE);
-      await setupStep(page);
+      await waitForClubForm(page);
       await page.locator('[data-nrl-start]').tap();
       await confirmStartingLeague(page);
+      await shot('welcome', '.nrl-expansion-lines > :nth-child(2)');
       await page.locator('[data-expansion-work]').tap();
-      await page.waitForSelector('[data-step="build"]');
-      await shot('tutorial', '.nrl-tutorial-bubble');
-      await page.locator('#nrl-nav-sheet:not([hidden]) .nrl-btn[data-screen="build"]').tap(); // tap 1 opens CLUB's tiles (#1377)
-      await page.locator('[data-screen-key="build"] [data-facility="trainingPaddock"]').tap();
-      await page.locator('[data-screen-key="build"] [data-place-facility="trainingPaddock"]').tap(); // Build opens in Cards (#1115)
-      await page.waitForSelector('[data-step="place"]');
-      await page.locator('.nrl-placebar [data-place-go]').tap();
-      await page.waitForSelector('[data-step="recruit"]');
-      await page.locator('[data-screen-key="recruit"] .nrl-row-action:not(:disabled)').first().tap();
-      await page.waitForSelector('[data-step="advance"]');
       phase = 'week-1-play';
       await playWeek();
-      await page.waitForFunction(() => window.__nrlState().settings.tutorialDone);
-      if (await page.locator('.nrl-tutorial').count()) rec.problems.push('tutorial did not finish after the three taps');
+      if (await page.locator('.nrl-tutorial').count()) rec.problems.push('guided tour returned');
       await receipt(1);
       phase = 'hint';
       await openNav(page, 'lineup');
@@ -98,7 +87,9 @@ export async function runCoachVoice(browser) {
       await openNav(page, 'news');
       await shot('news', '.nrl-news');
       const news = await page.locator('.nrl-news').textContent();
-      if (!news.includes("what the board wants") || !news.includes("That's the weekly job done")) rec.problems.push('board/tutorial coach news missing');
+      if (!news.includes('this session') || !news.includes('Pending decisions stay with your save'))
+        rec.problems.push('Inbox does not explain session news and saved decisions');
+      if (!news.includes("what the board wants")) rec.problems.push('board goals missing from News');
       await home();
       phase = 'event';
       await page.evaluate(() => window.__nrlShowCard('fanDay'));
@@ -118,6 +109,24 @@ export async function runCoachVoice(browser) {
       await playWeek();
       await receipt(2);
       rec.week = await page.evaluate(() => window.__nrlState().week);
+      phase = 'Continue and check session news';
+      const pending = () => page.evaluate(() => window.__nrlState().eventDeck.pending.map(e => e.id));
+      // Give Needs you a known pending item even when both weeks drew nothing.
+      await page.evaluate(() => window.__nrlShowCard('fanDay'));
+      const before = await pending();
+      if (!before.includes('fanDay-show')) throw new Error('Missing pending Fan Day');
+      await home();
+      await openNav(page, 'quit');
+      await page.locator('[data-nrl-continue-1]').tap();
+      await page.locator('.nrl-dock').waitFor();
+      await openNav(page, 'news');
+      await page.locator('[data-news-needs] [data-decisions-open]').waitFor();
+      const restored = await page.locator('.nrl-news').textContent();
+      if (!restored.includes('this session') || restored.includes('what the board wants'))
+        rec.problems.push('Continue lost the session explanation or replayed the welcome');
+      if (JSON.stringify(await pending()) !== JSON.stringify(before))
+        rec.problems.push('Continue changed pending decisions');
+      await page.screenshot({ path: join(out, `${tag}-inbox-continued.png`) });
       if (rec.week < 2) rec.problems.push(`expected the week to move on, got week ${rec.week}`);
     } catch (e) {
       rec.problems.push(`${phase}: ${e.message}`);

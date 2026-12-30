@@ -19,7 +19,7 @@
 // sideways page scroll); a page or console error during a step fails it. Writes
 // e2e-output/<WxH>/report.json and exits 1 if anything failed. Slot 1 is dumped
 // to e2e-output/<WxH>/saves/v<version>-<point>.json at four points (after the
-// tutorial, mid-season, after the rollover, season 2) for the save corpus in
+// opening, mid-season, after the rollover, season 2) for the save corpus in
 // tests/fixtures/saves (see the README there).
 //
 //   npm run e2e:season
@@ -32,11 +32,11 @@ import { spawn } from 'node:child_process';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright-core';
-import { pollCoachCall } from './e2e-coach-call.mjs';
+import { pollCoachCall, setCoachSpeed } from './e2e-coach-call.mjs';
 import { clubFinalsWeek, passAdvancePrompts, reachClubFixture } from './e2e-calendar.mjs';
 import { midseasonAdvanceNote, rivalEntrySigningsNote } from './e2e-rival-entry.mjs';
 import { weeksAdvanced } from './e2e-week-count.mjs';
-import { setupStep } from './e2e-webkit/newClub.mjs';
+import { waitForClubForm } from './e2e-webkit/newClub.mjs';
 import { HOST, requireFreePort, startPreview } from './lib/previewServer.mjs';
 
 // --size WxH (or E2E_SIZE): 844×390 is a landscape phone with touch (the default);
@@ -149,6 +149,7 @@ const goHome = async () => {
  */
 const NAV_VIA = {
   recruit: ['squad', '.nrl-sq-tabs [data-seg="recruit"]'],
+  staff: ['squad', '.nrl-sq-tabs [data-seg="staff"]'],
   kitbag: ['training', '[data-dock-seg="kitbag"]'],
   plan: ['lineup', '[data-dock-seg="plan"]'],
   plays: ['lineup', '[data-dock-seg="plays"]'],
@@ -404,16 +405,10 @@ async function weekAsTapped(rec) {
   rec.notes.push(what === 'forfeit' ? 'the round forfeited' : what === 'match' ? 'a match, skipped' : 'no match that week');
 }
 
-/** Use this playthrough's touch/mouse controls, and wait for both real trial ticks. */
-async function playTrialWeeks(rec) {
-  const inTrials = () => page.evaluate(() => [1, 2].includes(window.__nrlState().preseason));
-  for (let i = 0; i < 2 && await inTrials(); i++) {
-    await closeAny();
-    await goHome();
-    await answerCards(rec);
-    await weekAsTapped(rec);
-  }
-  if (await inTrials()) throw new Error('trial phase remained after two completed weeks');
+function checkOpeningRound(s) {
+  const round = leagueRoundAt(s);
+  if (s.week !== 1 || s.preseason || !round.some(f => f.round === 1 && !f.result && [f.homeId, f.awayId].includes(s.clubId)))
+    throw new Error("Expected a fresh Round 1 in Week 1");
 }
 
 /** Tap PLAY WEEK (Advance Week) in the dock and get past its questions. */
@@ -566,15 +561,14 @@ async function play() {
     if (label === undefined || label === null) return 'no build label on the title screen';
     if (!/^Build \S+/.test(label)) throw new Error(`build label reads "${label}"`);
     rec.notes.push(label);
-    // N14 (#263): the colour swatches are a finger's size on a touch screen (the new club's Club step).
-    await setupStep(page, 1);
+    // N14 (#263): the colour swatches are a finger's size on a touch screen (the new club form).
+    await waitForClubForm(page);
     const sw = await smallestBox('[data-nrl-primary], [data-nrl-secondary]');
     if (sw) rec.notes.push(`swatches ${sw.w}×${sw.h}`);
     if (tooSmall(sw)) throw new Error(`title swatches ${sw.w}×${sw.h}, under ${TOUCH_MIN}px on touch`);
   });
   await step('new-game', async () => {
     await page.fill('[data-nrl-clubname]', 'Phone Test FC');
-    await setupStep(page, 2);
     await tap('[data-nrl-start]');
     await page.locator('[data-nrl-league-selection]').waitFor({ timeout: 60000 });
     await tap('[data-nrl-league-confirm]');
@@ -583,17 +577,11 @@ async function play() {
     await page.waitForSelector('.nrl-dock');
     await wait(1000);
   });
-  await step('tutorial', async () => {
-    const skip = page.locator('.nrl-tutorial-skip');
-    if (!(await skip.count())) return 'no tutorial shown';
+  await step('opening-grounds', async (rec) => {
+    if (await page.locator('.nrl-tutorial, [data-nrl-local]').count()) throw new Error('unexpected guided setup');
+    await dumpSave('opening-grounds', rec);
   });
-  await step('tutorial-skipped', async (rec) => { await tap('.nrl-tutorial-skip'); await dumpSave('after-tutorial', rec); });
-  await step('pre-season-trials', async (rec) => {
-    await page.evaluate(() => sessionStorage.setItem('nrlE2eCloseSummary', '1'));
-    await playTrialWeeks(rec);
-    await wait(500);
-    await page.evaluate(() => sessionStorage.removeItem('nrlE2eCloseSummary'));
-  });
+  await step('opening-round', async () => checkOpeningRound(await page.evaluate(() => window.__nrlState())));
 
   // A phone held upright: the rotate card covers whatever is up and the loop sleeps
   // until the phone is turned sideways again (src/ui/orientation.ts). Turned back, the
@@ -785,7 +773,7 @@ async function play() {
     await tap('.nrl-kit-save');
   }, { quietToasts: true });
 
-  // The post-trial calendar can have rest weeks before the next club game.
+  // Cup dates can be free weeks.
   // Traverse them normally without letting their summaries cover the dock;
   // the upcoming match's own summary remains part of the test below.
   const reachScheduledMatch = async (rec) => {
@@ -1085,7 +1073,8 @@ async function play() {
       });
       watch.observe(root, { attributes: true, attributeFilter: ['class'] });
     });
-    await tap('.nrl-mo-replay');
+    // A new highlight can replace the chip. Let Playwright resolve it again during the press.
+    await press(btn, { timeout: 2000 });
     await page.waitForFunction(() => document.querySelector('.nrl-match-overlay')?.hasAttribute('data-replay-block'), null, { timeout: 15000 });
     const block = Number(await page.locator('.nrl-match-overlay').getAttribute('data-replay-block'));
     if (!Number.isFinite(block)) throw new Error(`replay block is not a number`);
@@ -1121,19 +1110,12 @@ async function play() {
     if (!halfTimeDone && (await halfTimeCard().count())) await playHalfTime(rec);
     if (await page.locator('.nrl-mo-final').count()) return 'no set call before full time';
     if (!(await page.locator('.nrl-mo-bar [data-coach]').count())) return 'no COACH button on the match screen';
-    // Look for a set call at ×1. Half-time can cover the bar between the check
-    // above and this tap, so continue the match before setting the speed.
-    try {
-      await matchSpeed(1).catch(async (e) => {
-        if (halfTimeDone || !(await halfTimeCard().count())) throw e;
-        await playHalfTime(rec);
-        await matchSpeed(1);
-      });
-    } catch (e) {
-      // Natural full time can cover the speed button between the check and tap.
-      if (await page.locator('.nrl-mo-final').count()) return 'no set call before full time';
-      throw e;
-    }
+    const breaks = {
+      halfTimePending: async () => !halfTimeDone && await halfTimeCard().isVisible(),
+      playHalfTime: () => playHalfTime(rec),
+      finished: async () => (await page.locator('.nrl-mo-final').count()) > 0,
+    };
+    if (!(await setCoachSpeed(1, { ...breaks, matchSpeed }))) return 'no set call before full time';
     // A call that lands names itself on the badge at once (MatchScene.makeCall), lights its tile
     // and shuts the tray a moment later (#608); one refused (the play moved on) rebuilds the rows,
     // and a tap inside 300ms of the rows changing makes no call: read it in the same task.
@@ -1141,9 +1123,7 @@ async function play() {
     // Re-check each attempt, not just once above: Continue the same real sheet
     // and keep requiring a made, lit set call and the tray's normal dismissal.
     const { call, empty, refused, finished } = await pollCoachCall({
-      halfTimePending: async () => !halfTimeDone && (await halfTimeCard().count()) > 0,
-      playHalfTime: () => playHalfTime(rec),
-      finished: async () => (await page.locator('.nrl-mo-final').count()) > 0,
+      ...breaks,
       wait,
       attemptCall: () => page.evaluate(() => {
         const coach = document.querySelector('.nrl-mo-bar [data-coach]');
@@ -1172,7 +1152,7 @@ async function play() {
     if (!call.lit) throw new Error(`${call.call} was made but its tile was not lit`);
     if (!trayClosed) throw new Error(`the tray stayed open after ${call.call} was made`);
     rec.notes.push(`called ${call.call}; badge reads "${call.badge}"${refused.length ? ` (${refused.length} refused first)` : ''}${empty ? `; ${empty} looks at an empty tray` : ''}`);
-    await matchSpeed(8);
+    await setCoachSpeed(8, { ...breaks, matchSpeed });
   });
   // N11: the half-time card comes up by itself and waits for Continue (#341); change the attack and play on.
   await step('half-time-plan', async (rec) => {
@@ -1274,7 +1254,7 @@ async function play() {
     await tap('[data-screen-key="contracts"] [data-back]');
     await page.waitForSelector('[data-screen-key="finance"]');
   });
-  // N14.5 (#287): the Staff screen, a CLUB tile (Staff & Board). Hire the Welfare Manager, so the saves
+  // N14.5 (#287): the Staff screen, SQUAD's third tab. Hire the Welfare Manager, so the saves
   // dumped after this (after-rollover, live-rivals) carry a staffed club for the corpus.
   await step('staff-hire', async (rec) => {
     // Play until Staff unlocks and the Welfare Manager's actual card is affordable.
@@ -1483,24 +1463,11 @@ async function play() {
     await page.waitForSelector('.nrl-history-review');
     rec.notes.push('season 1 review reopened from History, and back to History from its header');
   });
-  await step('season-2-week-2', async (rec) => {
-    // League timing: season 2 opens with trials and rest weeks, and league rounds sit on
-    // their own calendar weeks. The held-week probe needs a week with a league round the
-    // club plays and rival fixtures beside it, so play on (as a player would) until one is next.
-    await playTrialWeeks(rec);
-    let s = await page.evaluate(() => window.__nrlState());
-    for (let i = 0; i < 8; i++) {
-      const round = leagueRoundAt(s);
-      const mine = round.some((f) => f.homeId === s.clubId || f.awayId === s.clubId);
-      if (s.season === 2 && !s.preseason && mine && round.length > 1 && !round.some((f) => f.result)) break;
-      await closeAny();
-      await goHome();
-      await answerCards(rec);
-      await weekAsTapped(rec);
-      s = await page.evaluate(() => window.__nrlState());
-    }
+  await step('season-2-round-1', async (rec) => {
+    const s = await page.evaluate(() => window.__nrlState());
+    checkOpeningRound(s);
     const round = leagueRoundAt(s);
-    if (s.season !== 2 || s.preseason) throw new Error(`expected season 2 past its trials, got S${s.season} W${s.week} trial ${s.preseason}`);
+    if (s.season !== 2) throw new Error('Expected season 2');
     if (!round.length) throw new Error(`no league fixtures at S2 W${s.week}`);
     if (!round.some((f) => f.homeId === s.clubId || f.awayId === s.clubId)) throw new Error(`the club has no league game at S2 W${s.week}`);
     rec.notes.push(`S${s.season} W${s.week}: league round with ${round.length} fixtures`);

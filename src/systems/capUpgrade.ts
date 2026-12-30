@@ -1,3 +1,4 @@
+import { recordWeek } from '../core/financeWeeks';
 import { bus } from '../core/events';
 import { getActiveSlot, saveIfChanged } from '../core/save';
 import { careerActionClock } from '../core/season';
@@ -64,11 +65,12 @@ export function confirmCapUpgrade(preview: CapUpgradePreview): { ok: true } | Re
   const { season, nextLevel, price } = fresh.preview;
   const capAccount = { ...state.capAccount, purchasedLevel: nextLevel, lastPurchaseSeason: season };
   const stamp = careerActionClock(state);
-  const candidate = bookPlayerMovement({ ...state, capAccount }, -price, 'other', stamp);
+  const financeWeeks = recordWeek(state.financeWeeks, { ...stamp, line: 'other' }, -price);
+  const candidate = bookPlayerMovement({ ...state, capAccount, financeWeeks }, -price, 'other', stamp);
   if (!saveIfChanged(candidate, true))
     return { ok: false, message: 'The upgrade could not be saved. Nothing was spent.' };
   owners.delete(preview);
   loadState(candidate);
-  bus.emit('money:changed', { delta: -price, reason: 'Salary cap upgrade', balance: candidate.money, booked: true, stamp });
+  bus.emit('money:changed', { delta: -price, reason: 'Salary cap upgrade', balance: candidate.money, booked: true, weeklyBooked: true, stamp });
   return { ok: true };
 }

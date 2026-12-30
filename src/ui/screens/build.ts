@@ -288,7 +288,7 @@ export function openBuildScreen(scene: GroundsSceneLike | null = activeGroundsSc
     }
     if (buildBlocker(def, getState())) return;
     closeScreen();
-    // The first tutorial tap can open Build before the grounds are up.
+    // A quick tap can open Build before the grounds are up.
     const grounds = scene ?? activeGroundsScene();
     if (plot) grounds?.enterPlacementMode(def.id, plot);
     else grounds?.enterPlacementMode(def.id);
@@ -441,7 +441,11 @@ export function openFacilityPopup(facility: PlacedFacility): void {
   // An upgrade redraws the card with the next level's Upgrade in the same spot, and has no Undo (#598).
   guardDoubleTap(card);
   // cut: the card rises by itself (nrl-sheet-up below), so it takes no dialog's entrance as well (#606).
-  openModal(card, { class: 'nrl-facility-modal', cut: true, floating: true }).classList.add('nrl-facility-backdrop');
+  // Undo can remove the building while its card is still open.
+  const off = bus.on('facility:removed', ({ facility: removed }) => {
+    if (removed.id === facility.id) closeModal();
+  });
+  openModal(card, { class: 'nrl-facility-modal', cut: true, floating: true, onRemove: off }).classList.add('nrl-facility-backdrop');
 }
 
 /** The stadium grows in its own place. The saved Grandstand still owns the gate. */
@@ -706,8 +710,7 @@ export const BUILD_CSS = `
 }
 @media (max-height: 400px) {
   .nrl-build-card-slot .nrl-cardpart { --nrl-cardpart-height: 164px; --nrl-cardpart-picture: 70px; }
-  /* At Normal text a whole card has to fit while the "Add to Home Screen" notice lifts the sheet,
-     or the tutorial can't ring it. The level goes on the band, and "One only" is dropped: every
+  /* At Normal text a whole card has to fit while the "Add to Home Screen" notice lifts the sheet. The level goes on the band, and "One only" is dropped: every
      building is, and the description says so. */
   .nrl-build-card-slot .nrl-cardpart-caption {
     position: absolute; inset-block-start: 0; inset-inline-end: 0; block-size: 22px; padding: 0 8px; background: none; border: 0;
@@ -768,12 +771,14 @@ export const BUILD_CSS = `
 /* SuperCOOKED 21: the facility card, on the right so the building stays in view. No dim and
    no catch-all behind it: taps beside it reach the grounds. */
 .nrl-modal-backdrop.nrl-facility-backdrop { pointer-events: none; background: transparent; }
-.nrl-facility-backdrop .nrl-modal.nrl-facility-modal {
+/* openModal measures the space for Undo before the caller adds nrl-facility-backdrop.
+   Size the card from the first layout so the buttons do not move on the next tick. */
+.nrl-modal-backdrop .nrl-modal.nrl-facility-modal {
   pointer-events: auto;
   position: fixed;
   top: calc(12px + var(--nrl-safe-t));
   right: calc(12px + var(--nrl-safe-r));
-  bottom: calc(var(--nrl-nav-h, 0px) + 12px);
+  bottom: calc(var(--nrl-nav-h, 0px) + 12px + var(--nrl-toast-lift, 0px));
   width: 330px;
   max-width: calc(100vw - 24px);
   max-height: 440px;
@@ -804,7 +809,18 @@ export const BUILD_CSS = `
 .nrl-facility-box-tag { font-family: var(--nrl-f-num); font-size: 0.625rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--nrl-muted); }
 .nrl-facility-next .nrl-facility-box-tag { color: var(--nrl-pos); }
 .nrl-facility-box-big { font-family: var(--nrl-f-display); font-size: 1.375rem; line-height: 1.1; color: var(--nrl-text); }
+/* The currency badge normally stays on one line. Each level has only half a card. */
+.nrl-facility-box-big [data-facility-production] {
+  display: flex; white-space: normal; font: 700 1rem/1.25 var(--nrl-f-label);
+}
+[data-facility-production] .nrl-loop-label { overflow-wrap: anywhere; }
 .nrl-facility-next .nrl-facility-box-big { color: var(--nrl-pos); }
+/* On short screens the actions (especially Open Sponsors) can leave less than
+   one line of output. Scroll the card as one when the toast takes the foot. */
+@media (max-height: 350px) {
+  [data-facility-popup] .nrl-facility-body { overflow-y: auto; overscroll-behavior: contain; }
+  [data-facility-popup] .nrl-facility-info { flex: none; overflow: visible; }
+}
 .nrl-facility-box-text { margin: 0; font-size: 0.75rem; line-height: 1.35; color: var(--nrl-text-2); overflow-wrap: anywhere; }
 .nrl-facility-upkeep { font-size: 0.75rem; color: var(--nrl-muted); }
 .nrl-facility-actions { display: flex; flex-direction: column; gap: 6px; flex: 0 0 auto; }

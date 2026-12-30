@@ -60,7 +60,7 @@ describe('BRAND today (Big Coach, SuperCOOKED §2)', () => {
     expect(BRAND.name).toBe('Big Coach');
     expect(BRAND.shortName).toBe('BigCoach');
     expect(BRAND.titleText).toBe('BIG COACH');
-    expect(BRAND.parentBrand).toEqual({ name: 'SuperCOOKED', show: true });
+    expect(BRAND.parentBrand).toEqual({ name: 'Straight Cooked', show: true });
     expect(BRAND.logo).toEqual({ kind: 'text' });
     expect(BRAND.exportSlug).toBe('big-coach');
     expect(BRAND.supportUrl).toBeUndefined();
@@ -105,14 +105,14 @@ describe('each consumer reads BRAND', () => {
     expect(other!.attrs['aria-label']).toBe('OTHER GAME');
   });
 
-  it('parentBrand.show toggles the "a SuperCOOKED game" line, COOKED in the accent', () => {
+  it('parentBrand.show toggles the "a Straight Cooked game" line, COOKED in the accent', () => {
     stubDocument();
     const shown = titleHeading() as unknown as StubEl[];
     expect(shown).toHaveLength(2);
-    expect(shown[1]!.children.map((c) => c.textContent).join('')).toBe('a SuperCOOKED game');
-    expect(shown[1]!.children.find((c) => c.attrs.class === 'nrl-wordmark-accent')?.textContent).toBe('COOKED');
+    expect(shown[1]!.children.map((c) => c.textContent).join('')).toBe('a Straight Cooked game');
+    expect(shown[1]!.children.find((c) => c.attrs.class === 'nrl-wordmark-accent')?.textContent).toBe('Cooked');
     expect(shown[1]!.attrs['data-nrl-parent-brand']).toBe('');
-    expect(titleHeading(withBrand({ parentBrand: { name: 'SuperCOOKED', show: false } }))).toHaveLength(1);
+    expect(titleHeading(withBrand({ parentBrand: { name: 'Straight Cooked', show: false } }))).toHaveLength(1);
   });
 
   it('an image logo draws an <img> from public/ in the heading, named for screen readers', () => {

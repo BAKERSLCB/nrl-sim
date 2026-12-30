@@ -1,6 +1,6 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { advanceToMatch, confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, toGrounds, openNav, skipFromPill, setMatchSpeed, setupStep } from '../common.mjs';
+import { advanceToMatch, confirmStartingLeague, closeWeekSummary, holdDate, OUT_ROOT, BASE, IPHONE_UA, log, toGrounds, openNav, skipFromPill, setMatchSpeed, waitForClubForm } from '../common.mjs';
 
 /**
  * The phone play-test's guards (Wave 4 prompt 09, #399), at 667×375 (the narrowest
@@ -50,7 +50,7 @@ export async function runPlaytest(browser, W = 667, H = 375) {
   if (W === 844) {
     const lab = new URL(BASE);
     lab.search = '';
-    lab.hash = 'lab?seed=4&home=rival-reapers&away=rival-wolves&knobs=runningLines.on:0,live.fullbackEarlyPull:0.6,gas.tankBase:0.5,gas.breakRefill:0,live.holdGoalLine:0,live.meetPassM:0,live.shortLineBust:0,dhCover.on:0,live.restartChaseOn:0,touch.autoGround:1';
+    lab.hash = 'lab?seed=4&home=rival-reapers&away=rival-wolves&knobs=runningLines.on:0,live.fullbackEarlyPull:0.6,gas.tankBase:0.5,gas.breakRefill:0,live.holdGoalLine:0,live.meetPassM:0,live.finishFromM:0,live.runOnOn:0,live.holeM:0,live.freeManPass:0,live.markedM:0,lastTackle.readOn:0,kickContest.chip.on:0,live.shortLineBust:0,dhCover.on:0,live.restartChaseOn:0,touch.autoGround:1';
     await page.goto(lab.href);
     await page.waitForFunction(() => window.__lab?.game.scene.getScene('Lab')?.view);
     labSheets = await page.evaluate(() => {
@@ -91,13 +91,17 @@ export async function runPlaytest(browser, W = 667, H = 375) {
     }
   }
 
+  // #2036: the low 32 bits of the date seed the club. With the strong pack
+  // below and Tight at half-time, 53 draws at the siren and 7 finishes in regulation.
+  // Before the home crowd's lift (engine revision 65) it was 36.
+  const expectGoldenPoint = W === 667;
+  await holdDate(page, 417 * 2 ** 32 + (expectGoldenPoint ? 53 : 7));
   await step('new-game', async () => {
     await page.goto(BASE);
-    await setupStep(page);
+    await waitForClubForm(page);
     await page.locator('[data-nrl-start]').tap();
     await confirmStartingLeague(page);
     await page.locator('[data-expansion-work]').tap();
-    await page.locator('.nrl-tutorial-skip').tap();
     // A fixed strong-pack rival fixture makes the displayed style deterministic.
     await page.evaluate(() => {
       for (const club of window.__nrlState().league.clubs) for (const p of club.squad ?? []) {
@@ -200,7 +204,7 @@ export async function runPlaytest(browser, W = 667, H = 375) {
     await page.locator('.nrl-lineup-tac [data-tactic="balanced"]').tap();
     await step(`half-time-match-${m}`, async (rec) => {
       await toGrounds(page);
-      // Local's first weeks are a trial, two rests, then another trial. Skip the rests.
+      // Reach the next available fixture, including across Cup byes.
       await advanceToMatch(page);
       await setMatchSpeed(page, 8);
       // The card, or the second half under way without it. A half at ×8 is about a minute; room for a slow runner.
@@ -219,7 +223,22 @@ export async function runPlaytest(browser, W = 667, H = 375) {
         await page.locator('.nrl-mo-plan .nrl-mo-plan-go').tap();
       }
       if (m === 1) {
-        await page.waitForSelector('[data-back-to-club]:visible', { timeout: 300000 });
+        // A tie stops on another plan sheet. Play on within the original
+        // five minutes, without skipping or changing the half-time decision.
+        const deadline = Date.now() + 300000;
+        const back = page.locator('[data-back-to-club]:visible').first();
+        const golden = page.locator('.nrl-mo-plan .nrl-mo-plan-go:visible').filter({ hasText: /^Golden point\b/i });
+        await back.or(golden).first().waitFor({ timeout: 300000 });
+        const tied = await golden.isVisible();
+        if (tied) {
+          const score = await page.locator('.nrl-mo-plan-score').innerText();
+          if (!/^(\d+)–\1$/.test(score)) throw new Error(`Golden Point at ${score}`);
+          rec.notes.push(`Golden Point at ${score}`);
+          await page.screenshot({ path: join(OUT, 'golden-point.png') });
+          await golden.tap();
+          await back.waitFor({ timeout: Math.max(1, deadline - Date.now()) });
+        }
+        if (tied !== expectGoldenPoint) throw new Error(`expected ${expectGoldenPoint ? 'Golden Point' : 'regulation'} in match 1`);
         rec.notes.push('played through full time at ×8');
       } else {
         await skipFromPill(page);
@@ -253,7 +272,7 @@ export async function runPlaytest(browser, W = 667, H = 375) {
     // pre-rev-44 goal line, pre-rev-46 short line) again.
     await page.evaluate(() => window.__nrlTune({
       'runningLines.on': 0, 'live.fullbackEarlyPull': 0.6, 'gas.tankBase': 0.5, 'gas.breakRefill': 0,
-      'live.holdGoalLine': 0, 'live.meetPassM': 0, 'live.shortLineBust': 0, 'dhCover.on': 0, 'live.restartChaseOn': 0, 'touch.autoGround': 1,
+      'live.holdGoalLine': 0, 'live.meetPassM': 0, 'live.finishFromM': 0, 'live.runOnOn': 0, 'live.holeM': 0, 'live.freeManPass': 0, 'live.markedM': 0, 'lastTackle.readOn': 0, 'kickContest.chip.on': 0, 'live.shortLineBust': 0, 'dhCover.on': 0, 'live.restartChaseOn': 0, 'touch.autoGround': 1,
     }));
     await page.setViewportSize({ width: 568, height: 320 });
     await page.evaluate(() => {
@@ -263,7 +282,8 @@ export async function runPlaytest(browser, W = 667, H = 375) {
     for (const [name, seed, resumeAt, selector, words] of [
       ['ankle-tap', 1, 2707, '.nrl-mo-replay', 'Replay ankle tap'],
       ['held-up', 18, 4892, '.nrl-mo-replay', 'On the last! Handover.'],
-      ['stand', 2, 6645, '.nrl-mo-banner', 'GOAL-LINE STAND'],
+      ['stand', 2, 6645, '.nrl-bw-big', 'Repeat set'], // the big word has it; the banner gives way (#1574)
+      ['runner-name', 1, 600, '.nrl-bw-runner', ''],
       ['line-held', 2, 6852, '.nrl-mo-banner', 'LINE HELD'],
       ['40-20', 6, 4899, '.nrl-mo-replay', 'Replay 40/20'],
       ['chasing-three', 6, 6460, '.nrl-mo-stakes', 'Try for the lead'],
@@ -290,11 +310,32 @@ export async function runPlaytest(browser, W = 667, H = 375) {
           const notes = [];
           const box = el.getBoundingClientRect(), score = document.querySelector('.nrl-mo-scoreboard').getBoundingClientRect();
           if (box.left < 0 || box.right > innerWidth || box.bottom > innerHeight || box.top < score.bottom && box.left < score.right) notes.push('covered score or left viewport');
-          for (const node of [el, ...el.querySelectorAll('span')]) {
+          if (el.matches('.nrl-bw-big')) {
+            // Nothing clips a big word, and its lean always spills its own box: check where the letters land.
+            for (const node of el.children) {
+              const r = node.getBoundingClientRect();
+              if (node.hidden) continue;
+              if (!r.width || r.left < 0 || r.right > innerWidth || r.top < 0 || r.bottom > innerHeight || r.top < score.bottom && r.left < score.right) notes.push('covered or off the screen: ' + node.textContent);
+            }
+          } else for (const node of [el, ...el.querySelectorAll('span')]) {
             if (node.scrollWidth > node.clientWidth + 1) notes.push('cut short: ' + node.textContent);
           }
           return notes;
         });
+        if (name === 'runner-name') problems.push(...await page.evaluate(() => {
+          // The man drawn with the ball, by surname, under his boots.
+          const sc = window.__nrlGame.scene.getScene('Match'), cur = sc.playback.runner.cur, h = cur.ball.holder;
+          const sheet = h && sc[h.side], who = h && cur.players.find((p) => p.side === h.side && p.slot === h.slot)?.who;
+          const man = h && [...sheet.roster, ...(sheet.bench ?? [])].find((m) => (m.id ?? m.name) === who);
+          const label = document.querySelector('.nrl-bw-runner'), r = label.getBoundingClientRect();
+          if (!man) return ['a name with nobody on the ball'];
+          const view = sc.popupView(), k = innerWidth / view.width, boots = sc.players[h.side][h.slot].sprite;
+          const x = (boots.x - view.left) * k, y = (boots.y - view.top) * k;
+          return [
+            ...(man.name.endsWith(label.textContent) && label.textContent ? [] : [`named ${label.textContent}, not ${man.name}`]),
+            ...(Math.abs((r.left + r.right) / 2 - x) < 4 && r.top > y && r.top < y + 40 ? [] : [`name at ${Math.round((r.left + r.right) / 2)},${Math.round(r.top)}, his boots at ${Math.round(x)},${Math.round(y)}`]),
+          ];
+        }));
         if (name === '40-20' && !await page.locator('.nrl-mo-replay-line').isVisible()) problems.push('missing replay caption');
         if (name === 'ankle-tap' || name === 'held-up') {
           await page.screenshot({ path: join(OUT, `568x320-${name}-offer.png`) });
@@ -316,7 +357,7 @@ export async function runPlaytest(browser, W = 667, H = 375) {
   if (W === 844) await step('grubber-pickup', async () => {
     const lab = new URL(BASE);
     lab.search = '';
-    lab.hash = 'lab?seed=3&home=rival-reapers&away=rival-wolves&knobs=runningLines.on:0,live.fullbackEarlyPull:0.6,gas.tankBase:0.5,gas.breakRefill:0,live.holdGoalLine:0,live.meetPassM:0,live.shortLineBust:0,dhCover.on:0,live.restartChaseOn:0,touch.autoGround:1';
+    lab.hash = 'lab?seed=3&home=rival-reapers&away=rival-wolves&knobs=runningLines.on:0,live.fullbackEarlyPull:0.6,gas.tankBase:0.5,gas.breakRefill:0,live.holdGoalLine:0,live.meetPassM:0,live.finishFromM:0,live.runOnOn:0,live.holeM:0,live.freeManPass:0,live.markedM:0,lastTackle.readOn:0,kickContest.chip.on:0,live.shortLineBust:0,dhCover.on:0,live.restartChaseOn:0,touch.autoGround:1';
     await page.goto(lab.href);
     await page.waitForFunction(() => window.__lab?.game.scene.getScene('Lab')?.view);
     return page.evaluate(() => {

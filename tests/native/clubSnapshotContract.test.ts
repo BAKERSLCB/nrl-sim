@@ -102,10 +102,11 @@ describe('ClubSnapshot.swift and clubSnapshot.ts', () => {
   });
 
   it('the App Group is the one both targets are entitled to, and the app registers the plugin', () => {
-    const group = /static let group = "([^"]+)"/.exec(SWIFT)?.[1];
-    expect(group).toBeTruthy();
-    for (const f of ['ios/App/App/App.entitlements', 'ios/App/BigCoachWidgets/BigCoachWidgets.entitlements']) {
-      expect(readFileSync(f, 'utf8')).toContain(`<string>${group}</string>`);
+    expect(SWIFT).toContain('Bundle.main.object(forInfoDictionaryKey: "BigCoachAppGroup")');
+    for (const target of ['App', 'BigCoachWidgets']) {
+      const base = `ios/App/${target}`;
+      expect(readFileSync(`${base}/Info.plist`, 'utf8')).toMatch(/<key>BigCoachAppGroup<\/key>\s*<string>\$\(BIGCOACH_APP_GROUP\)<\/string>/);
+      expect(readFileSync(`${base}/${target}.entitlements`, 'utf8')).toContain('<string>$(BIGCOACH_APP_GROUP)</string>');
     }
     expect(readFileSync('ios/App/App/GameViewController.swift', 'utf8')).toMatch(/registerPluginInstance\(ClubWidgetsPlugin\(\)\)/);
     expect(readFileSync('ios/App/BigCoachWidgets/BigCoachWidgetsBundle.swift', 'utf8')).toMatch(/^\s*ClubWidget\(\)\s*$/m);

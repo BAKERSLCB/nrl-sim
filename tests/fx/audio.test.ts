@@ -28,6 +28,7 @@ import {
   introCue,
 } from '../../src/fx/audio';
 import { createNewGame, getState } from '../../src/core/state';
+import * as trial from '../../src/labs/callerTrial';
 import { bus } from '../../src/core/events';
 
 // Vitest runs in Node. Tests inject fake audio contexts and event targets where
@@ -106,16 +107,17 @@ describe('soundsForMatchEvent (#635)', () => {
     expect(names('half-time')).toEqual(['whistleLong', 'siren']);
     expect(names('full-time')).toEqual(['whistleLong', 'siren']);
   });
-  it('every kick is a boot; the stands answer a kick at goal', () => {
-    expect(names('kick')).toEqual(['boot']);
-    expect(names('conversion', 'good')).toEqual(['boot', 'goal']);
-    expect(names('conversion', 'missed')).toEqual(['boot', 'miss']);
-    expect(names('penalty-goal', 'good')).toEqual(['boot', 'goal']);
-    expect(names('field-goal', 'missed')).toEqual(['boot', 'miss']);
+  it('only the live strike produces a boot, and the stands answer the ruling', () => {
+    expect(names('kick')).toEqual([]);
+    expect(names('kick', '40-20')).toEqual([]);
+    expect(names('conversion', 'good')).toEqual(['goal']);
+    expect(names('conversion', 'missed')).toEqual(['miss']);
+    expect(names('penalty-goal', 'good')).toEqual(['goal']);
+    expect(names('field-goal', 'missed')).toEqual(['miss']);
   });
   it("the other side's kick at goal gets the opposite answer, and a quieter one", () => {
-    expect(names('conversion', 'good', false)).toEqual(['boot', 'groan']);
-    expect(names('conversion', 'missed', false)).toEqual(['boot', 'goal']);
+    expect(names('conversion', 'good', false)).toEqual(['groan']);
+    expect(names('conversion', 'missed', false)).toEqual(['goal']);
     expect(crowdForGoalKick(true, false).gain).toBeLessThan(1);
     expect(crowdForGoalKick(false, false).gain).toBeLessThan(1);
   });
@@ -196,10 +198,9 @@ function makeParam(v = 0): FakeParam {
 }
 
 const fileOf = (url = ''): string => url.replace(/^.*\//, '').replace(/\.m4a$/, '');
-/** Let the fetches and decodes a load started finish. */
-const settle = async (): Promise<void> => {
-  for (let i = 0; i < 8; i += 1) await Promise.resolve();
-};
+// Drain the fake network and all ready decodes, including the two-at-a-time
+// pilot queue. The fake audio clock only advances when the test moves it.
+const settle = (): Promise<void> => new Promise(resolve => setImmediate(resolve));
 /** A network that serves every audio file as a buffer that remembers its url. */
 const serveAudio = (): void => {
   vi.stubGlobal('fetch', vi.fn(async (url: string) => ({ ok: true, arrayBuffer: async () => ({ url }) })));
@@ -254,6 +255,9 @@ class FakeAudioContext {
   async resume() {
     if (!this.stubborn) this.state = 'running';
   }
+  async suspend() {
+    this.setState('suspended');
+  }
   async close() {
     this.state = 'closed';
   }
@@ -275,6 +279,97 @@ describe('AudioEngine (fake context)', () => {
     bus.clear();
     vi.unstubAllGlobals();
     vi.useRealTimers();
+  });
+
+  it('decodes private dev clips twice without detaching the original or fetching missing names', async () => {
+    const url = '/audio/caller-c/try.m4a';
+    const original = new ArrayBuffer(8);
+    const session = vi.spyOn(trial, 'currentTrial').mockReturnValue({ mode: 'caller-c', clips: new Map([[url, original]]) });
+    try {
+      const decode = vi.spyOn(fake, 'decodeAudioData');
+      await engine.loadCommentaryClip(url);
+      await engine.loadCommentaryClip(url);
+      expect(decode).toHaveBeenCalledTimes(2);
+      expect(decode.mock.calls[0][0]).not.toBe(original);
+      expect(decode.mock.calls[0][0]).not.toBe(decode.mock.calls[1][0]);
+      expect(await engine.loadCommentaryClip('/audio/caller-c/missing.m4a')).toBeNull();
+      expect(fetch).not.toHaveBeenCalled();
+      await engine.loadCommentaryClip('/audio/commentary/try.m4a');
+      expect(fetch).toHaveBeenCalledOnce();
+    } finally { session.mockRestore(); }
+  });
+
+  it('reserves speech at its native rate and leaves effects on the live context', async () => {
+    vi.stubEnv('VITE_APP_ENV', 'dev');
+    vi.stubEnv('VITE_DEV_COMMENTARY', '1');
+    const offline = new FakeAudioContext();
+    offline.sampleRate = 32000;
+    const decoder = vi.fn(function () { return offline; });
+    vi.stubGlobal('OfflineAudioContext', decoder);
+    const voice = vi.spyOn(offline, 'decodeAudioData');
+    const other = vi.spyOn(fake, 'decodeAudioData');
+    try {
+      expect(engine.commentarySampleRate).toBe(32000);
+      await engine.loadCommentaryClip('/audio/caller-c/fields.m4a');
+      await engine.loadCommentaryClip('/audio/music/test.m4a');
+      expect(decoder).toHaveBeenCalledExactlyOnceWith(1, 1, 32000);
+      expect(voice).toHaveBeenCalledOnce();
+      expect(other).toHaveBeenCalledOnce();
+    } finally { vi.unstubAllEnvs(); }
+  });
+
+  it('keeps the live reservation rate when a separate decoder is unavailable', () => {
+    vi.stubEnv('VITE_APP_ENV', 'dev');
+    vi.stubEnv('VITE_DEV_COMMENTARY', '1');
+    vi.stubGlobal('OfflineAudioContext', class { constructor() { throw new Error('Unavailable'); } });
+    try { expect(engine.commentarySampleRate).toBe(fake.sampleRate); }
+    finally { vi.unstubAllEnvs(); }
+  });
+
+  it('lets an older invitation fetch only the approved dev supplements from the game', async () => {
+    vi.stubEnv('VITE_APP_ENV', 'dev');
+    vi.stubEnv('VITE_DEV_COMMENTARY', '1');
+    const session = vi.spyOn(trial, 'currentTrial').mockReturnValue({ mode: 'caller-c', clips: new Map() });
+    try {
+      for (const id of ['shape', 'running', 'ironbark', 'park', 'scoot', 'boot-bus', 'cover-snag', 'step-map', 'coach-pen', 'hit-wall', 'pop-hands', 'close-key', 'towel', 'trilogy', 'try', 'unknown']) await engine.loadCommentaryClip('/audio/caller-c/' + id + '.m4a');
+      vi.stubEnv('VITE_RELEASE', '1');
+      await engine.loadCommentaryClip('/audio/caller-c/shape.m4a');
+      expect(vi.mocked(fetch).mock.calls.map(([url]) => url)).toEqual(['shape', 'running', 'ironbark', 'park', 'scoot', 'boot-bus', 'cover-snag', 'step-map', 'coach-pen', 'hit-wall', 'pop-hands', 'close-key', 'towel', 'trilogy'].map(key => '/audio/caller-c/' + key + '.m4a'));
+    } finally { session.mockRestore(); vi.unstubAllEnvs(); }
+  });
+
+  it('bounds private pilot decodes across effects, music and voice and skips stale speech', async () => {
+    vi.stubEnv('VITE_CALLER_C', '1');
+    vi.stubEnv('VITE_DEV_SETTINGS', '1');
+    try {
+      const release: (() => void)[] = [];
+      const decode = vi.spyOn(fake, 'decodeAudioData').mockImplementation(async ({ url }) => {
+        await new Promise<void>(resolve => release.push(resolve));
+        return { url, duration: 1 };
+      });
+      const stale = new AbortController();
+      const tasks = [
+        engine.loadCommentaryClip('sfx/1'),
+        engine.loadMusic('win'),
+        engine.loadCommentaryClip('sfx/2'),
+        engine.loadCommentaryClip('caller-c/cancel', stale.signal),
+        engine.loadCommentaryClip('caller-c/live', new AbortController().signal),
+      ];
+      await settle();
+      expect(decode).toHaveBeenCalledTimes(2);
+      stale.abort();
+      release.shift()!();
+      await settle();
+      expect(decode.mock.calls[2]?.[0].url).toBe('caller-c/live');
+      for (const done of release.splice(0)) done();
+      await settle();
+      expect(decode.mock.calls[3]?.[0].url).toBe('sfx/2');
+      release.shift()!();
+      const complete = await Promise.all(tasks);
+      expect(complete.map(Boolean)).toEqual([true, true, true, false, true]);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   /** Wake the context and wait for the recordings. */
@@ -422,6 +517,20 @@ describe('AudioEngine (fake context)', () => {
     expect(frequency.setValueAtTime).toHaveBeenLastCalledWith(crowdCutoff(CROWD_BASE), fake.currentTime);
   });
 
+  it('starts both parts on the same audio clock and cancels the scheduled phrase too', async () => {
+    await wake();
+    fake.currentTime = 3;
+    const ended = vi.fn();
+    const stop = engine.playCommentaryClip({ duration: 1.66 } as AudioBuffer, ended, { duration: 1.21 } as AudioBuffer, .13);
+    const [name, phrase] = fake.sources.slice(-2);
+    expect(name!.start).toHaveBeenCalledWith(3);
+    expect(phrase!.start.mock.calls[0]![0]).toBeCloseTo(4.34);
+    stop!();
+    expect(name!.stop).toHaveBeenCalledOnce();
+    expect(phrase!.stop).toHaveBeenCalledOnce();
+    expect(ended).not.toHaveBeenCalled();
+  });
+
   it('keeps commentary behind the master mute and ducks the crowd on a separate gain', async () => {
     const buffer = {} as AudioBuffer;
     const ended = vi.fn();
@@ -437,9 +546,12 @@ describe('AudioEngine (fake context)', () => {
     const gains = vi.spyOn(fake, 'createGain');
     engine.startCrowd();
     const crowd = gains.mock.results[0]!.value;
-    const crowdBus = gains.mock.results[1]!.value;
-    expect(crowd.connect).toHaveBeenCalledWith(crowdBus);
+    const bed = gains.mock.results[1]!.value;
+    const crowdBus = gains.mock.results[2]!.value;
+    expect(crowd.connect).toHaveBeenCalledWith(bed);
+    expect(bed.connect).toHaveBeenCalledWith(crowdBus);
     engine.duckCrowdForCommentary(true);
+    expect(bed.gain.setTargetAtTime).not.toHaveBeenCalled();
     expect(crowdBus.gain.setTargetAtTime).toHaveBeenLastCalledWith(0.25, 0, 0.04);
     engine.duckCrowdForCommentary(false);
     expect(crowdBus.gain.setTargetAtTime).toHaveBeenLastCalledWith(1, 0, 0.16);
@@ -556,12 +668,62 @@ describe('AudioEngine (fake context)', () => {
     expect(filter.setValueAtTime).toHaveBeenCalledWith(expect.any(Number), fake.currentTime);
   });
 
+  it('hears a boot once, a quieter turf bounce, and a glancing spill without a second boot at the ruling', async () => {
+    await wake();
+    engine.subscribeBus();
+    bus.emit('match:event', { t: 1, kind: 'kick', teamId: 'player', detail: 'find-touch' });
+    bus.emit('match:kick-contact', { kind: 'boot', tick: 20 });
+    fake.currentTime += 2;
+    bus.emit('match:kick-contact', { kind: 'turf', tick: 59.5, strength: .8 });
+    expect(fake.sources[fake.sources.length - 1]!.playbackRate.value).toBeLessThan(1);
+    fake.currentTime += 1;
+    bus.emit('match:event', { t: 1, kind: 'kick', teamId: 'player', detail: '40-20' });
+    expect(fake.played).toEqual(['boot-1', 'catch-1']);
+    bus.emit('match:kick-contact', { kind: 'spill', tick: 118 });
+    expect(fake.sources[fake.sources.length - 1]!.playbackRate.value).toBeGreaterThan(1);
+    expect(SFX_SAMPLES.turf.gain).toBeLessThan(SFX_SAMPLES.spill.gain);
+    expect(SFX_SAMPLES.spill.gain).toBeLessThan(SFX_SAMPLES.catch.gain);
+    engine.setMuted(true);
+    fake.currentTime += 2;
+    for (const kind of ['boot', 'spill'] as const) bus.emit('match:kick-contact', { kind, tick: 145 });
+    bus.emit('match:kick-contact', { kind: 'turf', tick: 148, strength: .4 });
+    bus.emit('match:kick-caught', { tick: 153 });
+    expect(fake.played).toHaveLength(3);
+  });
+
   it('a kick taken on the full is a catch, and nothing else', async () => {
     await wake();
     engine.subscribeBus();
     bus.emit('match:kick-caught', { tick: 40 });
     expect(fake.played).toHaveLength(1);
     expect(fake.played[0]).toMatch(/^catch-/);
+  });
+
+  it('quiets only the looping crowd for the drop and leaves the decision clear, even under commentary', async () => {
+    await wake();
+    engine.subscribeBus();
+    const nodes = vi.spyOn(fake, 'createGain');
+    bus.emit('match:started', { home: { clubId: getState().clubId }, away: { clubId: 'them' } } as never);
+    const loop = nodes.mock.results.find(r => r.value.gain === engine.crowdGain)!.value;
+    const bed = loop.connect.mock.calls[0][0].gain as FakeParam;
+    const ramp = bed.linearRampToValueAtTime;
+    const base = engine.crowdTarget;
+    bus.emit('match:crowd-bed', 1.42);
+    expect(ramp).toHaveBeenLastCalledWith(1.42, fake.currentTime + 0.65);
+    engine.duckCrowdForCommentary(true);
+    bus.emit('match:crowd-bed', 0.46);
+    bus.emit('match:crowd-bed', 0.46);
+    expect(ramp).toHaveBeenCalledTimes(2);
+    expect(ramp).toHaveBeenLastCalledWith(0.46, fake.currentTime + 0.08);
+    expect(engine.crowdTarget).toBe(base);
+    expect(fake.played).toEqual([]);
+    bus.emit('match:field-goal-blocked', { side: 'home', teamId: getState().clubId });
+    expect(fake.played).toEqual(['crowd-ooh']);
+    expect(ramp).toHaveBeenCalledTimes(2);
+    bus.emit('match:parked', { tick: 103 });
+    engine.startCrowd();
+    const next = nodes.mock.results.find(r => r.value.gain === engine.crowdGain)!.value;
+    expect(next.connect.mock.calls[0][0].gain.value).toBe(1);
   });
 
   it('roars louder for the coached side saving a try than the opposition', async () => {
@@ -820,6 +982,32 @@ describe('AudioEngine (fake context)', () => {
     expect(fake.state).toBe('closed');
   });
 
+  it.each(['pagehide', 'visibilitychange'])('cuts a departing crowd fade short on %s', async event => {
+    vi.useFakeTimers();
+    const win = new FakeTarget();
+    const doc = new FakeTarget();
+    vi.stubGlobal('window', win);
+    vi.stubGlobal('document', doc);
+    const close = vi.spyOn(fake, 'close');
+    const master = (engine as unknown as { master: { gain: FakeParam } }).master.gain;
+    await engine.resume();
+    engine.dispose(2);
+    vi.advanceTimersByTime(300);
+    expect(fake.state).toBe('running');
+    if (event === 'pagehide') win.fire(event);
+    else {
+      doc.visibilityState = 'hidden';
+      doc.fire(event);
+    }
+    expect(master.value).toBe(0);
+    expect(fake.state).toBe('closed');
+    expect(win.count('pagehide')).toBe(0);
+    expect(doc.count('visibilitychange')).toBe(0);
+    win.fire('pageshow');
+    vi.advanceTimersByTime(2000);
+    expect(close).toHaveBeenCalledOnce();
+  });
+
   it('dispose closes the context and unsubscribes handlers', async () => {
     await engine.resume();
     engine.subscribeBus();
@@ -930,6 +1118,95 @@ describe('audio unlock and re-arm (#636)', () => {
     expect(win.count('click')).toBe(0);
   });
 
+  it('suspends game sound off-screen and never retries an interruption until visible', async () => {
+    win.fire('touchend');
+    await flush();
+    const resume = vi.spyOn(fake, 'resume');
+    doc.visibilityState = 'hidden';
+    doc.fire('visibilitychange');
+    expect(fake.state).toBe('suspended');
+    fake.setState('interrupted');
+    win.fire('pointerdown');
+    await flush();
+    expect(resume).not.toHaveBeenCalled();
+    doc.visibilityState = 'visible';
+    doc.fire('visibilitychange');
+    await flush();
+    expect(resume).toHaveBeenCalledOnce();
+    expect(engine.running).toBe(true);
+  });
+
+  it('silences the mix immediately even if suspend fails, without saving a mute', async () => {
+    const master = (engine as unknown as { master: { gain: FakeParam } }).master.gain;
+    win.fire('touchend');
+    await flush();
+    vi.spyOn(fake, 'suspend').mockRejectedValueOnce(new Error('device busy'));
+    doc.visibilityState = 'hidden';
+    doc.fire('visibilitychange');
+    expect(master.value).toBe(0);
+    await flush();
+    expect(fake.state).toBe('running');
+    expect(getState().settings.muted).toBe(false);
+    expect(getState().settings.volume).toBe(0.8);
+    engine.setVolume(0.35);
+    expect(master.value).toBe(0);
+    expect(engine.commentaryVolume).toBe(0);
+    expect(engine.running).toBe(false);
+    doc.visibilityState = 'visible';
+    doc.fire('visibilitychange');
+    expect(master.value).toBe(0.35);
+    expect(engine.running).toBe(true);
+  });
+
+  it('keeps a muted career silent across pagehide and pageshow', async () => {
+    const master = (engine as unknown as { master: { gain: FakeParam } }).master.gain;
+    engine.setMuted(true);
+    win.fire('touchend');
+    await flush();
+    win.fire('pagehide');
+    win.fire('pageshow');
+    await flush();
+    expect(engine.running).toBe(true);
+    expect(master.value).toBe(0);
+    expect(getState().settings.muted).toBe(true);
+  });
+
+  it('keeps a late audio start quiet across pagehide and a hidden pageshow', async () => {
+    win.fire('pagehide');
+    fake.setState('running');
+    await flush();
+    expect(fake.state).toBe('suspended');
+    doc.visibilityState = 'hidden';
+    win.fire('pageshow');
+    expect(engine.running).toBe(false);
+    doc.visibilityState = 'visible';
+    doc.fire('visibilitychange');
+    await flush();
+    expect(engine.running).toBe(true);
+  });
+
+  it('defers the first sample load when the unlock promise resolves before the hidden statechange', async () => {
+    let started!: () => void;
+    const pending = new Promise<void>(resolve => { started = resolve; });
+    vi.spyOn(fake, 'resume').mockImplementationOnce(async () => {
+      await pending;
+      fake.state = 'running';
+    });
+    const load = vi.spyOn(engine, 'loadSamples').mockImplementation(() => {});
+    win.fire('touchend');
+    win.fire('pagehide');
+    started();
+    await flush();
+    expect(load).not.toHaveBeenCalled();
+    expect(unlocked).not.toHaveBeenCalled();
+    fake.setState('running');
+    expect(fake.state).toBe('suspended');
+    win.fire('pageshow');
+    await flush();
+    expect(load).toHaveBeenCalledOnce();
+    expect(engine.running).toBe(true);
+  });
+
   it('puts a limiter between the master gain and the destination', () => {
     // The fake records connections: master -> compressor -> destination.
     const master = (engine as unknown as { master: { connect: ReturnType<typeof vi.fn> } }).master;
@@ -954,7 +1231,7 @@ describe('AudioEngine (no context available)', () => {
   });
 });
 
-describe('initAudio when Web Audio setup is unavailable', () => {
+describe('initAudio and Web Audio setup', () => {
   let win: FakeTarget;
 
   beforeEach(() => {
@@ -966,6 +1243,28 @@ describe('initAudio when Web Audio setup is unavailable', () => {
   afterEach(() => {
     _resetAudioForTest();
     vi.unstubAllGlobals();
+  });
+
+  it('waits for the page to return before loading sounds on a context started at the title', async () => {
+    const doc = new FakeTarget();
+    doc.visibilityState = 'hidden';
+    vi.stubGlobal('document', doc);
+    vi.stubGlobal('window', win);
+    const ctx = new FakeAudioContext();
+    ctx.state = 'running';
+    const load = vi.spyOn(AudioEngine.prototype, 'loadSamples').mockImplementation(() => {});
+    try {
+      const engine = initAudio(ctx as unknown as AudioContext);
+      expect(ctx.state).toBe('suspended');
+      expect(load).not.toHaveBeenCalled();
+      doc.visibilityState = 'visible';
+      doc.fire('visibilitychange');
+      await flush();
+      expect(engine.running).toBe(true);
+      expect(load).toHaveBeenCalledOnce();
+    } finally {
+      load.mockRestore();
+    }
   });
 
   it.each([

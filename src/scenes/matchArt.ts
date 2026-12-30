@@ -13,7 +13,7 @@ import type { PixelBuffer } from '../art/pixel';
 import type { Kit } from '../art/match/kit';
 import { drawCrossbar, drawPlayerShadow, drawShadow, drawUpright } from '../art/match/props';
 import type { Lighting } from '../art/match/atmosphere';
-import { ballPixels } from '../art/prototype/player';
+import { ovalAtlas } from '../art/match/oval';
 import type { AtlasPixels, LayerChunk, TexturePiece } from '../art/match/fixtureArt';
 
 let registrySerial = 0;
@@ -86,8 +86,9 @@ export class MatchArtRegistry {
 
   /** Ball, shadows and goalpost pieces. */
   props(prefix: string, home: Kit, lighting: Lighting = 'day'): { ball: string; shadow: string; ballShadow: string; upright: string; crossbar: string } {
+    const oval = ovalAtlas();
     return {
-      ball: this.texture(`${prefix}-ball`, ballPixels()),
+      ball: this.atlas(`${prefix}-ball`, oval.buf, oval.frames),
       shadow: this.texture(`${prefix}-shadow`, drawPlayerShadow(lighting)),
       ballShadow: this.texture(`${prefix}-ball-shadow`, drawShadow(8, 4, 0.3)),
       upright: this.texture(`${prefix}-upright`, drawUpright(home)),

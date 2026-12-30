@@ -1,3 +1,4 @@
+import { ROUND_ONE_VERSION } from '../content/career/calendar';
 import type { GameState } from '../core/state';
 import type { CompetitionInstance } from '../data/competition';
 import { buildChampionsSeries, championsSeriesDrawSeed } from '../data/championsSeries';
@@ -36,6 +37,7 @@ export function scheduleChampionsSeries(state: GameState, invitation: ChampionsS
   const rival = invitation.rivalId;
   const series = buildChampionsSeries(premier, champion, rival,
     championsSeriesDrawSeed(c.leagueCareer!.scheduleSeed, state.season));
+  if (premier.definition.version === ROUND_ONE_VERSION) return { ...state, competitions: { ...c, instances: [...c.instances, series] } };
   const trialId = divisionTrialDefinitionId(c.world!.profile.id);
   const trials = c.instances.filter(i => i.season === state.season && i.definition.id === trialId);
   const replacements = new Map<string, CompetitionInstance>();

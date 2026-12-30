@@ -29,6 +29,8 @@ import { mix, noise2, shade } from '../pixel';
 import { FIELD_LONG, FIELD_WIDE, IN_GOAL_DEPTH, TEN_METRES, bonusZoneGrid } from '../../scenes/matchField';
 import { Canvas3D, isoProject, isoUnproject, noiseTile, sampleTile, whiteTile, type NoiseTile, type P3 } from './iso3d';
 import { drawText, textWidth } from './font';
+import { NAMEBOARD_W, paintNameboard, type VenueSigns } from './venue';
+import { kiosk, paintMembers, paintPicnic, paintQueue, QUEUE_LIMIT } from './venueLife';
 import { layParkland, paintSurrounds, surroundGround, type StadiumFootprint } from './surrounds';
 import type { Kit } from './kit';
 import type { StadiumSigns } from '../../content/pack';
@@ -80,6 +82,11 @@ export interface GroundLook {
   sponsor: GroundLevel;
   canteen: GroundLevel;
   fill: number;
+  signs?: VenueSigns;
+  /** Visible people at the canteen, from the home gate. No headcount for rival clubs. */
+  queue?: number;
+  /** The home club's first Premier League title, in a past season. */
+  premierSeason?: number;
 }
 
 /**
@@ -99,12 +106,21 @@ function asLevel(n: number, fallback: GroundLevel): GroundLevel {
 /** Clamp a ground so a bad message cannot paint a fourth roof or a fill past full. */
 export function normalizeGround(ground?: GroundLook | null): GroundLook {
   const g = ground ?? CLASSIC_GROUND;
-  const fill = Number.isFinite(g.fill) ? Math.min(1, Math.max(0, g.fill)) : 1;
+  const fill = Number.isFinite(g.fill) ? Math.round(Math.min(1, Math.max(0, g.fill)) * 1000) / 1000 : 1;
+  const stand = asLevel(g.stand, 3);
+  const canteen = asLevel(g.canteen, 2);
+  const host = g.signs?.kind === 'host';
+  const count = g.queue ?? 0;
+  const queue = host && canteen && fill && Number.isFinite(count) ? Math.min(QUEUE_LIMIT, Math.floor(count)) : 0;
+  const season = g.premierSeason;
   return {
-    stand: asLevel(g.stand, 3),
+    stand,
     sponsor: asLevel(g.sponsor, 0),
-    canteen: asLevel(g.canteen, 2),
-    fill: Math.round(fill * 1000) / 1000,
+    canteen,
+    fill,
+    ...(g.signs ? { signs: g.signs } : {}),
+    ...(queue > 0 ? { queue } : {}),
+    ...(host && stand && season && season > 0 && Number.isSafeInteger(season) ? { premierSeason: season } : {}),
   };
 }
 
@@ -159,10 +175,9 @@ const TRY_B = FIELD_LONG - IN_GOAL_DEPTH;
 const ZONE_R = bonusZoneGrid(1);
 export const POST_GY = [ZONE_R.y0, ZONE_R.y1] as const;
 export const POST_GX = [TRY_A, TRY_B] as const;
-export const POST_H = 84;
+export { POST_H, CROSSBAR_Z } from '../../scenes/matchField';
 /** How far (grid tiles, along +gx) a post's shadow falls: the light's direction and slope, which every other shadow on the field follows. */
 export const POST_SHADOW_TILES = 2.6;
-export const CROSSBAR_Z = 30;
 
 // The painted extent: generous margins so the camera never shows the void.
 const EXT = { gx0: -8, gx1: 36, gy0: -8.5, gy1: 24, zTop: 190 };
@@ -461,16 +476,17 @@ export interface Panel {
  * The hoardings' panels. The words are the content pack's (#361) and the game's own
  * sign is the brand's (#363); the colours are the art's. Exported for tests.
  */
-export function panelsFor(home: Kit, away: Kit): Panel[] {
+export function panelsFor(home: Kit, away: Kit, neutral = false): Panel[] {
   const signs = workerSigns ?? activeVocab().stadiumSigns;
+  const shared = { bg: PAL.window, fg: PAL.wall, text: signs.cheer };
   return [
     { bg: 0xd8443a, fg: 0xffffff, text: signs.food },
     { bg: 0x2b5fd9, fg: 0xffe14d, text: signs.sport },
-    { bg: home.jersey, fg: home.trim, text: signs.home },
+    neutral ? shared : { bg: home.jersey, fg: home.trim, text: signs.home },
     { bg: 0xffe14d, fg: 0x1c1424, text: brandSign() },
     { bg: 0x1c1424, fg: 0x7be05a, text: signs.snack },
     { bg: 0xffffff, fg: 0xd8443a, text: signs.score },
-    { bg: away.jersey, fg: away.trim, text: signs.away },
+    neutral ? shared : { bg: away.jersey, fg: away.trim, text: signs.away },
     { bg: 0xf08a24, fg: 0x1c1424, text: signs.cheer },
   ];
 }
@@ -665,6 +681,34 @@ function paintSponsorSign(cv: Canvas3D, home: Kit, ground: GroundLook): void {
   });
 }
 
+/** The ground name sits on posts behind the hill or bleachers, then on
+ * the new roof. The stadium lights pick it out in the same place. */
+export function venueBoard(p: StandProfile) {
+  const posts = p.wall ? 7 : p.tiers ? 46 : 12;
+  const base = p.wall ? p.roofZ : 0;
+  return { gx: 7, gy: p.far ?? Y0 - 0.45, z: base + posts, posts };
+}
+
+function paintVenue(cv: Canvas3D, home: Kit, away: Kit, look: GroundLook): void {
+  const signs = look.signs;
+  if (!signs) return;
+  if (signs.kind === 'host') {
+    const { gx, gy, z, posts } = venueBoard(standProfile(look));
+    paintNameboard(cv, cv.at(gx, gy, z), 1, home, signs.ground || signs.club, posts);
+  }
+  for (const dir of [1, -1] as const) {
+    // Both far rails face the camera. Leave the near terraces and field alone.
+    const centre = dir === 1 ? cv.at(FIELD_LONG / 2, -HOARD, 0) : cv.at(-HOARD, FIELD_WIDE / 2, 0);
+    if (signs.kind === 'host') {
+      paintNameboard(cv, centre, dir, home, signs.club || signs.ground);
+    } else {
+      const half = NAMEBOARD_W / 2;
+      paintNameboard(cv, { x: centre.x - half, y: centre.y - dir * half / 2 }, dir, home, signs.home);
+      paintNameboard(cv, { x: centre.x + half, y: centre.y + dir * half / 2 }, dir, away, signs.away);
+    }
+  }
+}
+
 /** Grassy hill behind the top-left dead-ball line (gx < 0). */
 function paintHill(cv: Canvas3D): void {
   const zFar = HILL_BASE + HILL_D * HILL_RISE;
@@ -740,11 +784,10 @@ function paintCornerBlocks(cv: Canvas3D, home: Kit, canteen: GroundLevel): void 
 /** The food stall by the hill. Level 2 is the old pie kiosk; 1 is a hatch, 3 adds a cart. */
 function paintCanteen(cv: Canvas3D, level: GroundLevel): void {
   if (level <= 0) return;
+  const { side: k1, hatch: ky1 } = kiosk(level, Y1);
   if (level === 1) {
     const k0 = HILL_FAR + 1.1;
-    const k1 = X0 - 0.9;
     const ky0 = Y1 + 0.55;
-    const ky1 = Y1 + 1.45;
     cv.face({ gx: k0, gy: ky1 }, { gx: k1, gy: ky1 }, 0, 14, PAL.wall, (u, v) => {
       const px = Math.floor(u * (k1 - k0) * 32);
       if (v > 4 && v < 11 && px % 22 > 3 && px % 22 < 18) return v > 9 ? 0x2a2733 : 0x4e5f7a;
@@ -768,9 +811,7 @@ function paintCanteen(cv: Canvas3D, level: GroundLevel): void {
   }
   // Left corner (near the hill's front): a pie kiosk with a striped awning.
   const k0 = HILL_FAR + 0.6;
-  const k1 = X0 - 0.4;
   const ky0 = Y1 + 0.3;
-  const ky1 = Y1 + 2.0;
   cv.face({ gx: k0, gy: ky1 }, { gx: k1, gy: ky1 }, 0, 20, PAL.wall, (u, v) => {
     const px = Math.floor(u * (k1 - k0) * 32);
     if (v > 6 && v < 15 && px % 26 > 3 && px % 26 < 22) return v > 13 ? 0x2a2733 : 0x4e5f7a; // serving hatch
@@ -974,20 +1015,33 @@ export function warmGround(offsetX: number): void {
   groundFor(offsetX, new Canvas3D(b.x, b.y, b.width, b.height, offsetX));
 }
 
+/** A neutral venue has no club colours on its seats, canteen or fascia. */
+function structureKit(look: GroundLook, kit: Kit): Kit {
+  return look.signs?.kind === 'neutral' ? { ...kit, jersey: PAL.window, trim: PAL.wall } : kit;
+}
+
 /** Paint the static background (everything behind the players). */
 export function paintBackground(offsetX: number, home: Kit, away: Kit, ground: GroundLook = CLASSIC_GROUND): Canvas3D {
   const look = normalizeGround(ground);
   const b = stadiumWorldBounds(offsetX);
   const cv = new Canvas3D(b.x, b.y, b.width, b.height, offsetX);
   groundFor(offsetX, cv);
-  paintCornerBlocks(cv, home, look.canteen);
-  paintBackStand(cv, home, look);
+  const stand = structureKit(look, home);
+  paintCornerBlocks(cv, stand, look.canteen);
+  paintBackStand(cv, stand, look);
   paintHill(cv);
-  const panels = panelsFor(home, away);
+  if (look.signs) {
+    const profile = standProfile(look);
+    if (profile.far !== null) paintMembers(cv, stand, look, profile);
+    else if (look.fill && look.signs.kind === 'host') paintPicnic(cv, stand);
+    if (look.canteen) paintQueue(cv, stand, look.queue ?? 0, look.canteen, Y1);
+  }
+  const panels = panelsFor(home, away, look.signs?.kind === 'neutral');
   // Back hoardings: along the top-right touchline, then the top-left end.
   blitBoard(cv, { gx: -HOARD, gy: -HOARD }, FIELD_LONG + 2 * HOARD, 1, panels, 0);
   blitBoard(cv, { gx: -HOARD, gy: FIELD_WIDE + HOARD }, FIELD_WIDE + 2 * HOARD, -1, panels, 3);
-  paintSponsorSign(cv, home, look);
+  paintSponsorSign(cv, stand, look);
+  paintVenue(cv, home, away, look);
   for (const t of FLOODLIGHT_TOWERS) paintTower(cv, t.gx, t.gy, t.h);
   return cv;
 }
@@ -1012,11 +1066,11 @@ export function foregroundWorldBounds(offsetX: number): WorldRect {
 export function paintForeground(offsetX: number, home: Kit, away: Kit, ground: GroundLook = CLASSIC_GROUND): Canvas3D {
   const b = foregroundWorldBounds(offsetX);
   const cv = new Canvas3D(b.x, b.y, b.width, b.height, offsetX);
-  const panels = panelsFor(home, away);
+  const panels = panelsFor(home, away, ground.signs?.kind === 'neutral');
   // Near hoardings first (they're behind the terraces from the camera).
   blitBoard(cv, { gx: -HOARD, gy: FIELD_WIDE + HOARD }, FIELD_LONG + 2 * HOARD, 1, panels, 5);
   blitBoard(cv, { gx: FIELD_LONG + HOARD, gy: FIELD_WIDE + HOARD }, FIELD_WIDE + 2 * HOARD, -1, panels, 1);
-  paintFrontTerraces(cv, away, nearTierCount(ground));
+  paintFrontTerraces(cv, structureKit(ground, away), nearTierCount(ground));
   return cv;
 }
 
@@ -1033,6 +1087,8 @@ export interface CrowdSeat {
   /** 'front' = facing the camera (we see faces), 'back' = we see their backs. */
   view: 'front' | 'back';
   bay: CrowdBay;
+  /** On neutral ground, both bays get the same share of their own colours. */
+  neutral?: true;
   /** Stable per-seat hash in [0,1) for colour/animation phase. */
   r: number;
   /** Where the seat is on the way round the stands facing the camera (the hill, then the grandstand), 0..1: a Mexican wave's path. Absent on the near terraces. */
@@ -1054,6 +1110,7 @@ const EMPTY = { stand: 0.1, hill: 0.22, terrace: 0.07 } as const;
  */
 export function crowdSeats(ground: GroundLook = CLASSIC_GROUND): CrowdSeat[] {
   const look = normalizeGround(ground);
+  const neutral = look.signs?.kind === 'neutral';
   const tiers = standProfile(look).tiers;
   const frontTiers = nearTierCount(look);
   // A full house keeps the old empty shares. A short gate leaves seats bare in that proportion.
@@ -1065,6 +1122,12 @@ export function crowdSeats(ground: GroundLook = CLASSIC_GROUND): CrowdSeat[] {
     const r = noise2(id, 7, 99);
     if (noise2(id, 3, 77) < emptyRate) return null;
     const seat = { ...s, r };
+    if (neutral) {
+      // Split each bank at its midpoint, matching the scarves on the far rails.
+      seat.neutral = true;
+      const end = s.gx < X0 || s.gx > X1;
+      seat.bay = (end ? s.gy > FIELD_WIDE / 2 : s.gx < FIELD_LONG / 2) ? 'home' : 'away';
+    }
     seats.push(seat);
     return seat;
   };
@@ -1099,8 +1162,10 @@ export function crowdSeats(ground: GroundLook = CLASSIC_GROUND): CrowdSeat[] {
     for (const s of row) if (!best || Math.abs(s[key] - at) < Math.abs(best[key] - at)) best = s;
     if (best) best.flag = true;
   };
-  for (const t of [0.15, 0.4, 0.62, 0.85]) flagAt(hillRow, 'gy', Y0 + t * (Y1 - Y0));
-  for (const at of [1.2, 4.2]) flagAt(flagRow, 'gx', at);
+  if (!neutral) {
+    for (const t of [0.15, 0.4, 0.62, 0.85]) flagAt(hillRow, 'gy', Y0 + t * (Y1 - Y0));
+    for (const at of [1.2, 4.2]) flagAt(flagRow, 'gx', at);
+  }
   // Front terraces (backs to the camera).
   for (let k = 0; k < frontTiers; k++) {
     const z = FRONT_BASE + k * FRONT_RISE;

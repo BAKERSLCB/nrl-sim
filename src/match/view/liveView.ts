@@ -5,21 +5,25 @@
 // so it is unit-tested with fake actors.
 import { toFieldPt } from '../core/field';
 import { flightLift } from '../core/ball';
-import type { PlayerSnap, Snapshot, Side } from '../core/snapshot';
+import type { PlayerSnap, Snapshot, Side, SimEvent } from '../core/snapshot';
 import { lerp, type Vec } from '../core/vec';
 import type { PlayerAnim } from '../../art/match/players';
 import { PICKUP_BALL_X } from '../../art/match/moments';
 import { pictureContext, playerPicture, strideFor, tiredLevel, type PictureContext, type PlayerPicture } from './playerPicture';
 import { tryScene, type TryScene } from './tryMob';
+import { TryReplies } from './tryReply';
 import { breakMan, breakScene } from './walkOff';
 import { runOnScene, type RunOn } from './runOn';
 import { screenFacing } from './screenFacing';
-import { advanceContactAnimation, heldUpCarrier, type ContactAnimation } from './contactAnimation';
+import { advanceContactAnimation, heldUpCarrier, heldUpPicture, type ContactAnimation } from './contactAnimation';
 import { flightPlayer, passSpriteOffset } from './handling';
 import { screenPlayerFacing } from './screenFacing';
 import { contactLayout, type ContactLayout, type ContactPoint } from './contactLayout';
 import { highCatch, type HighCatchLift } from './bombContest';
 import { aerialBallPoint, BALL_CENTRE_Y, LIFT_PX_PER_M, plantWeight } from './aerialBall';
+import { kickTurn, type KickTurn } from './kickMotion';
+import { kickEnd } from './kickEnd';
+import { reducedMotionQuery } from './impact';
 
 export interface ActorView {
   place(x: number, y: number, depth: number): void;
@@ -41,7 +45,9 @@ export interface BallMotion {
   /** Sprite centre correction at the hands. Ground coordinates stay on the pitch. */
   offsetX?: number;
   offsetY?: number;
-  /** End-over-end rotation and continuous shadow fade for a grubber. */
+  /** A free kick turns around its centre, including when it meets the boot and hands. */
+  kick?: KickTurn;
+  /** End-over-end rotation and continuous shadow fade for a grubber or a kicked rebound. */
   tumble?: { angle: number; shadowAlpha: number };
   dx: number;
   dy: number;
@@ -96,7 +102,14 @@ const CADENCE_SPEED = 7;
 const PICKUP_RISE_TICKS = 5;
 
 export class LiveView {
+  private readonly replies = new TryReplies();
+
+  /** Stepped through silent seeks and restores too, even if the arrival frame is skipped. */
+  watchTry(s: Snapshot, history: readonly SimEvent[]): void {
+    this.replies.step(s, history, this.screenDir);
+  }
   private readonly s: ViewSurface;
+  private readonly motionQuery = reducedMotionQuery();
   /** +1 when increasing x moves right on screen. */
   private readonly screenDir: number;
   /** Larger players need space around catches and below clamped event labels. */
@@ -104,6 +117,7 @@ export class LiveView {
 
   /** The visible end of a high kick's trail between simulation ticks. */
   kickTip: (Vec & { tick: number }) | undefined;
+  drawnTick = 0;
   private contactState: ContactAnimation | null = null;
   /** The last few ticks drawn: which hand held the ball (0 when nobody did), to fade the offset after a release. */
   private readonly held = new Map<number, number>();
@@ -135,7 +149,7 @@ export class LiveView {
     const points: ContactPoint[] = [];
     let placed = 0;
     const heldUp = this.s.contact && heldUpCarrier(cur, heldTicks);
-    if (heldUp) cur = { ...cur, ball: { x: heldUp.x, y: heldUp.y, lift: 0, holder: cur.contact!.carrier } };
+    if (heldUp) cur = heldUpPicture(cur, heldTicks);
     const ctx = pictureContext(cur, prev, this.s.highCatchLift);
     const beforeCatch = prev === cur ? ctx.highCatch : highCatch(prev, this.s.highCatchLift);
     const consecutive = prev.tick + 1 === cur.tick;
@@ -148,15 +162,24 @@ export class LiveView {
     const offset = (scene: TryScene | null, c: PlayerSnap) => scene?.offsets.find(o => o.side === c.side && o.slot === c.slot) ?? { dx: 0, dy: 0 };
     if (mobNow) {
       ctx.tryScene = { side: mobNow.side, age: mobNow.age, mob: new Map() };
+      if (!this.motionQuery?.matches) {
+        const reply = this.replies.picture(cur, mobNow.scorer);
+        if (reply) ctx.tryScene.reply = reply;
+      }
       for (const o of mobNow.offsets) ctx.tryScene.mob.set(`${o.side}/${o.slot}`, { moving: false, left: false });
     }
     // The whistle (#675): the walk-off, the huddle before golden point and the kick-off after a break.
     const drawn = prev.tick + (cur.tick - prev.tick) * a;
+    this.drawnTick = drawn;
     if (ctx.quickTap) ctx.drawnTick = drawn;
     const pickup = cur.groundPickup;
     const age = pickup ? drawn - pickup.tick : 0;
     const incoming = prev.ball.flight;
-    const pickupFrom = incoming?.grubber && incoming.arrivesTick === cur.tick ? incoming.to
+    const lastHop = (incoming?.grubber || incoming?.rebound) && incoming.arrivesTick === cur.tick ? incoming : undefined;
+    // The next holder is already on a goal or on-full award. Finish the
+    // incoming flight before giving him the ball, just as on a last hop.
+    const ruling = consecutive && a < 1 && kickEnd(cur, incoming) ? incoming : undefined;
+    const pickupFrom = lastHop ? lastHop.to
       : !incoming && prev.ball.lift === 0 ? prev.ball : undefined;
     const reaching = !!pickup && age < 0 && cur.tick === pickup.tick && prev.tick === pickup.tick - 1 && !prev.ball.holder
       && pickupFrom?.x === pickup.at.x && pickupFrom.y === pickup.at.y;
@@ -206,6 +229,10 @@ export class LiveView {
       }
       // A sin-binned man sits in his side's bin (#642); everyone else is where the sim (and a try's mob) has him.
       const picture = actor.paint ? playerPicture(c, p, cur.tick, cur.ball.holder, this.screenDir, ctx) : undefined;
+      if ((lastHop || ruling) && consecutive && a < 1 && !pickup && picture?.possession) {
+        picture.possession = false;
+        reachingForBall = true;
+      }
       const ground = this.s.officials?.spot(c, cur) ?? { x: p.x + was.dx + (c.x + on.dx - p.x - was.dx) * a + (bm?.dx ?? 0), y: p.y + was.dy + (c.y + on.dy - p.y - was.dy) * a + (bm?.dy ?? 0) };
       const cue = ctx.highCatch;
       const plant = cue && (picture?.action === 'highReach' || picture?.action === 'airCatch')
@@ -311,7 +338,7 @@ export class LiveView {
       this.s.contact.paint(this.contactState, layout, contactFacing);
     }
     const pb = prev.ball;
-    const cb = cur.ball;
+    const cb = ruling ? { ...cur.ball, ...ruling.to, lift: 0, holder: null } : cur.ball;
     // The ball put on a mark (a set piece's restart) snaps the same way.
     const ballPlaced = Math.hypot(cb.x - pb.x, cb.y - pb.y) > BALL_SNAP_M;
     const ba = ballPlaced ? 1 : a;
@@ -340,8 +367,17 @@ export class LiveView {
     for (const k of this.held.keys()) if (k < cur.tick - 8 || k > cur.tick + 1) this.held.delete(k);
     // The arrival snapshot has already resolved possession or set the ball down.
     // Use the previous flight for the last skip up to that tick.
-    const flight = cb.flight ?? (cur.tick === prev.tick + 1 && cur.tick === pb.flight?.arrivesTick ? pb.flight : undefined);
-    const grubber = flight?.grubber;
+    const flight = consecutive && drawn < cur.tick && incoming?.arrivesTick === cur.tick ? incoming
+      : cb.flight ?? (consecutive && cur.tick === incoming?.arrivesTick ? incoming : undefined);
+    const hops = flight?.grubber ?? flight?.rebound;
+    const reduced = !!this.motionQuery?.matches;
+    if (flight?.kick) {
+      const turn = kickTurn(flight, drawn, project(flight.from), project(flight.to), reduced);
+      if (turn) motion.kick = turn;
+    } else if (flight?.rebound && this.kickTip) {
+      // A spill leaves the exact hands that took it, then turns into the bounce.
+      motion.kick = { angle: 0, left: false, seam: 0 };
+    }
     const finishesOnTurf = !!flight && !cb.flight && cb.lift === 0 && cb.x === flight.to.x && cb.y === flight.to.y;
     if (taking) {
       // From where the last free tick drew it, straight into his hands.
@@ -349,7 +385,7 @@ export class LiveView {
       const feet = points.find(p => p.player.side === cb.holder!.side && p.player.slot === cb.holder!.slot)!;
       this.s.ball.place(bw.x, bw.y, lift, Math.max(bw.y, feet.y) + 2, { ...motion, offsetX: tip.x - bw.x, offsetY: tip.y - (bw.y - lift + BALL_CENTRE_Y) });
       this.s.focus?.carrier({ side: cb.holder!.side, x: bw.x, y: bw.y });
-    } else if (reachingForBall && pickupSpot && !grubber) {
+    } else if (reachingForBall && pickupSpot && !hops) {
       this.s.ball.place(pickupSpot.x, pickupSpot.y, 0, pickupSpot.y + 2);
       this.s.focus?.carrier(null);
     } else if (cb.holder && !reachingForBall) {
@@ -358,16 +394,16 @@ export class LiveView {
       this.s.ball.place(bw.x + hand, bw.y, lift, bw.y + 1.01 + cb.holder.slot * 0.001, motion);
       const drawn = (layout?.feet ?? (pickup ? points : undefined))?.find(p => p.player.side === cb.holder!.side && p.player.slot === cb.holder!.slot);
       this.s.focus?.carrier(brk ? null : { side: cb.holder.side, x: drawn?.x ?? bw.x, y: drawn?.y ?? bw.y });
-    } else if (flight && grubber && drawn >= flight.startedTick && (drawn < flight.arrivesTick || finishesOnTurf)) {
+    } else if (flight && hops && !this.kickTip && drawn >= flight.startedTick && (drawn < flight.arrivesTick || finishesOnTurf)) {
       const u = (drawn - flight.startedTick) / (flight.arrivesTick - flight.startedTick);
-      const skips = u * grubber.bounces;
-      const remaining = grubber.bounces - skips;
+      const skips = u * hops.bounces;
+      const remaining = hops.bounces - skips;
       const from = project(flight.from), to = project(flight.to);
       const dir = Math.sign(to.x - from.x) || Math.sign(to.y - from.y) || 1;
       const spot = world(lerp(flight.from, flight.to, u));
-      const height = Math.round(flightLift(flight.fromLift, grubber.peak, u, grubber.bounces) * LIFT_PX_PER_M);
+      const height = Math.round(flightLift(flight.fromLift, hops.peak, u, hops.bounces) * LIFT_PX_PER_M);
       // Half a turn per skip lands on alternating tips. The last skip slows to rest on its side.
-      const angle = dir * Math.PI * (skips + Math.min(0.5, remaining / 2));
+      const angle = reduced ? 0 : dir * Math.PI * (skips + Math.min(0.5, remaining / 2));
       const shadowAlpha = Math.min(1, 2 * skips, 2 * remaining);
       this.s.ball.place(spot.x, spot.y, height, spot.y + 2, { ...motion, tumble: { angle, shadowAlpha } });
       this.s.focus?.carrier(null);
@@ -393,7 +429,7 @@ export class LiveView {
         // A dropped pass was on its way to a pair of hands: ease off that line instead of jumping to the bounce's.
         const dropped = consecutive && incoming?.via === 'pass' && incoming.arrivesTick === cur.tick ? this.freeCentre(prev) : undefined;
         const before = dropped && snap(project(pb));
-        const hand = this.handAt(prev.tick) * (1 - a) + (cb.flight?.grubber ? 0 : this.handAt(cur.tick) * a);
+        const hand = ruling ? 0 : this.handAt(prev.tick) * (1 - a) + (cb.flight?.grubber ? 0 : this.handAt(cur.tick) * a);
         this.s.ball.place(bw.x + hand, bw.y, lift, bw.y + 2, dropped && before ? {
           ...motion, offsetX: (dropped.x - before.x) * (1 - a),
           offsetY: (dropped.y - (before.y - Math.round(pb.lift * LIFT_PX_PER_M) + BALL_CENTRE_Y)) * (1 - a),

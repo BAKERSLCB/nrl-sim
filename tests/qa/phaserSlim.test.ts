@@ -55,8 +55,14 @@ describe('the slim Phaser (#400)', () => {
     expect(config).toMatch(/\bdisablePreFX:\s*true\b/);
     expect(config).toMatch(/\bdisablePostFX:\s*true\b/);
 
-    const usesFx = /\.\s*(?:pre|post)FX\b|\[\s*['"](?:pre|post)FX['"]\s*\]|\bPhaser\.FX\b/;
+    const usesFx = /\.\s*(?:pre|post)FX\b|\[\s*['"](?:pre|post)FX['"]\s*\]|\bPhaser\.(?:GameObjects\.Components\.)?FX\b/;
     const callers = tsFiles(SRC).filter(file => usesFx.test(readFileSync(file, 'utf8')));
     expect(callers, 'Enable Phaser FX in main.ts and the production build before using it').toEqual([]);
+  });
+
+  it('has no calls to the omitted rope or lighting pipelines or path following component', () => {
+    const usesOmitted = /\b(?:Light2D|PointLightPipeline|RopePipeline)\b|\.lights\s*\.\s*(?:addLight|enable)\b|\bPhaser\.GameObjects\.Components\.PathFollower\b/;
+    const callers = tsFiles(SRC).filter(file => usesOmitted.test(readFileSync(file, 'utf8')));
+    expect(callers, 'Include the omitted Phaser modules in the production build before using them').toEqual([]);
   });
 });

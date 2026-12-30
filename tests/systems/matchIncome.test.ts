@@ -1,5 +1,5 @@
 import { withoutPopulationMetadata } from '../helpers/playerCareer';
-import { FinanceLedger, initFinanceLedger } from '../../src/ui/screens/finance';
+import { FinanceLedger, initFinanceLedger, ledgerRows } from '../../src/ui/screens/finance';
 import { homeGate, registerFinanceSystem, sponsorIncome } from '../../src/systems/economy';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createNewGame, getState, loadState, type Fixture, type GameState } from '../../src/core/state';
@@ -112,6 +112,9 @@ describe('receipt-backed ordinary match income', () => {
       expect(getState().finance.find(book => book.season === 1)!.grant).toBe(8_000);
       commitMatchState({ ...paid, season: 2, week: 1 });
       expect(ledger.rows()[0]!.net).toBe(12_800);
+      const reopened: GameState = JSON.parse(JSON.stringify(getState()));
+      expect(ledgerRows(reopened.financeWeeks)).toEqual(ledger.rows());
+      expect(reconcileMatchIncome(reopened)).toBe(reopened);
     } finally { offLedger(); offBooks(); }
   });
   it('bounds receipt history while preserving prior-season review and current recovery', () => {

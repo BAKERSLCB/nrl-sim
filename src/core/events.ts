@@ -70,9 +70,10 @@ export interface Events {
   'season:ended': { season: number; ladderPosition: number; premiership: boolean; unlockedLeagueId?: string };
   'career:completed': NonNullable<GameState['careerCompletion']>;
   'season:minorPremier': NonNullable<ReturnType<typeof import('../systems/minorPremiership').settleMinorPremiership>['celebration']>;
-  'money:changed': { delta: number; reason: string; balance: number; booked?: boolean; stamp?: { season: number; week: number } };
+  'money:changed': { delta: number; reason: string; balance: number; booked?: boolean; weeklyBooked?: true; stamp?: { season: number; week: number } };
   'facility:placed': PlacedFacility;
-  'facility:built': undefined;
+  'facility:built': PlacedFacility;
+  'facility:upgraded': PlacedFacility;
   'lineup:starters-edited': undefined;
   /** Settled player fixtures, including walkovers and fast-forward. The final week uses its pre-rollover calendar. */
   'league:fixtures-settled': { before: GameState; after: GameState };
@@ -115,8 +116,14 @@ export interface Events {
   'match:save-progress': void;
   /** The referee awards a penalty (the contract MatchEvent has no kind for one): presentation only, for the whistle. */
   'match:penalty': { tick: number };
+  /** Watched ball impacts. A hop can meet the turf between two engine ticks. */
+  'match:kick-contact': { kind: 'boot' | 'spill'; tick: number } | { kind: 'turf'; tick: number; strength: number };
   /** A kick taken on the full, by either side: presentation only, for the sound of the catch. One off the bounce sends none. */
   'match:kick-caught': { tick: number };
+  /** Relative level of the looping crowd during a close finish. One restores the normal mix. */
+  'match:crowd-bed': number;
+  /** A live block at the death, with the defender's side. The loose ball is still in play. */
+  'match:field-goal-blocked': { side: 'home' | 'away'; teamId: string };
   /** A line break the view calls clean (#638): open grass ahead. Presentation only, for the whoosh and the crowd; a half break sends none. */
   'match:clean-break': { tick: number };
   /** The defending end celebrates a try-saving tackle or a hold over the line. */
@@ -152,18 +159,16 @@ export interface Events {
     id?: string;
     about?: NoticeSubject;
   };
-  /** Local licence has both durable receipts (#1327). */
-  'commercial:clubReady': undefined;
   /** A demo blocked an advance (#362). */
   'commercial:demoEnded': { season: number; week: number };
 }
 
 /**
- * What a notice is about (#1645): a decision card (its pending id) or a player's ban
- * (his id). Plain data, so it rides in a system's news; the toast lane asks whether
- * it is settled (answered or gone, ban served) before it shows the toast.
+ * What a notice is about (#1645): a decision card (its pending id) a player's ban
+ * (his id) or a sponsor ready to sit down. Plain data, so it rides in a system's news; the toast lane asks whether
+ * it is settled (answered or gone, ban served, sponsor signed or on his card) before it shows the toast.
  */
-export type NoticeSubject = { decision: string } | { ban: string };
+export type NoticeSubject = { decision: string } | { ban: string } | { sponsor: string };
 
 export type EventName = keyof Events;
 

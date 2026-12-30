@@ -51,7 +51,7 @@ import { join } from 'node:path';
 import { chromium } from 'playwright-core';
 import { ADVANCE_PROMPTS, passAdvancePrompts, reachClubFixture } from './e2e-calendar.mjs';
 import { openInbox, toGrounds } from './e2e-webkit/common.mjs';
-import { setupStep } from './e2e-webkit/newClub.mjs';
+import { waitForClubForm } from './e2e-webkit/newClub.mjs';
 
 const argv = process.argv.slice(2);
 const flag = (name, dflt) => (argv.includes(`--${name}`) ? argv[argv.indexOf(`--${name}`) + 1] : dflt);
@@ -363,6 +363,8 @@ function pageSetup(careerDate) {
   new MutationObserver(() => {
     document.querySelector('.nrl-mo-restart [data-restart-lane="middle"]')?.click();
     document.querySelector('.biff[data-mode=intro] [data-hb-skip], .biff[data-mode=result] [data-hb-continue]')?.click();
+    // A win, a miss or a "Now open" card holds the dock until closed.
+    document.querySelector('[data-reward-close]')?.click();
   }).observe(document, { childList: true, subtree: true, attributeFilter: ['data-mode'] });
 }
 
@@ -394,9 +396,8 @@ async function measure() {
 
   // A new club, as e2e-perf does it.
   await page.evaluate(() => window.__nrlRestoreClock());
-  await setupStep(page, 1);
+  await waitForClubForm(page);
   await page.fill('[data-nrl-clubname]', 'Device FC');
-  await setupStep(page, 2);
   await page.waitForFunction(() => !document.querySelector('[data-nrl-start]')?.disabled);
   await page.locator('[data-nrl-start]').click();
   await page.locator('[data-nrl-league-selection]').waitFor({ timeout: 60000 });
@@ -404,7 +405,6 @@ async function measure() {
   await page.locator('[data-nrl-league-selection]').waitFor({ state: 'detached', timeout: 60000 });
   await page.locator('[data-expansion-work]').tap();
   await page.waitForFunction(() => document.querySelector('.nrl-dock') && window.__nrlGame?.scene.isActive('Grounds'));
-  if (await page.locator('.nrl-tutorial-skip').count()) await page.locator('.nrl-tutorial-skip').tap();
   await page.waitForTimeout(2000);
   await clearDialogs().catch((e) => log('  clearDialogs:', e.message));
   await page.waitForTimeout(1000);

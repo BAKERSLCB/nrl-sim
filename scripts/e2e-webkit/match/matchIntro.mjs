@@ -3,7 +3,7 @@
 // through, skipped, the short one, and the still cards under reduced motion. Other walks go without them (matchIntro.ts).
 import { mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, setupStep } from '../common.mjs';
+import { confirmStartingLeague, closeWeekSummary, playSkippedWeek, OUT_ROOT, BASE, IPHONE_UA, log, waitForClubForm } from '../common.mjs';
 
 const CAREER = 552321272;
 
@@ -15,11 +15,10 @@ async function toKickOff(page) {
     window.Date = class extends Real { constructor(...a) { if (a.length) super(...a); else super(now); } static now() { return now; } };
   }, CAREER);
   await page.goto(BASE);
-  await setupStep(page);
+  await waitForClubForm(page);
   await page.locator('[data-nrl-start]').tap();
   await confirmStartingLeague(page);
   await page.locator('[data-expansion-work]').tap();
-  await page.locator('.nrl-tutorial-skip').tap();
   await page.evaluate(() => {
     const s = window.__nrlState();
     s.settings.coachCalls = false;
@@ -40,7 +39,9 @@ function pitch() {
   const s = window.__nrlGame.scene.getScene('Match'), pb = s.playback;
   if (!pb) return null;
   const v = s.cameras.main.worldView;
-  const length = pb.runner.cur.ball.x * 2; // the ball is on halfway at both kick-offs
+  // The kicker can hold the ball a metre either side of halfway. Use the
+  // nearest supported field length (60, 80 or 100 m), not his exact position.
+  const length = Math.round(pb.runner.cur.ball.x / 10) * 20;
   let men = 0, shown = 0, placed = 0, inView = 0;
   for (const side of ['home', 'away']) s.players[side].forEach((a, slot) => {
     const man = pb.runner.cur.players.find((q) => q.side === side && q.slot === slot);
@@ -206,8 +207,16 @@ async function walk(browser, W, H, how, look, notch = 0) {
   const notes = [];
   try {
     await toKickOff(page);
-    // Every league played in before: no club is new. Not a saved past season, which the rest of the game would read.
-    if (how === 'short') await page.evaluate(() => { window.__nrlState().history.some = () => true; });
+    // Round 1 always has the full opener. Play it first, then model a familiar opponent in Round 2.
+    if (how === 'short') {
+      await page.evaluate(() => localStorage.removeItem('nrlsim.matchIntro'));
+      await playSkippedWeek(page);
+      await page.evaluate(() => {
+        if (window.__nrlState().week !== 2) throw new Error('Expected Round 2 for the short intro');
+        localStorage.setItem('nrlsim.matchIntro', 'on');
+        window.__nrlState().history.some = () => true;
+      });
+    }
     if (notch) await page.evaluate((n) => { for (const side of 'lr') document.documentElement.style.setProperty(`--nrl-safe-${side}`, `${n}px`); }, notch);
     await page.evaluate(recordRuns);
     const holds = HOLD[how === 'short' ? 'short' : 'full'];

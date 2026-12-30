@@ -1,7 +1,7 @@
 // Two real pages in one storage partition. The owner stays at its saved
 // league choice, so another tab has a stable career to open, copy or delete.
 import assert from 'node:assert/strict';
-import { BASE, confirmStartingLeague, setupStep, slotMenu, holdDate } from '../common.mjs';
+import { BASE, confirmStartingLeague, waitForClubForm, slotMenu, holdDate } from '../common.mjs';
 
 const choice = '[data-nrl-league-selection]';
 const slotOne = '[data-nrl-continue-1]';
@@ -10,9 +10,9 @@ const readSlot = (page) => page.evaluate(() => [
 ].map(key => localStorage.getItem(key)));
 
 async function newClub(owner, clubName) {
-  await setupStep(owner, 1);
+  await waitForClubForm(owner);
   await owner.fill('[data-nrl-clubname]', clubName);
-  await setupStep(owner);
+  await waitForClubForm(owner);
   await owner.locator('[data-nrl-start]').tap();
   await owner.locator(choice).waitFor();
 }
@@ -116,8 +116,6 @@ export async function checkCareerTabs(page, report, shot) {
   await confirmStartingLeague(owner);
   await owner.locator('[data-expansion-work]').tap();
   await owner.locator('.nrl-dock').waitFor();
-  const skip = owner.locator('.nrl-tutorial-skip');
-  if (await skip.count()) await skip.first().tap();
   await owner.locator('[data-hud="advance"]').tap();
   await owner.waitForFunction(() => document.querySelector('[data-ask-proceed], .nrl-mo-controls'));
   const proceed = owner.locator('[data-ask-proceed]');

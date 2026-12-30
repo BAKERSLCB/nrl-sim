@@ -1,6 +1,6 @@
 import { mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, reachProblems, setupStep } from '../common.mjs';
+import { confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, reachProblems, waitForClubForm } from '../common.mjs';
 
 /**
  * At 667×375 and 844×390 a fresh match starts at 1× and the pitch is clear between the controls.
@@ -38,11 +38,10 @@ export async function runPauseSettings(browser) {
     };
     await step('kick-off', async () => {
       await page.goto(BASE);
-      await setupStep(page);
+      await waitForClubForm(page);
       await page.locator('[data-nrl-start]').tap();
       await confirmStartingLeague(page);
       await page.locator('[data-expansion-work]').tap();
-      await page.locator('.nrl-tutorial-skip').tap();
       await page.evaluate(() => {
         window.__nrlState().settings.playbackSpeed = 8;
         localStorage.setItem('nrlsim.logMode', 'full');
@@ -66,6 +65,27 @@ export async function runPauseSettings(browser) {
       await page.waitForSelector('.nrl-mo-sheet', { state: 'detached' });
       await page.waitForSelector('.nrl-mo-controls');
     });
+    await step('switch-apps', async () => page.evaluate(async () => {
+      // Simulate the visibility events with browser frames still firing. The
+      // game must stop on its own, even before the OS suspends the web view.
+      const game = window.__nrlGame;
+      const playback = game.scene.getScene('Match').playback;
+      const before = playback.tick;
+      const problems = [];
+      try {
+        Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+        Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' });
+        document.dispatchEvent(new Event('visibilitychange'));
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        if (game.loop.running || playback.tick !== before) problems.push('match kept running off-screen');
+      } finally {
+        delete document.hidden;
+        delete document.visibilityState;
+        document.dispatchEvent(new Event('visibilitychange'));
+      }
+      if (!game.loop.running) problems.push('game stayed asleep on return');
+      return problems;
+    }));
     let held = '';
     await step('settings-closed', async () => {
       await page.locator('.nrl-mo-pause').tap();
@@ -73,6 +93,13 @@ export async function runPauseSettings(browser) {
       held = await clock();
       await page.locator('.nrl-mo-sheet [data-settings]').tap();
       await page.waitForSelector('.nrl-settings-modal');
+      const saver = page.getByRole('checkbox', { name: 'Battery Saver', exact: true });
+      if (await saver.isChecked()) throw new Error('Battery Saver on without opting in');
+      // Play one layout at the standard rate and the other with the saver on.
+      if (W === 667) {
+        await saver.tap();
+        if (!await saver.isChecked()) throw new Error('Battery Saver did not switch on');
+      }
       await page.locator('.nrl-settings-seg [data-seg="large"]').tap();
       await page.locator('.nrl-modal .nrl-screen-x').first().tap();
       await page.waitForSelector('.nrl-mo-sheet [data-settings]');

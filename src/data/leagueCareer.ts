@@ -1,3 +1,4 @@
+import { ROUND_ONE_VERSION, SERIES_YEAR } from '../content/career/calendar';
 import { ACADEMY_CLUB_SAVE_VERSION } from '../core/saveVersions';
 import { ACADEMY_GOAL, academyJuniorLeaders } from './roguelite';
 // Durable League selection/close facts. Normal admission remains separately gated.
@@ -296,9 +297,9 @@ export function validateLeagueCareer(v: unknown, competitions: CompetitionCareer
     const close = v.close;
     if (!record(close) || !keys(close, ['id', 'season', 'startInterval', 'endingInterval', 'leagues']) || !integer(close.season)
       || !integer(close.startInterval, 0) || !integer(close.endingInterval, 1)
-      || close.endingInterval !== close.startInterval + calendar.slots.length
       || (v.phase === 'active' ? accepted.startInterval !== close.endingInterval : accepted.startInterval !== close.startInterval)
       || close.season !== context.season - (v.phase === 'active' ? 1 : 0) || !Array.isArray(close.leagues)) return 'league career close';
+    // Reconstruct with the closed season's own slot count. A Champions Series adds three dates.
     try { if (!equal(close, leagueCloseFacts(world, instances, close.season, close.startInterval))) return 'league career close facts'; }
     catch { return 'league career close source'; }
   } else if (v.phase === 'next-season-choice' || context.season > 1) return 'league career missing close';
@@ -355,6 +356,8 @@ function validateChampionsSeries(state: GameState): string | null {
   const definitionId = `${c.world!.profile.id}:${premierId}`;
   const series = c.instances.filter(isChampionsSeries);
   const bySeason = new Map(series.map(i => [i.season, i]));
+  if (c.world!.profile.version === ROUND_ONE_VERSION && (c.calendar!.slots.length === SERIES_YEAR.weeks) !== bySeason.has(state.season))
+    return 'champions series calendar';
   if (bySeason.size !== series.length || (state.cardWeek && series.length)) return 'champions series seasons';
   for (const attempt of series) {
     const prior = state.history[attempt.season - 2]?.league;

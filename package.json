@@ -12,6 +12,8 @@
     "build:match-preview": "node scripts/build-match-preview.mjs",
     "build:android": "vite-node scripts/gen-icons.mjs && tsc --noEmit && NRL_NATIVE=1 vite build && node scripts/obfuscate-dist.mjs",
     "build:ios": "vite-node scripts/gen-icons.mjs && vite-node scripts/gen-ios-colors.mjs && vite-node scripts/gen-ios-captain.mjs && tsc --noEmit && NRL_NATIVE=1 NRL_PLATFORM=ios vite build && node scripts/obfuscate-dist.mjs",
+    "build:ios:internal": "NODE_ENV=production NRL_CLOSED_TEST=1 NRL_RC_MODE= VITE_APP_ENV=local npm run build:ios && cap sync ios && python3 scripts/ios/check-privacy.py",
+    "testflight": "bash scripts/ios/testflight.sh",
     "typecheck": "tsc --noEmit",
     "release-notes": "vite-node scripts/release-notes.ts --",
     "test": "vitest run",
@@ -26,8 +28,8 @@
     "device:perf": "node scripts/android-device-perf.mjs",
     "e2e:webkit": "node scripts/e2e-webkit.mjs",
     "e2e:analytics": "node scripts/e2e-analytics.mjs",
-    "soak:personas": "vite-node scripts/soak.ts -- --personas all --difficulties easy,normal,hard --career-mode league",
-    "soak:personas:classic": "vite-node scripts/soak.ts -- --personas all --difficulties easy,normal,hard",
+    "soak:personas": "vite-node scripts/soak.ts -- --personas all --difficulties normal --career-mode league",
+    "soak:personas:classic": "vite-node scripts/soak.ts -- --personas all --difficulties normal",
     "soak:personas:smoke": "vitest run tests/qa/personas.test.ts"
   },
   "dependencies": {
@@ -53,10 +55,15 @@
     "javascript-obfuscator": "^4.1.1",
     "playwright-core": "^1.56.1",
     "playwright-core-webkit": "npm:playwright-core@^1.66.1",
+    "terser": "^5.51.4",
     "typescript": "^5.5.0",
     "vite": "^7.3.8",
     "vite-node": "5.3.0",
     "vite-plugin-pwa": "^1.3.0",
-    "vitest": "^4.1.12"
+    "vitest": "^4.1.12",
+    "workbox-expiration": "^7.4.1",
+    "workbox-precaching": "^7.4.1",
+    "workbox-routing": "^7.4.1",
+    "workbox-strategies": "^7.4.1"
   }
 }

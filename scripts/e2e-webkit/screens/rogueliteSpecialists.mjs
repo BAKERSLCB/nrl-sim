@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
-import { BASE, IPHONE_UA, confirmStartingLeague, holdDate, setupStep, toGrounds } from '../common.mjs';
+import { BASE, IPHONE_UA, confirmStartingLeague, holdDate, waitForClubForm, toGrounds } from '../common.mjs';
 
 const specialists = [
   'link-man', 'gatekeeper', 'impact-prop', 'apprentice', 'dummy-half-sniper', 'pocket-picker', 'wide-forward',
@@ -33,7 +33,6 @@ async function signAndReload(page, card, out) {
   await phone(page, 844, 390, 1);
   await confirmStartingLeague(page);
   await page.locator('[data-expansion-work]').tap();
-  await page.locator('.nrl-tutorial-skip').tap();
   await toGrounds(page);
   await page.locator('[data-tray-in-play]').tap();
   await phone(page, 375, 667, 1.3);
@@ -79,7 +78,7 @@ export async function checkRogueliteSpecialists(browser, out) {
     });
     try {
       await context.addInitScript(ids => {
-        localStorage.setItem('nrl-sim-labs', JSON.stringify({ visible: true, on: { 'card-week': true }, hintsSeen: [] }));
+        localStorage.setItem('nrl-sim-labs', JSON.stringify({ visible: true, on: { 'card-week': true }, hintsSeen: [], overrides: { 'show-roguelite': true } }));
         localStorage.setItem('nrlsim.iosInstallHintShown', '1');
         for (const id of ids) localStorage.setItem('nrl-sim-roguelite-card:' + id, '1');
       }, specialists);
@@ -89,7 +88,7 @@ export async function checkRogueliteSpecialists(browser, out) {
       page.on('pageerror', error => errors.push(error.message));
       await holdDate(page, 573 * 4294967296 + seed);
       await page.goto(BASE);
-      await setupStep(page);
+      await waitForClubForm(page);
       await page.locator('[data-nrl-roguelite]').check();
       await page.locator('[data-nrl-start]').tap();
       const screen = page.locator('[data-roguelite-opening]');

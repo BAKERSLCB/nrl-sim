@@ -7,7 +7,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, OUT_ROOT, IPHONE_UA, closeWeekSummary, openDecisionsFromInbox, openNav, openLeaguePanel, reachProblems, skipFromPill, log, setupStep, toGrounds, holdDate, resizeScreen, skipGuidance } from '../common.mjs';
+import { BASE, OUT_ROOT, IPHONE_UA, closeWeekSummary, openDecisionsFromInbox, openNav, openLeaguePanel, reachProblems, skipFromPill, log, waitForClubForm, toGrounds, holdDate, resizeScreen, skipGuidance } from '../common.mjs';
 
 const CHOOSER = '[data-nrl-league-selection]';
 const CONFIRM = '[data-nrl-league-confirm]';
@@ -163,18 +163,23 @@ export async function runLeagueSelection(browser) {
       await holdDate(page, 573 * 4294967296 + 7);
       await page.goto(BASE);
       await page.waitForFunction(() => !document.querySelector('[data-nrl-start]')?.disabled);
-      await setupStep(page);
+      await waitForClubForm(page);
       await shot('new-game');
       await page.evaluate(() => {
-        window.__leagueLoadingObserved = false;
+        window.__coveredDock = false;
         const observer = new MutationObserver(() => {
-          if (document.querySelector('[data-nrl-league-loading]')) { window.__leagueLoadingObserved = true; observer.disconnect(); }
+          const loading = document.querySelector('[data-nrl-league-loading]');
+          const dock = document.querySelector('.nrl-dock');
+          if (!loading || !dock) return;
+          window.__coveredDock = !!dock.closest('[inert]') && !loading.closest('[inert]');
+          observer.disconnect();
         });
         observer.observe(document, { childList: true, subtree: true });
       });
       await page.locator('[data-nrl-start]').tap();
       await page.locator(CHOOSER).waitFor({ timeout: 60000 });
-      assert(await page.evaluate(() => window.__leagueLoadingObserved), 'Production League loading transition was not shown');
+      assert(await page.evaluate(() => window.__coveredDock), 'Dock must be inert while the loader covers it');
+      assert(await page.evaluate(() => document.activeElement?.matches('[data-nrl-league-choice]')), 'Initial league choice did not receive focus');
       assert(!await page.locator('[data-nrl-league-loading]').count(), 'Loader remained over the initial choice');
       const initial = await state(page);
       assert(initial.pack === pack && progress(initial).phase === 'initial-choice', 'Production setup opened the wrong competition or phase');
@@ -193,6 +198,7 @@ export async function runLeagueSelection(browser) {
         assert(!reward.includes('In your Kit Bag'), 'Fresh preview describes the cap as earned');
       }
       await closeChoice(page);
+      assert(!await page.locator('.nrl-dock').evaluate(dock => !!dock.closest('[inert]')), 'Dock stayed inert after the chooser closed');
       assert(JSON.stringify(await state(page)) === JSON.stringify(initial), 'Closing the initial chooser advanced time');
       await openChoice(page);
       await resume(page);
@@ -280,7 +286,7 @@ export async function runLeagueSelection(browser) {
       const rivalId = accepted.competitions.instances.find(i => i.season === 4 && i.definition.format.kind === 'series').entrantIds[1];
       const rivalName = source.league.clubs.find(c => c.id === rivalId).name;
       assert((await invitation.innerText()).includes(rivalName), 'Premier preview omitted the strongest rival');
-      assert((await invitation.innerText()).includes('Week 3 away'), 'Premier preview omitted the away game');
+      assert((await invitation.innerText()).includes('Play Round 1, then face the challengers at home in Week 2, away in Week 3'), 'Premier preview omitted the opening round or series dates');
       assert(!(await reachProblems(page, CHOOSER, [CONFIRM])).length, 'Series confirmation is unreachable');
       await shot('premier-series-invitation');
       assert((await page.locator('[data-nrl-league-chase]').innerText()).includes('78 → 81'), 'The chooser omits the Big Three aiming higher');
@@ -290,7 +296,7 @@ export async function runLeagueSelection(browser) {
       const series = played.competitions.instances.find(i => i.season === 4 && i.definition.format.kind === 'series');
       assert(series?.entrantIds[1] === rivalId, 'Confirmation changed the invited rival');
       const scoreboard = await path.locator('[data-champions-series-score]').innerText();
-      assert(scoreboard.includes(rivalName) && scoreboard.includes('0–0 · Game 1, Week 1 home'), 'The path omits the live fixture');
+      assert(scoreboard.includes(rivalName) && scoreboard.includes('0–0 · Game 1, Week 2 home'), 'The path omits the live fixture');
       assert(await page.getByText('Week 4 · Champions Series · Game 3 if needed', { exact: true }).count() === 1, 'Decider is not marked conditional');
       await shot('active-career-path');
     });
@@ -360,7 +366,7 @@ export async function runLeagueSelection(browser) {
       const before = await state(page);
       const fixture = before.competitions.instances.filter(i => i.season === before.season).flatMap(i => i.fixtures)
         .find(f => f.slot === before.week && f.status === 'scheduled' && (f.homeId === before.clubId || f.awayId === before.clubId));
-      assert(fixture?.homeId === before.clubId && !fixture.neutral, 'Expected a home preseason match in the accepted season');
+      assert(fixture?.homeId === before.clubId && fixture.round === 1 && fixture.stageId === 'regular' && !fixture.neutral, 'Expected a home Round 1 in the accepted season');
       await page.locator('[data-hud="advance"]').tap();
       await page.waitForFunction(() => document.querySelector('[data-ask-proceed]') || document.querySelector('.nrl-mo-controls'));
       const proceed = page.locator('[data-ask-proceed]'); if (await proceed.isVisible()) await proceed.tap();
@@ -407,12 +413,12 @@ export async function runLeagueSelection(browser) {
       assert(await celebration.locator('[data-minor-reward="goldLaces"] [data-gear-icon="goldLaces"]').count(), 'Celebration omits the Kit Bag reward');
       await shot('minor-premiership');
       await celebration.getByRole('button', { name: 'Back to club' }).tap();
-      // Week Start follows the celebration. The finals card heads SEASON ▸ Fixtures (#1378),
-      // and SEASON wears its dot.
+      // Week Start follows the celebration. The finals card heads SEASON ▸ Fixtures (#1378).
+      // Nothing there is on offer, so finals alone don't light SEASON's dot.
       const weekStart = page.locator('[data-week-start]');
       await weekStart.waitFor({ state: 'visible' });
       await weekStart.waitFor({ state: 'detached' });
-      assert(await page.locator('.nrl-nav [data-screen="events"] .nrl-nav-dot').count(), 'SEASON has no dot with finals on');
+      assert(!/final/i.test(await page.locator('.nrl-nav [data-screen="events"]').getAttribute('aria-label') ?? ''), 'Finals lit SEASON\'s dot');
       await openNav(page, 'fixtures');
       const finals = page.locator('[data-fixtures-finals]');
       await finals.waitFor({ state: 'visible' });

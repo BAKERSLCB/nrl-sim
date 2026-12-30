@@ -1,3 +1,4 @@
+import { ROUND_ONE_VERSION, ROUND_ONE_YEAR, SERIES_YEAR, leagueYearDefinition } from '../content/career/calendar';
 import type { GameState } from '../core/state';
 import type { Events } from '../core/events';
 import type { CompetitionDefinition } from '../data/competition';
@@ -94,7 +95,7 @@ function buildLeagueEntryPreview(state: GameState, leagueId: string, canonicalSt
     const current = divisionForClub(c.world, c.instances, state.clubId)!;
     const leagues = c.world.divisions.map(d => c.instances.find(i => i.id === d.instanceId)!);
     const currentInstances = c.instances.filter(i => i.season === state.season);
-    const trials = savedTrialDefinitions(c.world.profile.id, leagues, currentInstances, c.calendar!.slots)[league.rank]!;
+    const trials = savedTrialDefinitions(c.world.profile.id, leagues, currentInstances, c.calendar!.slots)[league.rank] ?? [];
     const { fields, movements } = drawFields(state, leagueId);
     const targetSeason = progress.phase === 'initial-choice' ? state.season : state.season + 1;
     const access = progress.access.find(a => a.leagueId === leagueId);
@@ -102,13 +103,15 @@ function buildLeagueEntryPreview(state: GameState, leagueId: string, canonicalSt
     const quote = entryQuote(state, targetSeason, leagueId, fields, movements);
     const strengths = quote.opponents.map(o => o.strength);
     const invitation = league.rank === 2 ? championsSeriesInvitation(state) : undefined;
+    const year = c.world.profile.version === ROUND_ONE_VERSION ? (invitation ? SERIES_YEAR : ROUND_ONE_YEAR) : undefined;
+    const definition = leagues[league.rank]!.definition;
     const preview: Omit<LeagueEntryPreview, 'previewKey'> = {
       ...(invitation ? { championsSeries: invitation } : {}),
       leagueId, phase: progress.phase, eligible: !!access,
       sourceSeason: state.season, targetSeason, sourceCloseId: progress.close?.id ?? null, currentLeagueId: current.division.id,
       leagueName: league.name, rank: league.rank, requirement: requirement ? { leagueId: requirement.id, leagueName: requirement.name } : null,
-      evidence: access?.earnedFrom ?? null, fieldIds: [...fields[leagueId]!], movements, definition: leagues[league.rank]!.definition,
-      slots: c.calendar!.slots, trialSlots: trials.map(d => d.stages[0]!.slotIds![0]!),
+      evidence: access?.earnedFrom ?? null, fieldIds: [...fields[leagueId]!], movements, definition: year ? leagueYearDefinition(definition, !!invitation) : definition,
+      slots: year?.slots ?? c.calendar!.slots, trialSlots: trials.map(d => d.stages[0]!.slotIds![0]!),
       strength: { min: Math.min(...strengths), max: Math.max(...strengths), mean: strengths.reduce((n, v) => n + v, 0) / strengths.length }, quote
     };
     const previewKey = `["league-entry-v1",${JSON.stringify(leagueId)},${canonicalState()}]`;
@@ -140,7 +143,7 @@ export function acceptLeagueEntry(state: GameState, selection: LeagueEntrySelect
     };
     const entry = p.phase === 'initial-choice'
       ? { state: { ...source, competitions: { ...c, leagueCareer: { ...progress, phase: 'active' as const, accepted } } }, notices: [] }
-      : annualLeagueEntry(source, fields, accepted);
+      : annualLeagueEntry(source, fields, accepted, !!p.championsSeries);
     const opened = createOpenCupOffer({ ...entry.state, objectives: generateLeagueObjectives(entry.state, p.fieldIds) });
     const scheduled = p.championsSeries ? scheduleChampionsSeries(opened, p.championsSeries) : opened;
     // The season starts here: the Supporters screen counts "up 180 this season" from now (#984).

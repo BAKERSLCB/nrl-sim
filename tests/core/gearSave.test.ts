@@ -1,3 +1,4 @@
+import { legacyLeagueCareer } from '../helpers/clubLoopCareer';
 // Stage 4's saved kit bag (#1006, docs/specs/club-loop-stage-4.md, Save section):
 // new careers, the v57 migration, and every shape the save boundary refuses on load
 // and on import. Nothing in play reads it yet.
@@ -5,11 +6,11 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { exportSave, importSave, installImportedSave, loadSlot, migrateState, MIGRATIONS, writeSlot } from '../../src/core/save';
 import { validateInput } from '../../src/core/saveValidation';
 import { GEAR_SAVE_VERSION, MISSIONS_SAVE_VERSION } from '../../src/core/saveVersions';
-import { createNewGame, getState, openClubLoop, openGear, openMiniMissions, SAVE_VERSION, setState, type GameState, type GearState } from '../../src/core/state';
+import { createNewGame, getState, loadState, openClubLoop, openGear, openMiniMissions, SAVE_VERSION, type GameState, type GearState } from '../../src/core/state';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { slotKey } from '../../src/core/storageKeys';
 import { leagueCareer, playSlot } from '../helpers/clubLoopCareer';
-import { withStage1ClubLoop, withStage3aClubLoop } from '../helpers/clubLoop';
+import { withoutFinanceWeeks, withStage1ClubLoop, withStage3aClubLoop } from '../helpers/clubLoop';
 import { bytes, installCupTestHooks } from '../helpers/openCupCareer';
 import { leagueSlotState } from '../helpers/leagueSlot';
 
@@ -44,9 +45,9 @@ describe('v57 migration', () => {
   });
 
   it('gives a v56 League career an empty kit bag at its season, and changes nothing else', async () => {
-    await leagueCareer();
+    await legacyLeagueCareer();
     for (let i = 0; i < 3; i++) playSlot();
-    const s = getState();
+    const s = withoutFinanceWeeks(getState());
     const old = asV56(s);
     const original = JSON.stringify(old);
     const result = migrateState(old);
@@ -65,15 +66,15 @@ describe('v57 migration', () => {
   });
 
   it('plays on from a migrated save exactly as from the career it came from', async () => {
-    await leagueCareer(44);
+    await legacyLeagueCareer(44);
     for (let i = 0; i < 2; i++) playSlot();
     // A save from before mini missions starts its draw count fresh (#1360 can count a draw by now).
-    const s = clone({ ...getState(), miniMissions: openMiniMissions(getState().season) });
+    const s = clone({ ...withoutFinanceWeeks(getState()), miniMissions: openMiniMissions(getState().season) });
     const migrated = migrateState(asV56(s));
     if (!migrated.ok) throw Error(migrated.message);
     expect(migrated.state).toEqual(s);
     const play = (from: GameState): GameState => {
-      setState(clone(from));
+      loadState(clone(from));
       for (let i = 0; i < 4; i++) playSlot();
       return clone(getState());
     };

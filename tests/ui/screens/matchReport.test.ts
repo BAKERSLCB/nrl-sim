@@ -173,6 +173,22 @@ describe('match report (N9.5)', () => {
     expect(buildMatchReport(gp, { ...fixture, round: 27 }, names, null)).toMatchObject({ title: 'Grand Final · Full time', note: 'Won in golden point' });
   });
 
+  it.each([
+    ['player', 'rival-gulls', 5, 1, 'win', 'Won in golden point'],
+    ['player', 'rival-gulls', 1, 5, 'loss', 'Lost in golden point'],
+    ['rival-gulls', 'player', 1, 5, 'win', 'Won in golden point'],
+    ['rival-gulls', 'player', 5, 1, 'loss', 'Lost in golden point'],
+    ['rival-gulls', 'rival-jets', 5, 1, undefined, 'Decided in golden point'],
+  ] as const)('describes golden point from the coach’s side: %s v %s, %i–%i', (homeId, awayId, homeScore, awayScore, kind, note) => {
+    const gp: MatchResult = { ...result, homeScore, awayScore,
+      events: [{ t: 6, kind: 'full-time', detail: 'golden-point', teamId: homeId }] };
+    const match = { ...fixture, homeId, awayId };
+    const report = buildMatchReport(gp, match, names, null);
+    expect(report.headline?.kind).toBe(kind);
+    expect(report.note).toBe(note);
+    expect(buildMatchReport({ ...gp, events: [] }, match, names, null).note).toBe('');
+  });
+
   it('lists the injured with their weeks, the calls that paid off, and short names over the numbers', () => {
     const hurt: MatchResult = { ...result, injuries: [{ teamId: 'rival-gulls', playerName: 'Gulls 7', weeks: 3 }, { teamId: 'player', playerName: 'Live Test FC 2', weeks: 1 }], calls: { made: [5, 0], paid: [2, 0] } };
     const rep = buildMatchReport(hurt, fixture, { ...names, 'rival-gulls': 'Geelong Gulls' }, null);
@@ -282,6 +298,30 @@ describe('the full-time card occasion (#640)', () => {
 import { competitions } from '../../data/leagueCareerFixtures';
 
 describe('saved League match reports', () => {
+  it('uses the official result for the golden-point verdict and respects later decisions', () => {
+    const instance = competitions().instances[0]!;
+    const f = instance.fixtures[0]!;
+    f.homeId = 'rival-gulls'; f.awayId = 'player';
+    const gp: MatchResult = { ...runMatch(sheet('rival-gulls', 'Gulls'), sheet('player', 'Live Test FC'), { seed: 11 }),
+      homeScore: 1, awayScore: 5, events: [{ t: 6, kind: 'full-time', teamId: 'player', detail: 'golden-point' }] };
+    const report = () => {
+      const view = leagueFixtureView(instance, f);
+      return buildMatchReport(gp, view.bridge, names, null, [], view);
+    };
+    f.result = { homeScore: 5, awayScore: 1, winnerId: f.homeId, decider: 'score' };
+    expect(report()).toMatchObject({ headline: { kind: 'loss' }, note: 'Lost in golden point' });
+    f.result = { homeScore: 1, awayScore: 5, winnerId: f.awayId, decider: 'score' };
+    expect(report()).toMatchObject({ headline: { kind: 'win' }, note: 'Won in golden point' });
+    f.result = { homeScore: 1, awayScore: 1, decider: 'draw' };
+    expect(report()).toMatchObject({ headline: { kind: 'draw' }, note: 'Drawn' });
+    f.result = { homeScore: 12, awayScore: 0, winnerId: f.homeId, decider: 'forfeit' };
+    expect(report().note).toBe('Gulls won by forfeit');
+    f.status = 'cancelled';
+    expect(report()).toMatchObject({ headline: null, note: 'Cancelled' });
+    f.status = 'pending';
+    expect(report()).toMatchObject({ headline: null, note: 'Result pending' });
+  });
+
   it.each(['higher-seed', 'seeded-draw', 'forfeit'] as const)('uses saved dates, stage and official %s winner', decider => {
     const instance = competitions().instances[0]!;
     const f = instance.fixtures[2]!;
@@ -464,6 +504,18 @@ describe('What won it (#1585)', () => {
       expect(modal.querySelector('[data-what-won-it]')).toBeNull();
       expect(modal.words()).not.toContain('What won it');
       expect(modal.words()).not.toContain('What cost it');
+    } finally { closeModal(); vi.unstubAllGlobals(); }
+  });
+
+  it('shows both judgements with no empty award section or rival calls (#2009)', () => {
+    const modal = open({ ...base, whatWon: { traits: [], specials: [], coaching: [
+      { side: 'home', tick: 64, minute: 0, second: 3, paid: true, how: 'strip', text: 'Rush · won the ball', player: 'Max Ward' },
+      { side: 'away', tick: 120, minute: 0, second: 6, paid: true, how: 'intercept', text: 'Hold · won the ball' },
+      { side: 'home', tick: 1400, minute: 1, second: 4, paid: false, how: 'gain', text: 'Shift left +3m' },
+    ] } });
+    try {
+      expect(modal.words()).toMatch(/Your calls.*0:03.*Rush · won the ball.*Max Ward.*Paid off.*1:04.*Shift left \+3m.*Fell short/);
+      expect(modal.words()).not.toMatch(/What won it|What cost it|Hold · won the ball/);
     } finally { closeModal(); vi.unstubAllGlobals(); }
   });
 

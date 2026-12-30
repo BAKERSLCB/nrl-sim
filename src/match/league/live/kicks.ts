@@ -7,7 +7,7 @@ import { legsSpeed } from '../fatigue';
 import { GAS, canSprint, paceMult } from '../gas';
 import { KICKOFF, kickoffLanding, pinnedDeep, regatherChance, restartAim, type KickoffCall } from '../kickoff';
 import { CHASE } from '../chase';
-import { KICK_CONTEST, fieldingRead, grubberRace, highBall } from '../kickContest';
+import { KICK_CONTEST, chaserWins, fieldingRead, grubberRace, highBall } from '../kickContest';
 import { TOUCH, exitPoint, inOwnInGoal, outOfPlay, ownLineX, touchRestartSpot } from '../touch';
 import { ROLES } from '../roles';
 import { WING_BOMB } from '../tactics';
@@ -277,6 +277,7 @@ export abstract class LiveKicks extends LiveErrorAdvantage {
         Math.round((b.to.x - short.fromX) * this.dirOf(short.side)),
       ) : [];
       if (short && !shortRegather) this.announcePaid(shortVerdict);
+      if (b.via === 'kick' && !playKick && !this.kickoffUp && this.kickInAir === 'chip') r = this.contestChip(b.to) ?? r;
       if (playKick && r && r.side !== playKick.side) r = this.playKickEdge(playKick, b.to) ?? r;
       if (!r || (b.via !== 'roll' && dist(r.body.pos, b.to) > (b.via === 'kick' ? LIVE.kickCatchReach : LIVE.catchReach))) {
         // Nobody under it: it comes down and bounces on in the direction it was going.
@@ -435,6 +436,19 @@ export abstract class LiveKicks extends LiveErrorAdvantage {
       .sort((p, q) => dist(p.body.pos, at) - dist(q.body.pos, at))[0];
     if (!near) return null;
     return this.rng.next() < k.edge ? near : null;
+  }
+
+  /**
+   * A chip with a man from each side under it: the nearest chaser's Speed against the
+   * nearest defender's Handling (`kickContest.chip`). One draw; null when only one side is there.
+   */
+  private contestChip(at: Vec): Player | null {
+    if (KICK_CONTEST.chip.on <= 0) return null;
+    const reach = (p: Player | undefined) => p && dist(p.body.pos, at) <= LIVE.kickCatchReach ? p : undefined;
+    const chaser = reach(this.underKick(at, null, other(this.attacking)));
+    const catcher = reach(this.underKick(at, null, this.attacking));
+    if (!chaser || !catcher) return null;
+    return this.rng.next() < chaserWins(KICK_CONTEST.chip.won, chaser.stats.speed, catcher.stats.handling) ? chaser : catcher;
   }
 
   /** Who takes a kick coming down at `at`: the nearest free player within reach, the nominated man on a near-tie. */
