@@ -72,6 +72,8 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Starting a club and skipping a match on a phone.** The loader stays over the dock until the league picker can take focus. Both Skip buttons slow the stadium animation while the result is calculated and update the scoreboard together at full time. The web download is smaller. [Performance checks](../status/2026-12-chibi-art.md#club-setup-skip-and-download--29-december-2026)
+
 - **Mick’s Take at full time.** Mick picks one thing worth knowing from your match, even if you hit Skip. He might spot a new signing’s try, a call that came off, or how close you are to finals. His expression follows the result and he varies the subject and the wording. [#2122](https://github.com/ch-leon/nrl-sim/issues/2122)
 
 - **Careers on a small phone.** Grand Final Week wraps inside its button, keeping Import save clear at Larger text. [#2064](https://github.com/ch-leon/nrl-sim/issues/2064)

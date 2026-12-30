@@ -74,6 +74,15 @@ const PHASER_FLAGS: Record<string, boolean> = {
   PLUGIN_FBINSTANT: false,
   FEATURE_SOUND: false,
 };
+
+// The game draws floodlights and other lighting in its own art. These Phaser
+// pipelines only serve game objects absent from the slim entry.
+const OMITTED_PHASER_PIPELINES = [
+  ['ROPE_PIPELINE', 'RopePipeline'],
+  ['LIGHT_PIPELINE', 'LightPipeline'],
+  ['POINTLIGHT_PIPELINE', 'PointLightPipeline'],
+] as const;
+
 /** A chunk that exists only for the iOS app: the plugins' code, or the module that loads them. */
 function capacitorChunk(chunk: { name: string; moduleIds: readonly string[] }): boolean {
   return chunk.name === 'capacitorFiles' || chunk.moduleIds.some((id) => /[\\/]node_modules[\\/]@capacitor[\\/]/.test(id));
@@ -126,6 +135,10 @@ export default defineConfig(({ command }) => ({
   build: {
     // Keep the browser targets previously used by both web and native builds.
     target: ['es2020', 'edge88', 'firefox78', 'chrome87', 'safari14'],
+    // Terser emits a smaller web bundle with the same browser target. Native
+    // builds keep the existing minifier before the separate obfuscation step.
+    minify: native ? 'esbuild' : 'terser',
+    terserOptions: { maxWorkers: 2 },
     // Retain the previous Rollup handling of Phaser's conditional requires.
     commonjsOptions: { strictRequires: 'auto' },
     // Vite 7 strips inline notices by default; distribute dependency notices with every build.
@@ -175,20 +188,34 @@ export default defineConfig(({ command }) => ({
       transform(code, id) {
         if (!/[\\/]node_modules[\\/]phaser[\\/](src|plugins)[\\/]/.test(id)) return null;
         let built = code.replace(/typeof (\w+)/g, (m, flag: string) => (Object.hasOwn(PHASER_FLAGS, flag) ? String(PHASER_FLAGS[flag]) : m));
+        const replace = (original: string | RegExp, replacement = '') => {
+          const found = typeof original === 'string' ? built.includes(original) : original.test(built);
+          if (!found) this.error(`Update the slim Phaser build for ${basename(id)}. Missing ${original}`);
+          built = built.replace(original, replacement);
+        };
         if (/[\\/]renderer[\\/]webgl[\\/]PipelineManager\.js$/.test(id)) {
           // Phaser checks the game config at runtime. Remove the unused effect
           // pipeline imports and let Rollup discard their disabled setup branches.
-          const edits = [
-            ['var disablePreFX = this.game.config.disablePreFX;', 'var disablePreFX = true;'],
-            ['var disablePostFX = this.game.config.disablePostFX;', 'var disablePostFX = true;'],
-            ["var FX = require('./pipelines/fx');", 'var FX;'],
-            ["var FX_CONST = require('../../fx/const');", 'var FX_CONST;'],
-            ["var FXPipeline = require('./pipelines/FXPipeline');", 'var FXPipeline;'],
-          ];
-          for (const [original, replacement] of edits) {
-            if (!built.includes(original)) this.error(`Update the slim Phaser PipelineManager build. Missing ${original}`);
-            built = built.replace(original, replacement);
+          replace('var disablePreFX = this.game.config.disablePreFX;', 'var disablePreFX = true;');
+          replace('var disablePostFX = this.game.config.disablePostFX;', 'var disablePostFX = true;');
+          replace("var FX = require('./pipelines/fx');", 'var FX;');
+          replace("var FX_CONST = require('../../fx/const');", 'var FX_CONST;');
+          replace("var FXPipeline = require('./pipelines/FXPipeline');", 'var FXPipeline;');
+          for (const [key, name] of OMITTED_PHASER_PIPELINES) {
+            replace(`var ${name} = require('./pipelines/${name}');`);
+            replace(`[ CONST.${key}, ${name} ],`);
           }
+        }
+        if (/[\\/]gameobjects[\\/]components[\\/]index\.js$/.test(id)) {
+          replace("FX: require('./FX'),");
+          replace("PathFollower: require('./PathFollower'),");
+        }
+        if (/[\\/]gameobjects[\\/]components[\\/]PostPipeline\.js$/.test(id)) {
+          // The built-in effects are disabled above. Keep the base pipeline
+          // setup and avoid allocating inactive FX controllers for each sprite.
+          replace("var FX = require('../components/FX');");
+          replace('this.postFX = new FX(this, true);');
+          replace(/if \(preFX\)\s*\{\s*this\.preFX = new FX\(this, false\);\s*\}/);
         }
         return built === code ? null : { code: built, map: null };
       },

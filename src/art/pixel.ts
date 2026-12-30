@@ -36,6 +36,13 @@ export class PixelBuffer {
     const iy = Math.floor(y);
     if (ix < 0 || iy < 0 || ix >= this.w || iy >= this.h) return;
     const i = (iy * this.w + ix) * 4;
+    if (alpha === 1) {
+      this.data[i] = (color >> 16) & 0xff;
+      this.data[i + 1] = (color >> 8) & 0xff;
+      this.data[i + 2] = color & 0xff;
+      this.data[i + 3] = 255;
+      return;
+    }
     const a = Math.round(alpha * 255);
     if (a >= 255 || this.data[i + 3] === 0) {
       this.data[i] = (color >> 16) & 0xff;
@@ -60,8 +67,28 @@ export class PixelBuffer {
   }
 
   fillRect(x: number, y: number, w: number, h: number, color: number, alpha = 1): void {
-    for (let yy = Math.floor(y); yy < Math.floor(y + h); yy++) {
-      for (let xx = Math.floor(x); xx < Math.floor(x + w); xx++) this.set(xx, yy, color, alpha);
+    const left = Math.max(0, Math.floor(x));
+    const right = Math.min(this.w, Math.floor(x + w));
+    const top = Math.max(0, Math.floor(y));
+    const bottom = Math.min(this.h, Math.floor(y + h));
+    if (alpha === 1) {
+      const red = (color >> 16) & 0xff;
+      const green = (color >> 8) & 0xff;
+      const blue = color & 0xff;
+      for (let yy = top; yy < bottom; yy++) {
+        const row = yy * this.w * 4;
+        const end = row + right * 4;
+        for (let i = row + left * 4; i < end; i += 4) {
+          this.data[i] = red;
+          this.data[i + 1] = green;
+          this.data[i + 2] = blue;
+          this.data[i + 3] = 255;
+        }
+      }
+    } else {
+      for (let yy = top; yy < bottom; yy++) {
+        for (let xx = left; xx < right; xx++) this.set(xx, yy, color, alpha);
+      }
     }
   }
 
@@ -103,9 +130,10 @@ export class PixelBuffer {
     if (pts.length < 3) return;
     const minY = Math.max(0, Math.floor(Math.min(...pts.map((p) => p.y))));
     const maxY = Math.min(this.h - 1, Math.ceil(Math.max(...pts.map((p) => p.y))));
+    const xs: number[] = [];
     for (let y = minY; y <= maxY; y++) {
       const cy = y + 0.5;
-      const xs: number[] = [];
+      xs.length = 0;
       for (let i = 0; i < pts.length; i++) {
         const a = pts[i]!;
         const b = pts[(i + 1) % pts.length]!;
@@ -117,7 +145,11 @@ export class PixelBuffer {
       for (let k = 0; k + 1 < xs.length; k += 2) {
         const x0 = Math.ceil(xs[k]! - 0.5);
         const x1 = Math.floor(xs[k + 1]! - 0.5);
-        for (let x = x0; x <= x1; x++) this.set(x, y, shade ? shade(x, y) : color);
+        if (shade) {
+          for (let x = x0; x <= x1; x++) this.set(x, y, shade(x, y));
+        } else {
+          this.fillRect(x0, y, x1 - x0 + 1, 1, color);
+        }
       }
     }
   }
@@ -149,8 +181,11 @@ export class PixelBuffer {
   blit(src: PixelBuffer, ox = 0, oy = 0): void {
     for (let y = 0; y < src.h; y++) {
       for (let x = 0; x < src.w; x++) {
-        const { color, alpha } = src.get(x, y);
-        if (alpha > 0) this.set(ox + x, oy + y, color, alpha / 255);
+        const i = (y * src.w + x) * 4;
+        const alpha = src.data[i + 3];
+        if (!alpha) continue;
+        const color = (src.data[i]! << 16) | (src.data[i + 1]! << 8) | src.data[i + 2]!;
+        this.set(ox + x, oy + y, color, alpha / 255);
       }
     }
   }
@@ -160,18 +195,15 @@ export class PixelBuffer {
    * neighbours only). The classic pixel-art "sticker" edge.
    */
   outline(color: number): void {
+    // Read the source opacity once so new outline pixels cannot grow the edge.
     const mask = new Uint8Array(this.w * this.h);
+    for (let i = 0; i < mask.length; i++) mask[i] = this.data[i * 4 + 3]!;
     for (let y = 0; y < this.h; y++) {
       for (let x = 0; x < this.w; x++) {
-        if (this.get(x, y).alpha > 0) mask[y * this.w + x] = 1;
-      }
-    }
-    const opaque = (x: number, y: number) =>
-      x >= 0 && y >= 0 && x < this.w && y < this.h && mask[y * this.w + x] === 1;
-    for (let y = 0; y < this.h; y++) {
-      for (let x = 0; x < this.w; x++) {
-        if (opaque(x, y)) continue;
-        if (opaque(x - 1, y) || opaque(x + 1, y) || opaque(x, y - 1) || opaque(x, y + 1)) {
+        const i = y * this.w + x;
+        if (mask[i]) continue;
+        if ((x > 0 && mask[i - 1]) || (x + 1 < this.w && mask[i + 1])
+          || (y > 0 && mask[i - this.w]) || (y + 1 < this.h && mask[i + this.w])) {
           this.set(x, y, color);
         }
       }

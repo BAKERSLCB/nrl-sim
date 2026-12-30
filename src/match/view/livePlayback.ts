@@ -918,6 +918,8 @@ export class LivePlayback {
     return !this.finishEmitted && !this.awaitingSkip;
   }
 
+  get skipPending(): boolean { return this.awaitingSkip; }
+
   /** Write the record now and start the interval again from this tick. False when the write did not land. */
   private persistProgress(): boolean {
     if (this.finishEmitted) return false;
@@ -1151,9 +1153,19 @@ export class LivePlayback {
     // The score is final. A failed display observer must not rewind to the
     // parked tick and deliver part of this event stream a second time.
     const current = () => this.awaitingSkip;
-    for (const ev of result.events.slice(this.recorder.events.length)) {
-      if (!current()) return;
-      bus.emitSettled('match:event', ev, current);
+    // A display failure must never interrupt delivery or replay a partial result.
+    const batch = (on: boolean) => {
+      try { this.opts.overlay?.batchSkippedEvents?.(on); }
+      catch (error) { console.error('could not batch the scoreboard after Skip', error); }
+    };
+    batch(true);
+    try {
+      for (const ev of result.events.slice(this.recorder.events.length)) {
+        if (!current()) return;
+        bus.emitSettled('match:event', ev, current);
+      }
+    } finally {
+      batch(false);
     }
     if (!current()) return;
     // Older replies kept the parked clock for a golden-point winner.

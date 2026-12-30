@@ -421,8 +421,10 @@ export function initCardWeekPick(summaryPending: () => boolean = () => false): (
     const s = getState();
     const offer = unshownCardOffer(s);
     if (!offer || s.sacked) { stopPoll(); return; }
-    // CLUB's tiles count as a screen (#1377).
+    // CLUB's tiles count as a screen (#1377). Don't mark a pick as seen under
+    // the league loader: the initial league chooser would then replace it.
     if (pickBlocked(s) || advanceInProgress() || summaryPending() || dialogOpen() || activeScreen() !== null
+      || document.querySelector('[data-nrl-league-loading]')
       || matchOnScreen() || document.querySelector('[data-expansion-intro]') || document.getElementById('nrl-nav-sheet')?.hidden === false) return;
     stopPoll();
     openCardPick(offer.grant);
