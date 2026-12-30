@@ -1072,6 +1072,16 @@ export function __flushSaveMeta(): void {
 /** The state save() last wrote to the active slot: any later one holds a change not saved yet. */
 let lastSaved: GameState | null = null;
 
+// A drill, cap purchase or new season can install an entire state immediately
+// after saving it. Only that exact object continues this in-memory session.
+// Reloads and imports decode new objects even for identical career bytes.
+const savedCandidates = new WeakMap<GameState, { installation: number; slot: number; namespace: string | null }>();
+
+export function savedFromInstallation(state: GameState, installation: number): boolean {
+  const owner = savedCandidates.get(state);
+  return owner?.installation === installation && owner.slot === activeSlot && owner.namespace === careerNamespace();
+}
+
 /**
  * Set while the page switches careers (Developer settings, #519): save() writes
  * nothing more on this page, so the reload's pagehide can't write one career's
@@ -1228,6 +1238,7 @@ function persistIfChanged(state: GameState, verifyPayload: boolean): boolean {
     else if (!persistSlot(store, slot, state, original, {payload, verifyPayload, current})) return false;
     if (!current()) return false;
     lastSaved = state;
+    if (state !== source) savedCandidates.set(state, { installation, slot, namespace });
     return true;
   } catch { return false; } // An unreadable or replaced slot cannot safely be used.
 }

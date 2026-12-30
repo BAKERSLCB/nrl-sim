@@ -4,6 +4,8 @@
 <dict>
 	<key>BigCoachAppGroup</key>
 	<string>$(BIGCOACH_APP_GROUP)</string>
+	<key>BigCoachURLScheme</key>
+	<string>$(BIGCOACH_URL_SCHEME)</string>
 	<key>NSExtension</key>
 	<dict>
 		<key>NSExtensionPointIdentifier</key>

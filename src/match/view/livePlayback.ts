@@ -130,14 +130,15 @@ const SET_PHASES: ReadonlySet<string> = new Set(['play', 'tackle', 'ruck', 'scru
  * the tackle that makes it SET_TACKLES is already the other side's first. The sim
  * hands a kick to the receivers as it leaves the boot, so with the ball in the air
  * and the sim's possession changed, it holds the kicking side's count until someone
- * has the ball. Through a try, a conversion, a restart or a set piece it holds,
- * unless the ball has changed hands: then it is the new side's first. Pure, and the
+ * has the ball. A restart always opens a fresh set, even when the scorer receives
+ * again. Other dead time holds until possession changes. Pure, and the
  * same object back while nothing changed.
  */
 export function holdTackle(held: ShownTackle | null, phase: string, side: Side, count: number, inHand: boolean): ShownTackle {
   let next: ShownTackle;
   if (phase === 'play' && !inHand && held && held.side !== side) return held;
-  if (SET_PHASES.has(phase)) next = count >= SET_TACKLES ? { side: side === 'home' ? 'away' : 'home', count: 0 } : { side, count };
+  if (phase === 'restart') next = { side, count: 0 };
+  else if (SET_PHASES.has(phase)) next = count >= SET_TACKLES ? { side: side === 'home' ? 'away' : 'home', count: 0 } : { side, count };
   else if (!held || held.side !== side) next = { side, count: 0 };
   else return held;
   return held && held.side === next.side && held.count === next.count ? held : next;
@@ -1255,8 +1256,11 @@ export class LivePlayback {
     if (!shown) return;
     const picture = this.runner.cur;
     const shot = this.controlPhase === 'conversion' ? picture.conversion ? 'Conversion' : 'Penalty goal' : undefined;
-    this.opts.overlay?.setTackle?.(this.finished || this.replay ? null : shown.count, shown.side,
-      this.controlPhase === 'scrum', finishCall(picture, shown.side), shot);
+    // At a restart the sim has already given the set to the receivers. Follow Coach
+    // while the kicker holds it, without carrying the kicker into the set held through flight.
+    const side = this.controlPhase === 'restart' ? this.inPossession : shown.side;
+    this.opts.overlay?.setTackle?.(this.finished || this.replay ? null : shown.count, side,
+      this.controlPhase === 'scrum', finishCall(picture, side), shot);
   }
 
   /** The overlay's clock off the sim's: match seconds and the half. */

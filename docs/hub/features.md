@@ -72,6 +72,11 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Mick’s Take at full time.** Mick picks one thing worth knowing from your match, even if you hit Skip. He might spot a new signing’s try, a call that came off, or how close you are to finals. His expression follows the result and he varies the subject and the wording. [#2122](https://github.com/ch-leon/nrl-sim/issues/2122)
+
+- **Careers on a small phone.** Grand Final Week wraps inside its button, keeping Import save clear at Larger text. [#2064](https://github.com/ch-leon/nrl-sim/issues/2064)
+- **See what you’re typing.** When the phone keyboard leaves little room in New Club, the name you’re editing and any warning take the space above it. Tap Next to move from club to coach to ground, then Done to see the kit and colours again ([#2097](https://github.com/ch-leon/nrl-sim/issues/2097)).
+
 - **Tidier backs, and a new face on New Club.** From behind, a player's empty arms no longer show on top of his jersey and shorts, on New Club and in matches. A bearded bloke with a mullet now wears your colours on New Club.
 - **Know where a rival recruit fits.** A rival wants out now shows his projected place in your current side, including the bench or reserves ([#2066](https://github.com/ch-leon/nrl-sim/issues/2066)).
 - **See who’s away.** Season ▸ Events separates bookings from players already away at camp, a contest, on rep duty or on a mission. Only a mission has Call home ([#2065](https://github.com/ch-leon/nrl-sim/issues/2065)).
@@ -81,8 +86,11 @@ What's in the game, with the PR that added each.
 - **Hire a coach and buy his plays in one place.** MATCHDAY ▸ Plays shows the four attack coaches, then the plays your coach teaches, with the ones you own at the top. A play you buy goes straight into the match if one of your three places is free. **Change coach** lets him go and keeps the plays.
 - **Staff is a tab in Squad**, beside Recruit. The board's goals are at the top of SEASON ▸ Ladder. The Staff & Board tile and the separate Playbook screen are gone.
 - **Your crowd gets behind you at home.** In Management careers, playing at home now lifts each of your starters' four main stats: +1 to start, +2 from 1,800 supporters and +3 from 3,000. Rivals get +1 at their ground. The next-match card shows it on the home side's line. Between level sides, +1 is worth about 5 more wins in 100. [How it works](../specs/BAK-208-tuning.md#the-home-crowds-lift)
+- **Separate iPhone installs.** Debug and TestFlight use different save containers, widget groups and links for club widgets and match Live Activities. [Internal build and phone checks](../ios-release.md#2-build-a-free-internal-testflight-candidate) ([#1678](https://github.com/ch-leon/nrl-sim/issues/1678)).
 
 - **Read a facility’s weekly output on a phone.** The current and next levels show the full amount and resource. Open the building just after placing it and you can still tap Undo. [#2064](https://github.com/ch-leon/nrl-sim/issues/2064)
+- **Whose ball?** At kick-off, the scoreboard and Coach both follow the kicker until the ball leaves the boot. [#2067](https://github.com/ch-leon/nrl-sim/issues/2067)
+- **What stays in the Inbox.** The news feed explains that notices last for this session. Pending decisions return under Needs you when you continue the saved career ([#2068](https://github.com/ch-leon/nrl-sim/issues/2068)).
 
 - **Season's red dot means something's on offer.** It goes out once you've booked or entered an event, and no longer stays lit for a goal on the go or for finals.
 
@@ -94,6 +102,8 @@ What's in the game, with the PR that added each.
 - **One for the win.** Watch the ball touch the grass, the kicker catch it on the rise and the camera follow the shot to the posts. [Field goals in Match Lab](../plans/watched-nines/07-kicking.md#field-goals)
 
 - **See the runner on a small phone.** Match Lab starts with the tools closed, even if you turn your phone after opening the link. A call like KNOCK-ON! can sit beside or below the controls. Tap **+** for the stats at the paused tick, team settings and Flags. [Viewing guide](../plans/watched-nines/README.md) ([#2047](https://github.com/ch-leon/nrl-sim/issues/2047), [#2088](https://github.com/ch-leon/nrl-sim/issues/2088), [#2090](https://github.com/ch-leon/nrl-sim/issues/2090)).
+
+- **See where the Paddock will go.** The grounds make room for the whole building below the price and instructions, even with Larger text. On a phone you can tap the preview safely. Tap **Build here** to pay or **Cancel** to back out. ([#2096](https://github.com/ch-leon/nrl-sim/issues/2096))
 
 - **Open on the play.** A Match Lab link or Flag starts with the action in view, even at the far corner. Pause on a sidestep and the camera stops looking ahead of the runner. Open on a kick in mid-air to see its flight from the boot. [Viewing guide](../plans/watched-nines/README.md) · [Kicking](../plans/watched-nines/07-kicking.md) ([#2044](https://github.com/ch-leon/nrl-sim/issues/2044), [#2090](https://github.com/ch-leon/nrl-sim/issues/2090)).
 
@@ -137,6 +147,8 @@ What's in the game, with the PR that added each.
 - **Your club’s on the rail.** Look for the kelpie watching the barbie on the hill. As you build, the ground name moves from two posts to the stand roof and the members get their own entrance. Your first Premier League winning season goes up there next year. A bigger home gate means a longer queue for pies. On the road the hosts have their name and colours up. At a neutral final both clubs get half the rail. [#2031](https://github.com/ch-leon/nrl-sim/issues/2031) · [#2060](https://github.com/ch-leon/nrl-sim/issues/2060)
 
 - **You can see the overlap before the pass.** A support runner can lift a hand and look back as a defender points across. On a break, the inside man tips forward into the chase. Sometimes the carrier keeps it. [What to watch](../plans/watched-nines/04-support.md).
+
+- **You can pick a side by the way it runs.** On Tight, watch a forward tuck the ball in close and drop a shoulder as the defence meets him. On Expansive, watch the carrier turn towards the winger running outside him. A marked winger keeps his hands down. [#2114](https://github.com/ch-leon/nrl-sim/issues/2114)
 
 - **Watch the drive through the tackle.** See the runner's knees work against the first defender. Watch the hooker get low and the markers set before the heel. On a quick or slow ruck the runner's recovery and the pickup change pace. [What to look for](../plans/watched-nines/03-ruck.md) · [#2004](https://github.com/ch-leon/nrl-sim/issues/2004)
 - **Play Round 1 with the squad you’ve got.** Mick suggests a Training Paddock and a signing. Spend in either order, do just one or keep the cash. Play Week is ready straight away. There’s no guided tour or weekly fee. [Opening rules](../specs/demo-prologue.md#local-opening) · [#2021](https://github.com/ch-leon/nrl-sim/issues/2021)

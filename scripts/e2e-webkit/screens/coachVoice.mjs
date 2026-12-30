@@ -87,6 +87,8 @@ export async function runCoachVoice(browser) {
       await openNav(page, 'news');
       await shot('news', '.nrl-news');
       const news = await page.locator('.nrl-news').textContent();
+      if (!news.includes('this session') || !news.includes('Pending decisions stay with your save'))
+        rec.problems.push('Inbox does not explain session news and saved decisions');
       if (!news.includes("what the board wants")) rec.problems.push('board goals missing from News');
       await home();
       phase = 'event';
@@ -107,6 +109,24 @@ export async function runCoachVoice(browser) {
       await playWeek();
       await receipt(2);
       rec.week = await page.evaluate(() => window.__nrlState().week);
+      phase = 'Continue and check session news';
+      const pending = () => page.evaluate(() => window.__nrlState().eventDeck.pending.map(e => e.id));
+      // Give Needs you a known pending item even when both weeks drew nothing.
+      await page.evaluate(() => window.__nrlShowCard('fanDay'));
+      const before = await pending();
+      if (!before.includes('fanDay-show')) throw new Error('Missing pending Fan Day');
+      await home();
+      await openNav(page, 'quit');
+      await page.locator('[data-nrl-continue-1]').tap();
+      await page.locator('.nrl-dock').waitFor();
+      await openNav(page, 'news');
+      await page.locator('[data-news-needs] [data-decisions-open]').waitFor();
+      const restored = await page.locator('.nrl-news').textContent();
+      if (!restored.includes('this session') || restored.includes('what the board wants'))
+        rec.problems.push('Continue lost the session explanation or replayed the welcome');
+      if (JSON.stringify(await pending()) !== JSON.stringify(before))
+        rec.problems.push('Continue changed pending decisions');
+      await page.screenshot({ path: join(out, `${tag}-inbox-continued.png`) });
       if (rec.week < 2) rec.problems.push(`expected the week to move on, got week ${rec.week}`);
     } catch (e) {
       rec.problems.push(`${phase}: ${e.message}`);
