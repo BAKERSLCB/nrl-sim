@@ -136,6 +136,14 @@ also be finite because totals consume all lines. A missing ledger value,
 including `overhead`, fails validation. The old v16→v17 rule that filled in zero
 is outside the supported range.
 
+**Weekly ledger (#2062, 28 December 2026).** From v67, a career can carry
+up to six distinct dates with cash movements, ordered oldest first. Each row
+stores the season, week and signed whole dollars by known finance line. The
+screen calculates columns and net. The loader never replays these amounts.
+Saves through v66 have no weekly evidence and migrate without this field.
+The first new movement starts the list. League payments announced after a
+verified week save must already appear in that checkpoint.
+
 Active modifiers require their id, card id, label, trigger,
 positive whole weeks left, effect array, and correctly typed optional frozen
 subject fields. Each persisted `ImmediateEffect` payload is checked by kind,

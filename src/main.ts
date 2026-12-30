@@ -74,7 +74,7 @@ import { openFixturesScreen, openLadderScreen } from './ui/screens/fixtures';
 import { initSeasonEndFeedback, openHistoryScreen } from './ui/screens/history';
 import { initMinorPremiershipCelebration } from './ui/seasonCelebration';
 import { initRewardMoments } from './ui/rewardMoment';
-import { financeSummary, initFinanceLedger, openFinanceScreen } from './ui/screens/finance';
+import { financeSummary, openFinanceScreen } from './ui/screens/finance';
 import { runwayWeeks } from './systems/runway';
 import { openContractsScreen } from './ui/screens/contracts';
 import { initNewsInbox, openInboxScreen } from './ui/inbox';
@@ -199,7 +199,6 @@ async function boot(): Promise<void> {
   initSeasonEndFeedback({onChooseLeague});
   initMinorPremiershipCelebration();
   initRewardMoments();
-  initFinanceLedger();
   initNewsInbox();
   setTitleArt(mountTitleScene);
   warmMatchArt(); // the match ground painted in the art worker while the title is up (N10.5)

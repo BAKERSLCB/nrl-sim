@@ -2,12 +2,13 @@ import { careerActionClock, currentRound, inTrials } from '../../core/season';
 // src/ui/screens/finance.ts — Finance nav screen (GitHub #39, part of #49;
 // Broadcast Quiet 3j). Three key tiles on the left (net weekly with the runway,
 // the next home gate, the contracts ending soon and the way to Contracts); on
-// the right THIS WEEK's line items, the SEASON P&L, and a short in-memory LEDGER
+// the right THIS WEEK's line items, the SEASON P&L, and the career's LEDGER
 // built from 'money:changed' (stamped and classified as the season books are,
 // N12). The numbers come from a pure view-model (financeSummary /
 // FinanceLedger) that is unit-tested without the DOM; the DOM part only
 // renders it. No Phaser.
 
+import { LEDGER_WEEKS, recordWeek, type FinanceWeek } from '../../core/financeWeeks';
 import { bus } from '../../core/events';
 import { getState, FINANCE_LINES, type FinanceLine, type GameState, type SeasonFinance } from '../../core/state';
 import {
@@ -27,8 +28,7 @@ import { el, button, hintScroll, openScreen, closeScreen, segmented, ensureStyle
 
 /** Contracts whose remaining weeks are at most this are listed as expiring. */
 export const EXPIRY_WINDOW_WEEKS = 8;
-/** How many recent weeks the ledger keeps in memory. */
-export const LEDGER_WEEKS = 6;
+export { LEDGER_WEEKS };
 
 // ── View-model ─────────────────────────────────────────────────────────────────
 
@@ -248,48 +248,29 @@ export interface LedgerWeek {
   net: number;
 }
 
-/**
- * Keeps the last `maxWeeks` weeks of money movements. Feed it money:changed
- * deltas with the season/week they are stamped with (initFinanceLedger uses the
- * books' stampMovement). Each reason goes to its line of the books
- * (classifyReason): wages, upkeep, running costs, sponsor + grant as income and
- * the gate have their own columns; every other line is summed into `other` and
- * kept by line.
- */
+/** Derive the screen's columns from the saved lines. No events on restore. */
+export function ledgerRows(weeks: readonly FinanceWeek[] = []): LedgerWeek[] {
+  return weeks.slice().reverse().map(({ season, week, lines }) => {
+    const { wages = 0, upkeep = 0, overhead = 0, sponsor = 0, grant = 0, gate = 0, ...otherLines } = lines;
+    const income = sponsor + grant;
+    const other = Object.values(otherLines).reduce((sum, amount) => sum + amount, 0);
+    return { season, week, wages, upkeep, overhead, income, gate, other, otherLines,
+      net: wages + upkeep + overhead + income + gate + other };
+  });
+}
+
+/** A standalone observer for callers tracking just the movements in their run. */
 export class FinanceLedger {
-  private weeks: LedgerWeek[] = []; // oldest → newest
+  private weeks: FinanceWeek[] = [];
 
   constructor(private readonly maxWeeks: number = LEDGER_WEEKS) {}
 
   record(entry: { delta: number; reason: string; season: number; week: number }): void {
-    const { delta, reason, season, week } = entry;
-    let row = this.weeks.find((r) => r.season === season && r.week === week);
-    if (!row) {
-      row = { season, week, wages: 0, upkeep: 0, overhead: 0, income: 0, gate: 0, other: 0, otherLines: {}, net: 0 };
-      // In stamp order: the rollover's money is stamped to the week it closes,
-      // which may already be behind a newer row.
-      const at = this.weeks.findIndex((r) => r.season > season || (r.season === season && r.week > week));
-      this.weeks.splice(at < 0 ? this.weeks.length : at, 0, row);
-      if (this.weeks.length > this.maxWeeks) {
-        this.weeks.splice(0, this.weeks.length - this.maxWeeks);
-      }
-    }
-    const line = classifyReason(reason);
-    if (line === 'wages') row.wages += delta;
-    else if (line === 'upkeep') row.upkeep += delta;
-    else if (line === 'overhead') row.overhead += delta;
-    else if (line === 'sponsor' || line === 'grant') row.income += delta;
-    else if (line === 'gate') row.gate += delta;
-    else {
-      row.other += delta;
-      row.otherLines[line] = (row.otherLines[line] ?? 0) + delta;
-    }
-    row.net += delta;
+    this.weeks = recordWeek(this.weeks, { ...entry, line: classifyReason(entry.reason) }, entry.delta, this.maxWeeks);
   }
 
-  /** Recorded weeks, newest first. Copies, so callers can't mutate the ledger. */
   rows(): LedgerWeek[] {
-    return this.weeks.slice().reverse().map((r) => ({ ...r, otherLines: { ...r.otherLines } }));
+    return ledgerRows(this.weeks);
   }
 
   clear(): void {
@@ -297,17 +278,8 @@ export class FinanceLedger {
   }
 }
 
-/** The app-wide ledger, fed by initFinanceLedger(). */
-const financeLedger = new FinanceLedger();
-
-/**
- * Subscribe a ledger to money:changed, stamping each movement as the season
- * books do (stampMovement): the current season/week, except the rollover's prize
- * money and board grant, which go to the last week of the season they close
- * rather than week 1 of the next (N12). Call once from main.ts. Returns the
- * unsubscribe.
- */
-export function initFinanceLedger(ledger: FinanceLedger = financeLedger): () => void {
+/** Independent of the career's own books and ledger in registerFinanceSystem. */
+export function initFinanceLedger(ledger: FinanceLedger = new FinanceLedger()): () => void {
   return bus.on('money:changed', ({ delta, reason, stamp }) => {
     const { season, week } = stampMovement(getState(), reason, stamp);
     ledger.record({ delta, reason, season, week });
@@ -586,7 +558,7 @@ function buildSeasonPnl(state: GameState): HTMLElement {
 function buildLedger(ledgerRows: LedgerWeek[]): HTMLElement {
   const ledger = el('div', { class: 'nrl-finance-ledger' });
   if (ledgerRows.length === 0) {
-    ledger.append(el('p', { class: 'nrl-finance-empty', text: 'No weeks recorded yet. Advance a week to see the books.' }));
+    ledger.append(el('p', { class: 'nrl-finance-empty', text: 'No weekly entries saved yet. New income and spending will appear here.' }));
     return ledger;
   }
   const table = el('table', { class: 'nrl-table nrl-finance-table' });
@@ -663,7 +635,7 @@ export function openFinanceScreen(): HTMLElement {
     const state = getState();
     const s = financeSummary(state);
     keys.replaceChildren(buildKeyTiles(state, s));
-    body.replaceChildren(financeView === 'week' ? buildThisWeek(s) : financeView === 'pnl' ? buildSeasonPnl(state) : buildLedger(financeLedger.rows()));
+    body.replaceChildren(financeView === 'week' ? buildThisWeek(s) : financeView === 'pnl' ? buildSeasonPnl(state) : buildLedger(ledgerRows(state.financeWeeks)));
   };
   const seg = segmented<FinanceView>(
     [{ id: 'week', label: 'This week' }, { id: 'pnl', label: 'Season P&L' }, { id: 'ledger', label: 'Ledger' }],

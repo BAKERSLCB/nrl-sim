@@ -53,6 +53,7 @@ describe('older saves', () => {
     expect(MIGRATIONS.find(m => m.to === TITLE_SQUAD_SAVE_VERSION)?.from).toBe(ECONOMY_SINKS_SAVE_VERSION);
     const old = clone(closed(2)) as Omit<GameState, 'version'> & { version: number };
     for (const row of old.history) delete row.league!.titleSquad;
+    delete old.financeWeeks;
     old.version = ECONOMY_SINKS_SAVE_VERSION;
     const loaded = migrateState(old);
     if (!loaded.ok) throw Error(loaded.message);
@@ -68,8 +69,11 @@ describe('older saves', () => {
 
   it('refuses a squad labelled with an older format, a squad without a title and a broken one', () => {
     const early = { ...closed(), version: ECONOMY_SINKS_SAVE_VERSION };
+    delete early.financeWeeks;
     expect(migrateState(early)).toMatchObject({ ok: false, reason: 'corrupt', message: expect.stringMatching(/title-winning squad from a later format/) });
-    expect(asOldSave(closed(), ECONOMY_SINKS_SAVE_VERSION).history).not.toEqual(closed().history);
+    const downgraded = asOldSave(closed(), ECONOMY_SINKS_SAVE_VERSION);
+    expect(downgraded.history).not.toEqual(closed().history);
+    expect(downgraded).not.toHaveProperty('financeWeeks');
     for (const bad of [[], [['id']], [['id', '']], [['a', 'A'], ['a', 'B']], [['a', 'A', 1]], 'squad']) {
       const s = closed();
       (s.history[0]!.league as unknown as Record<string, unknown>).titleSquad = bad;

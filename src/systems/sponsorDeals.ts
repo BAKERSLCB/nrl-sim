@@ -5,6 +5,7 @@ import { isRogueliteSponsor, ROGUELITE_SPONSORS } from '../data/rogueliteSponsor
 import { settleSponsorWindow, sponsorWindow, sponsorWindowPossible, sponsorWindowProgress, type SponsorFacts } from './rogueliteSponsors';
 import type { CompetitionFixture, CompetitionInstance } from '../data/competition';
 import { fmtMoney } from '../utils/money';
+import { recordWeek } from '../core/financeWeeks';
 import { bookPlayerMovement } from './playerCareer';
 import { isLeagueMatch, ownLeague, ownsFixture, playedResult } from './sponsorFixture';
 
@@ -83,7 +84,9 @@ export function signSponsorDeal(state: GameState, cardId: SponsorDealId, payout:
 function endDeal(state: GameState, deal: SponsorDeal, paid: boolean): GameState {
   const { sponsorDeal: _sponsorDeal, ...cardWeek } = state.cardWeek!;
   const payout = paid ? deal.payout : 0;
-  const next = paid ? bookPlayerMovement(state, payout, 'sponsor') : state;
+  const next = paid ? bookPlayerMovement({ ...state,
+    financeWeeks: recordWeek(state.financeWeeks, { season: state.season, week: state.week, line: 'sponsor' }, payout),
+  }, payout, 'sponsor') : state;
   return { ...next, cardWeek: { ...cardWeek, sponsorResult: { cardId: deal.cardId, season: state.season, week: state.week, payout } } };
 }
 
