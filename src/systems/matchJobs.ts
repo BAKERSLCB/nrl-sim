@@ -119,6 +119,12 @@ function laneWorker(name: MatchLane): Lane {
   return s;
 }
 
+/** Load the player worker while the coach is watching, before the first Skip. */
+export function prepareSkipWorker(): void {
+  if (!canUseWorker()) return;
+  try { laneWorker('skip'); } catch { /* The request will try again or fall back. */ }
+}
+
 /** A try's replay (N15.5): re-simulate one range off the main thread. Not a match job. */
 export interface ReplayRequest {
   kind: 'replay';
