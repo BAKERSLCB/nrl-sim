@@ -3,14 +3,12 @@ import { join } from 'node:path';
 import { confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, toGrounds, openNav, openAllForQA, waitForClubForm } from '../common.mjs';
 
 /**
- * Set plays on the club side (#326, phase 2), at phone landscape (667×375 and
- * 844×390), as a veteran's new club (everything open, so Staff & Board is there):
- *   - MATCHDAY ▸ Plays ▸ Playbook with no attack coach: the hire card, its Staff & Board link;
- *   - Staff & Board: the attack coach's row with four Hire buttons, Razzle locked
- *     at a new club's reputation; Hire Direct;
- *   - the Playbook again: the direct coach's three to buy; Buy the block play, Take it;
- *   - MATCHDAY's Plays segment and its own screen, the block play ticked (#1377);
- *   - Release the coach: the bought play stays on the Playbook.
+ * Set plays on the club side (#326), at phone landscape (667×375 and 844×390), as a
+ * veteran's new club (everything open, so the coaches can be hired), all on MATCHDAY ▸ Plays:
+ *   - no attack coach: the four coaches to hire, Razzle short of supporters at a new club; Hire Direct;
+ *   - his three to buy; Buy the block play, which is taken as it is bought; a tap leaves it out and back;
+ *   - SQUAD ▸ Staff shows him in the job;
+ *   - Change coach releases him: the bought play stays, and the four coaches are back.
  * At every step nothing is wider than the screen, the body scrolls (or fits), and
  * every button the step uses is a 44px tap. A few seconds a size. Each size logs how long
  * its steps took, and a failure says which step it was on.
@@ -118,71 +116,53 @@ export async function runPlaybook(browser, sizes = [[667, 375], [844, 390]]) {
       await confirmStartingLeague(page);
       await page.locator('[data-expansion-work]').tap();
 
-      // No attack coach yet: the Playbook says how to get one.
-      begin('empty playbook');
-      await openNav(page, 'playbook');
-      await page.locator('[data-playbook] [data-playbook-coach]').waitFor();
-      if (!/No attack coach/.test(await page.locator('[data-playbook-coach]').textContent())) throw new Error('no "No attack coach" card');
-      if (await page.locator('[data-playbook-staff]').isDisabled()) throw new Error('the Staff & Board link is locked for a veteran club');
-      await check('playbook-empty', '[data-playbook]', '.nrl-pb-scroll', ['[data-playbook-staff]', '[data-playbook-others] summary']);
-
-      // Staff & Board: four Hire buttons, Razzle locked at reputation 30.
-      begin('hire the coach');
-      await page.locator('[data-playbook-staff]').tap();
+      begin('no coach');
+      await openNav(page, 'plays');
       await page.locator('[data-hire-attack="direct"]').waitFor();
       const hires = await page.locator('[data-hire-attack]').evaluateAll((bs) => bs.map((b) => `${b.getAttribute('data-hire-attack')}:${b.getAttribute('aria-disabled') === 'true' ? 'locked' : 'open'}`).join(','));
       if (hires !== 'direct:open,width:open,kicking:open,razzle:locked') throw new Error(`hire buttons ${hires}`);
-      await check('staff-hire', '.nrl-staff', '.nrl-staff-list', ['[data-hire-attack="direct"]', '[data-hire-attack="razzle"]']);
+      await check('plays-no-coach', '[data-plays-sheet]', '.nrl-pb-scroll', ['[data-hire-attack="direct"]', '[data-hire-attack="razzle"]', '[data-plays-others] summary']);
+
+      begin('hire the coach');
       await page.locator('[data-hire-attack="direct"]').tap();
       await page.locator('[data-staff-action="direct"]').tap();
-      await page.locator('[data-staff="attackCoach"][data-speciality="direct"]').waitFor();
-      await check('staff-held', '.nrl-staff', '.nrl-staff-list', ['[data-staff-action="attackCoach"]']);
-
-      // The Playbook: buy the block play and take it in.
-      begin('buy and take the play');
-      await toGrounds(page);
-      await openNav(page, 'playbook');
-      await page.locator('[data-playbook-coach="direct"]').waitFor();
-      const toBuy = await page.locator('[data-playbook-buy] [data-to-buy]').evaluateAll((rs) => rs.map((r) => r.getAttribute('data-play')).join(','));
+      await page.locator('[data-plays-coach="direct"]').waitFor();
+      const toBuy = await page.locator('[data-plays-buy] [data-to-buy]').evaluateAll((rs) => rs.map((r) => r.getAttribute('data-play')).join(','));
       if (toBuy !== 'block-play,inside-ball,short-side-raid') throw new Error(`to buy: ${toBuy}`);
+
+      begin('buy the play');
       await page.locator('[data-play-card="block-play"]').tap();
-      await check('playbook-buy', '[data-playbook]', '.nrl-pb-scroll', ['[data-play-buy="block-play"]']);
+      await check('plays-buy', '[data-plays-sheet]', '.nrl-pb-scroll', ['[data-play-buy="block-play"]', '[data-plays-change-coach]']);
       const before = await page.evaluate(() => window.__nrlState().money);
       await page.locator('[data-play-buy="block-play"]').tap();
-      await page.locator('[data-playbook-owned] [data-play="block-play"]').waitFor();
+      const row = (taken) => page.locator(`[data-plays-list] [data-play="block-play"][aria-pressed="${taken}"]`);
+      await row(true).waitFor();
       const after = await page.evaluate(() => window.__nrlState().money);
       if (before - after !== 8000) throw new Error(`the block play cost ${before - after}`);
-      // Buy and Take now share the bar. Let the 400 ms double-tap guard clear.
+      await row(true).tap();
+      await row(false).waitFor();
+      // Past the 400 ms double-tap guard.
       await page.waitForTimeout(450);
-      await page.locator('[data-play-take="block-play"]').tap();
-      await page.locator('[data-play-take="block-play"][aria-pressed="true"]').waitFor();
-      await check('playbook-owned', '[data-playbook]', '.nrl-pb-scroll', ['[data-play-take="block-play"]', '[data-play-card="inside-ball"]']);
-
-      // MATCHDAY ▸ Plays (#1377; it was the Squad header's ⋯): its own screen with the block play ticked.
-      begin('the Plays screen');
-      await toGrounds(page);
-      await openNav(page, 'lineup');
-      await check('lineup', '.nrl-lineup', null, ['[data-dock-seg="plays"]', '[data-swap-start]', '[data-auto-pick]']);
-      await openNav(page, 'plays');
-      await page.locator('[data-plays-sheet] [data-play="block-play"][aria-pressed="true"]').waitFor();
+      await row(false).tap();
+      await row(true).waitFor();
       if (await page.locator('[data-plays-sheet] [data-tactic]').count()) throw new Error('the Plays sheet holds the plan’s presets');
-      await check('lineup-plays', '[data-plays-sheet]', '[data-plays-list]', ['[data-plays-sheet] [data-play="block-play"]', '[data-plays-playbook]']);
-      // No Done (#1377): a take is kept as it is tapped.
+      await check('plays-owned', '[data-plays-sheet]', '.nrl-pb-scroll', ['[data-plays-list] [data-play="block-play"]', '[data-play-card="inside-ball"]']);
       await toGrounds(page);
 
-      // Release the coach: the play stays bought (and taken).
-      begin('release the coach');
+      begin('the coach on Staff');
       await openNav(page, 'staff');
       await page.locator('[data-staff-card="attackCoach"]').tap();
-      await releaseCoach(page);
-      begin('the play is kept');
+      await check('staff-held', '.nrl-staff', '.nrl-staff-list', ['[data-staff-action="attackCoach"]']);
       await toGrounds(page);
-      await openNav(page, 'playbook');
-      await page.locator('[data-playbook-owned] [data-play="block-play"]').waitFor();
+
+      begin('change the coach');
+      await openNav(page, 'plays');
+      await page.locator('[data-plays-change-coach]').tap();
+      await releaseCoach(page);
+      await row(true).waitFor();
       const kept = await page.evaluate(() => window.__nrlState().playbook.owned.join(','));
       if (kept !== 'block-play') throw new Error(`owned after release: ${kept}`);
-      await page.locator('[data-play-card="block-play"]').tap();
-      await check('playbook-released', '[data-playbook]', '.nrl-pb-scroll', ['[data-play-take="block-play"]']);
+      await check('plays-released', '[data-plays-sheet]', '.nrl-pb-scroll', ['[data-plays-list] [data-play="block-play"]', '[data-hire-attack="width"]']);
       if (errors.length) throw new Error(`page errors: ${errors.join(' | ')}`);
       begin('');
       log(`ok  playbook ${w}x${h}`);

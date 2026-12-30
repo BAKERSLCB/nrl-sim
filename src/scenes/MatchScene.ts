@@ -32,11 +32,13 @@ import { cssZoom, screenDensity } from '../world/viewport';
 import { toFieldPt } from '../match/core/field';
 import { chaseFrame } from '../match/view/chase';
 import { frontRow, watchChase } from './matchChaseCrowd';
+import { finishCrowd } from '../match/view/finishCrowd';
 import { bus } from '../core/events';
 import { button, getRoot, mount } from '../ui/dom';
 import { haptic } from '../ui/haptics';
 import { MATCH_NOT_SAVED_TEXT, MATCH_SAVED_TEXT, SKIPPING_EXIT_TEXT } from '../ui/hud';
 import type { TeamSheet, MatchEvent, WeatherKind } from '../sim/events';
+import { careerMoments } from '../ui/careerMoments';
 import { getState, hasCareer, type Fixture } from '../core/state';
 import { setMatchBack } from '../ui/back';
 import { SKIP_ARMED_LABEL, SKIP_ARMED_SAY, SKIP_ARM_MS, SKIP_LABEL, TRAY_CALLED_MS, anchoredTrayCells, callForRole, callsUnlockLine, coachBadge, cssHex, lockedNote, matchSettingsOpener, mountMatchOverlay, renderCoachBadge, scrumChoiceTray, showMatchSheet, showPlanCard, showRestartKickCard, skipTap, trayCallsOn, trayHidden, trayPlayEls, trayPlays, trayPlaysKey, trayPlaysOn, trayTap, TRAY_CAP, TRAY_CAP_WITH_PLAYS, trayRowEls, trayRows, trayWithLocked, type MatchOverlayHandle, type PlanCardHandle, type TrayButton, type TrayPlay } from '../ui/screens/matchOverlay';
@@ -62,7 +64,7 @@ import { SHOT_HALF_W, SHOT_UP, shotFrame, type TryShot } from '../match/view/try
 import { KICK_BACK_PER_S, KICK_OUT_PER_S, KICK_PAN_MAX_PX_PER_MS, KICK_RETURN_MS, FRAME_MARGIN, cameraFrame, kickFrame, keepBallInFrame, type Frame, type FrameMargin } from '../match/view/kickLayer';
 import { NINES } from '../match/league/rules';
 import { ON_FIELD, SET_TACKLES } from '../config';
-import type { LiveMatchData } from '../core/events';
+import type { Events, LiveMatchData } from '../core/events';
 import { CALL_RESULT_MS, COACH_CALLS, callIsBench, callMoment, callIsKickoff, callIsPenalty, callResultText, unlockLevel, type CallVerdict, type CoachCall } from '../match/league/calls';
 import { runMatch } from '../match/league/match';
 import { canUseWorker, playMatchesInWorker } from '../systems/matchJobs';
@@ -352,6 +354,8 @@ export class MatchScene extends Phaser.Scene {
   get wetPitch(): boolean { return this.weather === 'rain'; }
 
   protected stadiumWind(): WindDirection { return this.wind; }
+  protected get crowdPlaying(): boolean { return !!this.playback?.controlsAvailable; }
+  protected get crowdScore() { return this.playback?.score ?? this.officials?.latest?.score; }
 
   /** Read at FX emission time so the optional large-player presentation follows playback. */
   protected get largePlayers(): boolean { return this.playback?.largePlayers ?? false; }
@@ -372,6 +376,8 @@ export class MatchScene extends Phaser.Scene {
   private crowdTick = 0;
   private crowdWind: WindDirection = 0;
   private watchingChase = false;
+  private crowdBed = 1;
+  private lastCrowdTick = -1;
   private mood: CrowdMood = { home: 0, away: 0 };
   private moodUntil = { home: 0, away: 0 };
   private groanMood = { home: 0, away: 0 };
@@ -457,14 +463,10 @@ export class MatchScene extends Phaser.Scene {
     this.players.home = [];
     this.players.away = [];
     this.crowdBobs = [];
-    this.mood = { home: 0, away: 0 };
-    this.moodUntil = { home: 0, away: 0 };
-    this.groanMood = { home: 0, away: 0 };
-    this.groanUntil = { home: 0, away: 0 };
+    this.lastCrowdTick = -1;
+    this.resetCrowdReaction();
     this.watchingChase = false;
     this.chaseView = null;
-    this.riseMood = this.riseUntil = this.upMood = this.crowdBusyAt = this.waveNext = 0;
-    this.waveFrom = null;
     this.finished = false;
     this.buildPhase = 'waiting';
     // Phaser keeps this scene between matches: the last match's half-time sheet must
@@ -707,7 +709,10 @@ export class MatchScene extends Phaser.Scene {
   }
 
   private makeOverlay(weather: WeatherKind, mine?: TeamSide, knockout?: boolean) {
+    const career = this.live && hasCareer()
+      ? careerMoments(getState(), this.fixture, this.live, { home: this.home, away: this.away }) : undefined;
     return mountMatchOverlay({
+      ...(career ? { career } : {}),
       home: this.home, away: this.away, weather, halfMinutes: NINES.halfMinutes,
       worn: { home: cssHex(this.markerColors.home), away: cssHex(this.markerColors.away) },
       ...(mine ? { mine } : {}),
@@ -793,7 +798,7 @@ export class MatchScene extends Phaser.Scene {
       this.refreshRestartKick();
       bus.on('match:finished', this.onFinished);
       // The full-time card's Back to Club (matchReport.ts) leaves through this scene.
-      setFullTimeExit(() => this.exitToGrounds());
+      setFullTimeExit(() => this.exitToGrounds(), this.playback);
       // A phone may kill the app in the background: keep where the match is (#73).
       bus.on('match:save-progress', this.saveProgress);
     }
@@ -843,8 +848,21 @@ export class MatchScene extends Phaser.Scene {
     const feet = scorer ? { x: scorer.sprite.x, y: scorer.groundY } : null;
     const shot = feet && shotFrame(feet, viewport, this.viewZoom(ZOOM_DEFAULT));
     const chase = this.playback?.chase;
-    // Don't wait for the next crowd tick to clear a chase or turn flags on a Lab reseed.
-    if (!chase && (this.watchingChase || this.crowdWind !== this.stadiumWind())) this.poseCrowd();
+    // A drop can fit inside one crowd tick. Catch the wind-up, flight and
+    // decision on their own frames, even on a fast setting or a Lab seek.
+    const picture = this.officials?.latest;
+    // Replaying an earlier passage must not give away the winner. These
+    // timers use wall time and would otherwise survive a rewind.
+    const rewind = !!picture && picture.tick < this.lastCrowdTick;
+    if (rewind) this.resetCrowdReaction();
+    if (picture) this.lastCrowdTick = picture.tick;
+    const pressure = finishCrowd(picture);
+    this.setCrowdBed(pressure && this.crowdPlaying ? pressure.bed : 1);
+    const finish = this.crowdMotion?.matches ? null : pressure;
+    if (rewind || finish !== this.mood.finish || (!chase && (this.watchingChase || this.crowdWind !== this.stadiumWind()))) {
+      this.mood.finish = finish;
+      this.poseCrowd(chase ? frontRow(chase) : undefined);
+    }
     // A stride at the edge of the frame can otherwise switch zoom twice in
     // one tick. Only widen during this run. A resize or a seek can start fresh.
     const prior = this.chaseView;
@@ -1194,7 +1212,26 @@ export class MatchScene extends Phaser.Scene {
       this.hype(side, 0.8, 2200);
       this.groan(side === 'home' ? 'away' : 'home', 0.7, 1800);
     });
-    this.offCrowd = () => { offEvent(); offStand(); offSave(); };
+    const offBlock = bus.on('match:field-goal-blocked', ({ side }) => {
+      this.hype(side, 0.68, 1200);
+      this.groan(side === 'home' ? 'away' : 'home', 0.54, 900);
+    });
+    this.offCrowd = () => { offEvent(); offStand(); offSave(); offBlock(); this.setCrowdBed(1); };
+  }
+
+  private resetCrowdReaction(): void {
+    this.mood = { home: 0, away: 0, finish: null };
+    this.moodUntil = { home: 0, away: 0 };
+    this.groanMood = { home: 0, away: 0 };
+    this.groanUntil = { home: 0, away: 0 };
+    this.riseMood = this.riseUntil = this.upMood = this.crowdBusyAt = this.waveNext = 0;
+    this.waveFrom = null;
+  }
+
+  private setCrowdBed(level: number): void {
+    if (this.crowdBed === level) return;
+    this.crowdBed = level;
+    bus.emit('match:crowd-bed', level);
   }
 
   /** Raise a side's excitement for a while (decays on the crowd tick). */
@@ -1247,14 +1284,24 @@ export class MatchScene extends Phaser.Scene {
       case 'half-time':
         this.rise(0.6, 2400);
         break;
-      case 'full-time': {
-        this.rise(1, 6000);
-        const sc = this.officials?.latest?.score;
-        if (sc && sc.home !== sc.away) this.hype(sc.home > sc.away ? 'home' : 'away', 0.9, 5000);
+      case 'full-time':
+        // A golden-point score and whistle can share a tick. Read the live
+        // score here, as the picture being replaced can still show a draw.
+        this.whistleCrowd(this.crowdScore, ev.detail === 'golden-point');
         break;
-      }
       default:
         break;
+    }
+  }
+
+  private whistleCrowd(score: { home: number; away: number } | undefined, golden: boolean): void {
+    const winner = score && score.home !== score.away ? (score.home > score.away ? 'home' : 'away') : null;
+    if (golden && winner) {
+      this.hype(winner, 1, 5400);
+      this.groan(winner === 'home' ? 'away' : 'home', 0.95, 4300);
+    } else {
+      this.rise(1, 6000);
+      if (winner) this.hype(winner, 0.9, 5000);
     }
   }
 
@@ -1275,7 +1322,7 @@ export class MatchScene extends Phaser.Scene {
     this.mood.rise = this.riseMood;
     const reduced = !!this.crowdMotion?.matches;
     const chase = !reduced && this.playback?.chase;
-    if (chase) this.crowdBusyAt = now;
+    if (chase || this.mood.finish) this.crowdBusyAt = now;
     this.stepWave(now, reduced);
     this.poseCrowd(chase ? frontRow(chase) : undefined);
   }
@@ -1283,7 +1330,7 @@ export class MatchScene extends Phaser.Scene {
   private poseCrowd(row?: ReturnType<typeof frontRow>): void {
     this.watchingChase = !!row;
     const reduced = !!this.crowdMotion?.matches;
-    const homeFlags = this.mood.home >= 0.5;
+    const homeFlags = this.mood.home >= 0.5 && this.mood.finish?.lookUp === undefined;
     const wind = this.stadiumWind();
     this.crowdWind = wind;
     for (const c of this.crowdBobs) {
@@ -1786,7 +1833,8 @@ export class MatchScene extends Phaser.Scene {
     const title = rows.some((r) => r.id === 'kickoff') ? 'Kick-off' : attacking ? 'Your ball' : 'Their ball';
     if (this.trayTitle.textContent !== title) this.trayTitle.textContent = title;
     this.trayTitle.parentElement?.toggleAttribute('data-theirs', !attacking && title !== 'Kick-off');
-    const tackleText = title === 'Kick-off' ? '' : ` · tackle ${Math.min(SET_TACKLES, pb.controlTackle + 1)}`;
+    // The sim can still hold the scoring play's count until the restart leaves the boot.
+    const tackleText = title === 'Kick-off' || pb.controlPhase === 'restart' ? '' : ` · tackle ${Math.min(SET_TACKLES, pb.controlTackle + 1)}`;
     if (this.trayTackle && this.trayTackle.textContent !== tackleText) this.trayTackle.textContent = tackleText;
     const key = `${title}:${columns}:${plays.length > 0}:${rows.map((r) => r.buttons.map((b) => `${b.call}${b.locked !== undefined ? '#' : b.why === null ? '' : '-'}${b.special ? `@${b.special.slot}:${b.special.pending ? 'next' : b.why ?? ''}` : ''}`).join('+')).join(',')}`;
     // Just opened, nothing was under the finger yet. From then on new tiles, or the same ones moved, are a change (#608).
@@ -2267,11 +2315,19 @@ export class MatchScene extends Phaser.Scene {
   }
 
   /** On full time: the winners' end goes up, the controls go, the full-time card has the way out. */
-  private onFinished = ({ result }: { result: { homeScore: number; awayScore: number } }): void => {
+  private onFinished = ({ result, skipped }: Events['match:finished']): void => {
     if (this.finished) return;
     this.finished = true;
     setMatchBack(null);
     this.clearCallResult();
+    if (skipped) {
+      // Skip publishes all remaining plays together. The worker leaves the
+      // runner at its old score. Only the returned result owns this reaction.
+      this.resetCrowdReaction();
+      this.setCrowdBed(1);
+      this.whistleCrowd({ home: result.homeScore, away: result.awayScore },
+        result.events.some(e => e.kind === 'full-time' && e.detail === 'golden-point'));
+    }
     if (result.homeScore !== result.awayScore) this.hype(result.homeScore > result.awayScore ? 'home' : 'away', 0.9, 60_000);
     this.removeCoach();
     this.closePlan();

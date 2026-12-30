@@ -261,20 +261,20 @@ export async function toGrounds(page, press = (loc) => loc.tap()) {
 
 /**
  * Destinations inside another sheet: the sheet, then what opens them there (#1377,
- * docs/specs/club-dock.md rule 4). Recruit is SQUAD's segment; Drills and Kit bag are
+ * docs/specs/club-dock.md rule 4). Recruit and Staff are SQUAD's segments; Drills and Kit bag are
  * TRAINING's (Drills is TRAINING's own screen with the club loop on); Game plan and
- * Plays are MATCHDAY's, with Coach calls and the Playbook behind their links; Fixtures,
+ * Plays are MATCHDAY's, with Coach calls behind its link; Fixtures,
  * Ladder and History are SEASON's (the ladder shares the fixtures' sheet, 3h); Missions
  * is SEASON ▸ Events; Contracts is Finance's VIEW ▸.
  */
 const NAV_VIA = {
   recruit: ['squad', '.nrl-sq-tabs [data-seg="recruit"]'],
+  staff: ['squad', '.nrl-sq-tabs [data-seg="staff"]'],
   drills: ['training', null],
   kitbag: ['training', '[data-dock-seg="kitbag"]'],
   plan: ['lineup', '[data-dock-seg="plan"]'],
   plays: ['lineup', '[data-dock-seg="plays"]'],
   calls: ['plan', '[data-plan-calls]'],
-  playbook: ['plays', '[data-plays-playbook]'],
   fixtures: ['events', '[data-dock-seg="fixtures"]'],
   ladder: ['events', '[data-dock-seg="ladder"]'],
   history: ['events', '[data-dock-seg="history"]'],
@@ -337,7 +337,7 @@ export async function openNav(page, id) {
     return;
   }
   if (SQUAD_VIEW[id]) {
-    if (await page.locator('.nrl-screen-region[data-screen-key="recruit"]').count()) await page.locator('.nrl-sq-tabs [data-seg="squad"]').tap();
+    if (await page.locator('.nrl-screen-region:is([data-screen-key="recruit"], [data-screen-key="staff"])').count()) await page.locator('.nrl-sq-tabs [data-seg="squad"]').tap();
     else if (!(await page.locator(SQUAD_SHEET).count())) await dockTab(page, 'squad');
     await page.locator(SQUAD_SHEET).waitFor();
     const view = page.locator(`${SQUAD_SHEET} [data-squad-view="${SQUAD_VIEW[id]}"]`);
@@ -461,7 +461,12 @@ export async function advanceOnce(page) {
     // For the failure message below (#1829): did the tap arrive, and what did the game say to it? A toast is long gone by then.
     window.__advanceWatch?.stop();
     const at = performance.now(), clicks = [], said = [];
-    const click = (e) => clicks.push(`${Math.round(performance.now() - at)}ms ${e.target.closest?.('[data-hud="advance"]') ? 'Play Week' : e.target.className || e.target.tagName}`);
+    let was = window.__nrlState();
+    const click = (e) => {
+      const now = window.__nrlState();
+      clicks.push(`${Math.round(performance.now() - at)}ms ${e.target.closest?.('[data-hud="advance"]') ? 'Play Week' : e.target.className || e.target.tagName}${now === was ? '' : ' (the club saved before this tap)'}`);
+      was = now;
+    };
     const seen = new MutationObserver((changes) => {
       for (const n of changes.flatMap((c) => [...c.addedNodes])) {
         if (n.nodeType === 1 && n.matches('.nrl-toast')) said.push(`${Math.round(performance.now() - at)}ms ${n.textContent.trim().slice(0, 120)}`);

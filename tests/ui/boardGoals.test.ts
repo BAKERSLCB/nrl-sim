@@ -1,6 +1,6 @@
 // tests/ui/boardGoals.test.ts — "The board wants" (#1379, club-dock.md rule 3): every objective
 // the board chip draws from, in the state boardChip reads, its detail on a tap; patience, Card
-// Week strikes and the Roguelite academy goal; and the Staff & Board tile's status line.
+// Week strikes and the Roguelite academy goal.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const academy = vi.hoisted(() => ({ pinned: false }));
@@ -22,9 +22,8 @@ import { bus } from '../../src/core/events';
 import { initLeague } from '../../src/systems/fixtures';
 import { objectiveRisk } from '../../src/systems/board';
 import { boardChip } from '../../src/ui/seasonStatus';
-import { boardGoals, boardWantsBlock, staffTileStatus } from '../../src/ui/boardGoals';
-import { createNav } from '../../src/ui/nav';
-import { screenLockReason } from '../../src/systems/screenUnlocks';
+import * as finance from '../../src/ui/screens/finance';
+import { boardGoals, boardWantsBlock } from '../../src/ui/boardGoals';
 import { StubNode, stubDocument } from './stubDom';
 
 /** The club 11th on 14 points behind ten rivals on 20, with `left` rounds to play (as the board chip's tests). */
@@ -45,8 +44,8 @@ function rival(s: GameState): Objective {
   const top = s.league.ladder.find((r) => r.points === 20)!.clubId;
   return { id: 'r', kind: 'beatRival', text: `Finish above ${s.league.clubs.find((c) => c.id === top)!.name}`, target: 0, rivalId: top, status: 'pending' };
 }
-const block = (s: GameState, home: 'ladder' | 'staff' = 'ladder', runway: number | null = null): StubNode =>
-  boardWantsBlock(s, home, runway) as unknown as StubNode;
+const block = (s: GameState, runway: number | null = null): StubNode =>
+  boardWantsBlock(s, runway) as unknown as StubNode;
 
 describe('The board wants (#1379)', () => {
   beforeEach(() => {
@@ -60,7 +59,7 @@ describe('The board wants (#1379)', () => {
     for (const [left, runway] of [[20, null], [4, null], [2, 3], [16, 6.4]] as const) {
       const s0 = eleventh(left);
       const s = { ...s0, objectives: [finals(8), rival(s0), solvent(20_000), build(s0.facilities.length + 2)] };
-      const node = block(s, 'ladder', runway);
+      const node = block(s, runway);
       const rows = node.querySelectorAll('[data-board-goal]');
       expect(rows.map((r) => r.getAttribute('data-board-goal'))).toEqual(['finals', 'beatRival', 'solvent', 'build']);
       s.objectives.forEach((o, i) => expect(rows[i]!.getAttribute('data-status'), `${o.kind} with ${left} left`).toBe(objectiveRisk(o, s, runway)));
@@ -71,6 +70,28 @@ describe('The board wants (#1379)', () => {
       expect(row.getAttribute('data-status')).toBe(chip.risk);
       expect(row.querySelector('.nrl-board-goal-detail')!.textContent).toBe(chip.detail);
     }
+  });
+
+  it('hides an impossible legacy building target from the block and warning', () => {
+    const s0 = eleventh(2);
+    const s = { ...s0, objectives: [build(99)] };
+    expect(boardGoals(s, null)).toEqual([]);
+    expect(boardChip(s, null)).toBeNull();
+    expect(block(s).querySelectorAll('[data-board-goal]')).toHaveLength(0);
+  });
+
+  it('keeps valid goals alongside an impossible legacy target', () => {
+    const s0 = eleventh(2);
+    const s = { ...s0, objectives: [finals(8), build(99)] };
+    expect(boardGoals(s, null).map(g => g.objective.kind)).toEqual(['finals']);
+    expect(boardChip(s, null)?.risk).toBe('off-track');
+  });
+
+  it('keeps a valid target after the club spends its cash', () => {
+    const s0 = eleventh(20);
+    const s = { ...s0, money: 0, objectives: [build(2)] };
+    expect(boardGoals(s, null).map(g => g.objective.target)).toEqual([2]);
+    expect(block(s).querySelectorAll('[data-board-goal="build"]')).toHaveLength(1);
   });
 
   it('reads on track with "No games yet" at round 1, and names each goal without its bracket', () => {
@@ -128,43 +149,15 @@ describe('The board wants (#1379)', () => {
     expect(block({ ...s, roguelite: { startingClub: 'local' } as unknown as NonNullable<GameState['roguelite']> }).querySelector('[data-academy-progress]')).toBeNull();
   });
 
+  it('reads the goals without building the Finance forecast (#1244)', () => {
+    const forecast = vi.spyOn(finance, 'financeSummary');
+    expect(block({ ...getState(), objectives: [solvent(50_000)] }).textContent).toContain('On track');
+    expect(forecast).not.toHaveBeenCalled();
+    forecast.mockRestore();
+  });
+
   it('shows nothing once sacked, and a note before the board has set goals', () => {
-    expect(boardWantsBlock({ ...getState(), sacked: { season: 1, reason: 'x' } }, 'ladder')).toBeNull();
+    expect(boardWantsBlock({ ...getState(), sacked: { season: 1, reason: 'x' } })).toBeNull();
     expect(block({ ...getState(), objectives: [] }).querySelector('.nrl-board-empty')!.textContent).toContain('once the season is under way');
-  });
-});
-
-describe('the Staff & Board tile names the worst goal (#1379)', () => {
-  beforeEach(() => { stubDocument(); bus.clear(); createNewGame('Tile FC', 1); setState({ league: initLeague(getState()) }); });
-  afterEach(() => vi.unstubAllGlobals());
-
-  it('"Top 8 · at risk" in the attention style, the worse goal winning; on track and no goals read quietly', () => {
-    const s0 = eleventh(4);
-    expect(staffTileStatus({ ...s0, objectives: [finals(8)] }, null)).toEqual({ text: 'Top 8 · at risk', attn: true });
-    expect(staffTileStatus({ ...eleventh(2), objectives: [finals(12), rival(s0)] }, null)).toEqual({ text: 'Rival · off track', attn: true });
-    expect(staffTileStatus({ ...s0, objectives: [finals(8), solvent(20_000)] }, 3)).toEqual({ text: 'Cash · off track', attn: true });
-    expect(staffTileStatus({ ...s0, objectives: [finals(12)] }, null)).toEqual({ text: 'Top 12 · on track' });
-    expect(staffTileStatus({ ...s0, objectives: [finals(12), solvent(0)] }, null)).toEqual({ text: 'All goals on track' });
-    expect(staffTileStatus({ ...s0, objectives: [], boardPatience: 2 }, null)).toEqual({ text: 'Board patience 2/5', attn: true });
-  });
-
-  it('keeps the lock reason while Staff & Board is locked, then names the goal once it opens', () => {
-    setState({ ...eleventh(4), objectives: [finals(8)] });
-    const nav = createNav();
-    nav.registerScreen('staff', 'Staff & Board', () => {}, { more: true,
-      locked: () => screenLockReason(getState(), 'staff'), status: () => staffTileStatus(getState(), null) });
-    const body = document.body as unknown as StubNode;
-    const tile = body.querySelector('[data-screen="staff"]')!;
-    const line = (): StubNode => tile.querySelector('.nrl-office-status')!;
-    body.querySelector('[data-nav-more]')!.click();
-    expect(screenLockReason(getState(), 'staff')).not.toBeNull();
-    expect(line().textContent).toBe(screenLockReason(getState(), 'staff'));
-    expect(line().hasAttribute('data-attn')).toBe(false);
-    body.querySelector('[data-nav-more]')!.click();
-    setState({ unlocks: { facilities: getState().unlocks!.facilities, screens: ['staff'] } });
-    body.querySelector('[data-nav-more]')!.click();
-    expect(line().textContent).toBe('Top 8 · at risk');
-    expect(line().hasAttribute('data-attn')).toBe(true);
-    nav.destroy();
   });
 });

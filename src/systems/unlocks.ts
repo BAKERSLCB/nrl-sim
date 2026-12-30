@@ -98,7 +98,8 @@ export function registerUnlockSystem(): void {
     const screensComplete = SCREEN_UNLOCK_LADDER.every((row) => isScreenOpen(s, row.id));
     setState({ unlocks: complete && screensComplete ? undefined : { ...s.unlocks, facilities } });
     if (due.length) {
-      bus.emit('ui:notify', { from: 'coach', kind: 'info', text: facilityOpeningLine(due) });
+      // A League career says it on the "Ready to build" card (ui/nowOpen.ts); the inbox keeps the line.
+      bus.emit('ui:notify', { from: 'coach', kind: 'info', text: facilityOpeningLine(due), ...(s.competitions?.leagueCareer ? { quiet: true } : {}) });
     }
   });
 }

@@ -8,7 +8,7 @@
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, OUT_ROOT, buildListView, closeWeekSummary, confirmStartingLeague, log, openNav, playSkippedWeek, reachProblems, waitForClubForm, resizeScreen } from '../common.mjs';
+import { BASE, OUT_ROOT, buildListView, closeWeekSummary, confirmStartingLeague, log, openNav, playSkippedWeek, reachProblems, waitForClubForm, resizeScreen, closeRewardCards } from '../common.mjs';
 import { textSize } from '../text/textSize.mjs';
 import { withDrillDiagnostics } from './drillsDiagnostics.mjs';
 
@@ -184,6 +184,7 @@ export async function runDrills(browser) {
       if (!/4 Protein a week · Chase the Ute, Hot Potato/.test(await paddock.textContent())) problem('the Paddock tile does not say what it makes and unlocks');
       await paddock.tap();
       await page.waitForSelector('.nrl-placebar:not([hidden])');
+      await closeRewardCards(page); // the building's Now open card
       await page.locator('.nrl-placebar [data-place-go]').tap();
       await page.waitForFunction(() => window.__nrlState().facilities.some((f) => f.defId === 'trainingPaddock'));
       // Two slots: the first two league rounds.

@@ -22,6 +22,7 @@ import { clubLoopOn } from '../systems/clubLoop';
 import { spendsPointsMyself, setSpendPointsMyself } from '../systems/training';
 import { openers, surnames } from './callerFinals';
 import { contactJokeClips, conversionClips, playClips, reactionClips } from './callerCPlay';
+import { situationClips } from './callerCSituations';
 import { devCalls } from './callerCGeneral';
 import { currentTrial } from '../labs/callerTrial';
 import { syncDevMarker } from '../labs/marker';
@@ -48,7 +49,7 @@ import { careerNamespace } from '../core/storage/local';
 import { currentCareerMode } from '../labs/coordinateSwitch';
 import { withSlotWriter } from '../core/storage/writerSession';
 
-const devSupplementPaths = new Set([...devCalls, ...openers, ...surnames, ...playClips, ...conversionClips, ...reactionClips, ...contactJokeClips].map(key => key + '.m4a'));
+const devSupplementPaths = new Set([...devCalls, ...openers, ...surnames, ...playClips, ...conversionClips, ...reactionClips, ...contactJokeClips, ...situationClips].map(key => key + '.m4a'));
 
 // ── Public sfx names (BAK-200) ─────────────────────────────────────────────
 
@@ -359,7 +360,8 @@ export class AudioEngine {
   private limiter: DynamicsCompressorNode | null = null;
   private crowdBus: GainNode | null = null;
   private commentaryDucking = false;
-  private crowd: { src: AudioBufferSourceNode; filter: BiquadFilterNode; gain: GainNode } | null = null;
+  private crowd: { src: AudioBufferSourceNode; filter: BiquadFilterNode; gain: GainNode; bed: GainNode } | null = null;
+  private bedLevel = 1;
   /** Steady crowd level from where the ball is and the momentum; swells ride on top of it. */
   private crowdBase = CROWD_BASE;
   private crowdStandUntil = 0;
@@ -843,6 +845,19 @@ export class AudioEngine {
     return this.crowd?.gain.gain ?? null;
   }
 
+  /** Ride only the loop. Leave its position, swells, commentary duck and
+   * the one-shot reactions alone, including a decision on the very next tick. */
+  private setBedLevel(level: number): void {
+    if (this.bedLevel === level) return;
+    this.bedLevel = level;
+    if (!this.crowd || !this.ctx) return;
+    const g = this.crowd.bed.gain;
+    const now = this.ctx.currentTime;
+    g.cancelScheduledValues(now);
+    g.setValueAtTime(g.value, now);
+    g.linearRampToValueAtTime(level, now + (level < 1 ? 0.08 : g.value < 1 ? 0.18 : 0.65));
+  }
+
   /** Start the looping crowd if the context is running, or as soon as its recording arrives. Idempotent. */
   startCrowd(): void {
     if (!this.ctx || !this.master || this.crowd || !this.running) return;
@@ -864,14 +879,18 @@ export class AudioEngine {
     gain.gain.value = 0;
     src.connect(filter);
     filter.connect(gain);
-    gain.connect(this.standsBus()!);
+    const bed = this.ctx.createGain();
+    bed.gain.value = this.bedLevel;
+    gain.connect(bed);
+    bed.connect(this.standsBus()!);
     src.start(now, CROWD_LOOP.start);
-    this.crowd = { src, filter, gain };
+    this.crowd = { src, filter, gain, bed };
     this.setCrowdBase(this.crowdBase, 0, 0.8);
   }
 
   /** Fade the crowd out. */
   stopCrowd(fade = 1.5): void {
+    this.bedLevel = 1;
     this.crowdStandUntil = 0;
     this.crowdWanted = false;
     const c = this.crowd;
@@ -889,6 +908,7 @@ export class AudioEngine {
     this.later(() => {
       try {
         c.gain.disconnect();
+        c.bed.disconnect();
       } catch {
         /* gone */
       }
@@ -1051,6 +1071,12 @@ export class AudioEngine {
     this.unsubs.push(bus.on('match:kick-caught', () => this.onKickCaught()));
     this.unsubs.push(bus.on('match:kick-contact', contact => this.onKickContact(contact)));
     this.unsubs.push(bus.on('match:clean-break', () => this.onCleanBreak()));
+    this.unsubs.push(bus.on('match:crowd-bed', level => this.setBedLevel(level)));
+    this.unsubs.push(bus.on('match:field-goal-blocked', ({ teamId }) => {
+      const swell = this.cheersFor(teamId) ? CROWD_SWELL['big-hit'] : 0;
+      this.setCrowdBase(crowdLevel(this.ballX, this.momentum), swell);
+      this.playSfx('miss', { gain: 0.45 }); // the short crowd “ooh”, with the rebound still live
+    }));
     this.unsubs.push(bus.on('match:try-saved', ({ teamId }) => {
       const swell = this.cheersFor(teamId) ? CROWD_SWELL['clean-break'] : CROWD_SWELL['big-hit'];
       this.setCrowdBase(crowdLevel(this.ballX, this.momentum), swell);
@@ -1077,6 +1103,7 @@ export class AudioEngine {
         this.momentum = 0;
         this.ballX = null;
         this.crowdStandUntil = 0;
+        this.setBedLevel(1);
         this.startCrowd();
         if (this.coaching && musicAllowed()) {
           void this.loadMusic('restart'); // ready for the second half

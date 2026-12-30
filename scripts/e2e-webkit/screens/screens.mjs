@@ -46,9 +46,9 @@ const NAV_SCREENS = [
   { id: 'build', box: '.nrl-screen-region', rows: '.nrl-build-list > *', card: '.nrl-build-card-grid [data-build-card]', primary: ['.nrl-build-list > :first-child'] },
   // #610: THIS WEEK's seven lines all show; the seventh, Home gates, was under the sheet's foot.
   { id: 'finance', box: '.nrl-screen-region', rows: '.nrl-finance-row', all: '.nrl-finance-lines > .nrl-finance-row', card: '.nrl-finance-tile', primary: ['[data-finance-contracts]'] },
-  // The card catalogue scrolls on short phones. The Staff/Board switch and
+  // The card catalogue scrolls on short phones. SQUAD's switch and
   // the dock's exit stay in reach even when a full card needs scrolling.
-  { id: 'staff', box: '.nrl-screen-region', rows: '[data-staff-card]', minRows: 0, primary: ['[data-seg="staff"]', '[data-seg="board"]'] },
+  { id: 'staff', box: '.nrl-screen-region', rows: '[data-staff-card]', minRows: 0, primary: ['[data-seg="staff"]', '[data-seg="recruit"]'] },
   { id: 'contracts', box: '.nrl-screen-region', rows: '.nrl-contracts-table tbody tr', primary: ['[data-back]'] },
   { id: 'history', box: '.nrl-screen-region', rows: '.nrl-history-body tr, .nrl-history-empty', card: '.nrl-history-body' },
   // The Guide is in the ⚙ menu (#1377): no tab is lit for it, and a dock tab is its way out on a phone.

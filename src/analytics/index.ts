@@ -46,6 +46,7 @@ export function gameAnalyticsEnabled(): boolean {
 
 /** What the SDK chunk hands back (posthogClient.ts). */
 export interface AnalyticsClient {
+  stop?(): void;
   capture(name: EventName, props: Record<string, string | boolean>): void;
   captureException?(error: SafeException, props: EventContext & { exception_source: ExceptionSource }): void;
   captureHandledFailure?(failure: HandledFailure, props: EventContext): void;
@@ -96,7 +97,11 @@ function send(name: EventName, props: Record<string, string | boolean>): void {
   if (queue.length < QUEUE_MAX) queue.push({ name, props });
 }
 
+// Ignore a stale deferred SDK load (including a rejection) after a new opt-in.
+let generation = 0;
 function stop(): void {
+  generation++;
+  try { client?.stop?.(); } catch { /* Never block the game on transport cleanup. */ }
   status = 'off';
   client = null;
   queue = [];
@@ -198,10 +203,17 @@ export function installExceptionTracking(opts: Pick<StartOptions, 'env' | 'page'
     const onRejection = (event: PromiseRejectionEvent): void => {
       try { captureException(event.reason, 'unhandledrejection'); } catch { /* Fail-open. */ }
     };
+    // Cross-tab withdrawal also cancels a pending import or in-flight request
+    // without waiting for another game event. Never write the choice back.
+    const onStorage = (): void => {
+      if (shareChoice() !== 'yes') withdraw();
+    };
     removeListeners = () => {
+      target.removeEventListener('storage', onStorage);
       target.removeEventListener('error', onError as EventListener);
       target.removeEventListener('unhandledrejection', onRejection as EventListener);
     };
+    target.addEventListener('storage', onStorage);
     target.addEventListener('error', onError as EventListener);
     target.addEventListener('unhandledrejection', onRejection as EventListener);
   } catch { stop(); }
@@ -267,20 +279,28 @@ function begin(opts: StartOptions, setup: AnalyticsSetup, page: AnalyticsPage): 
   installExceptionTracking(opts);
   if (status !== 'idle') return loading ?? Promise.resolve();
   status = 'loading';
+  const session = generation;
+  const current = () => status === 'loading' && session === generation;
+  const permitted = () => {
+    if (!current()) return false;
+    if (exceptionAllowed?.()) return true;
+    stop();
+    return false;
+  };
   // A person checking the pipeline (docs/qa/posthog-error-reporting.md); only on a page the guard admitted.
   if (new URLSearchParams(page.search).get('analytics-probe') === 'handled') reportHandledFailure('probe', 'synthetic_probe');
   const load: ClientLoader = opts.load ?? (() => import('./posthogClient'));
   loading = new Promise<void>((resolve) => {
     (opts.defer ?? whenIdle)(() => {
       Promise.resolve()
-        .then(load)
+        .then(() => permitted() ? load() : undefined)
         .then((m) => {
-          if (status !== 'loading') return;
+          if (!m || !permitted()) return;
           client = m.createClient(setup);
           status = 'ready';
           flush();
         })
-        .catch(() => stop())
+        .catch(() => { if (session === generation) stop(); })
         .finally(resolve);
     });
   });
@@ -382,11 +402,13 @@ export function canAskToShare(opts: Pick<StartOptions, 'env' | 'page'> = {}): bo
 export function setShareStats(on: boolean): void {
   keepShareChoice(on ? 'yes' : 'no');
   if (on) void startErrorReporting();
-  else {
-    stop();
-    // Still on the title: a yes on the same visit may start it again.
-    if (!admitted) status = 'idle';
-  }
+  else withdraw();
+}
+
+function withdraw(): void {
+  stop();
+  // Still on the title: a yes on the same visit may start it again.
+  if (!admitted) status = 'idle';
 }
 
 /** Test hook: back to a fresh page. */

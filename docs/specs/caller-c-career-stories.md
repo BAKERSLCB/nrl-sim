@@ -10,9 +10,11 @@
 
 ## An ordinary Saturday
 
-**29 December 2026 · [Contact and pressure](caller-c-commentary.md#contact-and-pressure).** Four straight readings and three jokes each for big hits, completed offloads and pressure inside the ten. A named break can interrupt the call. The one-joke-per-half allowance still applies.
+**29 December 2026 · [Situational banter](caller-c-commentary.md#situational-banter).** Leon approved up to three jokes per half across all categories, spaced at least 20 seconds apart. Eight lines react to handling, discipline and conversion results. Keep the actual call first.
 
-**28 December 2026 · [Match banter](caller-c-commentary.md#match-banter).** Four readings each for a genuine defensive stop, a sidestep and a coached play that earns a break or try. Share one joke per half with the existing lines. Leave room for the named break.
+**29 December 2026 · [Contact and pressure](caller-c-commentary.md#contact-and-pressure).** Four straight readings and three jokes each for big hits, completed offloads and pressure inside the ten. A named break can interrupt the call.
+
+**28 December 2026 · [Match banter](caller-c-commentary.md#match-banter).** Four readings each for a genuine defensive stop, a sidestep and a coached play that earns a break or try. Leave room for the named break.
 
 **28 December 2026 · [Conversion banter](caller-c-commentary.md#conversion-banter).** The caller can put a dry observation after a confirmed kick result. One of nine recordings is eligible in a fixture. It shares the half’s joke allowance, leaves try calls alone and stays quiet in a tight finish.
 
@@ -56,7 +58,7 @@ Give both sides the same attention. Use the [live event keys](../../src/match/vi
 ### Leave room for the game
 
 - **Call the action first.** At ×1 and ×2, wait four real seconds after an ordinary call or ruling before another routine call. Keep at least eight seconds between break calls. Wait forty seconds before repeating a given routine phrase about a tackle count, short ball or field position. Scores and decisions bypass these waits. Leave ordinary carries and most tackles to the crowd. An intercept promises no try. A field goal promises no win. Drop a call if the next phase has already begun.
-- **Keep the jokes scarce.** Trial at most one cheeky alternative per half, with no repeated punchline in a fixture. Count the existing coach joke towards that allowance. If the allowance is used, a later coach payoff gets a straight try call until there’s a straight payoff take. Rotate eligible lines by match seed and event, without touching simulation randomness. Never force a joke to fill a quota.
+- **Keep the jokes scarce.** Allow up to three jokes per half at least 20 seconds apart, with no repeated punchline in a fixture. Count the existing coach joke towards that allowance. If the allowance is used, a later coach payoff gets a straight try call until there’s a straight payoff take. Rotate eligible lines by match seed and event, without touching simulation randomness. Never force a joke to fill a quota.
 - **Read the room.** Follow the [club’s tone](../hub/tone.md). Keep it warm. Skip the joke during injuries, foul play, coach prompts, golden point and close finishes. No invented off-field stories. Avoid calling a spill and the resulting scrum twice. Let the whistle land.
 - **Give way immediately.** A score or milestone can interrupt routine commentary or banter. A joke never uses the career-story slot. At ×4 and ×8 drop routine chatter and jokes. Keep eligible short scores and important confirmed outcomes. Use silence if the right clip is missing.
 

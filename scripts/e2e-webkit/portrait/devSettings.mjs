@@ -9,7 +9,7 @@ import { advanceToMatch, checkpointAndReturn, confirmStartingLeague, closeWeekSu
  *     on the page is on, and opening it does not change the career. `?labs=1` still shows it.
  *     The page has its Screens, New club, Playtest career, Short Roguelite run, Experiments (Match controls, off) and
  *     Reset parts, 44px targets, and fits at 844×390, 667×375 and 568×320;
- *   - the screen override opens Staff & Board on the dock's CLUB with a DEV tag and
+ *   - the screen override opens the jobs on SQUAD ▸ Staff with a DEV tag and
  *     writes no career key; off locks it again;
  *   - Set up playtest career, with a change not saved yet, saves it with its meta into the backup
  *     and reloads into a TEST CAREER with Block play bought and picked, every normal key equal
@@ -118,34 +118,32 @@ export async function runDevSettings(browser) {
     if (problems.length) throw new Error(problems.join('; '));
     step('?labs=1 shows it; fits 844x390, 667x375, 568x320 with 44px targets');
 
-    // 3. The screen override: Staff & Board opens on screen only.
-    const staffLocked = () => page.evaluate(() => document.querySelector('.nrl-nav-sheet [data-screen="staff"]')?.classList.contains('nrl-office-locked'));
-    const showOffice = async () => {
-      await toGrounds(page);
-      if (!(await page.locator('.nrl-nav-sheet:not([hidden])').count())) await page.locator('.nrl-nav [data-nav-more]').tap();
-      await page.locator('.nrl-nav-sheet [data-screen="staff"]').waitFor();
+    // 3. The screen override: Staff opens on screen only.
+    const staffLocked = async () => (await page.locator('[data-staff-card="attackCoach"]').getAttribute('aria-disabled')) === 'true';
+    const showStaff = async () => {
+      await openNav(page, 'staff');
+      await page.locator('[data-staff-card="attackCoach"]').waitFor();
     };
-    const hideOffice = async () => { if (await page.locator('.nrl-nav-sheet:not([hidden])').count()) await page.locator('.nrl-nav [data-nav-more]').tap(); };
-    await showOffice();
-    if (!(await staffLocked())) throw new Error('Staff & Board is open at round 1 with the override off');
-    await hideOffice();
+    await showStaff();
+    if (!(await staffLocked())) throw new Error('Staff is open at round 1 with the override off');
+    await toGrounds(page);
     await openPanel();
     await page.locator('[data-override="open-screens"]').check();
     await closePanel();
-    await showOffice();
-    if (await staffLocked()) throw new Error('the override did not open Staff & Board');
+    await showStaff();
+    if (await staffLocked()) throw new Error('the override did not open Staff');
     if ((await page.locator('.nrl-dev-marker').textContent()) !== 'DEV') throw new Error('no DEV tag with the override on');
-    await page.screenshot({ path: join(OUT, 'override-office.png') });
-    await hideOffice();
+    await page.screenshot({ path: join(OUT, 'override-staff.png') });
+    await toGrounds(page);
     if (!same(await careerKeys(), normal)) throw new Error('the override wrote a career key');
     await openPanel();
     await page.locator('[data-override="open-screens"]').uncheck();
     await closePanel();
-    await showOffice();
-    if (!(await staffLocked())) throw new Error('Staff & Board stayed open with the override off');
-    await hideOffice();
+    await showStaff();
+    if (!(await staffLocked())) throw new Error('Staff stayed open with the override off');
+    await toGrounds(page);
     if (await page.locator('.nrl-dev-marker').count()) throw new Error('the DEV tag stayed with everything off');
-    step('screen override opens Staff & Board on screen only');
+    step('screen override opens Staff on screen only');
 
     // 4. Set up the playtest career, with a change not saved yet: the setup saves it (as Save &
     // quit would) and its meta, written after the current task, must be in the backup too.

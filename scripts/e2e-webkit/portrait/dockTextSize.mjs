@@ -38,7 +38,7 @@ const DOCK_STATES = [
   { name: 'matchday', open: 'lineup', marked: 'lineup' },
   { name: 'season', open: 'events', marked: 'events' },
   { name: 'club-up', open: 'office', marked: 'office' },
-  { name: 'staff-tile', open: 'staff', marked: 'office' },
+  { name: 'finance-tile', open: 'finance', marked: 'office' },
 ];
 
 /**
@@ -162,11 +162,11 @@ function dockProblems(page, marked, safe, cut = false, wantRail = false) {
  * The dock at Normal, Large and Larger (#344, after #371's text size) at each of DOCK_RUNS'
  * sizes. A contract ending (Squad's dot) is a real alert; CLUB's count is worn for the
  * Larger stress (the welcome news gave it one until News became the ✉ inbox, #1378). At each size, set from Settings as a player would: the grounds, each tab's sheet,
- * CLUB's tiles up and Staff & Board from its tile, each checked by dockProblems, and
+ * CLUB's tiles up and Finance from its tile, each checked by dockProblems, and
  * each tab's spoken name (the accessibility tree): its name and its alert, never "current" (the
  * marked tab says that with aria-current="page").
  * Then a stress at Larger: RESUME MATCH, a decisions count and a long opponent, which must
- * cost PLAY WEEK's sub-line, not a tab. Staff & Board: two taps from CLUB; Coach calls: two from ⚙.
+ * cost PLAY WEEK's sub-line, not a tab. Finance: two taps from CLUB; Coach calls: two from ⚙.
  * A greyscale screenshot of the open tab at each size is kept as greyscale-<size>.png.
  */
 export async function runDockTextSize(browser) {
@@ -302,11 +302,11 @@ export async function runDockTextSize(browser) {
         await step(`${size}-${st.name}`, async (rec) => {
           await home();
           if (st.open === 'office') await press('.nrl-nav [data-nav-more]');
-          else if (st.open === 'staff') {
-            // Staff & Board (#359): two taps, CLUB then its tile.
+          else if (st.open === 'finance') {
+            // Finance (#359): two taps, CLUB then its tile.
             await press('.nrl-nav [data-nav-more]');
-            await press('.nrl-nav-sheet [data-screen="staff"]');
-            await page.waitForSelector('.nrl-screen-region[data-screen-key="staff"]');
+            await press('.nrl-nav-sheet [data-screen="finance"]');
+            await page.waitForSelector('.nrl-screen-region[data-screen-key="finance"]');
           } else if (st.open) await press(`.nrl-nav > .nrl-btn[data-screen="${st.open}"]`);
           await page.waitForTimeout(300);
           await page.evaluate(() => document.fonts.ready);
@@ -324,7 +324,7 @@ export async function runDockTextSize(browser) {
           if (st.open === 'office' && !/"Club[^"]*" \[expanded\]/.test(tree)) out.push('CLUB not expanded with its sheet up');
           if (!names.some((x) => /^Squad\b.*contracts? ends? within 4 weeks$/.test(x))) out.push("Squad's spoken name doesn't carry its dot");
           if (names.some((x) => /▴|[A-Z]{4}/.test(x))) out.push(`a tab reads out its caps or ▴: ${names.join(' | ')}`);
-          if (st.open === 'staff' && (await page.locator('.nrl-nav-sheet [data-screen="staff"]').getAttribute('aria-current')) !== 'page') out.push("Staff & Board's tile isn't marked");
+          if (st.open === 'finance' && (await page.locator('.nrl-nav-sheet [data-screen="finance"]').getAttribute('aria-current')) !== 'page') out.push("Finance's tile isn't marked");
           return out;
         });
         if (st.name === 'squad') {
@@ -362,25 +362,25 @@ export async function runDockTextSize(browser) {
     // PLAY WEEK with a long opponent cuts no tab. Both #738 cases plant the same opponent
     // text so the subtitle has to give up room every time.
     // Drawn the way hud.ts draws them; the next state change puts the real one back.
-    for (const [name, label, sub, stop, cut, staff = false] of [
+    for (const [name, label, sub, stop, cut, tile = false] of [
       ['larger-long-opponent', 'PLAY WEEK<span class="nrl-dock-advance-arrow" aria-hidden="true"> ▸</span>', 'v Woolloomooloo · away', false, false],
       // A week with no match: the line leads with the week, and must get as far as naming the opponent.
       // Measured without ▾, which only this build has (VITE_E2E_ADVANCE_PROBE).
       ['larger-no-match-week', 'PLAY WEEK<span class="nrl-dock-advance-arrow" aria-hidden="true"> ▸</span>', 'Wk 6: v Broken Hill · away', false, false],
       ['larger-resume', 'RESUME MATCH<span class="nrl-dock-advance-arrow" aria-hidden="true"> ▸</span><span class="nrl-hud-alert">3</span>', 'v Wentworthville Wanderers · away', false, true],
       ['larger-advancing', 'WEEK 27 OF 27…', '', true, true],
-      // #738 also failed with Staff & Board selected. Keep the same narrow viewport and
+      // #738 also failed with Finance selected. Keep the same narrow viewport and
       // long opponent regardless of the current career's draw, with no label cuts allowed.
       ...(W === 667 && H === 375
-        ? [['larger-long-opponent-staff', 'PLAY WEEK<span class="nrl-dock-advance-arrow" aria-hidden="true"> ▸</span>', 'v Woolloomooloo · away', false, false, true]]
+        ? [['larger-long-opponent-tile', 'PLAY WEEK<span class="nrl-dock-advance-arrow" aria-hidden="true"> ▸</span>', 'v Woolloomooloo · away', false, false, true]]
         : []),
     ]) {
       await step(name, async (rec) => {
         await home();
         await press('.nrl-nav [data-nav-more]');
-        if (staff) {
-          await press('.nrl-nav-sheet [data-screen="staff"]');
-          await page.waitForSelector('.nrl-screen-region[data-screen-key="staff"]');
+        if (tile) {
+          await press('.nrl-nav-sheet [data-screen="finance"]');
+          await page.waitForSelector('.nrl-screen-region[data-screen-key="finance"]');
         }
         await page.evaluate(([label, sub, stop]) => {
           // CLUB's count, layout only: the welcome news gave CLUB one through the News tile, which
@@ -422,8 +422,8 @@ export async function runDockTextSize(browser) {
           if (!shown) d.problems.push('the line under PLAY WEEK is cut before it names the opponent');
         }
         if (name.startsWith('larger-long-opponent') && W === 667 && H === 375) {
-          if (staff && await page.locator('.nrl-nav-sheet [data-screen="staff"]').getAttribute('aria-current') !== 'page') {
-            d.problems.push("Staff & Board's tile isn't marked");
+          if (tile && await page.locator('.nrl-nav-sheet [data-screen="finance"]').getAttribute('aria-current') !== 'page') {
+            d.problems.push("Finance's tile isn't marked");
           }
           const menu = await page.locator('.nrl-hud-menu-toggle').boundingBox();
           if (!menu || Math.round(menu.width * 100) < 4400 || Math.round(menu.height * 100) < 4400) {

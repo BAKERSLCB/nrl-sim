@@ -8,7 +8,7 @@ import { appearanceFor } from '../../src/art/prototype/player';
 import { bus } from '../../src/core/events';
 import { exportSave, importSave } from '../../src/core/save';
 import { getState, loadState } from '../../src/core/state';
-import { drawFrame, matchCast } from '../../src/labs/art/trial/frame';
+import { drawFrame, matchCast, uniform } from '../../src/labs/art/trial/frame';
 import { kitPreviewRenderer } from '../../src/labs/art/trial/kitPreview';
 import { resolveLineup } from '../../src/systems/lineup';
 import { lineupAbsences } from '../../src/systems/playerAvailability';
@@ -29,6 +29,49 @@ describe('match kit previews (#1415)', () => {
       expect(new Set(fronts).size).toBe(KIT_PATTERNS.length);
       const kit = buildKit(shirt, trim, 'hoops');
       expect(render(look, kit, 10, 'back')).not.toBe(render(look, kit, 11, 'back'));
+    }
+  });
+
+  it('keeps empty arms behind his body from the back', () => {
+    const plain = buildKit(0x16a0b8, 0x1a1a2e, 'plain');
+    for (const position of ['prop', 'halfback', 'winger'] as const) {
+      const player = uniform('home', 'x', plain, appearanceFor('forward', position));
+      const b = drawFrame(player, { who: 'x', action: 'idle', frame: 0, strideFrame: -1, facing: 'back', left: false, possession: false }, 0, 88);
+      // Shirt either side of the spine, across the shoulder blades.
+      let near = 0, far = 0;
+      for (let y = 34; y < 42; y++) for (let x = 0; x < b.w; x++) {
+        const { color, alpha } = b.get(x, y);
+        const teal = (color & 255) > 100 && (color & 255) > 2 * (color >> 16);
+        if (alpha && teal) x < 39.5 ? near++ : far++;
+      }
+      // The sleeve used to take about a tenth of the shirt from the near side.
+      expect(near / far, position).toBeGreaterThan(0.93);
+
+      // Folded arms are in front of him, so none of the skin shows on the middle of his shirt.
+      const folded = drawFrame(player, { who: 'x', action: 'armsFolded', frame: 0, strideFrame: -1, facing: 'back', left: false, possession: false }, 0, 88);
+      let skin = 0;
+      for (let y = 36; y < 46; y++) for (let x = 32; x < 46; x++) {
+        const { color } = folded.get(x, y);
+        if ((color >> 16) > (color & 255) + 25) skin++;
+      }
+      expect(skin, position).toBe(0);
+    }
+  });
+
+  it('changes only the ball when the dummy half picks it up from behind', () => {
+    const player = uniform('home', 'x', buildKit(0x16a0b8, 0x1a1a2e, 'plain'), appearanceFor('forward', 'hooker'));
+    for (const left of [false, true]) {
+      const draw = (possession: boolean) => drawFrame(player,
+        { who: 'x', action: 'dummyHalf', frame: 0, strideFrame: -1, facing: 'back', left, possession }, 0, 88);
+      const empty = draw(false), held = draw(true);
+      const rows = new Set<number>();
+      for (let y = 0; y < held.h; y++) for (let x = 0; x < held.w; x++) {
+        const a = empty.get(x, y), b = held.get(x, y);
+        if (a.color !== b.color || a.alpha !== b.alpha) rows.add(y);
+      }
+      expect(rows.size).toBeGreaterThan(0);
+      // The ball is on the turf. His shoulder and arm above it must not move.
+      expect(Math.min(...rows)).toBeGreaterThan(60);
     }
   });
 

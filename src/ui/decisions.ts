@@ -20,13 +20,15 @@ import { getState, type GameState, type PendingEvent } from '../core/state';
 import type { AdvanceRun } from '../core/advance';
 import { remainingTarget, targetSpan, type AdvanceTarget } from '../core/advanceRules';
 import { cardById } from '../data/events';
-import { chooseEvent, deckWaitsForLeagueChoice, describeChoice, eventAvailable, eventChoiceProblem, eventTextVars, fillText, stormMatch } from '../systems/events';
+import { chooseEvent, deckWaitsForLeagueChoice, describeChoice, eventAvailable, eventChoiceProblem, eventTextVars, fillText, signRivalPlayer, stormMatch } from '../systems/events';
 import { elapsedInterval } from '../core/season';
 import { hasStaff } from '../systems/staff';
 import { contractActionView } from '../systems/cap';
 import { BID_ANSWERS, bidAnswerTerms } from '../systems/starBid';
 import { fmtMoney } from '../utils/money';
-import { recruitFit } from './recruitShortlist';
+import { kickoffSquad } from '../systems/kickoffFitness';
+import { resolveLineup } from '../systems/lineup';
+import { lineupAbsences } from '../systems/playerAvailability';
 import { el, button, openModal, closeModal, activeScreen, dialogOpen } from './dom';
 import { cardFace, ensureCardPartStyles, type CardFact, type CardPrice } from './cards';
 import { confirmDialog } from './parts';
@@ -89,6 +91,17 @@ export function advancesLeft(
   return Math.max(1, ev.expiresAt - elapsedInterval(state) + 1);
 }
 
+// Rival transfers keep the coach's picks. Project the resulting side as Lineup
+// does, including injury cover and an open bench, without installing it.
+function rivalProjection(state: GameState, ev: PendingEvent): string | undefined {
+  if (ev.fee === undefined) return;
+  const after = signRivalPlayer(state, ev.rivalId, ev.subjectId, ev.fee);
+  if (typeof after === 'string') return;
+  const side = resolveLineup(after.lineup, weekHeld() ? after.squad : kickoffSquad(after), lineupAbsences(after));
+  if (side.starters.some(p => p?.id === ev.subjectId)) return 'Projected starter';
+  return side.bench.some(p => p.id === ev.subjectId) ? 'Projected bench' : 'Projected reserve';
+}
+
 /** Pending event cards as plain view data, oldest first. Cards no longer in the deck are skipped. */
 export function decisionViews(state: GameState): DecisionView[] {
   const out: DecisionView[] = [];
@@ -103,7 +116,7 @@ export function decisionViews(state: GameState): DecisionView[] {
     const invitation = state.miniMissions?.invitation?.terms;
     const discovery = invitation?.kind === 'unhappyTalk' && invitation.eventId === ev.id;
     const deal = rival && contractActionView(state, rival).deal;
-    const fit = rival ? recruitFit(state, rival).text : undefined;
+    const fit = deal ? rivalProjection(state, ev) : undefined;
     const contract = deal ? [fit, `${fmtMoney(deal.salary)}/season through S${deal.endSeason}`,
       deal.renewal && `Renewal ${fmtMoney(deal.renewal.salary)}/season S${deal.renewal.startSeason}–${deal.renewal.endSeason}`]
       .filter(Boolean).join(' · ') : undefined;
@@ -137,7 +150,8 @@ export function decisionViews(state: GameState): DecisionView[] {
             : { kind: cashRisk || answer === 'matchBid' ? 'noUpfront' : 'free' };
         const problem = eventChoiceProblem(state, ev, c.effects);
         const spendWarning = !problem && !waiting && choiceSpendWarning(state,c.effects);
-        const conditional = c.effects.length > 0 && c.effects.every(e => e.kind === 'modifier' && e.trigger !== 'weekly');
+        // A projection isn't a guaranteed start. Keep the “Sure” prefix off it.
+        const conditional = (signs && !!fit) || (c.effects.length > 0 && c.effects.every(e => e.kind === 'modifier' && e.trigger !== 'weekly'));
         return {
           index, label: c.label, sure: signs ? contract ?? 'Transfer the existing deal' : sure,
           risks, price, isDefault: index === card.defaultChoice,
@@ -476,16 +490,23 @@ export function askBeforeAdvance(span: number, proceed: (acknowledged: ReadonlyS
     more.push(events);
   }
   const labels = risk ? [bulk ? 'Continue once' : risk.lineup ? 'Play anyway' : 'Advance anyway', ask?.due ? 'take defaults' : ''].filter(Boolean).join(' · ') : ask!.proceed;
+  /** What going ahead agreed to: the cards, their defaults and the events that close. */
+  const asked = (state: GameState) => JSON.stringify([advanceAsk(state, span), closingEventOpportunities(state,span,acknowledged).map(e => e.key)]);
   const reviewed = (action: HTMLElement) => {
     if (!action.isConnected) return false;
     closeModal();
     if (!owns() || weekHeld() || getState().season !== source.season || getState().week !== source.week) return false;
     const fresh = miniMissionRisk(getState(),bulk);
-    if (source !== getState() || risk?.key !== fresh?.key) {
-      if (fresh) recheck();
-      return false;
-    }
-    return !risk || ready();
+    if (source === getState() && risk?.key === fresh?.key) return !risk || ready();
+    // Something saved behind the ask (#1829). Going ahead still stands when it asked just this;
+    // otherwise ask again, which plays on if nothing is left to ask. A mission warning's yes is
+    // never reused, so one that has cleared says so. No tap is dropped without a word.
+    if (action === go && !risk && !fresh) {
+      if (asked(getState()) === asked(source)) return true;
+      recheck();
+    } else if (fresh) recheck();
+    else bus.emit('ui:notify',{kind:'info',text:'That warning has cleared. Play on when you’re ready.'});
+    return false;
   };
   const go = button(labels, () => {
     if (!reviewed(go)) return;

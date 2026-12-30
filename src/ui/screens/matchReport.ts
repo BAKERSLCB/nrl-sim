@@ -11,6 +11,7 @@
 // summary in the ticker's voice (N15.2, match/view/commentary.ts), the plan
 // changes (#351 P0), and "The numbers": five rows, the rest a tap away. A match
 // finished with no match screen up (the soak) opens the report on its own.
+import { careerMoments, careerRow, type CareerMoment } from '../careerMoments';
 import { inFinalsTrial, SEMI_WEEK } from '../../prologue/finalsTrial';
 import { cardWeekPlayLine, showCardWeekPlay } from '../../match/league/cardWeekPlay';
 import { bus } from '../../core/events';
@@ -35,6 +36,8 @@ import { hasStructuralCalendar, sameFixtureIdentity } from '../../systems/compet
 import { preferredCardOffer } from '../../systems/cardWeek';
 import { openLastMatchImpact } from './lastMatchImpact';
 import { readFullTimeLadder, showFullTimeLadder } from './fullTimeLadder';
+import { offerHighlights } from './matchHighlights';
+import type { FullTimeHighlights } from '../../match/view/fullTimeHighlights';
 import { CARD_MOTION } from '../tokens';
 import { lossReasons, type LossReason, type ReasonScreen } from '../../systems/lossReasons';
 import { el, button, mount, openModal, closeModal, closeScreen, activeScreen, dialogOpen, getRoot } from '../dom';
@@ -86,6 +89,7 @@ export interface ReportRow {
 }
 
 export interface MatchReport {
+  moments?: CareerMoment[];
   miniMission?: MissionFixture;
   lessons?: string[];
   walls?: string[];
@@ -390,10 +394,12 @@ function countUpScore(pts: HTMLElement, first: number, second: number): void {
 
 /** How Back to Club leaves the match (MatchScene sets it; nothing in the soak). */
 let fullTimeExit: (() => void) | null = null;
+let watched: { readonly fullTimeHighlights: FullTimeHighlights | undefined } | undefined;
 
 /** The match scene's way back to the club, for the full-time card and the report. Null when it goes. */
-export function setFullTimeExit(fn: (() => void) | null): void {
+export function setFullTimeExit(fn: (() => void) | null, playback?: typeof watched): void {
   fullTimeExit = fn;
+  watched = playback;
 }
 
 function backToClub(): void {
@@ -649,9 +655,13 @@ export function showFullTime(r: MatchReport, result: MatchResult, fixture: Fixtu
   const cup = r.cup ? rewardMomentEl(r.cup) : undefined;
   const mission = miniMissionReport(r.miniMission, backToClubThen);
   const card = el('div', { class: 'nrl-ft-card nrl-potm-modal' }, head, score, ...(finals ? [finals] : []), ...(cup ? [cup] : []),
+    ...(r.moments ?? []).filter(m => m.kind === 'farewell').map(careerRow),
     ...(!finals && !cup && line ? [line] : []), chips, ...(mission ? [mission.row] : []), ...(potm ? [potm] : []), el('div', { class: 'nrl-ft-actions' }, report, back));
   const wrap = el('div', { class: 'nrl-mo-ft', attrs: { role: 'dialog', 'aria-label': `Full time, ${r.round}` } }, card);
   mount(wrap);
+  const highlights = watched?.fullTimeHighlights;
+  const stopHighlights = highlights?.clips.length && sameFixtureIdentity(highlights.fixture, fixture)
+    ? offerHighlights(wrap, chips, highlights, r.home.name, r.away.name, revealLadderWhenReady) : undefined;
 
   let offWeek: (() => void) | undefined;
   let opened = false;
@@ -667,6 +677,7 @@ export function showFullTime(r: MatchReport, result: MatchResult, fixture: Fixtu
   if (mine && ladderBefore && ladderBefore.place > 0
     && (r.regularLeagueMatch ?? (fixture.round > 0 && fixture.round <= SEASON_ROUNDS))) {
     leadsLadder = true;
+    wrap.setAttribute('data-ladder', '');
     // Capture the round as it settles, even if the reveal has to wait.
     offWeek = bus.on('week:advanced', () => {
       offWeek?.();
@@ -706,6 +717,7 @@ export function showFullTime(r: MatchReport, result: MatchResult, fixture: Fixtu
   if (beatMs > 0) endBeat = holdForBeat(wrap, beatMs, open);
   else open();
   closeWithMatch(wrap, () => {
+    stopHighlights?.();
     opened = true;
     endBeat?.(true);
     mission?.off();
@@ -855,6 +867,7 @@ export function openMatchReport(r: MatchReport, opts: ReportOpts = {},
     ...(wonIt ? [wonIt] : []),
     sideBlock(r.home, colours.home, r.home.score >= r.away.score, r.home.id === PLAYER_ID),
     sideBlock(r.away, colours.away, r.away.score >= r.home.score, r.away.id === PLAYER_ID),
+    ...(r.moments ?? []).map(careerRow),
     ...(r.finals ? [finalsReceipt(r.finals, r.premiership)] : []),
     ...(r.cup ? [rewardMomentEl(r.cup)] : []),
     ...(r.note ? [el('p', { class: 'nrl-report-note', text: r.note })] : []),
@@ -943,12 +956,13 @@ export function clubNames(): Record<string, string> {
  */
 export function initMatchReport(opts: ReportOpts = {}): () => void {
   // The sheets from kick-off feed "Why did I lose?" (#368).
-  let kickOff: { fixture: Fixture; home: TeamSheet; away: TeamSheet; ladder: ReturnType<typeof readFullTimeLadder> } | null = null;
-  const offStarted = bus.on('match:started', ({ fixture, home, away, weekStartLadder }) => {
+  let kickOff: { fixture: Fixture; home: TeamSheet; away: TeamSheet; ladder: ReturnType<typeof readFullTimeLadder>;
+    career: ReturnType<typeof careerMoments> } | null = null;
+  const offStarted = bus.on('match:started', ({ fixture, home, away, live, weekStartLadder }) => {
     // Rival results can land before kick-off. Use the last settled standings
     // for both calendar careers and the round-based match path.
     const ladder = readFullTimeLadder(leagueIntervalStart() ?? getState(), weekStartLadder);
-    kickOff = { fixture, home, away, ladder };
+    kickOff = { fixture, home, away, ladder, career: careerMoments(getState(), fixture, live, { home, away }) };
   });
   // The trait and special tally, and the beat before the card (#1728), come with 'match:finished'; a calendar career's report waits for 'match:committed', so keep them for then (#1585).
   let tally: { fixture: Fixture; whatWon?: WhatWon; beatMs?: number } | null = null;
@@ -972,6 +986,10 @@ export function initMatchReport(opts: ReportOpts = {}): () => void {
     const report = buildMatchReport(result, fixture, clubNames(), p, reasons, accepted,
       readIncome?.(), sheets ? { home: sheets.home, away: sheets.away } : undefined);
     if (accepted && actual?.status === 'completed' && actual.result && actual.result.decider !== 'forfeit') {
+      if (sheets?.career && kept && actual.result.homeScore === result.homeScore && actual.result.awayScore === result.awayScore) {
+        const read = sheets.career.reader();
+        report.moments = [...result.events.map(read).filter((m): m is CareerMoment => !!m), ...sheets.career.farewells];
+      }
       const mission = miniMissionFixture(state, fixture);
       if (mission) report.miniMission = mission;
       const uses = matchLessonUses(state,fixture,accepted.instance.season);
@@ -1104,6 +1122,11 @@ export const REPORT_CSS = `
 /* The Player of the Match comes in a beat after the card, on the motion tokens (#597): reduced motion keeps the fade and drops the travel. */
 .nrl-ft-potm { animation: nrl-ft-slide var(--nrl-dur-sheet) var(--nrl-ease-out) calc(var(--nrl-dur-sheet) * 3) backwards; }
 @keyframes nrl-ft-slide { from { opacity: 0; transform: translateX(var(--nrl-rise)); } to { opacity: 1; transform: none; } }
+/* The delayed standings and chip can change content height. Anchor the footer to
+   the same edge from the first frame, including chip-only phones (#2063). */
+.nrl-mo-ft[data-ladder] .nrl-ft-card { height: min(380px, 100%); container-type: inline-size; }
+.nrl-mo-ft[data-ladder] .nrl-ft-actions { flex: none; margin-top: auto; }
+.nrl-mo-ft[data-ladder] .nrl-ft-actions .nrl-btn-primary { width: min(11em, 60%); padding-inline: 8px; }
 /* The actions stay in reach when a short screen makes the card scroll. */
 .nrl-ft-actions { display: flex; justify-content: flex-end; gap: 8px; position: sticky; bottom: 0; z-index: 1; background: var(--nrl-navy); box-shadow: 0 24px 0 var(--nrl-navy); } /* the shadow covers the card's own padding, where the scrolled text showed under the buttons */
 .nrl-ft-actions .nrl-btn { height: 48px; font-size: 0.9375rem; padding: 0 20px; border-radius: 10px; }
@@ -1132,7 +1155,7 @@ export const REPORT_CSS = `
 }
 .nrl-report { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 320px; grid-template-rows: minmax(0, 1fr); gap: 20px; }
 .nrl-rp-left { display: flex; flex-direction: column; gap: 10px; min-height: 0; min-width: 0; }
-.nrl-rp-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 10px; }
+.nrl-rp-scroll { flex: 1 1 auto; min-height: 88px; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 10px; }
 /* A narrow sheet: the result goes under the title, not over the numbers beside it. */
 .nrl-rp-head { flex-wrap: wrap; gap: 4px 10px; }
 .nrl-rp-head .nrl-rp-tag { display: block; max-width: 100%; padding-block: 5px; white-space: normal; overflow-wrap: anywhere; text-wrap: balance; }
@@ -1144,7 +1167,7 @@ export const REPORT_CSS = `
 }
 .nrl-rp-stripe { align-self: stretch; width: 6px; margin: -10px 0; }
 .nrl-rp-body { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.nrl-rp-name { min-width: 0; font-family: var(--nrl-f-label); font-size: 1.0625rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nrl-rp-name { min-width: 0; font-family: var(--nrl-f-label); font-size: 1.0625rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; overflow-wrap: anywhere; }
 .nrl-rp-pts { font-family: var(--nrl-f-display); font-size: 1.875rem; line-height: 1; font-variant-numeric: tabular-nums; }
 .nrl-rp-lead { color: var(--nrl-text); }
 .nrl-rp-detail { font-size: 0.75rem; line-height: 1.4; color: var(--nrl-text-2); }
@@ -1201,5 +1224,16 @@ export const REPORT_CSS = `
   .nrl-impact-report .nrl-rp-head { flex-wrap: wrap; }
   .nrl-impact-report .nrl-btn.nrl-rp-back { max-width: 100%; height: auto; min-height: 44px; white-space: normal; }
 }
-@media (max-width: 560px) { .nrl-report { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; overflow-y: auto; } .nrl-rp-stats { padding-left: 0; box-shadow: none; } }
+/* Stacking two flexible scroll panes on a short landscape screen squeezed
+   scoring down to a strip. Keep the independent columns there. */
+@media (orientation: landscape) and (max-height: 360px) {
+  .nrl-report-backdrop .nrl-modal.nrl-report-modal { padding: 7px 12px; }
+  .nrl-rp-left { gap: 5px; overflow-y: auto; }
+  .nrl-btn.nrl-rp-back { height: 44px; padding-inline: 12px; }
+  .nrl-rp-stats .nrl-mo-stat-label { white-space: normal; }
+}
+@media (max-width: 560px) and (orientation: portrait) {
+  .nrl-report { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; overflow-y: auto; }
+  .nrl-rp-stats { padding-left: 0; box-shadow: none; }
+}
 `;

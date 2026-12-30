@@ -15,6 +15,7 @@ import { LiveView } from '../view/liveView';
 import { toFieldPt } from '../core/field';
 import { clamp } from '../core/vec';
 import { BreakClock } from '../view/walkOff';
+import { finishCrowd } from '../view/finishCrowd';
 import { PopupLayer } from '../view/popupLayer';
 import { ContestLayer } from '../view/contestLayer';
 import { SetPlayLayer } from '../view/setPlayLayer';
@@ -127,6 +128,7 @@ export class LabScene extends MatchScene {
     const artStep = r.onStep;
     r.onStep = () => {
       artStep?.();
+      this.view?.watchTry(r.cur, r.history);
       if (this.view) this.kicks.observe(r.prev, r.cur, this.view, !r.onEvents);
       // Runner clears onEvents for seek/skip, but still rebuilds the art on every tick.
       if (r.playing && r.onEvents) {
@@ -243,9 +245,15 @@ export class LabScene extends MatchScene {
       if (e.kind === 'penalty') bus.emit('match:penalty', { tick: e.tick });
       if (e.kind === 'line-break' && e.detail !== HALF_BREAK) bus.emit('match:clean-break', { tick: e.tick });
       if (saveKind(e) && e.side) bus.emit('match:try-saved', { side: e.side, teamId: this.ids[e.side] });
+      if (e.kind === 'charge-down' && e.side && finishCrowd(r.cur)) {
+        bus.emit('match:field-goal-blocked', { side: e.side, teamId: this.ids[e.side] });
+      }
       if (e.kind === 'goal-line-stand' && e.side) bus.emit('match:goal-line-stand', { side: e.side, x: toFieldPt(r.cur.ball).fx });
     }
   }
+
+  protected override get crowdPlaying(): boolean { return this.controller.runner.playing; }
+  protected override get crowdScore() { return this.controller.runner.cur.score; }
 
   protected override stadiumWind(): WindDirection {
     return (this.controller.runner.current as LiveSim).wind;
