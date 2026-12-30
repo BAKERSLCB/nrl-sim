@@ -23,7 +23,7 @@ After a League match, the only sign that the ladder moved is a small chip on the
 
 **2. Ladder panel**
 - Give players three seconds to read the full-time score. Once that time has passed and `week:advanced` has settled the round, a small ladder panel slides in beside the full-time card (300 ms, ease-out). If Report is open when the ladder is due, start the reveal when the player returns to full time.
-- Landscape: the card and the panel sit side by side, and the card gives up width to make room. On a narrow or portrait screen where they don't fit, skip the panel and keep today's chip only.
+- Landscape: the card reserves the panel’s column from the first frame so the actions stay put while the standings arrive (#2063). On a narrow or portrait screen where they don't fit, skip the panel and keep today's chip only.
 - **Heading:** "Ladder · after R8", which swaps to "Ladder · after R9" as the rows move.
 - **Rows:** a window of 6 rows around your club, covering both its old and new places. Columns: position, club (short name, the club's last word, as the report already uses), P, Pts, move tag. Your row is starred and highlighted as on the League tab.
 - **Finals line:** the dashed line under the last finals place, as on the League tab ("Top {n} play finals").

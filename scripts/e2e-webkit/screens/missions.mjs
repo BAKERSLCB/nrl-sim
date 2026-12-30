@@ -17,7 +17,7 @@
 // that (a Card Week career is a different start). Screenshots go to e2e-output/webkit/missions/.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, OUT_ROOT, buildListView, closeWeekSummary, confirmStartingLeague, log, openNav, playSkippedWeek, waitForClubForm, resizeScreen } from '../common.mjs';
+import { BASE, OUT_ROOT, buildListView, closeWeekSummary, confirmStartingLeague, log, openNav, playSkippedWeek, waitForClubForm, resizeScreen, closeRewardCards } from '../common.mjs';
 import { textSize } from '../text/textSize.mjs';
 
 const SCREEN = '[data-missions-screen]';
@@ -420,6 +420,7 @@ export async function runMissions(browser) {
     if (!/the scouts: 4 new faces · the Bush Bus/.test(await office.textContent())) rec.problems.push('the Scout Office tile does not name the Bush Bus');
     await office.tap();
     await page.waitForSelector('.nrl-placebar:not([hidden])');
+    await closeRewardCards(page); // the building's Now open card
     await page.locator('.nrl-placebar [data-place-go]').tap();
     await page.waitForFunction(() => window.__nrlState().facilities.some((f) => f.defId === 'scoutOffice'));
     // Play to Round 1: jobs start there.

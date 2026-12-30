@@ -14,7 +14,7 @@ import { OUT_ROOT, BASE, IPHONE_UA, log, toGrounds, openNav, openDecisionsFromIn
 //     nothing, and with a card waiting the ask says it instead; ×4 never asks;
 //   - N4: ×4 runs until one stops on a new card, which opens in place; once
 //     answered, Keep advancing (whole, with a toast up) carries on to the same end;
-//   - F1: Staff & Board from CLUB, objectives beside the staff;
+//   - F1: SQUAD ▸ Staff, its Hire in reach;
 //   - F3: Keep is only open in the last season of a deal, and only when the cash
 //     and next season's cap can hold it. It opens his new deal; signing it marks
 //     that row ("✓ KEPT", "1 season") and leaves the other rows where they were; a second
@@ -230,16 +230,13 @@ export async function runFlow(browser, { w: W, h: H, text }) {
     await clearToasts();
     return out;
   });
-  await step('f1-staff-board', async () => {
+  await step('f1-staff', async () => {
     await openNav(page, 'staff');
     await page.waitForSelector('[data-staff-card="welfare"]');
     await page.waitForTimeout(400); // the sheet slides in
     await tap('[data-staff-card="welfare"]');
     const out = await flowReach(page, ['[data-staff-action="welfare"]']);
     await shot('f1-at-check');
-    await tap('.nrl-staff [data-seg="board"]');
-    // #1379: the Board segment is "The board wants", the block atop SEASON ▸ Ladder.
-    if (!(await page.locator('[data-board-wants="staff"] .nrl-board-goal:visible, [data-board-wants="staff"] .nrl-board-empty:visible').count())) out.push('no board objectives on Staff & Board');
     await club();
     return out;
   });

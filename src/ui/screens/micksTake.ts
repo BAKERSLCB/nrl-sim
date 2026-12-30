@@ -1,7 +1,7 @@
 // One observation for the coach's result card. Full details stay in Report.
 // Choose the subject before the wording so a longer list of lines doesn't win more often.
 import type { Fixture, GameState } from '../../core/state';
-import { isAttackPreset, isDefencePreset, PRESET_LABEL } from '../../match/league/presets';
+import { planLabels } from '../../match/view/planLabels';
 import { surnameOf } from '../../match/view/popups';
 import type { MatchResult, TeamSheet } from '../../sim/events';
 import { PLAYER_ID } from '../../systems/fixtures';
@@ -111,9 +111,10 @@ function subjects(r: MatchReport, result: MatchResult, table?: Subject): Subject
       add('secondHalf', 'They didn’t cross once after oranges.', 'No tries conceded after the break.', 'Kept them tryless in the second half.');
     const plans = result.planChanges?.filter(p => p.side === side) ?? [];
     const plan = plans[plans.length - 1];
-    if (plan?.at === 'half-time' && isAttackPreset(plan.attack) && isDefencePreset(plan.defence)) {
-      if (late.some(e => e.teamId === us.id)) add('attack', `We went ${PRESET_LABEL[plan.attack]} at oranges and crossed.`, `A try after the break on ${PRESET_LABEL[plan.attack]}.`);
-      if (!late.some(e => e.teamId === them.id)) add('defence', `${PRESET_LABEL[plan.defence]} at oranges. No tries conceded since.`, `No tries past our ${PRESET_LABEL[plan.defence]} after oranges.`);
+    const labels = plan?.at === 'half-time' ? planLabels(plan.attack, plan.defence) : undefined;
+    if (labels) {
+      if (late.some(e => e.teamId === us.id)) add('attack', `We went ${labels.attack} at oranges and crossed.`, `A try after the break on ${labels.attack}.`);
+      if (!late.some(e => e.teamId === them.id)) add('defence', `${labels.defence} at oranges. No tries conceded since.`, `No tries past our ${labels.defence} after oranges.`);
     }
   }
   if (!result.events.some(e => e.teamId === us.id && e.kind === 'field-goal') &&

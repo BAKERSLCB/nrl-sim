@@ -1221,5 +1221,63 @@
       "bytes": 13553,
       "sha256": "d5d1824cc447d714ba0d4c806c48806d34e8cc5dc10aca68a1ae9f4fcadb8f9c"
     }
+  ],
+  "situations": [
+    {
+      "key": "towel",
+      "text": "Someone get these blokes a towel!",
+      "seconds": 2.017,
+      "bytes": 9506,
+      "sha256": "906f4902e0f8c0f0be195853b5bd2aa7cce07258ff0cafbeefd0d1956c2a0d7b"
+    },
+    {
+      "key": "soap",
+      "text": "Another knock-on! Who brought the soap?",
+      "seconds": 2.796,
+      "bytes": 12799,
+      "sha256": "f015f11421578061d125b561238c191b0159a44072eee508e924aa0ccfe1c412"
+    },
+    {
+      "key": "overtime",
+      "text": "The scoreboard operator’s asking for overtime!",
+      "seconds": 2.838,
+      "bytes": 12840,
+      "sha256": "291f00cf49fee96e607c1718e8c79850202dee283dff3c59358c17733c56d28c"
+    },
+    {
+      "key": "ladder",
+      "text": "They’ll need a bigger scoreboard!",
+      "seconds": 2.077,
+      "bytes": 9580,
+      "sha256": "7a587c49849a88b0ea81809773024721dfd26088906c43a757a4d06b68317a0c"
+    },
+    {
+      "key": "tuesday",
+      "text": "He’s kicked that one straight into next Tuesday!",
+      "seconds": 2.729,
+      "bytes": 12335,
+      "sha256": "86e8a6e99b5a6a07edb5e5992e04c10c1102a216a9263929ae9557042e748af4"
+    },
+    {
+      "key": "practice",
+      "text": "That was the practice kick, surely!",
+      "seconds": 2.138,
+      "bytes": 9916,
+      "sha256": "7bf1ce0d1a26a4d13bd1fd63d9f262e11f581f500ac683a8f36d563d76616e98"
+    },
+    {
+      "key": "whistle",
+      "text": "The referee’s going to wear that whistle out!",
+      "seconds": 2.606,
+      "bytes": 11856,
+      "sha256": "900d0acf779efa7da63888737375b0f17af4b20edff88b992c6ac34d9e161a63"
+    },
+    {
+      "key": "trilogy",
+      "text": "Three penalties on the trot! He knows the tune now!",
+      "seconds": 3.237,
+      "bytes": 14401,
+      "sha256": "f53a4a65c3552a0621d03a2d926462661e2064017da7e3be3f364543e5329fe9"
+    }
   ]
 }

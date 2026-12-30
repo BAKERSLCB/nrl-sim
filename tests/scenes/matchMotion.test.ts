@@ -25,6 +25,7 @@ import { ContestLayer } from '../../src/match/view/contestLayer';
 import type { SimEvent, Snapshot } from '../../src/match/core/snapshot';
 import { MatchOfficials } from '../../src/scenes/matchOfficials';
 import { MatchScene } from '../../src/scenes/MatchScene';
+import type { MatchEvent } from '../../src/sim/events';
 
 /** The phone's setting.. */
 let query: { matches: boolean };
@@ -38,10 +39,15 @@ afterEach(() => vi.unstubAllGlobals());
 function crowd(score: { home: number; away: number }) {
   const scene = new MatchScene() as unknown as {
     time: { now: number };
+    home: { clubId: string };
+    playback: { score: typeof score };
+    crowdReact(event: MatchEvent): void;
+    onFinished(args: { result: { homeScore: number; awayScore: number; events: MatchEvent[] }; skipped: boolean }): void;
     officials: unknown;
     crowdBobs: unknown[];
-    mood: { home: number; wave?: number };
-    moodUntil: { home: number };
+    mood: { home: number; away: number; wave?: number; rise?: number };
+    moodUntil: { home: number; away: number };
+    groanMood: { home: number; away: number };
     stadiumWind(): number;
     animateCrowd(): void;
   };
@@ -64,6 +70,40 @@ function crowd(score: { home: number; away: number }) {
 }
 
 describe('the crowd and Reduce Motion', () => {
+  it('takes a skipped golden-point comeback from the result, clearing the parked lead and skipped cheers', () => {
+    const parked = { home: 0, away: 4 };
+    const { scene, tick } = crowd(parked);
+    scene.home = { clubId: 'BEN' };
+    scene.playback = { score: parked };
+    const events: MatchEvent[] = [
+      { t: 4, teamId: 'CAV', kind: 'big-hit' },
+      { t: 4, teamId: 'BEN', kind: 'try' },
+      { t: 5, teamId: 'BEN', kind: 'field-goal' },
+      { t: 5, teamId: '', kind: 'full-time', detail: 'golden-point' },
+    ];
+    for (const e of events) scene.crowdReact(e);
+    scene.onFinished({ skipped: true, result: { homeScore: 5, awayScore: 4, events } });
+    tick();
+    expect(scene.mood).toMatchObject({ home: 1, away: 0, rise: 0 });
+    expect(scene.moodUntil.away).toBe(0);
+    expect(scene.groanMood).toEqual({ home: 0, away: 0.95 });
+    expect(scene.playback.score).toEqual({ home: 0, away: 4 });
+  });
+
+  it('leaves neither side celebrating a skipped draw, even after a late try', () => {
+    const { scene, tick } = crowd({ home: 4, away: 0 });
+    scene.home = { clubId: 'BEN' };
+    const events: MatchEvent[] = [
+      { t: 4, teamId: 'CAV', kind: 'try' },
+      { t: 5, teamId: '', kind: 'full-time' },
+    ];
+    for (const e of events) scene.crowdReact(e);
+    scene.onFinished({ skipped: true, result: { homeScore: 4, awayScore: 4, events } });
+    tick();
+    expect(scene.mood).toMatchObject({ home: 0, away: 0, rise: 1 });
+    expect(scene.groanMood).toEqual({ home: 0, away: 0 });
+  });
+
   it('takes the wind from the current match, including a Lab reseed, without drifting off the hand', () => {
     const { scene, flag, bob, flown } = crowd({ home: 0, away: 0 });
     const wind = vi.spyOn(scene, 'stadiumWind');

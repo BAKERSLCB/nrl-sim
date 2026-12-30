@@ -208,7 +208,7 @@ export function sponsorUnlockText(def: Pick<SponsorDef, 'name'>, hasBoard = true
 
 /** The News line and toast for each sponsor unlocked between two states. */
 export function sponsorUnlockNotices(before: Pick<GameState, 'clubLoop'>, after: Pick<GameState, 'clubLoop' | 'facilities'>): Events['ui:notify'][] {
-  return sponsorsNewlyUnlocked(before, after).map(def => ({ text: sponsorUnlockText(def, sponsorBoardLevel(after) > 0), kind: 'success' as const, from: 'coach' as const }));
+  return sponsorsNewlyUnlocked(before, after).map(def => ({ text: sponsorUnlockText(def, sponsorBoardLevel(after) > 0), kind: 'success' as const, from: 'coach' as const, about: { sponsor: def.id } }));
 }
 
 /** A signing as News and the toast write it: "Dazza's Discount Utes signed. Dazza's sign is up on the hill. He's put the phone number on it twice." */

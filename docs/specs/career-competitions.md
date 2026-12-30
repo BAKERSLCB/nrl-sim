@@ -311,11 +311,13 @@ clubs and adds the player only if entered. A 24-club field uses a 32-slot bracke
 with eight byes and no bye-v-bye tie; the 23-AI field has 22 actual ties. The saved
 draw is revealed only after closure. Cup dates are Weeks 7/10/13/16/19.
 
-After draw, withdrawal queues a forfeit of the next actual player tie on its date,
-including after an opening bye. It does not immediately play that future fixture.
+After draw, a confirmed withdrawal queues a forfeit of the next actual player tie
+on its date, including after an opening bye. Play Week and Advance both settle
+that tie on its scheduled date, even with no fit players. Advance still warns
+when no player is fit for a match the club is due to play.
 The AI bracket continues; prior results and earned rewards stand. The forfeit
-adds no match XP, ordinary income or cup prize. Entry returns as a fresh unanswered
-offer after next season's league acceptance.
+adds no appearance, match XP, ordinary income or cup prize. Entry returns as a
+fresh unanswered offer after next season's league acceptance.
 
 Leon approved 1M/1M/2M/3M/5M for actual played round wins, +1 reputation per played
 win and +2 more for a played-final title, subject to existing reputation bounds.

@@ -52,10 +52,11 @@ function week() {
   return JSON.parse(JSON.stringify({ week: s.week, season: s.season, cash: s.cash, ladder: s.league.ladder, squad: s.squad, stats: s.stats }));
 }
 
-async function toTheMatch(page) {
+async function toTheMatch(page, club) {
   await holdDate(page, CAREER); // the same club and the same match every run
   await page.goto(BASE);
   await waitForClubForm(page);
+  if (club) await page.locator('[data-nrl-clubname]').fill(club);
   await page.locator('[data-nrl-start]').tap();
   await confirmStartingLeague(page);
   await page.locator('[data-expansion-work]').tap();
@@ -95,7 +96,7 @@ async function checkHighlights(page, OUT, check) {
 }
 
 export async function runFullTimeBeat(browser) {
-  let failed = 0;
+  let failed = await checkReportLayout(browser);
   for (const [W, H, how] of [[844, 390, 'watched'], [667, 375, 'closed'], [667, 375, 'tapped'], [844, 390, 'skipped'], [1280, 720, 'mouse']]) {
     const OUT = join(OUT_ROOT, 'webkit', `full-time-beat-${how}`);
     rmSync(OUT, { recursive: true, force: true });
@@ -230,6 +231,85 @@ export async function runFullTimeBeat(browser) {
     await ctx.close();
     log(`${problems.length ? 'FAIL' : 'ok '} full-time-beat ${how} ${W}x${H}${problems.length ? ` — ${problems.join('; ')}` : ''}`);
     failed += problems.length ? 1 : 0;
+  }
+  return failed;
+}
+
+// #2063: measure real touch targets across the delayed ladder, including the chip-only layout.
+async function checkReportLayout(browser) {
+  const out = join(OUT_ROOT, 'webkit', 'report-layout');
+  mkdirSync(out, { recursive: true });
+  let failed = 0;
+  for (const [width, height, larger] of [[533, 320], [533, 320, true], [667, 375], [844, 390, true], [956, 440]]) {
+    const name = `${width}x${height}${larger ? '-larger' : ''}`;
+    const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, userAgent: IPHONE_UA });
+    await ctx.addInitScript(closeWeekSummary);
+    const page = await ctx.newPage();
+    const shot = (stage) => page.screenshot({ path: join(out, `${name}-${stage}.png`) });
+    const issues = [];
+    page.on('pageerror', e => issues.push(e.message));
+    try {
+      await toTheMatch(page, 'Wollongbar Wanderers RLF');
+      await page.locator('.nrl-mo-controls [data-pause]').tap();
+      await page.locator('.nrl-mo-sheet [data-skip]').tap();
+      await page.locator('.nrl-ft-actions').waitFor();
+      if (larger) await page.evaluate(() => {
+        document.documentElement.dataset.textSize = 'larger';
+        document.documentElement.style.setProperty('--nrl-text-scale', '1.3');
+      });
+      await page.waitForTimeout(1000); // card entered, score counted up, ladder still pending
+      const targets = () => page.locator('.nrl-ft-actions button').evaluateAll(buttons => buttons.map(b => {
+        const r = b.getBoundingClientRect();
+        return [r.x, r.y, r.width, r.height];
+      }));
+      const before = await targets();
+      await shot('pending');
+      await page.locator('.nrl-ft-chips').filter({ hasText: /ladder/i }).waitFor();
+      const after = await targets();
+      await shot('settled');
+      if (before.length !== 2 || before.some((box, i) => box.some((v, k) => Math.abs(v - after[i][k]) > 1))) issues.push('targets moved');
+      const [x, y, w, h] = before[0];
+      const report = await page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest('[data-report]'), [x + w / 2, y + h / 2]);
+      if (!report) throw new Error('original Report tap misses');
+      const split = await page.locator('.nrl-ft-club').first().evaluate(club => {
+        const name = club.firstChild;
+        const range = document.createRange();
+        return [...name.textContent.matchAll(/[A-Za-z]+/g)].some(match => {
+          const start = match.index;
+          range.setStart(name, start);
+          range.setEnd(name, start + match[0].length);
+          return range.getClientRects().length > 1;
+        });
+      });
+      if (split) issues.push('club name split mid-word');
+      await page.touchscreen.tap(x + w / 2, y + h / 2);
+      await page.locator('.nrl-rp-scroll').waitFor();
+      await shot('report');
+      const scoring = await page.locator('.nrl-rp-scroll').evaluate(box => {
+        const details = [...box.querySelectorAll('.nrl-rp-detail:not(.nrl-rp-detail-more)')];
+        const reachable = details.map(line => {
+          line.scrollIntoView({ block: 'start' });
+          const r = line.getBoundingClientRect();
+          return line.contains(document.elementFromPoint(r.left + 4, r.top + 6));
+        });
+        return { height: box.clientHeight, reachable };
+      });
+      log(`report-layout ${name} ${JSON.stringify({ before, after, scoring })}`);
+      if (scoring.height < 88 || scoring.reachable.length !== 2 || !scoring.reachable.every(Boolean)) issues.push('scorers squeezed or unreachable');
+      await shot('scrolled');
+      await page.locator('.nrl-report [data-back-to-club]').tap();
+      await page.locator('.nrl-mo-ft').waitFor({ state: 'detached' });
+      if (await page.evaluate(() => window.__nrlState().week !== 2)) issues.push('unexpected week after Back');
+    } catch (e) {
+      issues.push(e.message);
+      await shot('failure').catch(() => {});
+    } finally {
+      await ctx.close();
+    }
+    if (issues.length) {
+      failed++;
+      log(`FAIL report-layout ${name}: ${issues.join('; ')}`);
+    }
   }
   return failed;
 }

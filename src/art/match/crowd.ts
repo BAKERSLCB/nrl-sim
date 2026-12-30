@@ -35,11 +35,11 @@ export const CROWD_FRAMES: readonly CrowdFrame[] = [0, 1, 2, 3, 4, 5];
  * jump, 4 one-arm wave, 5 groan (hands on head, slumped), 6 heads up, 7 standing
  * clap, 8 standing.
  */
-export type CrowdPose = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
+export type CrowdPose = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
 /** The frame each pose shows. */
-export const POSE_FRAME: Record<CrowdPose, CrowdFrame> = { 0: 0, 1: 0, 2: 1, 3: 1, 4: 2, 5: 3, 6: 4, 7: 5, 8: 0 };
+export const POSE_FRAME: Record<CrowdPose, CrowdFrame> = { 0: 0, 1: 0, 2: 1, 3: 1, 4: 2, 5: 3, 6: 4, 7: 5, 8: 0, 9: 4 };
 /** Pixels a pose lifts the whole figure off its seat (negative: slumped into it). */
-export const POSE_LIFT: Record<CrowdPose, number> = { 0: 0, 1: 1, 2: 3, 3: 6, 4: 3, 5: -1, 6: 0, 7: 4, 8: 4 };
+export const POSE_LIFT: Record<CrowdPose, number> = { 0: 0, 1: 1, 2: 3, 3: 6, 4: 3, 5: -1, 6: 0, 7: 4, 8: 4, 9: 4 };
 
 /** How far a pose lifts a fan off his seat, in the atlas's texels (FAN_PX to a world pixel). */
 export const poseLift = (pose: CrowdPose): number => POSE_LIFT[pose] * FAN_PX;
@@ -247,6 +247,7 @@ export interface CrowdMood {
   groan?: { home: number; away: number };
   up?: number;
   rise?: number;
+  finish?: { standing: number; lookUp?: boolean } | null;
   wave?: number;
 }
 
@@ -276,6 +277,11 @@ export const WAVE_BAND = 0.045;
  */
 export function crowdPose(seatR: number, side: 'home' | 'away' | null, tick: number, mood: CrowdMood, along = 0): CrowdPose {
   const id = Math.floor(seatR * 1e6);
+  // A seek back over the verdict must not show its cheer or groan early.
+  if (mood.finish?.lookUp !== undefined) {
+    if (noise2(id, 9, 13) >= mood.finish.standing) return 0;
+    return mood.finish.lookUp ? 9 : 8;
+  }
   if (mood.wave !== undefined) {
     const d = Math.abs(along - mood.wave);
     if (d < WAVE_BAND) return 3;
@@ -294,6 +300,10 @@ export function crowdPose(seatR: number, side: 'home' | 'away' | null, tick: num
   const g = mood.groan;
   const groan = !g ? 0 : side === 'home' ? g.home : side === 'away' ? g.away : Math.max(g.home, g.away) * 0.3;
   if (groan > 0 && noise2(id, 5, 7) < Math.min(1, groan * 1.1)) return 5;
+  // Same spectators stay on their feet. Nobody throws their hands up for a ball still in the air.
+  if (mood.finish && noise2(id, 9, 13) < mood.finish.standing) {
+    return noise2(id, 6, 7) < (mood.up ?? 0) * 0.9 ? 9 : 8;
+  }
   if ((mood.up ?? 0) > 0 && noise2(id, 6, 7) < (mood.up ?? 0) * 0.9) return 6;
   if ((mood.rise ?? 0) > 0 && noise2(id, 8, 7) < (mood.rise ?? 0)) {
     const period = 3 + Math.floor(noise2(id, 8, 11) * 3);

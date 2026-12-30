@@ -61,9 +61,6 @@ enum ClubSnapshotStore {
     static let key = "clubSnapshot"
     /// The widget kind, for reloads (ClubWidget in the extension).
     static let widgetKind = "BigCoachClub"
-    /// Where a tap on a club widget goes. The scheme is in the app's Info.plist; the
-    /// app opens where it was.
-    static let openURL = URL(string: "bigcoach://club")!
 
     /// The group's defaults, or nil when the container is unavailable.
     private static var defaults: UserDefaults? {

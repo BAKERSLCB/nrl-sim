@@ -159,6 +159,7 @@ Each screen's mock is `docs/screenshots/broadcast-quiet/<id>_<name>.png` (render
 - **Score bug**, top-left (top 12, left 16): radius 8, shadow.
   - Per team: a 6px colour stripe (home #f4d03f, away #2f8a46), the 3-letter code (Barlow 19/700; "★" marks the user's team), and a 36×44 score box (#1b264a, Mono 20/600).
   - Then the clock block: bg #f4d03f, Mono 16 time + "1H"/"2H".
+  - At kick-off and drop-outs the possession chip follows the same picture as Coach. It names the kicker’s side until release, then the receiving side. The held count for kicks during a set is unchanged. [#2067](https://github.com/ch-leon/nrl-sim/issues/2067)
   - Optional 4px possession bar underneath, as the team-colour split.
   - **Occasion tag (#640)**: a final (a knockout, i.e. a golden-point fixture) carries a `FINAL` tag, and the player's derby (the nearest rival, `systems/derby.ts`, the one News calls "Derby week") a `DERBY` tag, at the left of the momentum row under the bug (accent fill, 10px label type) for the whole match. FINAL wins if both.
 - **Commentary strip (log = line)**: bottom 78, centred, width 560, height 40, radius 8, bg `rgba(14,22,48,.95)`.
@@ -219,11 +220,11 @@ Pick once when the card opens, including after Skip. Use recorded match facts, v
 - **Score count-up (#640)**: the score counts up from 0–0 over 0.8s (ease-out) and ends on the exact result.
 - Possession, line breaks and tries are in Report.
 - **Player of the match**: a row with a 44px initials badge; it comes in a beat after the card, sliding `--nrl-rise` from the right over `--nrl-dur-sheet` (the motion tokens, #597).
-- Under `prefers-reduced-motion` the score is final at once and the row fades in without travelling. On short screens tighten the spacing and keep the actions within reach.
-- **Buttons**: REPORT (secondary) and **BACK TO CLUB ▸** (primary).
+- Under `prefers-reduced-motion` the score is final at once and the row fades in without travelling. On short screens tighten the spacing and keep the actions within reach. On cards that still show the three stats, those stats share one line under 360px tall (956x330). Back to Club takes the first tap throughout (#203).
+- **Buttons**: REPORT (secondary) and **BACK TO CLUB ▸** (primary). The actions keep their positions through the standings reveal, including on phones that only show a ladder chip (#2063).
 
 ### 3t Match report
-- Full sheet (inset 12) over the dimmed pitch. Two columns, `1fr / 340`.
+- Full sheet over the dimmed pitch. Landscape phones keep the two columns and at least 88px for scrolling the scoring details, even at 533×320 (#2063).
 - **Left**:
   - Result tag.
   - Both teams, each with a colour stripe, name and score, and a line of tries with minutes and goals.

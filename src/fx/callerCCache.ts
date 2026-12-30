@@ -1,4 +1,5 @@
 import { matchBanter, matchCalls, regularEvents, type ConversionClip, type PlayClip, type ReactionClip } from './callerCPlay';
+import type { SituationClip } from './callerCSituations';
 import type { AudioEngine } from './audio';
 import type { CallerCue, CallerName } from './callerC';
 import { surnames, type FinalsCalls } from './callerFinals';
@@ -10,7 +11,7 @@ import { callerClipLimit, hasCallerClip } from './callerCAssets';
 declare const __NRL_CALLER_BYTES__: Readonly<Record<string, number>>;
 const routines: readonly CallerRoutine[] = ['last', 'short', 'two', 'twenty', 'bomb', 'intercept', 'held', ...awardClips, 'scrum-joke'];
 const shared = ['try', 'first', 'hundred', 'hat', 'break', 'payoff', 'front', 'one'] as const;
-type Clip = typeof shared[number] | CallerName | CallerRoutine | PlayClip | ConversionClip | ReactionClip | CallerTitle | 'former';
+type Clip = typeof shared[number] | CallerName | CallerRoutine | PlayClip | ConversionClip | ReactionClip | SituationClip | CallerTitle | 'former';
 type Loader = Pick<AudioEngine, 'loadCommentaryClip' | 'commentarySampleRate'>;
 const gapSeconds = { first: .13, hundred: .19, hat: .22, former: .16, front: .14, try: .12 };
 const sampleLimit = 12_000_000;
@@ -77,8 +78,12 @@ export class CallerCCache {
       for (const [event, key] of this.play) if (regularEvents.has(event)) clips.add(key);
       if (this.banter) {
         clips.add(this.banter.clip);
-        const options = [this.banter.contact, this.banter.cover, this.banter.step];
-        for (let i = 0; i < options.length; i++) clips.add(options[(this.banter.firstReaction + i) % options.length]!);
+        const [whistle, goal] = Object.values(this.banter.situations);
+        const options = [this.banter.contact, whistle, this.banter.cover, this.banter.step, goal];
+        for (let i = 0; i < options.length; i++) {
+          const option = options[(this.banter.firstReaction + i) % options.length];
+          if (option) clips.add(option);
+        }
       }
       for (const key of this.play.values()) clips.add(key);
     }
@@ -108,7 +113,7 @@ export class CallerCCache {
     return this.select(false, name ? { milestone: 'hat', name } : { milestone: 'hat' }, 4);
   }
 
-  selectRoutine(key: CallerRoutine | PlayClip | ConversionClip | ReactionClip | CallerTitle, limit: number) {
+  selectRoutine(key: CallerRoutine | PlayClip | ConversionClip | ReactionClip | SituationClip | CallerTitle, limit: number) {
     const phrase = this.buffers.get(key);
     return phrase && phrase.duration <= limit ? { phrase, seconds: phrase.duration } : undefined;
   }

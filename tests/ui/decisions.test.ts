@@ -93,7 +93,14 @@ describe('decisionViews (#345, #346)', () => {
     const bring = decisionViews(getState())[0]!.choices[0]!;
     expect(bring.price).toEqual({ kind: 'cash', amount: -pending.fee! });
     expect(bring.sure).toContain(`${fmtMoney(deal.salary)}/season through S${deal.endSeason}`);
-    expect(bring.sure).toMatch(/Starts:|Depth:|Grows to|Wouldn't start:/);
+    expect(bring.sure).toContain('Projected bench');
+    expect(bring.conditional).toBe(true);
+    expect(getState().squad).toEqual(state.squad);
+    expect(getState().lineup).toEqual(state.lineup);
+
+    // A real vacancy, unlike an upgrade on paper, can put him in the nine.
+    setState({ lineup: { ...state.lineup, starters: state.lineup.starters.map(() => null) } });
+    expect(decisionViews(getState())[0]!.choices[0]!.sure).toContain('Projected starter');
   });
 });
 
@@ -281,6 +288,43 @@ describe('the red PLAY WEEK opens the decisions at once (#1378)', () => {
     askBeforeAdvance(1, proceed);
     expect(body().querySelector('[data-advance-ask]')).not.toBeNull();
     expect(body().querySelector('[data-ask-proceed]')!.textContent).toBe('Advance, answer later');
+    body().querySelector('[data-ask-proceed]')!.click();
+    expect(proceed).toHaveBeenCalledOnce();
+  });
+
+  // #1829: a save behind the ask closed it and dropped the tap, without a word.
+  it('Advance, answer later still advances when something saved behind the ask', async () => {
+    const { askBeforeAdvance } = await import('../../src/ui/decisions');
+    expect(plantPending('fanDay')).toBe(true);
+    const proceed = vi.fn();
+    askBeforeAdvance(1, proceed);
+    setState({ settings: { ...getState().settings } });
+    body().querySelector('[data-ask-proceed]')!.click();
+    expect(proceed).toHaveBeenCalledOnce();
+    expect(dom.dialogOpen()).toBe(false);
+  });
+
+  it('asks again when the save put another decision in front of the coach', async () => {
+    const { askBeforeAdvance } = await import('../../src/ui/decisions');
+    expect(plantPending('fanDay')).toBe(true);
+    const proceed = vi.fn();
+    askBeforeAdvance(1, proceed);
+    const { season, week, eventDeck } = getState();
+    setState({ eventDeck: { ...eventDeck, pending: [...eventDeck.pending,
+      { id: 'baliTrip-late', cardId: 'baliTrip', season, week, expiresAt: absWeek(season, week) + 3 }] } });
+    body().querySelector('[data-ask-proceed]')!.click();
+    expect(proceed).not.toHaveBeenCalled();
+    expect(body().querySelectorAll('[data-ask-row]')).toHaveLength(2);
+    body().querySelector('[data-ask-proceed]')!.click();
+    expect(proceed).toHaveBeenCalledOnce();
+  });
+
+  it('plays on when the save left nothing to ask', async () => {
+    const { askBeforeAdvance } = await import('../../src/ui/decisions');
+    expect(plantPending('fanDay')).toBe(true);
+    const proceed = vi.fn();
+    askBeforeAdvance(1, proceed);
+    setState({ eventDeck: { ...getState().eventDeck, pending: [] } });
     body().querySelector('[data-ask-proceed]')!.click();
     expect(proceed).toHaveBeenCalledOnce();
   });

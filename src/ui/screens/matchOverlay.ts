@@ -24,6 +24,7 @@ import type { RosterEntry } from '../../sim/events';
 // teardown when leaving), which hands the dock back.
 import { SET_TACKLES } from '../../config';
 import type { ReplayCall } from '../../match/view/highlights';
+import { finishBand } from '../../match/view/finishCrowd';
 import { newReplayOffer, stepReplayOffer, type ReplayOffer } from '../../match/view/replay';
 import type { ClockSnap, Side } from '../../match/core/snapshot';
 import { el, button, mount, ensureStyles, getRoot, segmented, type Segmented } from '../dom';
@@ -1421,6 +1422,12 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
     return { label: `${who} ${scrum ? 'feed' : 'ball'}`, mine, scrum };
   };
   const halfEl = el('span', { class: 'nrl-mo-half', text: '1H' });
+  const clockBox = el('span', { class: 'nrl-mo-clockbox' }, clockEl, halfEl);
+  const lightClock = (band: ReturnType<typeof finishBand>): void => {
+    if (band === (clockBox.dataset.finish ?? null)) return;
+    if (band) clockBox.dataset.finish = band;
+    else delete clockBox.dataset.finish;
+  };
   // The score in words, for a screen reader (and the e2e's read of it).
   const scoreEl = el('span', { class: 'nrl-mo-score nrl-mo-sr', text: '0 – 0' });
   // The team-colour split under the score bug is the momentum line (#366): who is on top, the last few minutes.
@@ -1430,7 +1437,7 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
   const board = el(
     'button',
     { class: 'nrl-mo-scoreboard', attrs: { type: 'button', 'aria-expanded': 'false', 'aria-controls': 'nrl-mo-stats', title: 'Match stats' } },
-    el('span', { class: 'nrl-mo-bug' }, homeCell.cell, el('span', { class: 'nrl-mo-clockbox' }, clockEl, halfEl), awayCell.cell),
+    el('span', { class: 'nrl-mo-bug' }, homeCell.cell, clockBox, awayCell.cell),
     momentum.row,
     scoreEl,
   );
@@ -1767,6 +1774,9 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
       bannerWasTry = false;
       holdBanner(BANNER_MS.try);
     }
+    if (finalClock === null && !root.classList.contains('nrl-mo-replaying')) {
+      lightClock(finishBand(half, 2 * halfMinutes * 60 - matchSeconds, state.homeScore - state.awayScore));
+    }
     clockText.set(formatClockSeconds(matchSeconds, half === 'gp' ? 60 : 2 * halfMinutes));
     halfText.set(half === 1 ? '1H' : half === 2 ? '2H' : 'GP');
   };
@@ -1878,6 +1888,7 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
     },
     setReplaying(on: boolean): void {
       root.classList.toggle('nrl-mo-replaying', on);
+      if (on) lightClock(null);
       replayTag?.remove();
       replayTag = null;
       statsNote.hidden = !on;
@@ -1933,6 +1944,7 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
     tackle.fullTime();
     halfText.set('FT');
     finalClock = clockEl.textContent ?? '';
+    lightClock(null);
     root.classList.add('nrl-mo-final');
     document.body?.classList.add(MATCH_FINAL_CLASS);
   });
@@ -2078,6 +2090,19 @@ body.nrl-match-active .nrl-dock-wrap { display: none; }
 .nrl-mo-clockbox { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 0 12px; color: var(--nrl-text); }
 .nrl-mo-clock { font-family: var(--nrl-f-num); font-size: 0.9375rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .nrl-mo-half { font-family: var(--nrl-f-num); font-size: 0.5625rem; letter-spacing: 0.14em; color: var(--nrl-muted); }
+/* The minute, thirty and ten. Static marks flank the half without moving the scores. */
+.nrl-mo-clockbox[data-finish] { color: var(--nrl-accent); --marks: 3px; }
+.nrl-mo-clockbox[data-finish="thirty"] { --marks: 8px; }
+.nrl-mo-clockbox:is([data-finish="last"], [data-finish="golden"]) {
+  color: var(--nrl-on-accent); background: var(--nrl-accent); --marks: 13px;
+}
+.nrl-mo-clockbox[data-finish] .nrl-mo-half { position: relative; color: inherit; font-weight: 800; }
+.nrl-mo-clockbox[data-finish] .nrl-mo-half::before, .nrl-mo-clockbox[data-finish] .nrl-mo-half::after {
+  content: ''; position: absolute; width: var(--marks); height: 6px; top: calc(50% - 3px);
+  background: repeating-linear-gradient(to right, currentColor 0 3px, transparent 3px 5px);
+}
+.nrl-mo-clockbox[data-finish] .nrl-mo-half::before { right: calc(100% + 4px); }
+.nrl-mo-clockbox[data-finish] .nrl-mo-half::after { left: calc(100% + 4px); }
 @media (max-width: 720px) {
   .nrl-mo-code, .nrl-mo-team[data-side="away"] .nrl-mo-code, .nrl-mo-pts, .nrl-mo-clockbox { padding-inline: 6px; }
 }

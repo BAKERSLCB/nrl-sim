@@ -2,20 +2,48 @@
 // the radio call, the semi and, when it is won, the grand final. The seeds fix each attempt,
 // not its results, so either branch is a pass and the log says which one was played.
 // The two watched semis check BIFF. A third uses Skip and exercises the loss route on the current engine.
+// Mick's remark needs a five-eighth who did something. With the home crowd's lift (engine revision 65) seed 22222222's is
+// sin-binned with nothing to his name, so the 568 trial plays 33333333, where he scores.
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { IPHONE_UA, OUT_ROOT, checkPublicClubForm, advanceOnce, leaveFullTimeForClub, log, setMatchSpeed, skipFromPill, watchPage } from '../common.mjs';
+import { IPHONE_UA, OUT_ROOT, checkPublicClubForm, advanceOnce, leaveFullTimeForClub, log, openNav, setMatchSpeed, skipFromPill, watchPage } from '../common.mjs';
 
 const RUN = 'nrl-sim-grand-final-week';
 const CLUB = 'nrl-sim-finals:nrl-sim-save-slot-1';
 const LIVE = 'nrl-sim-finals:nrl-live-match-1';
 
+// The demo shares the Careers screen with the slot controls (#2064). A button's
+// box can fit while its no-wrap label paints over Import save.
+async function compactCareers(browser, url) {
+  const page = await browser.newPage({ viewport: { width: 533, height: 320 }, hasTouch: true, isMobile: true, userAgent: IPHONE_UA });
+  try {
+    await page.goto(url);
+    await page.locator('[data-nrl-back]').tap();
+    const demo = page.locator('[data-nrl-prologue-entry]');
+    await demo.waitFor();
+    await page.evaluate(async () => {
+      document.documentElement.style.setProperty('--nrl-text-scale', '1.3');
+      document.documentElement.dataset.textSize = 'larger';
+      await document.fonts.ready;
+    });
+    await page.locator('[data-nrl-import]').scrollIntoViewIfNeeded();
+    await page.screenshot({ path: join(OUT_ROOT, 'webkit', 'finals-trial', 'careers-533-larger.png') });
+    for (const button of await page.locator('.nrl-title-main-slots button:visible').all()) {
+      assert.ok(await button.evaluate(b => b.scrollWidth <= b.clientWidth + 1 && b.scrollHeight <= b.clientHeight + 1), await button.innerText());
+      await button.tap({ trial: true });
+    }
+    await demo.tap();
+    await page.locator('[data-nrl-prologue-name]').waitFor();
+  } finally { await page.close(); }
+}
+
 export async function playFinalsTrial(browser, url) {
+  await compactCareers(browser, url);
   let failures = 0;
   for (const { width, height, seed, answer, fight, selection } of [
     { width: 844, height: 390, seed: '11111111', answer: 1, fight: 'skip', selection: 'keep' },
-    { width: 568, height: 320, seed: '22222222', answer: 0, fight: 'whistle', selection: 'swap' },
+    { width: 568, height: 320, seed: '33333333', answer: 0, fight: 'whistle', selection: 'swap' },
     { width: 667, height: 375, seed: '44444444', answer: 0, fight: null, selection: 'ignore' },
   ]) {
     const dir = join(OUT_ROOT, 'webkit', 'finals-trial', `${width}x${height}`);
@@ -236,6 +264,21 @@ export async function playFinalsTrial(browser, url) {
       assert.equal(local.facilities.length, 0);
       assert.equal(local.prologue.firstSigning, undefined);
       await snap('13-own-club');
+      // On the compact free Local route, inspect the preview before playing
+      // Round 1 without buying anything (#2096).
+      if (width === 568) {
+        await openNav(page, 'build');
+        await page.locator('[data-build-card="trainingPaddock"]').tap();
+        await page.locator('[data-place-facility="trainingPaddock"]').tap();
+        await page.locator('.nrl-placebar:not([hidden])').waitFor();
+        await page.waitForFunction(() => !window.__nrlGame.scene.getScene('Grounds').cameras.main.panEffect.isRunning);
+        await snap('13a-local-placement');
+        await page.locator('.nrl-placebar-cancel').tap();
+        const cancelled = await read('nrl-sim-save-slot-1');
+        assert.equal(cancelled.money, local.money);
+        assert.deepEqual(cancelled.facilities, local.facilities);
+        assert.equal(await page.locator('[data-nrl-paywall], .nrl-tutorial').count(), 0);
+      }
       await page.locator('[data-hud="advance"]').tap();
       await page.locator('.nrl-mo-controls').waitFor({ timeout: 90000 });
       assert.equal(await welcome.count(), 0);
