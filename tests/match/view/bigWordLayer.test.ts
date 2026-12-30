@@ -1,7 +1,7 @@
 // tests/match/view/bigWordLayer.test.ts — where the big word goes, and that a rewind takes it down.
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { StubNode, stubDocument } from '../../ui/stubDom';
-import { BigWordLayer } from '../../../src/match/view/bigWordLayer';
+import { BigWordLayer, RUNNER_AFTER_MS, type WordFrame } from '../../../src/match/view/bigWordLayer';
 import { WORD_MS, type Word } from '../../../src/match/view/bigWords';
 
 /** The big word lands at 400 to 700 across, 14 to 90 down. */
@@ -14,7 +14,7 @@ class PageNode extends StubNode {
   has(k: string): boolean { return this.flags.has(k); }
 }
 const word: Word = { text: 'Try!', size: 'big', tone: 'hot', side: 'home', slot: 1, ms: WORD_MS.score, rank: 9 };
-const at = (left: number, top: number) => ({ head: () => null, keepClear: [{ left, top, width: 30, height: 70 }] });
+const at = (left: number, top: number) => ({ head: () => null, keepClear: [{ left, top, width: 30, height: 70 }], runner: null });
 const big = (): PageNode => document.body.querySelector('.nrl-bw-big') as unknown as PageNode;
 
 beforeEach(() => {
@@ -43,4 +43,42 @@ it('does not lose a word to one long frame', () => {
   layer.say(word);
   layer.update(5000, at(100, 200));
   expect(big().hidden).toBe(false);
+});
+
+const runs = (runner: WordFrame['runner']): WordFrame => ({ head: () => null, keepClear: [], runner });
+const smith = { side: 'home', slot: 1, name: 'Smith', x: 300, y: 200 } as const;
+const jones = { side: 'home', slot: 2, name: 'Jones', x: 340, y: 210 } as const;
+const label = (): PageNode => document.body.querySelector('.nrl-bw-runner') as unknown as PageNode;
+const hold = (layer: BigWordLayer, runner: WordFrame['runner'], ms = RUNNER_AFTER_MS): void => {
+  layer.update(16, runs(runner));
+  for (let t = 0; t < ms; t += 50) layer.update(50, runs(runner));
+};
+
+it('names the man with the ball once he has had it a moment, and drops the name as it leaves his hands', () => {
+  const layer = new BigWordLayer({ home: '#f00', away: '#00f' });
+  hold(layer, smith, RUNNER_AFTER_MS - 50);
+  expect(label().hidden).toBe(true); // quick hands do not flicker
+  layer.update(50, runs(smith));
+  expect(label().hidden).toBe(false);
+  expect(label().textContent).toBe('Smith');
+  layer.update(16, runs(jones));
+  expect(label().hidden).toBe(true);
+  hold(layer, jones);
+  expect(label().textContent).toBe('Jones');
+  layer.update(16, runs(null));
+  expect(label().hidden).toBe(true);
+});
+it('leaves his name off while a big word has it, not while someone else is the news, and takes it down for a replay', () => {
+  const layer = new BigWordLayer({ home: '#f00', away: '#00f' });
+  hold(layer, smith);
+  layer.say({ ...word, sub: 'Smith' });
+  layer.update(16, runs(smith));
+  expect(label().hidden).toBe(true);
+  layer.clear();
+  hold(layer, smith);
+  layer.say({ ...word, slot: 5, sub: 'Brown' });
+  layer.update(16, runs(smith));
+  expect(label().hidden).toBe(false);
+  layer.clear();
+  expect(label().hidden).toBe(true);
 });

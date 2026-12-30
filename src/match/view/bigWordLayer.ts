@@ -1,6 +1,7 @@
 // src/match/view/bigWordLayer.ts — draws bigWords.ts over the pitch, in DOM: crisp at any zoom, and under
 // the score bug, the banner and the buttons. The big word has one home, the clear strip beside the score
 // bug, and leaves it for the foot of the pitch only when the ball is up there; a tag rides over its man.
+// Whoever has the ball wears his surname under his boots.
 import type { Side } from '../core/snapshot';
 import { el, getRoot } from '../../ui/dom';
 import { MOST_TAGS, WordBoard, type Word } from './bigWords';
@@ -10,6 +11,8 @@ export interface WordFrame {
   head(side: Side, slot: number): { x: number; y: number } | null;
   /** What the big word must not cover (the ball and whoever has it), CSS px. */
   keepClear: readonly { left: number; top: number; width: number; height: number }[];
+  /** Who has the ball, and the spot under his boots, CSS px; null in the air, in a replay or with the match stopped. */
+  runner: { side: Side; slot: number; name: string; x: number; y: number } | null;
 }
 
 const STYLE_ID = 'nrl-big-words-style';
@@ -18,6 +21,8 @@ const SIDE_ROOM = 56;
 const TOP_ROOM = 124;
 /** A frame that took longer than this (a load, a phone waking) does not eat a word nobody has seen, ms. */
 const LONGEST_FRAME = 100;
+/** He has had the ball this long before his name comes up, real ms: quick hands do not flicker. */
+export const RUNNER_AFTER_MS = 300;
 
 export class BigWordLayer {
   private readonly board = new WordBoard();
@@ -25,20 +30,22 @@ export class BigWordLayer {
   private readonly sub = el('span');
   private readonly big = el('div', { class: 'nrl-bw-big' }, this.strong, this.sub);
   private readonly tagEls = Array.from({ length: MOST_TAGS }, () => el('div', { class: 'nrl-bw-tag' }));
-  private readonly root = el('div', { class: 'nrl-bw', attrs: { 'aria-hidden': 'true' } }, ...this.tagEls, this.big);
+  private readonly runner = el('div', { class: 'nrl-bw-runner' });
+  private readonly root = el('div', { class: 'nrl-bw', attrs: { 'aria-hidden': 'true' } }, this.runner, ...this.tagEls, this.big);
   private shownBig: Word | null = null;
+  /** Whose name is due, and how long he has had the ball, real ms. */
+  private has: { who: string; ms: number } | null = null;
   private readonly shownTags: (Word | null)[] = this.tagEls.map(() => null);
 
   constructor(colours: Readonly<Record<Side, string>>) {
     ensureStyle();
     this.big.hidden = true;
+    this.runner.hidden = true;
     for (const t of this.tagEls) t.hidden = true;
     this.root.style.setProperty('--home', colours.home);
     this.root.style.setProperty('--away', colours.away);
     getRoot().append(this.root);
   }
-
-  get active(): boolean { return !!this.board.big || this.board.tags.length > 0 || !!this.shownBig || this.shownTags.some(Boolean); }
 
   /** A big word is up, or about to be. */
   get saying(): boolean { return !!this.board.big; }
@@ -92,13 +99,31 @@ export class BigWordLayer {
       node.style.translate = `${Math.round(x)}px ${Math.round(Math.max(TOP_ROOM, at.y))}px`;
       if (fresh) slam(node);
     }
+    this.nameRunner(deltaMs, frame.runner);
+  }
+
+  private nameRunner(deltaMs: number, r: WordFrame['runner']): void {
+    const who = r && `${r.side}${r.slot} ${r.name}`;
+    if (!who) this.has = null;
+    else if (this.has?.who === who) this.has.ms += Math.min(deltaMs, LONGEST_FRAME);
+    else this.has = { who, ms: 0 };
+    // A big word about him has his name under it already.
+    const big = this.board.big?.word;
+    const said = !!big?.sub && big.side === r?.side && big.slot === r?.slot;
+    const up = !!r && !said && this.has!.ms >= RUNNER_AFTER_MS;
+    this.runner.hidden = !up;
+    if (!up) return;
+    if (this.runner.textContent !== r.name) this.runner.textContent = r.name;
+    this.runner.style.translate = `${Math.round(Math.max(SIDE_ROOM, Math.min(window.innerWidth - SIDE_ROOM, r.x)))}px ${Math.round(r.y)}px`;
   }
 
   /** Drop every word: a replay must not keep the live match's on the rewound picture. */
   clear(): void {
     this.board.clear();
     this.shownBig = null;
+    this.has = null;
     this.big.hidden = true;
+    this.runner.hidden = true;
     this.shownTags.fill(null);
     for (const t of this.tagEls) t.hidden = true;
   }
@@ -135,6 +160,7 @@ const CSS = `
 .nrl-bw-big[data-side="away"] span { border-bottom-color: var(--away); }
 .nrl-bw-tag { position: absolute; left: 0; top: 0; width: max-content; transform: translate(-50%, -100%); padding: 2px 9px 3px; border-radius: 7px; background: #ffd23d; color: #0b1220; font: 700 0.875rem/18px "Oswald", "Arial Narrow", sans-serif; letter-spacing: 0.02em; box-shadow: 0 0 0 2px var(--bw-ink), 0 3px 0 2px var(--bw-ink); animation: nrl-bw-pop 220ms var(--nrl-ease-out, ease-out) backwards; }
 .nrl-bw-tag[data-tone="cold"] { background: #cfdcee; }
+.nrl-bw-runner { position: absolute; left: 0; top: 0; width: max-content; transform: translate(-50%, 0); color: #fff; font: 600 0.8125rem/1.2 "Oswald", "Arial Narrow", sans-serif; letter-spacing: 0.01em; white-space: nowrap; -webkit-text-stroke: 4px var(--bw-ink); paint-order: stroke fill; }
 @keyframes nrl-bw-slam { from { opacity: 0; transform: scale(1.7); } 55% { opacity: 1; transform: scale(0.96); } }
 @keyframes nrl-bw-pop { from { opacity: 0; transform: translate(-50%, -60%) scale(0.7); } }
 /* The tray and the cards are what a coach is reading: the words wait behind them. */

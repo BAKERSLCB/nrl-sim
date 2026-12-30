@@ -865,6 +865,8 @@ tackle to release, up from 0.76 seconds. The other speeds are unchanged.
 Sim timing stays the same. The quick play-the-ball's attacking edge (caught
 short, revision 46) is in §8.1; its call is "up quickly — the line is short".
 
+The words below are the lab's and the old pop-ups'. A match says fewer of them, one big one at a time: [big words](1574-big-words.md).
+
 | Event | Pop-up | Extra |
 |---|---|---|
 | Step / fend / bust / offload | word + player surname over his head, 1.2 s | a bust is impact tier 2 (freeze, shake, dust); a clean line break shows LINE BREAK! (tier 1: 0.9 s eased slow-mo and the close-up, as do tries and 40/20s) |

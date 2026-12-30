@@ -1,6 +1,8 @@
-# Big words: one word at a time (experiment)
+# Big words: one word at a time
 
-**Status: open. Built as an experiment, off by default** (Developer settings → Experiments → Big words). Leon has not signed it off.
+**Status: approved by Leon, 30 December 2026. On for every match.** He loved the mock-up, asked for offloads
+back and wanted the ball runner's name in the game. The old pop-ups stay as a switch to compare with:
+Developer settings → Experiments → Old match pop-ups. The match lab keeps them too, as it is there to show everything.
 It relates to [#1574](https://github.com/ch-leon/nrl-sim/issues/1574), which is about keeping words
 clear of the action. The view only: the sim, its dice and the recorded events do not change.
 
@@ -12,10 +14,10 @@ has too many. The fork's lettering helps, but most of the difference is how litt
 Pop-ups in a watched match, twelve matches (seeds 1 to 12, lab teams, traits on), counted
 from the events as the view tells them:
 
-| | Now | Big words |
+| | Old pop-ups | Big words |
 |---|---|---|
-| Words a match | about 76 | about 36: 19 big, 17 small |
-| Share of watching time with one up, at 1× | 22% | 13% |
+| Words a match | about 76 | about 38: 19 big, 19 small |
+| Share of watching time with one up, at 1× | 22% | about 14% |
 
 A clean line break comes about four times a match. Half breaks stay quiet in both looks, unless the
 coach's own called play made it.
@@ -29,9 +31,12 @@ coach's own called play made it.
   moment suits, so your own knock-on is blue and theirs is orange. Tags follow the same rule in
   yellow and pale blue.
 - **Name line.** The surname, and the skill if one did it, on a small chip with the club's colour.
-- **Tags.** Big hit, bust, regather, run down, an injury, or a skill by name. Small, over the man
+- **Runner's name.** The surname of whoever has the ball, either side, small under his boots and the sprint
+  bar. It waits until he has had the ball 0.3 s, so quick hands do not flicker, and goes while a big word has his
+  name. None in the air, in a replay or once the match has stopped. It follows Text size.
+- **Tags.** Big hit, bust, offload, regather, run down, an injury, or a skill by name. Small, over the man
   whose it was, two at most. A set play's result and a gassed player get one on the coached side only.
-- **Quiet.** Steps, fends, darts, kicks, scrums, touch, handovers, taps, offloads and interchanges: the
+- **Quiet.** Steps, fends, darts, kicks, scrums, touch, handovers, taps and interchanges: the
   picture already shows them. So are advantage, play on, tackle zero, ball watching and chasing.
 - **Said once.** The try and line-held banners wait for the word to clear, or for a replay to end; a quick
   conversion brings the try's forward and joins it. The
@@ -45,7 +50,7 @@ in `bigWordLayer.ts`.
 
 ## What goes quiet
 
-About 40 of the 76 pop-ups a match, same twelve matches. Nobody was coaching in them, so the rows
+About 38 of the 76 pop-ups a match, same twelve matches. Nobody was coaching in them, so the rows
 marked "not counted" come from the rules. Per match:
 
 | Quiet | About | Still shown by |
@@ -53,7 +58,7 @@ marked "not counted" come from the rules. Per match:
 | Step, dart, fend | 13 | the move itself; a skill still gets its name on a tag |
 | Conversion, over or missed | 6.5 | its banner |
 | Kicks (chip, grubber, cross-field, bomb) | 5 | the ball |
-| Offload, cut-out pass | 4 | the ball; a skill still gets its tag |
+| Cut-out pass | 1.5 | the ball; a skill still gets its tag |
 | Loose ball | 3 | the ball |
 | Scrum, handover, touch, drop-out taken | 5 | the players setting up |
 | Chasing, quick play-the-ball | 2 | nothing else on the pitch |
@@ -65,9 +70,4 @@ marked "not counted" come from the rules. Per match:
 
 ## Open questions
 
-- Does it replace today's pop-ups? Leon loves the look (30 December 2026). The default changes once he has
-  seen the quiet list.
-- Which quiet words does he miss?
-- Should the ball runner's surname sit under his feet? Tried in the mock-up only, not in the game. It
-  waits until he has had the ball 0.3 s, and hides while a word already names him.
 - Not checked on a physical phone.

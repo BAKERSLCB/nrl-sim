@@ -89,7 +89,7 @@ stored 100 or 80 stays, and a stored 60 reads as the default. Choosing 80m now s
 | **Playtest career** | Set up playtest career, or Return to my career (below). | Refused during a live, parked or resumable match, on the Match scene, and during Advance Until |
 | **Short Roguelite run** | Play the short run (below). Not shown in a playtest career. | As the playtest career |
 | **Experiments → Match controls** | Unchanged from Labs. Off by default. | The next match |
-| **Experiments → Big words** | One big word at a time over a watched match, in place of the pop-ups. Off by default. [Rules and evidence](1574-big-words.md). | The next match |
+| **Experiments → Old match pop-ups** | The small pop-ups from before [big words](1574-big-words.md), to compare. No name on the ball runner. Off by default. | The next match |
 | **Experiments → Spoken match commentary** | Off, Stock clips, Phone voice or Caller C where enabled. Stock clips use placeholder recordings for the spike. [Voice commentary spike](voice-commentary-spike.md). | The next watched match |
 | **Reset all** (class `nrl-labs-off`) | Turns the experiments and overrides off. The hints already seen stay. It hides the page only when `VITE_DEV_SETTINGS` is off; while the switch is on, the entry stays in Settings with everything off (the logo unlock is left as it is). In a playtest career it first leaves the way Return does; any playtest keys left behind are cleared. | Mid-match in a playtest career it is refused and changes nothing |
 

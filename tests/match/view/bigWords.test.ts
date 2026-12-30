@@ -62,8 +62,12 @@ describe('what earns a word', () => {
       expect(wordFor(ev(kind), [], 'away')!.size, kind).toBe('tag');
     }
   });
+  it('tags an offload over the man who got it away, whoever he plays for (Leon asked for it back)', () => {
+    expect(wordFor(ev('offload'), [], 'home')).toMatchObject({ text: 'Offload!', size: 'tag', tone: 'hot', side: 'home', slot: 3 });
+    expect(wordFor(ev('offload'), [], 'away')).toMatchObject({ text: 'Offload!', size: 'tag', tone: 'cold' });
+  });
   it('stays quiet for what the picture already shows', () => {
-    for (const kind of ['step', 'fend', 'dart', 'kick', 'scrum', 'touch', 'conversion', 'offload', 'interchange', 'tackle', 'quick-tap', 'penalty-choice']) {
+    for (const kind of ['step', 'fend', 'dart', 'kick', 'scrum', 'touch', 'conversion', 'interchange', 'tackle', 'quick-tap', 'penalty-choice']) {
       expect(wordFor(ev(kind), [], 'home'), kind).toBeNull();
     }
   });

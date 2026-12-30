@@ -55,3 +55,21 @@ it('says a paid call once: on the chip, or by a tag when there is no chip; and a
   expect(show).not.toHaveBeenCalled();
   expect(pay(true, false).show).toHaveBeenCalledOnce();
 });
+
+it('names whoever has the ball from the sheets, a reserve too, and nobody when the live picture is not on', () => {
+  const sheet = { roster: [{ id: 'h4', name: 'Joe Smith' }], bench: [{ id: 'h12', name: 'Sam Van Dyke' }] };
+  const at = { x: 10, y: 20 };
+  const named = (over: object = {}, who = 'h4', holder: object | null = { side: 'home', slot: 4 }) => {
+    const pb = Object.create(LivePlayback.prototype) as LivePlayback;
+    Object.assign(pb, {
+      opts: { home: sheet, away: sheet }, replay: null, skipping: null, awaitingSkip: false, finishEmitted: false, runOn: null,
+      runner: { cur: { ball: { holder }, players: [{ side: 'away', slot: 4, who: 'x' }, { side: 'home', slot: 4, who }] } }, ...over,
+    });
+    return (pb as unknown as { runnerAt(p: typeof at): unknown }).runnerAt(at);
+  };
+  expect(named()).toEqual({ side: 'home', slot: 4, name: 'Smith', ...at });
+  expect(named({}, 'h12')).toMatchObject({ name: 'Dyke' });
+  expect(named({}, 'nobody')).toBeNull();
+  expect(named({}, 'h4', null)).toBeNull();
+  for (const off of [{ replay: {} }, { skipping: 'seek' }, { awaitingSkip: true }, { finishEmitted: true }]) expect(named(off), JSON.stringify(off)).toBeNull();
+});

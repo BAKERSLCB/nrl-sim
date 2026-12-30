@@ -1357,7 +1357,7 @@ export interface MatchOverlayOptions {
   mine?: 'home' | 'away';
   /** A knockout final, tagged on the score bug for the whole match. */
   occasion?: 'final';
-  /** The big-words experiment: the pitch says it first, so a banner waits its turn and never repeats it. */
+  /** Big words: the pitch says it first, so a banner waits its turn and never repeats it. */
   bigWords?: boolean;
 }
 

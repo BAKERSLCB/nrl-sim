@@ -1,13 +1,13 @@
-// Labs: match controls (Leon, 30 Oct), big words (after the gridiron fork) and the card week (#846). Every experiment starts off.
+// Labs: match controls (Leon, 30 Oct), the pop-ups from before big words (#1574) and the card week (#846). Every experiment starts off.
 // `smallPrint` says when a switch takes effect; absent, it is the next match.
 export const EXPERIMENTS = [{
   id: 'match-controls',
   label: 'Match controls',
   note: 'Retro Bowl style: swipe to pass, step and kick on your own sets. Results count.',
 }, {
-  id: 'big-words',
-  label: 'Big words',
-  note: 'One big word at a time for the moments that matter. Steps, kicks and scrums stay quiet.',
+  id: 'old-pop-ups',
+  label: 'Old match pop-ups',
+  note: 'The small pop-ups from before big words, to compare. No name on the ball runner.',
 }, {
   id: 'card-week',
   label: 'Card week',

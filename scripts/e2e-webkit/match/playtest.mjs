@@ -282,7 +282,7 @@ export async function runPlaytest(browser, W = 667, H = 375) {
     for (const [name, seed, resumeAt, selector, words] of [
       ['ankle-tap', 1, 2707, '.nrl-mo-replay', 'Replay ankle tap'],
       ['held-up', 18, 4892, '.nrl-mo-replay', 'On the last! Handover.'],
-      ['stand', 2, 6645, '.nrl-mo-banner', 'GOAL-LINE STAND'],
+      ['stand', 2, 6645, '.nrl-bw-big', 'Repeat set'], // the big word has it; the banner gives way (#1574)
       ['line-held', 2, 6852, '.nrl-mo-banner', 'LINE HELD'],
       ['40-20', 6, 4899, '.nrl-mo-replay', 'Replay 40/20'],
       ['chasing-three', 6, 6460, '.nrl-mo-stakes', 'Try for the lead'],

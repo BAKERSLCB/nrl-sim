@@ -73,7 +73,7 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
-- **Big words (experiment, off by default).** Switch it on in Developer settings → Experiments → Big words, and a match says one big word at a time: orange when it's good for you, blue when it isn't. Tries, turnovers, penalties and clean breaks get one. Big hits and busts get a small tag. Steps, kicks and scrums stay quiet. [Rules and evidence](../specs/1574-big-words.md)
+- **One big word at a time in a match.** Tries, turnovers, penalties and clean breaks get a big word: orange when it's good for you, blue when it isn't. Big hits, busts and offloads get a small tag over the man. The ball runner's surname sits under his boots. Steps, kicks and scrums stay quiet, so there are about half as many words as before. The old pop-ups are in Developer settings → Experiments → Old match pop-ups. [Rules and evidence](../specs/1574-big-words.md)
 
 - **Starting a club and skipping a match on a phone.** The loader stays over the dock until the league picker can take focus. Both Skip buttons slow the stadium animation while the result is calculated and update the scoreboard together at full time. The web download is smaller. [Performance checks](../status/2026-12-chibi-art.md#club-setup-skip-and-download--29-december-2026)
 

@@ -28,7 +28,7 @@ import type { PlayId } from '../../data/plays';
 import type { SpecialId } from '../../data/specials';
 import { SPECIALS } from '../league/specials';
 import type { SpecialTile } from '../league/live/setPlays';
-import { SPECIAL_CARD_MS, specialFired } from './specialCard';
+import { SPECIAL_CARD_MS, sheetEntry, specialFired } from './specialCard';
 import type { KickoffCall, RestartLane } from '../league/kickoff';
 import type { PlayFit } from '../league/plays';
 import type { DifficultyEdge } from '../league/spread';
@@ -43,7 +43,7 @@ import { paidWord, wordFor } from './bigWords';
 import { PopupLayer } from './popupLayer';
 import { callPaidPopup, playBreakPopup, popupFor, surnameOf } from './popups';
 import { impactTier, playImpact, reducedMotion, reducedMotionQuery, saveKind } from './impact';
-import { GroundMarks, SprintLayer } from './sprintLayer';
+import { GAS_BAR_DROP, GAS_BAR_H, GroundMarks, SprintLayer } from './sprintLayer';
 import { WrestleBar } from './wrestleBar';
 import { ZoneLayer, bonusTryEnd } from './zoneLayer';
 import { awardCaption, CallerCGeneral, oneToBeat, takesLead } from '../../fx/callerCGeneral';
@@ -259,6 +259,8 @@ interface Sprite {
 
 /** What the live playback needs of the Match scene. */
 export interface LivePlaybackScene extends ViewSurface {
+  /** What the camera shows this frame, world px. */
+  popupView?(): PopupView;
   popupFrame?(): { view: PopupView; obstacles: PopupView[] };
   players: Record<Side, readonly (ViewSurface['players'][Side][number] & { sprite: Sprite })[]>;
   cameras: { main: { zoom: number; width?: number; worldView: { x: number; y: number; width: number; height: number }; shake?(ms: number, intensity: number): unknown } };
@@ -309,7 +311,7 @@ export interface LivePlaybackOptions {
   knockout?: boolean;
   /** The selected speed for a resumed match. */
   speed?: PlaybackSpeed;
-  /** The big-words experiment (bigWords.ts): one big word at a time instead of the pop-ups. */
+  /** Big words (bigWords.ts): one big word at a time, and the runner's name, instead of the pop-ups. */
   bigWords?: boolean;
   /** Spoken commentary for this watched match. */
   voice?: VoiceCommentary;
@@ -681,7 +683,7 @@ export class LivePlayback {
     this.keyMoments.clear();
     this.opts.voice?.stop();
     this.skipping = 'seek';
-    // Nobody sees a word go by at this pace: the banners say it all, as they do without the experiment.
+    // Nobody sees a word go by at this pace: the banners say it all, as they do with the old pop-ups.
     this.opts.overlay?.wordless?.(true);
     try {
       do {
@@ -1299,9 +1301,8 @@ export class LivePlayback {
 
   /** Where the men and the ball are in the window, for the big words. The canvas fills it. */
   private wordFrame(zoom: number): WordFrame {
-    const frame = this.scene.popupFrame?.();
     const v = this.scene.cameras.main.worldView;
-    const { left, top } = frame?.view ?? { left: v.x, top: v.y };
+    const { left, top } = this.scene.popupView?.() ?? { left: v.x, top: v.y };
     const tall = this.view.largePlayers ? 74 : 40;
     const at = (x: number, y: number): { x: number; y: number } => ({ x: (x - left) * zoom, y: (y - top) * zoom });
     const head = (side: Side, slot: number): { x: number; y: number } | null => {
@@ -1316,7 +1317,17 @@ export class LivePlayback {
     // Whoever has it, or the ball and a little air round it.
     const mid = at(w.x, w.y);
     const half = (man ? 18 : 10) * zoom, up = (man ? tall : 20) * zoom;
-    return { head, keepClear: [{ left: mid.x - half, top: mid.y - up, width: 2 * half, height: up }] };
+    return { head, keepClear: [{ left: mid.x - half, top: mid.y - up, width: 2 * half, height: up }], runner: this.runnerAt({ x: mid.x, y: mid.y + GAS_BAR_DROP * zoom + GAS_BAR_H + 2 }) };
+  }
+
+  /** Whoever has the ball, by surname, at `under`: below his boots and the gas bar there. Nobody while the live picture is not on screen or the match has stopped. */
+  private runnerAt(under: { x: number; y: number }): WordFrame['runner'] {
+    const cur = this.runner.cur;
+    const h = cur.ball.holder;
+    if (!h || this.replay || this.skipping || this.awaitingSkip || this.finishEmitted || this.runPicture || breakKind(cur)) return null;
+    const who = cur.players.find((p) => p.side === h.side && p.slot === h.slot)?.who;
+    const name = surnameOf(sheetEntry(this.opts[h.side], who)?.name);
+    return name ? { side: h.side, slot: h.slot, name, ...under } : null;
   }
 
   /** Pop-ups, the wrestle bar and sprint streaks, once the camera has moved this frame. */
@@ -1330,7 +1341,7 @@ export class LivePlayback {
       const a = this.scene.players[side][slot];
       return a ? { x: a.sprite.x, y: a.sprite.y } : null;
     };
-    if (this.words?.active) this.words.update(deltaMs, this.wordFrame(zoom));
+    if (this.words) this.words.update(deltaMs, this.wordFrame(zoom));
     if (this.popups.active) {
       const frame = this.scene.popupFrame?.();
       const v = cam.worldView;

@@ -1,4 +1,4 @@
-// src/match/view/bigWords.ts — the big-words experiment (after the gridiron fork's HUD): what earns a word
+// src/match/view/bigWords.ts — big words (#1574, after the gridiron fork's HUD): what earns a word
 // over the pitch, and what is up. Pure. One big word at a time for the things that change the game, a small
 // tag over a man for a few contacts, and nothing for the rest: the picture already shows a step or a kick.
 // The words themselves are popups.ts's, so both looks call a moment the same thing.
@@ -64,7 +64,7 @@ const BIG: Readonly<Record<string, Rule>> = {
 type Suits = Rule['good'];
 /** Contacts worth a tag, whoever's they are, and who each suits. */
 const TAGS: Readonly<Record<string, Suits>> = {
-  'break-tackle': 'theirs', 'big-hit': 'theirs', regather: 'theirs', 'run-down': 'theirs', injury: 'others',
+  'break-tackle': 'theirs', offload: 'theirs', 'big-hit': 'theirs', regather: 'theirs', 'run-down': 'theirs', injury: 'others',
 };
 /** Worth one only for the coached side: something he called, or can do something about. */
 const OWN_TAGS: Readonly<Record<string, Suits>> = {
