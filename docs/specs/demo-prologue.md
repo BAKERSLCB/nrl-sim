@@ -109,7 +109,7 @@ or a score for the two club weeks.
 ## Entry and recovery (#1323)
 
 The commercial switch stays off by default. Use `?commercial=1` on the dev server
-or build with `VITE_COMMERCIAL=1` for this path. Fresh demo players go straight
+or follow the [private test build steps](native-purchases.md). Fresh demo players go straight
 to the poster. Careers stays available for loading and importing, and owners can
 start a career normally. Developer Playtest uses its own namespace.
 
@@ -218,10 +218,11 @@ opens the offer.
 
 The [launch offer](../hub/marketing.md#pricing) appears over the current club
 on a Week 2 advance. There is one full-game purchase for this storefront.
+[iPhone and Android](native-purchases.md) show the store's own price, with no login.
 The test store makes no charge. Back and **Not now** return to the same club
 without advancing. Buying or restoring opens Week 2 with the kit, squad,
 facilities, budget and match result intact. There is no replay button on the
-offer. Only older demos without a Local receipt retain the Week 3 allowance.
+offer. Only private older demos without a Local receipt retain the Week 3 allowance.
 See [coach analytics](../hub/coach-analytics.md#the-demo-and-one-off-unlock).
 
 Mick recognises the first competitive fixture against `rival-reapers`, home

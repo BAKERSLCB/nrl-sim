@@ -13,6 +13,7 @@
     "build:android": "vite-node scripts/gen-icons.mjs && tsc --noEmit && NRL_NATIVE=1 vite build && node scripts/obfuscate-dist.mjs",
     "build:ios": "vite-node scripts/gen-icons.mjs && vite-node scripts/gen-ios-colors.mjs && vite-node scripts/gen-ios-captain.mjs && tsc --noEmit && NRL_NATIVE=1 NRL_PLATFORM=ios vite build && node scripts/obfuscate-dist.mjs",
     "build:ios:internal": "NODE_ENV=production NRL_CLOSED_TEST=1 NRL_RC_MODE= VITE_APP_ENV=local npm run build:ios && cap sync ios && python3 scripts/ios/check-privacy.py",
+    "build:ios:paid": "NODE_ENV=production NRL_CLOSED_TEST=0 VITE_RELEASE=1 VITE_DEV_SETTINGS=0 VITE_COMMERCIAL=1 VITE_WEB_CHECKOUT_URL= VITE_POSTHOG_KEY= VITE_APP_ENV=local NRL_RC_MODE=live NRL_RC_APP_ID=au.straightcooked.bigrugbycoach npm run build:ios && cap sync ios && python3 scripts/ios/check-privacy.py && sh scripts/check-native-store.sh ios/App/App/public",
     "testflight": "bash scripts/ios/testflight.sh",
     "typecheck": "tsc --noEmit",
     "release-notes": "vite-node scripts/release-notes.ts --",
@@ -42,6 +43,7 @@
     "@fontsource/inter": "^5.3.0",
     "@fontsource/jetbrains-mono": "^5.3.0",
     "@fontsource/oswald": "^5.3.0",
+    "@revenuecat/purchases-capacitor": "15.5.1",
     "phaser": "^3.80.0",
     "posthog-js": "^1.447.3"
   },

@@ -82,7 +82,11 @@ jobs:
       # for a release tag.
       - name: Check the release bundle builds (pull requests)
         if: ${{ github.event_name == 'pull_request' }}
-        run: ./android/gradlew -p android bundleRelease
+        # Release must never package the private demo that the debug APK uses.
+        run: |
+          npm run build:android
+          npx cap sync android
+          ./android/gradlew -p android bundleRelease
       - name: Name the APK
         run: cp android/app/build/outputs/apk/debug/app-debug.apk nrl-sim-test.apk
       - name: Upload the APK artifact

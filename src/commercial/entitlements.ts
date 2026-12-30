@@ -22,7 +22,7 @@ export interface Entitlements {
   tier: Tier;
   /** Where the full game was bought (standard); every platform for allPlatforms; none for demo. */
   platforms: Platform[];
-  source: 'stub' | 'revenuecat' | 'steam' | 'grandfathered';
+  source: 'web' | 'stub' | 'revenuecat' | 'steam' | 'grandfathered';
   /** When the answer was got (ms since epoch). */
   checkedAt: number;
 }

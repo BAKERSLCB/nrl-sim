@@ -7,8 +7,8 @@
 // The durable-saves work (#732) adds a second, separate route: src/core/storage/native.ts
 // (not src/native) is imported statically by main.ts and save.ts, and it reaches
 // src/core/storage/capacitorFiles.ts (which imports @capacitor/filesystem and /share) only
-// by a dynamic import written `IOS_CODE ? import('./capacitorFiles') : …`, so the build
-// folds it away off iOS. The allowlists below name those modules, and the last test pins
+// by a dynamic import written `IOS_CODE ? import('./capacitorFiles') : …` (or SHARE_CODE for
+// the export both apps use), so the web build folds it away. The allowlists below name those modules, and the last test pins
 // the route: no static import of capacitorFiles, no unguarded dynamic one. They are
 // harmless while #732 is not on the branch: each rule only bites when the file exists.
 import { describe, expect, it } from 'vitest';
@@ -56,14 +56,20 @@ describe('iPhone code stays out of the website and Android', () => {
     expect(main).not.toMatch(/^import [^\n]*native\//m);
   });
 
-  it('limits Capacitor imports to iOS plugins, storage, native updates and Android Back', () => {
+  it('limits Capacitor imports to iOS plugins, storage, native updates, purchases and Android Back', () => {
     const back = join('src', 'ui', 'back.ts');
     const source = readFileSync(back, 'utf8');
     expect(specifiers(source).filter(s => s.startsWith('@capacitor/'))).toEqual(['@capacitor/app']);
     expect(staticSpecifiers(source).filter(s => s.startsWith('@capacitor/'))).toEqual([]);
     expect(source).toContain("if (APP_PLATFORM === 'android') void installAndroidBack()");
     const users = SRC.filter((f) => specifiers(readFileSync(f, 'utf8')).some((s) => s.startsWith('@capacitor/')));
-    const expected = [back, NATIVE_UPDATES, join('src', 'native', 'clubWidgetsPlugin.ts'),
+    const purchases = join('src', 'commercial', 'revenuecat.ts');
+    const adapter = readFileSync(purchases, 'utf8');
+    expect(specifiers(adapter).filter(s => s.startsWith('@capacitor/'))).toEqual(['@capacitor/core', '@capacitor/app']);
+    expect(staticSpecifiers(adapter).filter(s => s.startsWith('@capacitor/'))).toEqual([]);
+    expect(adapter).toContain("await import('@revenuecat/purchases-capacitor')");
+    expect(adapter).toContain('!Capacitor.isNativePlatform()');
+    const expected = [back, NATIVE_UPDATES, purchases, join('src', 'native', 'clubWidgetsPlugin.ts'),
       join('src', 'native', 'liveMatchPlugin.ts'), ...(existsSync(CAPACITOR_FILES) ? [CAPACITOR_FILES] : [])];
     expect(users.sort()).toEqual(expected.sort());
   });
@@ -78,7 +84,7 @@ describe('iPhone code stays out of the website and Android', () => {
     expect(play).toEqual([NATIVE_UPDATES]);
   });
 
-  it('the save-file Capacitor code is reached only by a dynamic import behind IOS_CODE', () => {
+  it('the save-file Capacitor code is reached only by a dynamic import behind an app flag', () => {
     if (!existsSync(CAPACITOR_FILES)) return; // #732 not on this branch yet
     const importers = SRC.filter((f) => specifiers(readFileSync(f, 'utf8')).some((s) => s === './capacitorFiles' || s.endsWith('/capacitorFiles')));
     expect(importers).toEqual([STORAGE_NATIVE]);
@@ -86,7 +92,9 @@ describe('iPhone code stays out of the website and Android', () => {
     expect(staticSpecifiers(native).filter((s) => /capacitorFiles|^@capacitor\//.test(s))).toEqual([]);
     const dynamic = native.split('\n').filter((l) => /import\(\s*['"]\.\/capacitorFiles['"]/.test(l));
     expect(dynamic.length).toBeGreaterThan(0);
-    for (const line of dynamic) expect(line).toMatch(/IOS_CODE\s*\?/);
+    for (const line of dynamic) expect(line).toMatch(/(IOS|SHARE)_CODE\s*\?/);
+    // Android exports a save (a locked tester has no other way out), but never runs the mirror.
+    expect(dynamic.filter((line) => /SHARE_CODE/.test(line)).map((line) => /shareTextFile/.test(line))).toEqual([true]);
     // and only the save layer and the entry point load native.ts, statically, as a module with no plugin imports of its own
     const loaders = SRC.filter((f) => specifiers(readFileSync(f, 'utf8')).some((s) => normalize(join(dirname(f), s)) + '.ts' === STORAGE_NATIVE));
     expect(loaders.sort()).toEqual([join('src', 'core', 'save.ts'), join('src', 'main.ts')].sort());

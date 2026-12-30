@@ -40,6 +40,9 @@ export const APP_PLATFORM: AppPlatform =
  */
 export const IS_IOS_APP: boolean = typeof __NRL_PLATFORM__ !== 'undefined' && __NRL_PLATFORM__ === 'ios';
 
+/** True only in the Android build. Written on the raw define for the same folding. */
+export const IS_ANDROID_APP: boolean = typeof __NRL_PLATFORM__ !== 'undefined' && __NRL_PLATFORM__ === 'android';
+
 /** True inside a native app (Android or iPhone), false on the web. */
 export function isNativeApp(platform: AppPlatform = APP_PLATFORM): boolean {
   return platform !== 'web';

@@ -743,7 +743,9 @@ describe('web and Android: the mirror is off', () => {
     expect(src).toContain("export const IS_IOS_APP: boolean = typeof __NRL_PLATFORM__ !== 'undefined' && __NRL_PLATFORM__ === 'ios';");
     const native = readFileSync(new URL('../../src/core/storage/native.ts', import.meta.url), 'utf8');
     expect(native.match(/import\('\.\/capacitorFiles'\)/g)).toHaveLength(2);
-    expect(native.match(/IOS_CODE \? import\('\.\/capacitorFiles'\)/g)).toHaveLength(2);
+    // The mirror is iPhone only. The export is in both apps.
+    expect(native.match(/IOS_CODE \? import\('\.\/capacitorFiles'\)/g)).toHaveLength(1);
+    expect(native.match(/SHARE_CODE \? import\('\.\/capacitorFiles'\)/g)).toHaveLength(1);
   });
 
   it('startNativeMirror off iOS loads nothing and installs nothing', async () => {
@@ -760,8 +762,8 @@ describe('web and Android: the mirror is off', () => {
     expect(browserStorage()).toBe(before);
   });
 
-  it('the Android app links only the Back and Play update plugins and keeps its id and name', () => {
-    expect(capacitorConfig.android?.includePlugins).toEqual(['@capacitor/app', '@capawesome/capacitor-app-update']);
+  it('the Android app links Back, save export, Play updates and Purchases and keeps its id and name', () => {
+    expect(capacitorConfig.android?.includePlugins).toEqual(['@capacitor/app', '@capacitor/filesystem', '@capacitor/share', '@capawesome/capacitor-app-update', '@revenuecat/purchases-capacitor']);
     expect(capacitorConfig.appId).toBe('au.straightcooked.bigrugbycoach');
     expect(capacitorConfig.appName).toBe('Big Coach');
   });
@@ -782,7 +784,7 @@ describe('the iOS plugin chunks stay out of the web precache', () => {
 });
 
 describe('export', () => {
-  it('shares on iOS and downloads everywhere else', () => {
+  it('shares in the apps and downloads on the web', () => {
     expect(exportPath(true)).toBe('share-sheet');
     expect(exportPath(false)).toBe('browser-download');
     expect(exportPath()).toBe('browser-download'); // this web build

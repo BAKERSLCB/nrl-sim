@@ -3,8 +3,7 @@
 
 NRL Sim will be a premium game: a free demo, then a one-off unlock. This ticket
 lays the logic underneath that: who owns what, where the demo ends, and the flag
-that keeps all of it out of the live game until it is ready. There is no UI (the
-paywall is task 05), no login, no SDK, no keys and no network.
+that keeps all of it out of the live game until it is ready. For the current native test build see [#1961](native-purchases.md).
 
 Everything still undecided is a config value marked `// DECISION (Leon)` in the
 code; the table at the end lists them.
@@ -25,8 +24,7 @@ localStorage key is written (`tests/commercial/demo.test.ts` checks this with a
 storage spy over a whole soak season). The one exception is renaming a career already on the
 first-run record (see Grandfathering).
 
-`.env` and `.env.*` are git-ignored. Values needed later (RevenueCat's public key,
-Supabase's URL) come in as `import.meta.env.VITE_*` placeholders, never committed.
+`.env` and `.env.*` are git-ignored. Pass native settings through the build-only `NRL_RC_*` inputs. Never commit credentials.
 
 ## The model (`src/commercial/entitlements.ts`)
 
@@ -36,12 +34,12 @@ type Platform = 'web' | 'ios' | 'android' | 'steam';
 interface Entitlements {
   tier: Tier;
   platforms: Platform[];   // where standard was bought; all for allPlatforms; none for demo
-  source: 'stub' | 'revenuecat' | 'steam' | 'grandfathered';
+  source: 'stub' | 'revenuecat' | 'steam' | 'grandfathered' | 'web';
   checkedAt: number;       // ms since epoch
 }
 ```
 
-The tiers proposed:
+The model supports three tiers. Only demo and platform-specific standard are offered at launch ([#1959](https://github.com/ch-leon/nrl-sim/issues/1959)).
 
 | Tier | Gets |
 |---|---|
@@ -49,10 +47,13 @@ The tiers proposed:
 | standard | The full game on the platform it was bought on. |
 | allPlatforms | The full game everywhere, plus cloud saves moving between platforms. |
 
-`hasFullGame(ent, platform)` is the one rule that reads them: demo never, standard
+Store and release builds ask `ownsCareer()` in `gameStore.ts`: `standard`, for exactly this
+platform, from its own provider. allPlatforms and `CROSS_BUY_INCLUDED` never unlock there.
+
+Private demos and the stub use `hasFullGame(ent, platform)`: demo never, standard
 on its own platforms, allPlatforms everywhere. `CROSS_BUY_INCLUDED` stays off at launch under the
 [26 December decision](../hub/marketing.md#pricing). Only Standard is offered for
-sale. Keep reading allPlatforms when restoring an existing entitlement. The web build's own platform is `PLATFORM = 'web'`.
+sale. The web build's own platform is `PLATFORM = 'web'`.
 
 ## Providers
 
@@ -70,31 +71,18 @@ interface EntitlementProvider {
   with it off. In the dev build the console has
   `window.__nrlEntitlements.set('standard')` (and `.get()`); the game carries on at
   once, no reload. The hook is not in the production build.
-- **`RevenueCatProvider`** (`src/commercial/revenuecat.ts`): a typed seam only. It
-  takes an injected client shaped like RevenueCat's Purchases API (`logIn(appUserId)`,
-  `getCustomerInfo()`, `restorePurchases()`, `addCustomerInfoUpdateListener`) and
-  maps `CustomerInfo.entitlements.active` to ours:
-
-  | RevenueCat entitlement id (placeholder) | Ours |
-  |---|---|
-  | `all_platforms` | allPlatforms, every platform (wins over any standard) |
-  | `standard_web`, `standard_ios`, `standard_android` | standard, on each platform active |
-  | none active | demo |
-
-  The ids live in `RC_ENTITLEMENT_IDS` and must match the RevenueCat dashboard once
-  the project exists. The app user id will be the Supabase account's. Steam has no
-  RevenueCat id: our own server will check Steam ownership. Nothing in the game
-  imports this file yet, so it is not in the bundle; a test drives it with a fake
-  client.
+- **`RevenueCatProvider`** uses the Capacitor SDK with anonymous users. Only
+  an active, verified, non-expiring entitlement for the selected environment,
+  store, platform and product grants standard. See the [configuration and
+  test matrix](native-purchases.md). Paid web is separate.
 
 ## The service
 
-`getEntitlementService()` builds the service over the local stub (for now) and
-keeps the last good answer, in memory and in `nrl-sim-entitlements-cache`. A
-failed ask (offline, the store down) answers with that last answer: **a dropped
-network never re-locks a player**, even across a reload. A real answer that
-changes the tier (a refund) is taken. `snapshot()` gives the last answer at once,
-for the week tick, which is synchronous and can't wait on a promise.
+`gameEntitlements()` selects one service for the gate, offer and title. Private
+demos use the stub. SDK builds start from demo and read RevenueCat's native
+customer cache, never the editable stub or a prior JS answer. The service keeps
+the last verified snapshot on failure. A newer verified answer with no access
+relocks the gate after a refund. Careers are unchanged.
 
 ## The demo gate (`src/commercial/demo.ts`)
 
@@ -105,7 +93,7 @@ inherits access from an older club with the same name.
 
 `demoAllowsAdvance(state, ent)` checks the switch and platform first. An unowned
 Local career can only play Season 1, Week 1, with both saved choices.
-A legacy demo without a prologue receipt keeps `DEMO = { season: 1, lastWeek: 3 }`
+Only a private legacy demo without a prologue receipt keeps `DEMO = { season: 1, lastWeek: 3 }`
 and stops before Week 4.
 
 It covers every way a week moves on:
@@ -129,39 +117,17 @@ The same save resumes after ownership changes.
 
 ### Grandfathering
 
-`GRANDFATHER_EXISTING_SAVES` (a DECISION, default `true`): careers already on the
-device when the commercial build first runs there keep the full game, with
-`source: 'grandfathered'`, so people playing the free web build today don't lose
-them.
+**Decision, 27 Dec 2026** ([#835](https://github.com/ch-leon/nrl-sim/issues/835)).
+A production or RevenueCat build grants no ownership for old Classic or League
+careers, slot/name matches, imports, old caches or local demo purchases. Continue
+gates the existing free career while leaving the original and recovery options
+available. A Local club always reopens, with Round 1 free. The weekly gate
+checks ownership independently. Verified same-store
+ownership restores access to that platform. No changes to save formats.
 
-The save has no creation date, and `src/core/save.ts` is not touched, so on its
-first run (before the title screen, so a new game can't count) the commercial
-build records, in its own key `nrl-sim-commercial-first-run`:
-
-```json
-{ "at": 1767225600000, "slots": [{ "slot": 1, "clubName": "Cavehole Crushers" }] }
-```
-
-A pre-prologue career is grandfathered when its slot is in that list with the same club. So an existing
-career keeps playing, and still does after its own export is imported back into
-its slot; a new career started in that slot under another name is in the demo, and
-so is a save imported into another slot. (A new career in the same slot under the
-very same club name would pass. It can only happen on a device that already had
-that career, so it is left alone.)
-
-Renaming the club (Kit & colours, or a names file) adds an entry for the new name before the save
-changes, so the career keeps the full game. The old name stays, so an older export still counts. That
-widens the limit above: a new career in the same slot passes under any name the old one has had. A
-club from Grand Final Week never does, and that is every new club until the player has paid. If
-the record can't be written, the club isn't renamed. The record is read again before each write and
-before a career is refused, so a rename in another tab counts.
-
-This also happens with the flag off (#1847), so a career on the record isn't locked by a rename made
-between two commercial runs, such as a release rolled back and restored. It is the only commercial
-write with the flag off, and a device with no record is left alone: its first commercial run records
-the name the career has then. Careers renamed with the flag off before this fix can't be told from
-new ones, so they aren't repaired. A career started with the flag off, in a recorded slot and under
-a name on the record, falls under the same limit as above, and a rename keeps that too.
+For isolated local demos and browser CI, the previous first-run list and rename
+handling remain available, including the three-week legacy allowance. Those
+records cannot transfer ownership to a store build.
 
 ## Keys this adds (flag on only, except that a rename may update an existing first-run record)
 
@@ -169,7 +135,8 @@ a name on the record, falls under the same limit as above, and a rename keeps th
 |---|---|
 | `nrl-sim-entitlements-stub` | The stub's tier. Dev only: written by the console hook. |
 | `nrl-sim-entitlements-cache` | The service's last good answer. |
-| `nrl-sim-commercial-first-run` | The first commercial run on this device and the careers then. |
+| `nrl-sim-commercial-first-run` | Private QA only. Old slot and name record. |
+| `nrl-sim-purchase-hold:…` | Unresolved payment marker only. Never ownership. |
 
 None of the existing keys (`nrl-sim-save-slot-1..3`, `nrl-sim-save-v1`,
 `nrl-sim-save-corrupt`, `nrl-live-match-<slot>`, `nrlsim.iosInstallHintShown`)
@@ -180,11 +147,10 @@ changes, and the save format stays v21.
 | Switch | File | Default | What moving it does |
 |---|---|---|---|
 | `DEMO` | `src/commercial/demo.ts` | `{ season: 1, lastWeek: 3 }` | Last free week for legacy demo saves. |
-| `GRANDFATHER_EXISTING_SAVES` | `src/commercial/demo.ts` | `true` | `false` puts every career, old or new, in the demo. |
-| `CROSS_BUY_INCLUDED` | `src/commercial/entitlements.ts` | `false` | `true` (Option A) makes standard unlock every platform. |
-| `RC_ENTITLEMENT_IDS` | `src/commercial/revenuecat.ts` | placeholders | Must match the RevenueCat project's entitlement ids. |
+| `GRANDFATHER_EXISTING_SAVES` | `src/commercial/gameStore.ts` | Private QA only | Never grants access on store or release builds. |
+| `CROSS_BUY_INCLUDED` | `src/commercial/entitlements.ts` | `false` | Private demos only. `true` (Option A) makes standard unlock every platform. |
+| `RC_ENTITLEMENT_IDS` | `src/commercial/revenuecat.ts` | `full_career_ios`, `full_career_android`, `full_career_test` | Must match the RevenueCat project's entitlement ids. |
 
 ## Out of scope
 
-The paywall and any styled UI, per-country rules (task 05); login, Supabase, the
-RevenueCat SDK, Paddle or Stripe, anything on the network; Steam.
+Web accounts, web checkout, cross-buy and Steam.
