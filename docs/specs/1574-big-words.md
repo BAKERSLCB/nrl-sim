@@ -45,7 +45,8 @@ in `bigWordLayer.ts`.
 
 ## What goes quiet
 
-About 40 of the 76 pop-ups a match, same twelve matches. Per match:
+About 40 of the 76 pop-ups a match, same twelve matches. Nobody was coaching in them, so the rows
+marked "not counted" come from the rules. Per match:
 
 | Quiet | About | Still shown by |
 |---|---|---|
@@ -56,7 +57,11 @@ About 40 of the 76 pop-ups a match, same twelve matches. Per match:
 | Loose ball | 3 | the ball |
 | Scrum, handover, touch, drop-out taken | 5 | the players setting up |
 | Chasing, quick play-the-ball | 2 | nothing else on the pitch |
-| Penalty choice, advantage, play on, bench, back from the bin, ball watching | 2 | mostly commentary |
+| Penalty choice, advantage, play on, bench, back from the bin, a missed dive at the legs | 2 | mostly commentary |
+| Quick tap, a plain dead ball, ball watching | none seen | the players; mostly commentary |
+| Special moves (Posts Charge, Flat Chat, The Big One, Line Him Up) | not counted | the player's card, for either side |
+| A coach's call, a set play's name | not counted | the CALLED banner for the coach's own set play; commentary for the rest |
+| The rival's cooked man, and how his set play ended | not counted | commentary |
 
 ## Open questions
 
