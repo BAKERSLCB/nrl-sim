@@ -13,7 +13,7 @@
 import { bus } from '../../core/events';
 import { getState, stateInstallation, type GameState, type MissionOut, type MissionReceipt, type Player } from '../../core/state';
 import { CHALLENGE_EDITIONS, type ChallengeEditionId } from '../../data/individualChallengeRules';
-import { MISSIONS, type MissionDef, type MissionId } from '../../data/missions';
+import { MISSIONS, isMissionReservationId, type MissionDef, type MissionId } from '../../data/missions';
 import { CLUB_CURRENCIES, FACILITY_CATALOG, type ClubCurrency } from '../../data/facility';
 import { SPONSORS } from '../../data/sponsors';
 import { gearDef, type GearId } from '../../data/gear';
@@ -31,7 +31,8 @@ import {
 } from '../../systems/missions';
 import { sponsorStepsPreview } from '../../systems/sponsors';
 import { fmtSupporters } from '../../systems/supporters';
-import { clubReservations } from '../../systems/playerAvailability';
+import { clubReservations, type PlayerReservation } from '../../systems/playerAvailability';
+import { tripLine } from '../playerReservations';
 import { fmtMoney } from '../../utils/money';
 import { cardFace, ensureCardPartStyles, priceBadge, type CardPrice } from '../cards';
 import { ensureClubOfferStyles } from '../cards/clubOffers';
@@ -81,6 +82,7 @@ interface ReceiptView { text: string; gearId: GearId | null }
 
 export interface MissionsView {
   away: AwayView | null;
+  assignments: PlayerReservation[];
   offers: OfferView[];
   events: EventRowView[];
   receipts: ReceiptView[];
@@ -138,10 +140,10 @@ function backText(mission: MissionDef, state: GameState): string {
 }
 
 /** The mission out now, from the one list of who is away. */
-export function awayView(state: GameState): AwayView | null {
+export function awayView(state: GameState, reservations = clubReservations(state)): AwayView | null {
   const out = clubLoopOn(state) ? state.clubLoop.missions.out : null;
   if (!out || out.season !== state.season) return null;
-  const trip = clubReservations(state).find(r => r.playerId === out.playerId && r.title === MISSIONS[out.missionId].name);
+  const trip = reservations.find(r => r.playerId === out.playerId && r.title === MISSIONS[out.missionId].name);
   return { missionId: out.missionId, mission: MISSIONS[out.missionId].name, playerId: out.playerId, playerName: out.playerName,
     backWeek: (trip?.lastWeek ?? state.week + out.weeksToGo - 1) + 1 };
 }
@@ -194,7 +196,9 @@ function buildMissionsView(state: GameState, held: string | undefined, includeEv
   const events = includeEvents ? eventOpportunities(state)
     .filter((e): e is EventOpportunity & { id: EventRowView['id'] } => CAMP_AND_CONTEST_IDS.has(e.id))
     .map(e => ({ id: e.id, name: e.name, detail: e.detail })) : [];
-  return { away: awayView(state), offers, events,
+  const reservations = clubReservations(state);
+  return { away: awayView(state, reservations), offers, events,
+    assignments: reservations.filter(r => !isMissionReservationId(r.id)),
     receipts: state.clubLoop.missions.log.slice(-RECEIPTS_SHOWN).reverse().map(r => receiptView(state, r)) };
 }
 
@@ -431,13 +435,24 @@ export function openMissionsScreen(back?: () => void, from?: { label: string; of
     left.replaceChildren(...miniMissionRows(s, origin), ...(events ? events.top(s) : []), ...miniMissionHistory(s, origin), offers.length
       ? el('section', { class: 'nrl-missions-section', attrs: { 'data-missions-offers': '', 'aria-label': 'On offer' } }, cards)
       : section('On offer', 'data-missions-offers', empty('No jobs on. They turn up when they turn up; you can’t go looking.')));
+    const away = view.away && s.clubLoop.missions.out ? [awayCard(view.away, s.clubLoop.missions.out)] : [];
+    const booked: HTMLElement[] = [];
+    for (const trip of view.assignments) {
+      const name = s.squad.find(p => p.id === trip.playerId)?.name ?? 'Player';
+      const detail = trip.away ? tripLine(trip) : `${trip.title} · Week ${trip.week}`;
+      const row = el('article', { class: 'nrl-missions-card', attrs: { 'data-assignment-player': trip.playerId } },
+        el('span', { class: 'nrl-missions-name', text: name }),
+        el('p', { class: 'nrl-missions-line', text: detail }));
+      if (trip.away) away.push(row);
+      else booked.push(row);
+    }
     right.replaceChildren(
-      section('Away now', 'data-missions-away', view.away && s.clubLoop.missions.out ? awayCard(view.away, s.clubLoop.missions.out)
-        : empty('Nobody’s away. The whole squad’s home eating the oranges.')),
+      section('Away now', 'data-missions-away', ...(away.length ? away : [empty('Nobody’s away right now.')])),
+      ...(booked.length ? [section('Booked', 'data-missions-booked', ...booked)] : []),
       offerLine,
       ...(events ? [] : [section('Camp and contests', 'data-missions-events', ...(view.events.length ? view.events.map(eventRow) : [empty('Nothing on the calendar this season.')]))]),
       section('Receipts', 'data-missions-receipts', ...(view.receipts.length ? view.receipts.map(receiptRow)
-        : [empty('Nobody’s been anywhere yet.')])));
+        : [empty('No mission receipts yet.')])));
     lastPaint = { state: s, installation, held, pending };
     renderSelection(selected);
     if (focused) cards.querySelector<HTMLElement>(`[data-mission-offer="${focused}"]`)?.focus({ preventScroll: true });

@@ -453,7 +453,13 @@ export class LiveSim extends LivePositioning implements MatchSim {
           ? [{ ...cue.players[0] }, { ...cue.players[1] }] : [{ ...cue.players[0] }] };
       }
     }
-    if (open) snap.openRun = { dir: this.dir, through: this.lineBrokenBy === this.attacking };
+    if (open) {
+      snap.openRun = { dir: this.dir, through: this.lineBrokenBy === this.attacking };
+      // Read the plan actually in force. A queued change or a one-off call
+      // must not put the side into its usual running style a play early.
+      const attack = this.tactics[this.attacking].attack;
+      if ((attack === 'grind' || attack === 'expansive') && !this.playCall()) snap.openRun.style = attack;
+    }
     if (pace) snap.ruckPace = pace;
     const w = ph.kind === 'tackle' ? ph.wrestle : null;
     if (ph.kind === 'ruck' && ph.decision && this.tick < ph.decision.until && this.ruckReceiver(ph)) {

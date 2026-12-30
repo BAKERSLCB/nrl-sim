@@ -1833,7 +1833,8 @@ export class MatchScene extends Phaser.Scene {
     const title = rows.some((r) => r.id === 'kickoff') ? 'Kick-off' : attacking ? 'Your ball' : 'Their ball';
     if (this.trayTitle.textContent !== title) this.trayTitle.textContent = title;
     this.trayTitle.parentElement?.toggleAttribute('data-theirs', !attacking && title !== 'Kick-off');
-    const tackleText = title === 'Kick-off' ? '' : ` · tackle ${Math.min(SET_TACKLES, pb.controlTackle + 1)}`;
+    // The sim can still hold the scoring play's count until the restart leaves the boot.
+    const tackleText = title === 'Kick-off' || pb.controlPhase === 'restart' ? '' : ` · tackle ${Math.min(SET_TACKLES, pb.controlTackle + 1)}`;
     if (this.trayTackle && this.trayTackle.textContent !== tackleText) this.trayTackle.textContent = tackleText;
     const key = `${title}:${columns}:${plays.length > 0}:${rows.map((r) => r.buttons.map((b) => `${b.call}${b.locked !== undefined ? '#' : b.why === null ? '' : '-'}${b.special ? `@${b.special.slot}:${b.special.pending ? 'next' : b.why ?? ''}` : ''}`).join('+')).join(',')}`;
     // Just opened, nothing was under the finger yet. From then on new tiles, or the same ones moved, are a change (#608).
