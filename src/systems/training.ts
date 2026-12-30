@@ -14,7 +14,7 @@ import { clubLoopOn } from './clubLoop';
 import { wornGear } from './gear';
 import { awayPlayerIds } from './playerAvailability';
 import { bus } from '../core/events';
-import { getState, setState, type GameState, type Player, type PlacedFacility, type PlayerStats, type TrainingFocus } from '../core/state';
+import { commitClubAction, getState, setState, type GameState, type Player, type PlacedFacility, type PlayerStats, type TrainingFocus } from '../core/state';
 import { FACILITY_CATALOG, levelMult, type FacilityDef, type FacilityDefId } from '../data/facility';
 import { STAT_MAX, PROGRESSION } from '../config';
 import { activePack } from '../content';
@@ -219,8 +219,7 @@ export function spendSquadPoint(playerId: string, stat: keyof PlayerStats): bool
   if (at < 0) return false;
   const next = spendPoint(s.squad[at]!, stat);
   if (next === s.squad[at]) return false;
-  setState({ squad: s.squad.map((p, i) => (i === at ? next : p)) });
-  return true;
+  return commitClubAction(s, { ...s, squad: s.squad.map((p, i) => (i === at ? next : p)) });
 }
 
 /** Existing veteran decline only; hidden stats remain fixed. No passive growth. */
@@ -242,16 +241,14 @@ export function spendSquadByFocus(): PointSpend[] {
   const made = playersWithSpendablePoints(s).map((before) => ({ before, after: spendByFocus(before, s.training?.focus ?? 'balanced') }));
   if (!made.length) return [];
   const after = new Map(made.map((m) => [m.before.id, m.after]));
-  setState({ squad: s.squad.map((p) => after.get(p.id) ?? p) });
-  return made;
+  return commitClubAction(s, { ...s, squad: s.squad.map((p) => after.get(p.id) ?? p) }) ? made : [];
 }
 
 /** Take a spend back. Refused, all of it, once anything else has changed one of its players. */
 export function undoSquadSpend(made: readonly PointSpend[]): boolean {
   const s = getState();
   if (!made.length || awaitingCampReplay(s) || !made.every((m) => s.squad.includes(m.after))) return false;
-  setState({ squad: s.squad.map((p) => made.find((m) => m.after === p)?.before ?? p) });
-  return true;
+  return commitClubAction(s, { ...s, squad: s.squad.map((p) => made.find((m) => m.after === p)?.before ?? p) });
 }
 
 /** Weekly XP and decline. An away assignment can substitute for the XP and point spending. */

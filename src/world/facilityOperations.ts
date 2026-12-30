@@ -1,7 +1,7 @@
 // Headless facility operations shared by the placement controller and Undo.
 import { GRID_W, GRID_H, GROUNDS } from '../config';
-import { bus } from '../core/events';
-import { getState, setState, type GameState } from '../core/state';
+import { commitClubAction, getState, type GameState } from '../core/state';
+import { bookDecision, publishDecision } from '../systems/events';
 import { weekHeld } from '../core/time';
 import { FACILITY_CATALOG, upgradeCost, type FacilityDef, type FacilityDefId } from '../data/facility';
 import { buildPrice } from '../systems/buildPrice';
@@ -107,6 +107,20 @@ export function demolishRefund(def: FacilityDef, level: 1 | 2 | 3, constructionS
   return Math.round(constructionSpend * GROUNDS.DEMOLISH_REFUND_RATE);
 }
 
+/** Keep the plot, RNG, cash and season books in the same verified write.
+ * The ledger and HUD still get one receipt, already counted by Finance. */
+export function commitFacility(s: GameState, facilities: GameState['facilities'], delta: number,
+  reason: string, rngSeed = s.rngSeed): boolean {
+  const booked = bookDecision({
+    state: { ...s, facilities, rngSeed },
+    money: delta ? [{ amount: delta, reason }] : [],
+    news: [],
+  });
+  if (!commitClubAction(s, booked.state)) return false;
+  publishDecision(booked);
+  return true;
+}
+
 /**
  * Demolish a facility: remove it and refund part of what it cost (ledger reason
  * `demolish:<defId>`). Returns the refund, or null if there is no such facility.
@@ -117,8 +131,6 @@ export function demolishFacility(facilityId: string): number | null {
   if (weekHeld() || awaitingCampReplay(s) || !facility) return null;
   const def = FACILITY_CATALOG[facility.defId];
   const refund = demolishRefund(def, facility.level, facility.constructionSpend ?? 0);
-  const balance = s.money + refund;
-  setState({ facilities: s.facilities.filter((f) => f.id !== facilityId), money: balance });
-  if (refund > 0) bus.emit('money:changed', { delta: refund, reason: `demolish:${facility.defId}`, balance });
-  return refund;
+  const facilities = s.facilities.filter(f => f.id !== facilityId);
+  return commitFacility(s, facilities, refund, `demolish:${facility.defId}`) ? refund : null;
 }

@@ -25,7 +25,7 @@ import { bus } from '../core/events';
 import { getState, setState, stateInstallation, type GameState, type Lineup, type PlacedFacility, type Player } from '../core/state';
 import { FACILITY_CATALOG } from '../data/facility';
 import { fmtMoney } from '../utils/money';
-import { demolishFacility, validatePlacement } from '../world/facilityOperations';
+import { commitFacility, demolishFacility, validatePlacement } from '../world/facilityOperations';
 import { signPlayer, signingFee, type SignResult } from './freeagency';
 import { bookPlayerMovement } from './playerCareer';
 import { reconcileMiniMissionRoster } from './miniMissions/participants';
@@ -48,7 +48,7 @@ export interface UndoOffer {
   expiresAt: number;
   /** Whether `revert` would still put things back exactly in `s`. */
   canRevert(s: GameState): boolean;
-  revert(): void;
+  revert(): void | false;
 }
 
 let open: UndoOffer | null = null;
@@ -83,8 +83,10 @@ export function undoNow(now = Date.now()): boolean {
   const o = currentOffer(now);
   open = null;
   if (weekHeld() || !o || !o.canRevert(getState())) return false;
-  o.revert();
-  return true;
+  const owner = stateInstallation();
+  if (o.revert() !== false) return true;
+  if (owner === stateInstallation() && o.canRevert(getState())) offerUndo({ ...o, text: 'Couldn’t save Undo. Try again.', expiresAt: now + UNDO_MS }, 'info');
+  return false;
 }
 
 /**
@@ -126,10 +128,9 @@ export function offerBuild(f: PlacedFacility, cost: number, now = Date.now()): v
     canRevert: (s) => s.facilities.some((x) => x.id === f.id && x.level === f.level && x.x === f.x && x.y === f.y),
     revert: () => {
       const s = getState();
-      const balance = s.money + cost;
-      setState({ facilities: s.facilities.filter((x) => x.id !== f.id), money: balance });
-      bus.emit('money:changed', { delta: cost, reason: `undo:build:${f.defId}`, balance });
+      if (!commitFacility(s, s.facilities.filter(x => x.id !== f.id), cost, `undo:build:${f.defId}`)) return false;
       bus.emit('facility:removed', { facility: f, undo: true });
+      return;
     },
   });
 }
@@ -194,10 +195,9 @@ export function offerDemolish(f: PlacedFacility, index: number, refund: number, 
       const s = getState();
       const list = [...s.facilities];
       list.splice(Math.min(index, list.length), 0, f);
-      const balance = s.money - refund;
-      setState({ facilities: list, money: balance });
-      if (refund > 0) bus.emit('money:changed', { delta: -refund, reason: `undo:demolish:${f.defId}`, balance });
+      if (!commitFacility(s, list, -refund, `undo:demolish:${f.defId}`)) return false;
       bus.emit('facility:placed', f); // the scene, sounds and badges as for a build
+      return;
     },
   }, 'info');
 }

@@ -13,10 +13,10 @@ import type Phaser from 'phaser';
 import { weekHeld } from '../core/time';
 import { groundSites, PLOT_SIZE, sameGroundCell, type GroundCell } from '../data/grounds';
 import { isFacilityOpen, unlockReason } from '../systems/unlocks';
-import { getState, setState, type GameState, type PlacedFacility } from '../core/state';
+import { getState, type GameState, type PlacedFacility } from '../core/state';
 import { bus } from '../core/events';
 import { awaitingCampReplay } from '../systems/parkedLeagueFixture';
-import { addFacility } from '../data/club';
+import { prepareFacility } from '../data/club';
 import { FACILITY_CATALOG, type FacilityDef, type FacilityDefId } from '../data/facility';
 import { GROUNDS } from '../config';
 import { fmtMoney } from '../utils/money';
@@ -25,7 +25,7 @@ import { GhostPreview, strokeFootprint } from './ghostPreview';
 import { ghostStyle } from './buildFeedback';
 import { offerBuild } from '../systems/undo';
 import { buildPrice } from '../systems/buildPrice';
-import { footprintTiles, validatePlacement, type PlaceOpts, type PlaceValidation } from './facilityOperations';
+import { commitFacility, footprintTiles, validatePlacement, type PlaceOpts, type PlaceValidation } from './facilityOperations';
 
 export { demolishFacility, demolishRefund, facilitySpend, footprintTiles, validatePlacement } from './facilityOperations';
 export type { PlaceOpts, PlaceValidation } from './facilityOperations';
@@ -154,9 +154,8 @@ export function moveFacility(facilityId: string, x: number, y: number): MoveResu
   if (!v.ok) return v;
   const def = FACILITY_CATALOG[facility.defId];
   const fee = moveFee(def);
-  const balance = s.money - fee;
-  setState({ facilities: s.facilities.map((f) => (f.id === facilityId ? { ...f, x, y } : f)), money: balance });
-  if (fee > 0) bus.emit('money:changed', { delta: -fee, reason: `move:${facility.defId}`, balance });
+  const facilities = s.facilities.map(f => f === facility ? { ...f, x, y } : f);
+  if (!commitFacility(s, facilities, -fee, `move:${facility.defId}`)) return { ok: false, reason: 'save' };
   return { ok: true, fee };
 }
 
@@ -171,15 +170,15 @@ export function buildFacility(defId: FacilityDefId, x: number, y: number): Place
   const state = getState();
   if (!isFacilityOpen(state, defId) || !validatePlotPlacement(state, defId, x, y).ok) return null;
   const price = buildPrice(state, FACILITY_CATALOG[defId], 1);
-  const placed = addFacility(defId, x, y, 1, price);
-  if (placed) {
-    offerBuild(placed, price);
-    bus.emit('facility:built', placed);
-  }
-  return placed;
+  const built = prepareFacility(state, defId, x, y, 1, price);
+  if (!built || !commitFacility(state, [...state.facilities, built.facility], -price, `build:${defId}`, built.rngSeed)) return null;
+  bus.emit('facility:placed', built.facility);
+  offerBuild(built.facility, price);
+  bus.emit('facility:built', built.facility);
+  return built.facility;
 }
 
-/** Upgrade the current facility, charging and recording actual spend atomically. Autosave owns persistence. */
+/** Upgrade the current facility, charging and recording actual spend atomically. */
 export function upgradeFacility(facilityId: string): boolean {
   const s = getState();
   const facility = s.facilities.find((f) => f.id === facilityId);
@@ -188,13 +187,12 @@ export function upgradeFacility(facilityId: string): boolean {
   const nextLevel = (facility.level + 1) as 2 | 3;
   const cost = buildPrice(s, def, nextLevel);
   if (s.money < cost) return false;
-  const balance = s.money - cost;
-  setState({ facilities: s.facilities.map((f) => f.id === facilityId ? { ...f, level: nextLevel, constructionSpend: (f.constructionSpend ?? 0) + cost } : f), money: balance });
-  bus.emit('money:changed', { delta: -cost, reason: `upgrade:${facility.defId}`, balance });
+  const upgraded = { ...facility, level: nextLevel, constructionSpend: (facility.constructionSpend ?? 0) + cost };
+  if (!commitFacility(s, s.facilities.map(f => f === facility ? upgraded : f), -cost, `upgrade:${facility.defId}`)) return false;
   // The Coach's Office says it on its own card, with the calls it opened (ui/nowOpen.ts).
   const carded = facility.defId === 'coachsOffice' && s.settings.coachCalls !== false && !s.cardWeek;
   bus.emit('ui:notify', { text: `${def.name} upgraded to L${nextLevel}!`, kind: 'success', ...(carded ? { quiet: true } : {}) });
-  bus.emit('facility:upgraded', getState().facilities.find((f) => f.id === facilityId)!);
+  bus.emit('facility:upgraded', upgraded);
   return true;
 }
 
@@ -279,7 +277,7 @@ export function activeGroundsScene(): GroundsSceneLike | null {
  * validatePlacement, over a soft tint on every spot where the footprint fits
  * (#395). Aim, then build (#395): moving the ghost never spends anything;
  * confirm (the bar's Build here, or a mouse click on the ghost) commits via
- * spendMoney + addFacility, blocks the path grid, and emits facility:placed;
+ * buildFacility, blocks the path grid, and emits facility:placed;
  * cancel just tears the ghost down. Hover (mouse) draws a light outline only.
  */
 export class PlacementController {
@@ -495,6 +493,7 @@ export class PlacementController {
   private confirmMove(def: FacilityDef): PlaceValidation {
     const r = moveFacility(this.moving!.id, this.gx, this.gy);
     if (!r.ok) {
+      if (r.reason === 'save') return r;
       bus.emit('ui:notify', { text: reasonText(r.reason ?? ''), kind: 'info' });
       return r;
     }

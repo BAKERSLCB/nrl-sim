@@ -149,7 +149,6 @@ let portraitBlocked = false;
 async function boot(): Promise<void> {
   // The iOS app (docs/specs/ios.md Phase 2): put back any save the web view lost from
   // its native copy, and mirror every write from here on, before anything reads a save.
-  // Not awaited on the web or Android, where boot runs exactly as before.
   if (isIosNative()) await bootNativeMirror();
   if (import.meta.env.VITE_APP_ENV === 'dev' && devSettingsBuildOn()
     && location.origin === 'https://nrl-sim-dev.pages.dev' && new URLSearchParams(location.search).get('callerTrial') === '1') {
@@ -207,6 +206,10 @@ async function boot(): Promise<void> {
   // before any save is read, and straight into it, past the title.
   const playtest = bootCareerNamespace();
   const shortRun = playtest?.preset === 'short-run';
+  // Repair native career and finals slots before the title reads either one.
+  const confirmAction = !playtest && typeof __NRL_PLATFORM__ !== 'undefined'
+    && (__NRL_PLATFORM__ === 'android' || __NRL_PLATFORM__ === 'ios')
+    ? await (await import('./ui/deviceCheckpoint')).prepareDeviceCheckpoint() : undefined;
   // Until autosave takes over, discard pending title actions when navigating
   // away and re-read the career list if the browser restores the old page.
   const leaveTitle = (event: PageTransitionEvent) => { if (event.isTrusted) releaseAllSlotWriterLeases(); };
@@ -380,7 +383,7 @@ async function boot(): Promise<void> {
   wireHaptics(bus, getState().settings);
   window.removeEventListener('pagehide', leaveTitle);
   window.removeEventListener('pageshow', restoreTitle);
-  enableAutosave();
+  enableAutosave(undefined, confirmAction, choice.mode === 'finals' ? choice.prologue.id : undefined);
 
   // Finish installing the career and its save handlers as one operation. Let
   // the new loading stage paint before Phaser, the dock and the league picker

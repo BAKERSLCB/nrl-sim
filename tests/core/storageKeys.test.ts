@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEV_PROLOGUE_MODE_KEY, FINALS_PREFIX, FINALS_RUN_KEY, PROLOGUE_KEY } from '../../src/core/storageKeys';
+import { ACTION_CHECKPOINT_DB, DEV_PROLOGUE_MODE_KEY, FINALS_PREFIX, FINALS_RUN_KEY, PROLOGUE_KEY } from '../../src/core/storageKeys';
 import {
   LAST_SEEN_VERSION_KEY, LABS_KEY, DEV_SETTINGS_UNLOCK_KEY, ACADEMY_CLUB_KEY, ACADEMY_PIN_KEY, ROGUELITE_CARD_PREFIX, DEV_TEST_BACKUP_KEY, DEV_TEST_DISPLACED_KEY, DEV_TEST_PREFIX, CORRUPT_SAVE_KEY, DEVICE_ID_KEY, IOS_INSTALL_HINT_KEY, LEGACY_SAVE_KEY, LIVE_MATCH_PREFIX,
   coachMilestonesKey, liveMatchKey, recoveryKey, RECRUIT_VIEW_KEY, SQUAD_VIEW_KEY, retiredNoticeKey, retiredSaveKey, SAVE_META_PREFIX, SAVE_SLOT_PREFIX, saveMetaKey, slotKey,
@@ -39,6 +39,7 @@ describe('frozen storage keys (#360)', () => {
     expect(SAVE_META_PREFIX).toBe('nrl-sim-save-meta-');
     expect([1, 2, 3].map(saveMetaKey)).toEqual(['nrl-sim-save-meta-1', 'nrl-sim-save-meta-2', 'nrl-sim-save-meta-3']);
     expect(coachMilestonesKey(2)).toBe('nrl-sim-coach-milestones-2');
+    expect(ACTION_CHECKPOINT_DB).toBe('nrl-sim-action-checkpoint');
     expect(DEVICE_ID_KEY).toBe('nrl-sim-device-id');
     expect(LIVE_MATCH_PREFIX).toBe('nrl-live-match-');
     expect([1, 2, 3].map(liveMatchKey)).toEqual(['nrl-live-match-1', 'nrl-live-match-2', 'nrl-live-match-3']);
