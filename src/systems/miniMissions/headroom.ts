@@ -6,8 +6,8 @@ import type { EventEffect } from '../../data/events';
 import { isChampionsSeries } from '../../data/championsSeries';
 import { currentCalendarFixtures } from '../competitionCalendar';
 import { trainingFromChoice, trainingFromDefaults } from '../events';
-import { isFieldable } from '../lineup';
-import { awardAppearanceXp, spendsPointsMyself, xpBonusFacilities } from '../training';
+import { fitRivalSquad } from '../lineup';
+import { awardAppearanceXp, regularWeeks, spendsPointsMyself, xpBonusFacilities } from '../training';
 import type { MiniMissionSelection } from './selection';
 import { miniMissionVariant } from './variants';
 
@@ -40,7 +40,7 @@ function appearanceXpDue(s: GameState) {
   if (!match || isChampionsSeries(match.instance) && match.fixture.round === 3) return false;
   const {homeId,awayId} = match.fixture;
   const rival = s.league.clubs.find(c => c.id === (homeId === s.clubId ? awayId : homeId));
-  return !!rival?.squad && rival.squad.filter(isFieldable).length >= match.instance.definition.lineup.minSquad;
+  return !!rival?.squad && fitRivalSquad(s, rival).length >= match.instance.definition.lineup.minSquad;
 }
 
 function bonusChanges(p: Player, after: Player, gains: Partial<PlayerStats>) {
@@ -78,7 +78,7 @@ export function automaticSpendWarning(s: GameState, selection: MiniMissionSelect
   const trained = selection.squad.find(player => player.id === p.id)!;
   const starter = selection.starters.includes(p.id);
   const after = (starter || selection.bench.includes(p.id)) && appearanceXpDue(s)
-    ? awardAppearanceXp(trained,starter,xpBonusFacilities(s),s.training.focus,false) : trained;
+    ? awardAppearanceXp(trained,starter,xpBonusFacilities(s),s.training.focus,false,0,regularWeeks(s)) : trained;
   const withDefaults = trainingFromDefaults(s,after);
   const changes = bonusChanges(p,withDefaults,gains);
   if (!changes) return;

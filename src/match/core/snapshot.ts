@@ -72,6 +72,8 @@ export interface MissSnap {
   tick: number;
   x: number; y: number;
   approachX: number; approachY: number;
+  /** Direction from the carrier to the tackler at a successful palm-off. */
+  fendX?: number; fendY?: number;
   runX: number; runY: number;
   carrier: ContactPlayer;
   speed: number;
@@ -91,6 +93,10 @@ export interface FallSnap {
 }
 
 export interface PlayerSnap {
+  /** Available in this open passage. A busy runner or a retreating defender cannot signal. */
+  freeRun?: true;
+  /** Actual ruck assignments on a play-the-ball after a tackle. Ends when the ball rolls. */
+  ruckRole?: 'scoop' | 'marker';
   side: Side;
   slot: number;
   /** Field metres (see field.ts). */
@@ -132,6 +138,8 @@ export interface PlayerSnap {
   aerialCatchTick?: number;
   tryTick?: number;
   celebrationTick?: number;
+  /** The credited defender is back up after holding a runner off the turf. Set-piece only. */
+  heldUpRelease?: number;
   /** His error (knock-on, spill, stripped), missed goal or sin bin, for a short reaction (#667): reported for REACT_SNAP_TICKS after it. Presentation only. */
   reactTick?: number;
   react?: 'error' | 'miss' | 'bin';
@@ -160,8 +168,12 @@ export interface BallFlightSnap {
   startedTick: number;
   arrivesTick: number;
   fromLift: number;
+  /** Shape of the struck ball, retained past the kicker's follow-through. No goal verdict. */
+  kick?: { peak: number; endOverEnd: boolean };
   /** Hops of an actual low kick, for drawing the same curve between ticks. */
   grubber?: { peak: number; bounces: number };
+  /** Hops after an unclaimed kick, a spill or a charge-down. Passes and strips stay separate. */
+  rebound?: { peak: number; bounces: number };
   /** Hands the kick actually came off. Kept with that bounce, including after the player moves. */
   spill?: { player: ContactPlayer; x: number; y: number; headX: number; headY: number; contested: boolean };
   receiver?: ContactPlayer;
@@ -273,7 +285,7 @@ export interface SimEvent {
   toSlot?: number;
   /** A penalty called back to the original mark after advantage. */
   recalled?: true;
-  /** On the whistle that calls play back (a scrum, a penalty or the end of the half), when a side has a mission to film: the tick the advantage began. Evidence only; the sim never reads it. */
+  /** On the whistle that calls play back (a scrum, a penalty or the end of the half), the tick the advantage began. Evidence only; the sim never reads it. */
   calledBackFrom?: number;
   /** Read-only animation context for this contact outcome. */
   contact?: ContactSnap;
@@ -285,6 +297,8 @@ export interface SimEvent {
 export interface InterchangeExit {
   side: Side;
   who: string;
+  /** Only when they actually met at the interchange spot. */
+  replacement?: Pick<ContactPlayer, 'slot' | 'who'>;
   from: { x: number; y: number };
   tick: number;
   tired: 0 | 1 | 2;
@@ -293,11 +307,19 @@ export interface InterchangeExit {
 export const INTERCHANGE_EXIT_TICKS = 230;
 
 export interface Snapshot {
+  /** While the scrum forms, the player whose error was called back and his current captain. */
+  scrumError?: { player: ContactPlayer; captain: ContactPlayer };
+  /** Current attacking direction and whether this passage has already broken the line. */
+  openRun?: { dir: 1 | -1; through: boolean; style?: 'grind' | 'expansive' };
+  /** The pace the referee's restart already uses. Never inferred from the hit. */
+  ruckPace?: 'quick' | 'slow';
   dummyPass?: DummyPassSnap;
   /** Presentation history for a defender gathering the pass into his return. */
   interception?: InterceptionSnap;
   /** Recently replaced players taking their seats off the field. */
   interchangeExits?: InterchangeExit[];
+  /** Keys of injured players who have come off and cannot return this match. */
+  injuredOnBench?: Readonly<Partial<Record<Side, readonly string[]>>>;
   /** Actual structure prepared during contact (or a standalone PTB); renderers still use real positions. */
   attackShape?: AttackShapeSnap;
   setPlay?: SetPlaySnap;
@@ -354,6 +376,8 @@ export interface ClockSnap {
 }
 
 export interface WrestleSnap {
+  /** Travel so far, for the steps under a moving hold. */
+  metres?: number;
   side: Side;
   slot: number;
   fight: number;

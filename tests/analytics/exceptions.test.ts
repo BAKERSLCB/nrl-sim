@@ -4,6 +4,7 @@ import { beforeSend } from '../../src/analytics/clientConfig';
 import { __resetAnalytics, installExceptionTracking, startAnalytics, type AnalyticsClient, type ClientLoader } from '../../src/analytics';
 import { EXCEPTION_BURST_MAX, EXCEPTION_MAX_FRAMES, EXCEPTION_MESSAGE, EXCEPTION_WINDOW_MS, sanitizeException } from '../../src/analytics/exceptions';
 import { __setLabs } from '../../src/labs/flags';
+import { stubLocalStorage } from '../commercial/memStorage';
 import { keepShareChoice } from '../../src/analytics/consent';
 import type { AnalyticsEnv, AnalyticsPage } from '../../src/analytics/config';
 
@@ -27,6 +28,7 @@ describe('JavaScript error tracking (#548)', () => {
   let capture: Mock<NonNullable<AnalyticsClient['captureException']>>;
   let load: Mock<ClientLoader>;
   beforeEach(() => {
+    stubLocalStorage();
     keepShareChoice('yes'); // #455: so a page read for real is refused for the reason under test
     __resetAnalytics();
     target = new EventTarget();

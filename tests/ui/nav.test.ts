@@ -133,7 +133,7 @@ describe('the marker (#344)', () => {
   r.set('squad', 'Squad', () => {}, { holds: ['recruit'] });
   r.set('events', 'Season', () => {}, { holds: ['ladder'] });
   r.set('recruit', 'Recruit', () => {}, { hidden: true });
-  r.set('staff', 'Staff & Board', () => {}, { more: true });
+  r.set('finance', 'Finance', () => {}, { more: true });
   r.set('help', 'Guide', () => {}, { gear: true });
 
   it('marks nothing with nothing over the grounds: there is no home tab (#1377)', () => {
@@ -148,7 +148,7 @@ describe('the marker (#344)', () => {
   });
 
   it('marks both CLUB and the tile for a screen opened from a tile', () => {
-    expect(navMarks(r, 'staff', false)).toEqual({ current: ['staff', OFFICE_ID], open: [OFFICE_ID] });
+    expect(navMarks(r, 'finance', false)).toEqual({ current: ['finance', OFFICE_ID], open: [OFFICE_ID] });
   });
 
   it("while CLUB's sheet is up: CLUB shows ▴ and no tab is current", () => {
@@ -175,9 +175,9 @@ describe('the five tabs and what they hold (#1377)', () => {
 
   it('lights the tab for each of its segments and links', () => {
     const lit = (key: string): string | null => r.owner(key);
-    expect(['recruit'].map(lit)).toEqual(['squad']);
+    expect(['recruit', 'staff'].map(lit)).toEqual(['squad', 'squad']);
     expect(['drills', 'kitbag'].map(lit)).toEqual(['training', 'training']);
-    expect(['plan', 'plays', 'calls', 'playbook'].map(lit)).toEqual(['lineup', 'lineup', 'lineup', 'lineup']);
+    expect(['plan', 'plays', 'calls'].map(lit)).toEqual(['lineup', 'lineup', 'lineup']);
     expect(['missions', 'fixtures', 'ladder', 'history'].map(lit)).toEqual(['events', 'events', 'events', 'events']);
     expect(r.inMore('build')).toBe(true);
   });
@@ -335,7 +335,7 @@ describe('the tabs stay put when one opens (#607)', () => {
     const nav = createNav();
     nav.registerScreen('squad', 'Squad', () => openScreen(el('div'), undefined, 'squad'));
     nav.registerScreen('events', 'Season', () => openScreen(el('div'), undefined, 'events'));
-    nav.registerScreen('staff', 'Staff & Board', () => {}, { more: true });
+    nav.registerScreen('finance', 'Finance', () => {}, { more: true });
     const body = document.body as unknown as StubNode;
     const ids = ['squad', 'events', 'office'];
     const tab = (id: string): StubNode => body.querySelector(`[data-screen="${id}"]`)!;

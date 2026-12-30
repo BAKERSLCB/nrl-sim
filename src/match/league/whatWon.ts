@@ -20,6 +20,7 @@ import { PLAYS_BY_ID, type PlayId } from '../../data/plays';
 import type { PlayCredit, SpecialRecord, TeamSheet, TraitCredit, WhatWon } from '../../sim/events';
 import { matchSideActors } from '../../sim/matchActors';
 import { playOfDetail, sheetPlays } from './plays';
+import { CallMoments } from './callMoments';
 
 /** Sim event kinds whose trait label is not a win for the player the event names. */
 const NOT_A_WIN: ReadonlySet<string> = new Set(['tackle', 'penalty', 'gamble']);
@@ -41,12 +42,16 @@ export class WhatWonTally {
   private running: { tally: PlayTallied; open: boolean; broke: boolean; undo?: { tick: number; was: PlayTallied } } | null = null;
   private readonly actors: Record<Side, ReturnType<typeof matchSideActors>>;
 
-  constructor(sheets?: Readonly<Record<Side, TeamSheet>>) {
+  readonly calls: CallMoments;
+
+  constructor(sheets?: Readonly<Record<Side, TeamSheet>>, ai?: readonly Side[]) {
+    this.calls = new CallMoments(sheets, ai);
     this.actors = { home: matchSideActors(sheets?.home), away: matchSideActors(sheets?.away) };
     this.brought = { home: sheetPlays(sheets?.home.plays), away: sheetPlays(sheets?.away.plays) };
   }
 
   note(e: SimEvent): void {
+    if (e.calledBackFrom !== undefined) this.calls.recall(e.calledBackFrom);
     this.notePlay(e);
     if (e.recalled || e.side === undefined || (!e.player && e.playerId === undefined)) return;
     const fired = e.kind === 'signature-play' || e.kind === 'special';
@@ -129,13 +134,14 @@ export class WhatWonTally {
     if (e.kind === 'try' || ENDS_PLAY.has(e.kind) || (e.kind === 'kick' && !PLAYS_BY_ID[tally.play].kick)) run.open = false;
   }
 
-  /** The tally so far, copied; undefined when no trait was credited, no special fired and no play led to anything. */
+  /** The report so far, copied. Absent when no action earned a row. */
   result(): WhatWon | undefined {
     const plays: PlayCredit[] = [...this.plays.values()].flatMap(({ player, ...p }) => (player && (p.tries || p.breaks) ? [{ ...p, player }] : []));
-    if (!this.traits.size && !this.specials.length && !plays.length) return undefined;
+    const coaching = this.calls.result();
+    if (!this.traits.size && !this.specials.length && !plays.length && !coaching.length) return undefined;
     return {
       traits: [...this.traits.values()].map((c) => ({ ...c })), specials: this.specials.map((s) => ({ ...s })),
-      ...(plays.length ? { plays } : {}),
+      ...(plays.length ? { plays } : {}), ...(coaching.length ? { coaching } : {}),
     };
   }
 }

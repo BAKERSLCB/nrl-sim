@@ -13,14 +13,17 @@ import type { MatchSim } from '../core/engine';
 import { toMatchEvent } from '../league/events';
 import { LiveView } from '../view/liveView';
 import { toFieldPt } from '../core/field';
+import { clamp } from '../core/vec';
 import { BreakClock } from '../view/walkOff';
+import { finishCrowd } from '../view/finishCrowd';
 import { PopupLayer } from '../view/popupLayer';
 import { ContestLayer } from '../view/contestLayer';
 import { SetPlayLayer } from '../view/setPlayLayer';
 import { DuelLayer } from '../view/duelLayer';
 import { HALF_BREAK, shownBreak } from '../view/lineBreak';
 import { popupFor } from '../view/popups';
-import { kickCaught } from '../view/kickLayer';
+import { KickSounds } from '../view/kickSound';
+import { KickLayer, KickWatch, type Frame, type FrameMargin } from '../view/kickLayer';
 import { cardFactsFor, sheetPortrait, specialCardView, specialFired } from '../view/specialCard';
 import { impactTier, playImpact, reducedMotion, saveKind } from '../view/impact';
 import { shotHeld, tryShot, type TryShot } from '../view/tryShot';
@@ -29,6 +32,7 @@ import { GroundMarks, SprintLayer } from '../view/sprintLayer';
 import { TRAIT_FAST_FROM, TRAIT_SLOW_FACTOR, TRAIT_SLOW_MS, TraitLayer, TraitRoster } from '../view/traitLayer';
 import { LegsLayer } from '../view/legsLayer';
 import { FATIGUE } from '../league/fatigue';
+import { LIVE } from '../league/live/knobs';
 import type { LabController } from './controller';
 import { MATCH_PREVIEW } from '../preview';
 import { blendPace, KeyMoments, playbackPace } from '../view/livePlayback';
@@ -51,6 +55,13 @@ const DEPTH_POPUP = 74_000;
 /** A big moment's close-up lasts this long before easing back out. */
 const CLOSEUP_MS = 1500;
 
+/** The compact panel already has the left inset. The flight, flags and call need the other edges too. */
+function screenInsets(): FrameMargin {
+  const css = getComputedStyle(document.documentElement);
+  const read = (side: string) => parseFloat(css.getPropertyValue(`--nrl-safe-${side}`)) || 0;
+  return { left: read('l'), right: read('r'), top: read('t'), bottom: read('b') };
+}
+
 export class LabScene extends MatchScene {
   private controller!: LabController;
   private view: LiveView | null = null;
@@ -71,6 +82,11 @@ export class LabScene extends MatchScene {
   private closeupUntil = 0;
   /** The walk-off plays on after the full-time whistle stops the sim (#675). */
   private readonly breakClock = new BreakClock();
+  private readonly kickSounds = new KickSounds();
+  private readonly kicks = new KickWatch();
+  private kickLayer: KickLayer | null = null;
+  // The lab's controls sit at the left. It has no coach tray.
+  protected override readonly kickMargins = { top: 48, bottom: 20, left: 32, right: 32 };
   private previewPace = 1;
   private previewMoments = new KeyMoments();
   private previewTick = 0;
@@ -97,6 +113,8 @@ export class LabScene extends MatchScene {
     this.backBtn = null;
     this.view = this.createView?.(this, this.sheets) ?? new LiveView(this);
     this.popups = new PopupLayer(this, DEPTH_POPUP);
+    this.kicks.clear();
+    this.kickLayer = new KickLayer(this, { air: DEPTH_POPUP - 2, ground: -79_999 }, () => this.sideColors);
     this.contest = new ContestLayer(this, DEPTH_POPUP - 3, -79_999);
     this.setPlayInk = new SetPlayLayer(this, (fx, fy) => this.fieldToWorld(fx, fy));
     this.duelLayer = new DuelLayer(this, DEPTH_POPUP - 3);
@@ -107,6 +125,19 @@ export class LabScene extends MatchScene {
     this.sprintLayer.setRoster(new TraitRoster({ home: this.sheets.home, away: this.sheets.away }));
     this.legsLayer = new LegsLayer(this, DEPTH_POPUP - 2, FATIGUE);
     const r = this.controller.runner;
+    const artStep = r.onStep;
+    r.onStep = () => {
+      artStep?.();
+      this.view?.watchTry(r.cur, r.history);
+      if (this.view) this.kicks.observe(r.prev, r.cur, this.view, !r.onEvents);
+      // Runner clears onEvents for seek/skip, but still rebuilds the art on every tick.
+      if (r.playing && r.onEvents) {
+        this.kicks.slowDrop(r.tick, r);
+        this.kickSounds.step(r.prev, r.cur);
+      }
+    };
+    // A link can start halfway through a kick. Observe the strike before painting the paused frame.
+    const openedBookmark = this.controller.loadBookmark();
     this.duelSim = r.current;
     const record = this.controller.scuffles;
     let scuffle: BiffHandle | undefined;
@@ -138,7 +169,10 @@ export class LabScene extends MatchScene {
     };
     if (MATCH_PREVIEW) document.addEventListener('visibilitychange', onVisibility);
     if (MATCH_PREVIEW) window.addEventListener('resize', onResize);
-    this.view.draw(r.prev, r.cur, 0, 1);
+    this.view.draw(r.prev, r.cur, r.tick > 0 ? 1 : 0, 1);
+    // A link can start a whole half-field from the default camera. Show
+    // the selected play immediately, leaving later seeks to the normal follow.
+    if (this.kicks.kick || (openedBookmark && !MATCH_PREVIEW && !this.controller.params.scrum)) this.cutToFrame();
     if (this.controller.params.scrum) {
       // The corner fixture starts at the touchline. Frame the spill on the first
       // playable frame, including when the visitor just rotated out of portrait.
@@ -154,6 +188,8 @@ export class LabScene extends MatchScene {
       r.onEvents = null;
       this.popups?.destroy();
       this.popups = null;
+      this.kickLayer?.destroy();
+      this.kickLayer = null;
       this.contest?.destroy();
       this.contest = null;
       this.setPlayInk?.destroy();
@@ -207,12 +243,17 @@ export class LabScene extends MatchScene {
       const ev = toMatchEvent(sim, r.cur, this.ids);
       if (ev) bus.emit('match:event', ev);
       if (e.kind === 'penalty') bus.emit('match:penalty', { tick: e.tick });
-      if (kickCaught(sim, r.cur)) bus.emit('match:kick-caught', { tick: e.tick });
       if (e.kind === 'line-break' && e.detail !== HALF_BREAK) bus.emit('match:clean-break', { tick: e.tick });
       if (saveKind(e) && e.side) bus.emit('match:try-saved', { side: e.side, teamId: this.ids[e.side] });
+      if (e.kind === 'charge-down' && e.side && finishCrowd(r.cur)) {
+        bus.emit('match:field-goal-blocked', { side: e.side, teamId: this.ids[e.side] });
+      }
       if (e.kind === 'goal-line-stand' && e.side) bus.emit('match:goal-line-stand', { side: e.side, x: toFieldPt(r.cur.ball).fx });
     }
   }
+
+  protected override get crowdPlaying(): boolean { return this.controller.runner.playing; }
+  protected override get crowdScore() { return this.controller.runner.cur.score; }
 
   protected override stadiumWind(): WindDirection {
     return (this.controller.runner.current as LiveSim).wind;
@@ -228,6 +269,49 @@ export class LabScene extends MatchScene {
   /** The lab's own clock: its runner's speed. */
   protected override playSpeed(): number {
     return this.controller.runner.speed;
+  }
+
+  /** A paused draw repeats the last velocity, even while the runner stands still. */
+  protected override get useCarrierLead(): boolean {
+    return super.useCarrierLead && (!!MATCH_PREVIEW || !!this.controller.params.scrum || this.controller.runner.playing);
+  }
+
+  protected override kickFraming(view: { width: number; height: number }, base: number): Frame | null {
+    return this.kickLayer?.framing(this.kicks.kick, (x, y) => this.fieldToWorld(x, y), view, base, this.kickMargins, this.kicks.drop) ?? null;
+  }
+
+  /** For a wide conversion the kicker and the posts can be more than a screen apart.
+   * Follow whoever has the ball, then leave room for both flags during the decision. */
+  private frameConversion(panelRight: number, insets: FrameMargin, alpha: number): void {
+    const { conversion, ball, players, tick } = this.controller.runner.cur;
+    if (!conversion) return;
+    // The tools include the left inset. Leave a little turf under the boots for the drop.
+    const margins = { ...insets, left: panelRight, bottom: Math.max(10, insets.bottom) };
+    if (!conversion.decision && ball.holder) {
+      const kicker = this.players[ball.holder.side][ball.holder.slot];
+      if (kicker) this.keepImageInFrame(kicker.sprite, margins);
+      return;
+    }
+    // Bring the flags into view as the kick approaches. The ball gets the last
+    // adjustment while the flight and both judges cannot yet fit together.
+    if (this.officials?.conversionFocus) {
+      for (const judge of this.officials.judgeImages) this.keepImageInFrame(judge, margins);
+    }
+    // The flight starts at the boot, before the leg has swung through. Hold
+    // the kicker through that pose, then ease over to the flags by the last
+    // quarter of the flight. Use match time so a seek or pause agrees.
+    if (!conversion.decision && ball.flight) {
+      const kicker = players.find(p => p.goalKick);
+      if (kicker) {
+        const { startedTick, arrivesTick } = ball.flight;
+        const start = startedTick + LIVE.kickLockTicks;
+        const end = startedTick + (arrivesTick - startedTick) * 0.75;
+        const u = clamp((tick - 1 + alpha - start) / Math.max(1, end - start), 0, 1);
+        const pan = u * u * (3 - 2 * u);
+        this.keepImageInFrame(this.players[kicker.side][kicker.slot]!.sprite, margins, 1 - pan);
+      }
+    }
+    if (this.ball.sprite.visible) this.keepImageInFrame(this.ball.sprite, margins);
   }
 
   override update(time: number, delta: number): void {
@@ -250,16 +334,36 @@ export class LabScene extends MatchScene {
       r.update(delta);
       r.setSpeed(chosen);
       this.previewTick = r.tick;
-    } else r.update(delta);
+    } else {
+      const atBreak = r.cur.phase?.kind === 'half-time';
+      r.update(delta);
+      // At ×4 a frame can step past the placement tick. LiveView only sees
+      // the last two snapshots, so carry over its usual change-of-ends cut.
+      if (atBreak && r.prev.phase?.kind === 'restart' && r.cur.phase?.kind === 'restart' && !this.controller.params.scrum) {
+        this.cutIfFollowing();
+      }
+    }
+    if (r.tick === 0) this.kicks.clear();
     // Step and seek select a whole snapshot. A pause between ticks keeps its fractional frame.
     const alpha = !r.playing && r.alpha === 0 ? 1 : r.alpha;
     this.view?.draw(r.prev, r.cur, alpha, r.playing ? shownSpeed : 0.001, this.breakClock.advance(r.cur, delta, shownSpeed, r.finished));
+    if (r.playing) this.kickSounds.draw(r.cur, alpha);
     // The close-up MatchScene picked for a big moment eases back out after a beat.
     if (this.closeupUntil && time > this.closeupUntil) {
       this.closeupUntil = 0;
       this.endCloseUp();
     }
+    // A link can land on the catch or rebound without ever painting a frame in flight.
+    const kick = this.kicks.kick;
+    const frameKick = this.kicks.drop || r.cur.ball.flight?.via === 'kick' || r.cur.conversion || kick?.downTick === r.tick ||
+      (kick?.reboundUntil ?? -1) >= r.tick;
+    const panel = frameKick || this.popups?.active ? document.querySelector('.nrl-lab') : null;
+    const compact = panel?.matches('[data-collapsed]:not([data-corner], [data-preview])');
+    const controls = frameKick || compact ? panel?.getBoundingClientRect() : undefined;
+    if (frameKick && controls) this.kickMargins.left = Math.min(controls.right + 24, window.innerWidth - 160);
     super.update(time, delta); // camera follows the ball the view just placed
+    const insets = compact && (r.cur.conversion || this.popups?.active) ? screenInsets() : null;
+    if (controls && insets && r.cur.conversion) this.frameConversion(controls.right, insets, alpha);
     const feet = (side: Side, slot: number): { x: number; y: number } | null => {
       const a = this.players[side][slot];
       return a ? { x: a.sprite.x, y: a.sprite.y } : null;
@@ -267,6 +371,7 @@ export class LabScene extends MatchScene {
     const cam = this.cameras.main;
     // The layers are screen-sized in CSS px: they take the camera's zoom in CSS terms (#627).
     const zoom = cssZoom(cam);
+    if (this.view) this.kickLayer?.draw(this.kicks.kick, r.playing ? delta : 0, zoom, this, this.view, r.cur);
     const ground = this.groundMarks.frame(this, !!this.view?.largePlayers);
     this.setPlayInk?.update(r.cur, zoom, (side, slot) => {
       const a = this.players[side][slot];
@@ -274,6 +379,18 @@ export class LabScene extends MatchScene {
     });
     if (this.popups?.active) {
       const { view, obstacles } = this.popupFrame();
+      // The call can sit below the tools or beside them. Use the same CSS
+      // pixels as the kick margin, projected through this frame's camera.
+      if (controls && insets) {
+        obstacles.push({
+          left: view.left + controls.left / zoom, top: view.top + controls.top / zoom,
+          width: controls.width / zoom, height: controls.height / zoom,
+        });
+        view.left += insets.left / zoom;
+        view.top += insets.top / zoom;
+        view.width -= (insets.left + insets.right) / zoom;
+        view.height -= (insets.top + insets.bottom) / zoom;
+      }
       this.popups.update(delta, zoom, feet, view, !!this.view?.largePlayers, obstacles);
     }
     this.contest?.update(delta, zoom, (fx, fy) => this.fieldToWorld(fx, fy), feet);
@@ -299,6 +416,7 @@ export class LabScene extends MatchScene {
   private checkDuelSource(sim: MatchSim): void {
     if (sim === this.duelSim) return;
     this.duelSim = sim;
+    if (this.kicks.kick) this.cutToFrame();
     this.popups?.clear();
     this.duelLayer?.clear();
     this.traits?.clear();

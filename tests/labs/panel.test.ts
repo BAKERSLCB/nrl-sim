@@ -6,6 +6,10 @@ it('describes every switch, its effect and when it applies', () => {
     note: 'Retro Bowl style: swipe to pass, step and kick on your own sets. Results count.',
     on: false, smallPrint: 'Changes take effect at the next match.',
   }, {
+    id: 'old-pop-ups', label: 'Old match pop-ups',
+    note: 'The small pop-ups from before big words, to compare. No name on the ball runner.',
+    on: false, smallPrint: 'Changes take effect at the next match.',
+  }, {
     id: 'card-week', label: 'Card week',
     note: 'Adds Card week (test) to new League careers and the Silver City presets to Roguelite starts.',
     on: false, smallPrint: 'Existing careers keep their cards when you switch this off.',

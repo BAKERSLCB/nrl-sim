@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { BASE, confirmStartingLeague, IPHONE_UA, reachProblems, setupStep } from '../common.mjs';
+import { BASE, confirmStartingLeague, IPHONE_UA, reachProblems, waitForClubForm } from '../common.mjs';
 
 const notes = JSON.parse(readFileSync('src/content/changelog.json', 'utf8'));
 
@@ -22,16 +22,13 @@ export async function runWhatsNew(browser) {
     };
     try {
       await page.goto(BASE);
-      await setupStep(page, 1);
+      await waitForClubForm(page);
       await page.locator('[data-nrl-clubname]').fill('Test Club');
-      await setupStep(page, 2);
       await tap('[data-nrl-start]');
       await confirmStartingLeague(page);
       await tap('[data-expansion-work]');
-      await page.locator('.nrl-tutorial-skip').waitFor();
       assert.equal(await card.count(), 0);
       assert.equal(await page.evaluate(() => localStorage.getItem('nrlsim.lastSeenVersion')), notes[0].version);
-      await tap('.nrl-tutorial-skip');
       await page.evaluate(() => localStorage.setItem('nrlsim.lastSeenVersion', '0.0.1'));
       await page.reload();
       await tap('[data-nrl-continue-1]');

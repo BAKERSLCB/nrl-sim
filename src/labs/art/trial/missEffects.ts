@@ -1,7 +1,6 @@
 import { noise2 } from '../../../art/pixel';
-import { ink, palette, PixelBuffer } from '../chibi/ink';
-import { boot, turn } from '../chibi/limbs';
-import { reduce } from '../chibi/scale';
+import { PixelBuffer } from '../chibi/ink';
+import { chasingBoots, flyingBoot } from './looseBoots';
 import type { Uniform } from './frame';
 import type { MissFrame } from './miss';
 import { breakHighlight } from './breakHighlight';
@@ -41,13 +40,6 @@ function turf(b: PixelBuffer, age: number, power: number) {
     b.fillRect(x - r, y, 2 * r, r + 1, 0x543427);
     b.line(x - r, y, x + r, y - 1, i % 2 ? 0xa8d45e : 0xd79b58);
   }
-}
-
-function flyingBoot(b: PixelBuffer, person: Uniform, x: number, y: number, angle: number) {
-  const shoe = new PixelBuffer(44, 44);
-  boot(shoe, turn([22, 22], angle)(-5, -2), angle, palette(person.look, person.kit));
-  shoe.outline(ink);
-  b.blit(reduce(shoe, 2), round(x) - 11, round(y) - 11);
 }
 
 // The shoulder strike opens out behind the falling player, away from the ball.
@@ -205,8 +197,9 @@ function dust(b: PixelBuffer, t: number) {
 export function drawMiss(person: Uniform, m: MissFrame) {
   const b = new PixelBuffer(MISS_WIDTH, MISS_HEIGHT);
   const { reaction, frame } = m;
-  const { pixels, origin, inset } = missedPlayer(person, m);
-  const body = () => b.blit(pixels, X - origin, Y - 74 + inset - launchHeight(m));
+  const { pixels, pose, origin, inset } = missedPlayer(person, m);
+  const bodyY = Y - 74 + inset - launchHeight(m);
+  const body = () => b.blit(pixels, X - origin, bodyY);
   if (reaction === 'glass') {
     if (frame >= 34) body();
     else {
@@ -236,7 +229,10 @@ export function drawMiss(person: Uniform, m: MissFrame) {
     if (m.highlight && reaction === 'airWrap') dummyHighlight(b, frame);
     body();
     if (dazed) breakHighlight(b, frame, 'over');
-    if (m.highlight && reaction === 'shoulder') pairOfBoots(b, person, frame);
+    if (m.highlight && reaction === 'shoulder') {
+      if (m.chase) chasingBoots(b, person, frame, m.chase, pose, [X - origin, bodyY], [X, Y]);
+      else pairOfBoots(b, person, frame);
+    }
     if (reaction === 'boot') looseBoot(b, person, frame);
     const land = reaction === 'shoulder' ? 11 : reaction === 'airWrap' ? 21 : reaction === 'dive' ? 18 : reaction === 'toss' ? 19 : reaction === 'boot' ? 12 : 15;
     turf(b, frame - land, reaction === 'collapse' ? .36 : .94);

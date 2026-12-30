@@ -41,7 +41,8 @@ import { stepLook } from '../core/look';
 import { CARRY_LIFT, flightAt, landed } from '../core/ball';
 import { BENCH } from './bench';
 import { GROUND_PICKUP_TICKS, INTERCEPT_TICKS, INTERCHANGE_EXIT_TICKS, QUICK_TAP_PICTURE_TICKS, REACT_SNAP_TICKS, type ClockSnap, type GroundPickupSnap, type PlayerSnap, type Snapshot } from '../core/snapshot';
-import type { Vec } from '../core/vec';
+import { lerp, type Vec } from '../core/vec';
+import { FIELD_LENGTH } from '../core/field';
 import { clockText } from './rules';
 import { isSpecialsHold } from './calls';
 import type { MatchEventFrame } from './events';
@@ -65,6 +66,7 @@ export class LiveSim extends LivePositioning implements MatchSim {
   /** Retain the real call for the referee picture, including on a seek into the signal. */
   private sixAgainTick: number | undefined = undefined;
   private groundPickup: GroundPickupSnap | undefined = undefined;
+  private kickReboundTick = -1;
   /** Players' looks stay as set at the kick-off: no snapshot of this match is drawn. */
   private readonly unseen: boolean;
   private touchJudges: ReturnType<typeof startingTouchJudges> | undefined = undefined;
@@ -73,6 +75,18 @@ export class LiveSim extends LivePositioning implements MatchSim {
     super(home, away, seed, opts);
     this.unseen = opts.unseen === true;
     if (opts.touchJudges) this.touchJudges = startingTouchJudges();
+  }
+
+  /** Presentation only. Read the actual wind-up or a committed last-tackle carry. */
+  get openPlayChoice(): 'kick' | 'run' | undefined {
+    if (this.phase.kind !== 'play' || this.pendingGoal || this.holder()?.side !== this.attacking) return;
+    const kick = this.pendingKick;
+    if (kick) {
+      return !kick.kickoff && !kick.dropOut && kick.at > this.tick && this.players[kick.kicker] === this.holder()
+        ? 'kick' : undefined;
+    }
+    // A field-goal decision can already own this carry before its drop kick is armed.
+    return !this.fgCall && this.lastPlay && this.tackles === SET_TACKLES - 1 && this.kickCall === 'run' ? 'run' : undefined;
   }
 
   // ── Tick ──────────────────────────────────────────────────────────────────
@@ -127,6 +141,11 @@ export class LiveSim extends LivePositioning implements MatchSim {
       this.launchGoal();
       const before = this.ball;
       this.landings();
+      // Remember the origin of the new bounce for the picture and sound, including a seek into a hop.
+      if (this.ball.kind === 'flight' && this.ball.via === 'bounce' && this.ball.t0 === this.tick
+        && ((before.kind === 'flight' && before.via === 'kick') || this.events.some(e => e.kind === 'charge-down'))) {
+        this.kickReboundTick = this.tick;
+      }
       const spot = before.kind === 'loose' ? before.pos
         : before.kind === 'flight' && before.via === 'kick' && before.bounces > 0 && landed(before, this.tick) ? before.to : undefined;
       if (spot) {
@@ -266,6 +285,12 @@ export class LiveSim extends LivePositioning implements MatchSim {
     // this play inherits the restart direction after the pending kick clears.
     const restartKicker = ph.kind === 'play' && this.kickoffUp && b.kind === 'flight'
       && b.via === 'kick' && b.t0 === this.phaseSince ? this.players[this.lastKicker] : undefined;
+    // Use the current cover and the actual onside markers. A handover or a tap has no pace.
+    const pace = ph.kind === 'ruck' && !ph.handover ? ph.pace : null;
+    const waiting = ph.kind === 'ruck' && !ph.handover && ph.stage === 'ptb' && ph.contactStartedTick !== undefined;
+    const scoop = waiting && this.dummyHalf(this.attacking);
+    const open = ph.kind === 'play' && b.kind === 'held' && !this.pendingGoal && !this.pendingKick
+      && this.players[b.by]!.side === this.attacking;
     const players: PlayerSnap[] = this.players.map((p) => {
       const pending = this.pendingKick && this.players[this.pendingKick.kicker] === p ? this.pendingKick : null;
       const goal = this.pendingGoal && this.players[this.pendingGoal.kicker] === p ? this.pendingGoal : null;
@@ -277,6 +302,12 @@ export class LiveSim extends LivePositioning implements MatchSim {
           : goal || this.goalUp || ph.kind === 'conversion' ? 'drop' : 'punt',
         ...(pending?.kickoff || restartKicker === p ? { restartDir: this.dirOf(p.side) } : {}),
       } : undefined;
+      // Read the retreat record directly. retreatLine() also records a crossing,
+      // so calling it from a picture would change the headless match.
+      const freeRun = open && this.onField(p) && p.subFor === null && !this.locked(p)
+        && (p.side === this.attacking ? this.tick >= p.busyUntil
+          : this.tick >= p.cooldownUntil && (!this.retreat || this.retreat.side !== p.side
+            || this.retreat.eligible.get(p) === p.key || this.retreat.markers.get(p) === p.key));
       const step = p.visualStep;
       const miss = p.visualMiss;
       // The last few frames return to the moving player. Never cover a new assignment.
@@ -292,6 +323,9 @@ export class LiveSim extends LivePositioning implements MatchSim {
         x: p.body.pos.x,
         y: p.body.pos.y,
         pose: p.pose,
+        ...(freeRun ? { freeRun: true } : {}),
+        ...(waiting && (scoop === p || this.retreat?.markers.get(p) === p.key)
+          ? { ruckRole: scoop === p ? 'scoop' as const : 'marker' as const } : {}),
         headX: p.body.heading.x,
         headY: p.body.heading.y,
         lookX: p.look.x,
@@ -333,14 +367,22 @@ export class LiveSim extends LivePositioning implements MatchSim {
       const lying = h.pose === 'tackled' || h.pose === 'down' || h.pose === 'dive';
       ball = { x: h.body.pos.x, y: h.body.pos.y, lift: lying ? 0.3 : CARRY_LIFT, holder: { side: h.side, slot: h.slot } };
     } else if (b.kind === 'flight') {
-      const f = flightAt(b, this.tick);
+      // goalAim encodes the lateral aim at the posts in a dead-ball target
+      // six metres beyond them. For the picture, cross at that width on the
+      // descent (80% of the flight), then carry on along the same straight line.
+      // Keep the sim's original flight, clock and adjudication untouched.
+      const to = this.goalUp ? lerp(b.from, { x: b.to.x > FIELD_LENGTH ? FIELD_LENGTH : 0, y: b.to.y }, 1 / .8) : b.to;
+      const f = flightAt(this.goalUp ? { ...b, to } : b, this.tick);
       const receiver = b.receiver === null ? undefined : this.players[b.receiver];
       const spill = b.via === 'bounce' && this.visualSpill?.tick === b.t0 ? this.visualSpill : undefined;
       const launch = b.via === 'pass' && b.t0 <= this.tick && this.tick < b.t0 + b.ticks && this.visualPass?.tick === b.t0 ? this.visualPass : null;
       const source = launch && this.players.find(p => p.side === launch.player.side && p.slot === launch.player.slot && p.key === launch.player.who);
       ball = { x: f.pos.x, y: f.pos.y, lift: f.lift, holder: null, flight: {
-        via: b.via, from: { ...b.from }, to: { ...b.to }, startedTick: b.t0, arrivesTick: b.t0 + b.ticks, fromLift: b.fromLift,
+        via: b.via, from: { ...b.from }, to: { ...to }, startedTick: b.t0, arrivesTick: b.t0 + b.ticks, fromLift: b.fromLift,
+        ...(b.via === 'kick' && !b.bounces ? { kick: { peak: b.peak,
+          endOverEnd: !!this.goalUp || ph.kind === 'conversion' || !!restartKicker } } : {}),
         ...(b.via === 'kick' && b.bounces > 0 ? { grubber: { peak: b.peak, bounces: b.bounces } } : {}),
+        ...(b.via === 'bounce' && this.kickReboundTick === b.t0 ? { rebound: { peak: b.peak, bounces: b.bounces } } : {}),
         ...(spill ? { spill: { player: { ...spill.player }, x: spill.x, y: spill.y,
           headX: spill.headX, headY: spill.headY, contested: spill.contested } } : {}),
         ...(receiver ? { receiver: { side: receiver.side, slot: receiver.slot, who: receiver.key } } : {}),
@@ -376,6 +418,7 @@ export class LiveSim extends LivePositioning implements MatchSim {
       ...(conversion ? { conversion } : {}),
       ...(this.touchJudges ? { touchJudges: this.touchJudges } : {}),
       ...(exits ? { interchangeExits: exits } : {}),
+      ...(this.injuredOnBench ? { injuredOnBench: this.injuredOnBench } : {}),
       ...(advantage ? { advantage: { side: advantage.side, dir: this.dirOf(advantage.side) } } : {}),
       label: `${this.names[this.attacking]} ball · ${state} · ${this.points.home}–${this.points.away} · ${clockText(this.half, this.clockTicks * TICK_S)}${this.siren && (kind === 'play' || kind === 'tackle' || kind === 'ruck') ? ' · siren' : ''} · ${legs}${short}`,
       events: this.events,
@@ -384,6 +427,15 @@ export class LiveSim extends LivePositioning implements MatchSim {
       score: { ...this.points },
       phase: { kind: ph.kind, since: this.phaseSince, ...(this.golden ? { golden: true } : {}) },
     };
+    const error = this.visualScrumError;
+    if (error && ph.kind === 'scrum' && ph.stage === 'form' && ph.t0 === error.tick) {
+      const man = this.at(error.player.side, error.player.slot);
+      const captain = this.onFieldCaptain(man.side);
+      const free = (p: Player) => this.onField(p) && p.subFor === null && !p.hurt && !this.locked(p) && this.tick >= p.busyUntil;
+      if (captain && captain !== man && man.key === error.player.who && free(man) && free(captain)) {
+        snap.scrumError = { player: { ...error.player }, captain: { side: captain.side, slot: captain.slot, who: captain.key } };
+      }
+    }
     const take = this.visualInterception;
     if (take && this.tick - take.tick < INTERCEPT_TICKS && ph.kind === 'play' && b.kind === 'held') {
       const h = this.players[b.by]!;
@@ -401,6 +453,14 @@ export class LiveSim extends LivePositioning implements MatchSim {
           ? [{ ...cue.players[0] }, { ...cue.players[1] }] : [{ ...cue.players[0] }] };
       }
     }
+    if (open) {
+      snap.openRun = { dir: this.dir, through: this.lineBrokenBy === this.attacking };
+      // Read the plan actually in force. A queued change or a one-off call
+      // must not put the side into its usual running style a play early.
+      const attack = this.tactics[this.attacking].attack;
+      if ((attack === 'grind' || attack === 'expansive') && !this.playCall()) snap.openRun.style = attack;
+    }
+    if (pace) snap.ruckPace = pace;
     const w = ph.kind === 'tackle' ? ph.wrestle : null;
     if (ph.kind === 'ruck' && ph.decision && this.tick < ph.decision.until && this.ruckReceiver(ph)) {
       const d = ph.decision;
@@ -436,6 +496,15 @@ export class LiveSim extends LivePositioning implements MatchSim {
       const heldUp = contact.outcome === 'held-up' && this.tick < contact.releaseTick! && c
         && (ph.kind === 'set-piece' || ph.kind === 'half-time' || ph.kind === 'full-time')
         && contact.defenders.every(d => this.at(d.side, d.slot).key === d.who);
+      // The first defender is the man the held-up call names. Let him
+      // acknowledge it once he is up and only during this restart.
+      if (contact.outcome === 'held-up' && ph.kind === 'set-piece' && ph.t0 === contact.resolvedTick &&
+          contact.releaseTick !== undefined && this.tick >= contact.releaseTick) {
+        const saved = contact.defenders[0];
+        const man = saved && players.find(p => p.side === saved.side && p.slot === saved.slot && p.who === saved.who);
+        if (man && !man.binned && !man.interchanging && (man.pose === 'run' || man.pose === 'idle') &&
+            (man.side !== ball.holder?.side || man.slot !== ball.holder.slot)) man.heldUpRelease = contact.releaseTick;
+      }
       if (holding || escaping || offloading || heldUp) snap.contact = { ...contact,
         phaseTick: ph.kind === 'ruck' || ph.kind === 'tackle' ? ph.t0 : contact.resolvedTick ?? contact.startedTick,
         ...(ph.kind === 'ruck' && ph.stage !== 'dh' ? { releaseTick: ph.stage === 'down' ? ph.t0 + ph.down : ph.t0 } : {}),
@@ -443,7 +512,7 @@ export class LiveSim extends LivePositioning implements MatchSim {
     }
     if (w && ph.kind === 'tackle') {
       const c = this.players[ph.carrier]!;
-      snap.wrestle = { side: c.side, slot: c.slot, fight: w.fight0 > 0 ? w.fight / w.fight0 : 0, men: w.men.length };
+      snap.wrestle = { metres: w.metres, side: c.side, slot: c.slot, fight: w.fight0 > 0 ? w.fight / w.fight0 : 0, men: w.men.length };
     }
     return snap;
   }

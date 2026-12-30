@@ -45,14 +45,14 @@ The tiers proposed:
 
 | Tier | Gets |
 |---|---|
-| demo | Grand Final Week and a Local build and signing. Earlier demo saves keep `DEMO.lastWeek`. |
+| demo | Grand Final Week, the Local build, signing and opening league match. Earlier demo saves keep `DEMO.lastWeek`. |
 | standard | The full game on the platform it was bought on. |
 | allPlatforms | The full game everywhere, plus cloud saves moving between platforms. |
 
 `hasFullGame(ent, platform)` is the one rule that reads them: demo never, standard
-on its own platforms, allPlatforms everywhere. `CROSS_BUY_INCLUDED` (a DECISION)
-makes standard unlock every platform, as allPlatforms does: Option A in the launch
-plan. The web build's own platform is `PLATFORM = 'web'`.
+on its own platforms, allPlatforms everywhere. `CROSS_BUY_INCLUDED` stays off at launch under the
+[26 December decision](../hub/marketing.md#pricing). Only Standard is offered for
+sale. Keep reading allPlatforms when restoring an existing entitlement. The web build's own platform is `PLATFORM = 'web'`.
 
 ## Providers
 
@@ -98,14 +98,15 @@ for the week tick, which is synchronous and can't wait on a promise.
 
 ## The demo gate (`src/commercial/demo.ts`)
 
-As of 12 December 2026, a [Grand Final Week](demo-prologue.md) career needs
-ownership to play Week 1. Its first build and signing are free to try. The
+**26 December 2026 · Accepted.** A [Grand Final Week](demo-prologue.md) career
+can play its first league match for free once the coach has built and signed. The
 commercial switch stays off by default. A club with the Local receipt never
 inherits access from an older club with the same name.
 
 `demoAllowsAdvance(state, ent)` checks the switch and platform first. An unowned
-prologue club stops before any advance. A legacy demo without a prologue receipt
-keeps `DEMO = { season: 1, lastWeek: 3 }` and stops before Week 4.
+Local career can only play Season 1, Week 1, with both saved choices.
+A legacy demo without a prologue receipt keeps `DEMO = { season: 1, lastWeek: 3 }`
+and stops before Week 4.
 
 It covers every way a week moves on:
 
@@ -122,8 +123,9 @@ It covers every way a week moves on:
 
 Blocked, the gate emits `commercial:demoEnded { season, week }` on the bus (the ▾
 run emits it in place of its "Stopped after…" toast). Legacy demos open the
-paywall on that event. The Local screen opens its own offer once both actions
-are durable and the coach taps Play Week 1. The same save resumes after ownership changes.
+paywall on that event. A Local club shows its own offer on a Week 2 advance,
+after Round 1 has been saved. Closing the offer leaves the club open.
+The same save resumes after ownership changes.
 
 ### Grandfathering
 

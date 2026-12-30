@@ -153,7 +153,7 @@ describe('Big Three (#840)', () => {
   });
 
   it('leaves a career built before the Big Three exactly as it was', async () => {
-    const s = await prepareLeagueCareer({ clubName: 'Old FC', seed: 575 });
+    const s = await prepareLeagueCareer({ clubName: 'Old FC', seed: 575, legacyCalendarForQA: true });
     const { bigThree: _gone, ...world } = s.competitions!.world!;
     const old: GameState = { ...s, competitions: { ...s.competitions!, world } };
     // The pre-#840 rule: every division develops toward its own average, in order.

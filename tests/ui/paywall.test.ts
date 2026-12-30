@@ -15,7 +15,7 @@ import { DEMO, initCommercial, setDemoSlot, __resetDemo } from '../../src/commer
 import { __setCommercial } from '../../src/commercial/flags';
 import { COMING_SOON_LOGIN, logIn, type LoginProvider } from '../../src/commercial/login';
 import { PRICE_PLACEHOLDER } from '../../src/commercial/prices';
-import { STORE_RULES, type Storefront } from '../../src/commercial/storeRules';
+import { STOREFRONTS } from '../../src/commercial/storeRules';
 import { BRAND } from '../../src/brand';
 import { bus, type Events } from '../../src/core/events';
 import { getState } from '../../src/core/state';
@@ -71,30 +71,15 @@ function buttons(root: StubNode): string[] {
 const WEB_WORDING = /\bweb\b|website|online|internet|checkout|elsewhere|cheaper|\blink|\bQR\b|\$|€|£|app store|google play|play store|steam|stripe|paddle/i;
 
 describe('the buttons per country (#364)', () => {
-  it('AU: Buy, Restore and "Already bought? Log in" only', () => {
-    expect(buttons(paywall({ country: 'AU' }).root)).toEqual(['buy:standard', 'buy:allPlatforms', 'restore', 'login']);
-  });
-
-  it('an unknown country gets the same as AU', () => {
-    expect(buttons(paywall({ country: 'default' }).root)).toEqual(['buy:standard', 'buy:allPlatforms', 'restore', 'login']);
-    expect(buttons(paywall({ country: 'NZ' }).root)).toEqual(['buy:standard', 'buy:allPlatforms', 'restore', 'login']);
-  });
-
-  it('US: "Buy on the web" is added; EU: added too, marked as the fee case', () => {
-    expect(buttons(paywall({ country: 'US' }).root)).toEqual(['buy:standard', 'buy:allPlatforms', 'restore', 'login', 'web:allowed']);
-    expect(buttons(paywall({ country: 'DE' }).root)).toEqual(['buy:standard', 'buy:allPlatforms', 'restore', 'login', 'web:allowed-with-fee']);
-    const web = paywall({ country: 'US' }).root.querySelector('[data-nrl-paywall-web]')!;
-    expect(web.textContent).toBe(PAYWALL_TEXT.buyWeb);
-  });
-
-  it('the buttons follow the table for every store, never a web button on Steam or on the web itself', () => {
-    for (const storefront of ['ios', 'android', 'steam', 'web'] as Storefront[]) {
-      for (const country of ['US', 'DE', 'AU', 'default']) {
-        const rules = STORE_RULES[storefront][country === 'DE' ? 'EU' : country as 'US' | 'AU' | 'default'];
-        const web = paywall({ storefront, country }).root.querySelector('[data-nrl-paywall-web]');
-        expect(web !== null).toBe(storefront !== 'web' && rules.externalLink !== 'none');
-        if (storefront === 'steam' || storefront === 'web') expect(web).toBeNull();
-      }
+  it.each(STOREFRONTS)('%s only sells its own unlock even where external checkout is permitted', storefront => {
+    for (const country of ['US', 'DE', 'AU', 'NZ', 'default']) {
+      const { root } = paywall({ storefront, country });
+      expect(buttons(root)).toEqual(['buy:standard', 'restore', 'login']);
+      expect(root.querySelector('[data-nrl-paywall-webprice]')).toBeNull();
+      expect(root.querySelector('[data-nrl-paywall-price="standard"]')!.textContent).toBe(PRICE_PLACEHOLDER);
+      expect(root.words()).not.toMatch(WEB_WORDING);
+      expect(root.textContent).toContain('Test store · No charge.');
+      expect(root.textContent).not.toMatch(/all platforms|everywhere/i);
     }
   });
 
@@ -110,53 +95,37 @@ describe('the buttons per country (#364)', () => {
 });
 
 describe('no web wording or price for AU and the default (#364)', () => {
-  it('nothing on the screen, its labels included, mentions the web, a currency or a store', () => {
-    for (const country of ['AU', 'default', 'NZ']) {
-      for (const storefront of ['ios', 'android', 'steam'] as Storefront[]) {
-        const { root } = paywall({ country, storefront });
-        expect(root.words()).not.toMatch(WEB_WORDING);
-        expect(root.querySelector('[data-nrl-paywall-webprice]')).toBeNull();
-      }
-    }
-  });
-
-  it('nor does it after a tap on Restore finds nothing', async () => {
+  it('stays on the same storefront when Restore finds nothing', async () => {
     const { root } = paywall({ country: 'AU', service: new EntitlementService(new LocalStubProvider()) });
     root.querySelector('[data-nrl-paywall-restore]')!.click();
     await settle();
     expect(root.querySelector('[data-nrl-paywall-status]')!.textContent).toBe(PAYWALL_TEXT.nothingToRestore);
     expect(root.words()).not.toMatch(WEB_WORDING);
   });
-
-  it('the US and EU may show a web price; prices are placeholders until the store supplies them', () => {
-    const { root } = paywall({ country: 'US' });
-    expect(root.querySelector('[data-nrl-paywall-webprice="standard"]')!.textContent).toBe(`${PAYWALL_TEXT.webPrice}: ${PRICE_PLACEHOLDER}`);
-    expect(root.querySelector('[data-nrl-paywall-price="standard"]')!.textContent).toBe(PRICE_PLACEHOLDER);
-    expect(root.words()).toMatch(WEB_WORDING);
-    expect(paywall({ country: 'FR' }).root.querySelector('[data-nrl-paywall-webprice]')).not.toBeNull();
-  });
-
-  it('a web button with no web checkout yet says so', () => {
-    const { root } = paywall({ country: 'US' });
-    root.querySelector('[data-nrl-paywall-web]')!.click();
-    expect(root.querySelector('[data-nrl-paywall-status]')!.textContent).toBe(PAYWALL_TEXT.webNotOpen);
-  });
 });
 
 describe('the tier cards (#364)', () => {
-  it('Standard and All platforms with cross-buy off; one card with it on', () => {
-    expect(tierCards(false).map((t) => t.tier)).toEqual(['standard', 'allPlatforms']);
-    expect(tierCards(true).map((t) => t.tier)).toEqual(['standard']);
+  it('only offers the storefront unlock regardless of existing cross-buy rights', () => {
+    expect(tierCards().map((t) => t.tier)).toEqual(['standard']);
     const tiers = (on: boolean): string[] => paywall({ crossBuyIncluded: on }).root
       .querySelectorAll('[data-nrl-paywall-tier]').map((n) => n.attrs['data-nrl-paywall-tier']!);
-    expect(tiers(false)).toEqual(['standard', 'allPlatforms']);
+    expect(tiers(false)).toEqual(['standard']);
     expect(tiers(true)).toEqual(['standard']);
   });
 
-  it('the first card holds the one yellow button', () => {
+  it('shows one platform-specific test purchase from the saved club, with restore and no cross-platform promise', () => {
+    const { root } = paywall({ club: { name: 'Dogs', ground: 'Oval', jersey: '', later: vi.fn() } });
+    expect(root.querySelectorAll('[data-nrl-paywall-buy]')).toHaveLength(1);
+    expect(root.querySelector('[data-nrl-paywall-buy="standard"]')).not.toBeNull();
+    expect(root.querySelector('[data-nrl-paywall-restore]')).not.toBeNull();
+    expect(root.textContent).toContain('Test store · No charge.');
+    expect(root.textContent).not.toMatch(/all platforms|everywhere/i);
+  });
+
+  it('the single card holds the one yellow button', () => {
     const { root } = paywall();
     const buys = root.querySelectorAll('[data-nrl-paywall-buy]');
-    expect(buys.map((b) => b.className)).toEqual(['nrl-btn nrl-btn-primary', 'nrl-btn']);
+    expect(buys.map((b) => b.className)).toEqual(['nrl-btn nrl-btn-primary']);
   });
 });
 
@@ -165,10 +134,12 @@ describe('Buy, Restore and the login go through the entitlement service (#364)',
     const service = getEntitlementService();
     const purchase = vi.spyOn(service, 'purchaseWithResult');
     const { root, close } = paywall({ service });
-    root.querySelector('[data-nrl-paywall-buy="allPlatforms"]')!.click();
+    expect(root.querySelector('[data-nrl-paywall-buy="allPlatforms"]')).toBeNull();
+    expect(root.textContent).toContain('Test store · No charge.');
+    root.querySelector('[data-nrl-paywall-buy="standard"]')!.click();
     await settle();
-    expect(purchase).toHaveBeenCalledWith('allPlatforms');
-    expect(service.snapshot().tier).toBe('allPlatforms');
+    expect(purchase).toHaveBeenCalledWith('standard');
+    expect(service.snapshot().tier).toBe('standard');
     expect(close).toHaveBeenCalledOnce();
     expect(toasts.map((t) => t.text)).toEqual([PAYWALL_TEXT.unlocked]);
   });
@@ -197,13 +168,14 @@ describe('Buy, Restore and the login go through the entitlement service (#364)',
   it('"Already bought? Log in" says accounts are coming, and Back returns to the offer', () => {
     const { root } = paywall({ login: COMING_SOON_LOGIN });
     root.querySelector('[data-nrl-paywall-login]')!.click();
+    expect(root.textContent).not.toMatch(/any device|all platforms/i);
     expect(root.textContent).toContain(PAYWALL_TEXT.loginSoon);
     expect(root.textContent).toBe(
       `${PAYWALL_TEXT.loginHead}${PAYWALL_TEXT.loginSoon}${PAYWALL_TEXT.loginWhy}◂ ${PAYWALL_TEXT.back}`,
     );
     expect(root.querySelector('[data-nrl-login-go]')).toBeNull(); // no fake login outside a dev build
     root.querySelector('[data-nrl-login-back]')!.click();
-    expect(buttons(root)).toEqual(['buy:standard', 'buy:allPlatforms', 'restore', 'login']);
+    expect(buttons(root)).toEqual(['buy:standard', 'restore', 'login']);
   });
 
   it('a fake login in a dev build asks the service again, and closes once the account owns the game', async () => {

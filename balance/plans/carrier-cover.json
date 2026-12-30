@@ -26,32 +26,6 @@
       "seeds": 100
     },
     {
-      "name": "Easy: player v rival",
-      "home": {
-        "squad": "player",
-        "difficulty": "easy"
-      },
-      "away": {
-        "squad": "rival",
-        "rivalOf": "easy"
-      },
-      "track": "home",
-      "bothWays": true
-    },
-    {
-      "name": "Hard: player v rival",
-      "home": {
-        "squad": "player",
-        "difficulty": "hard"
-      },
-      "away": {
-        "squad": "rival",
-        "rivalOf": "hard"
-      },
-      "track": "home",
-      "bothWays": true
-    },
-    {
       "name": "even 60 v 60",
       "home": {
         "rating": 60

@@ -6,7 +6,8 @@ import type { ScuffleRecord } from '../league/scuffle';
 import Phaser from 'phaser';
 import type { PlayerArt } from '../../labs/playerArt';
 import { bus } from '../../core/events';
-import { initLandscapeGuard, sleepLoopIfPortrait } from '../../ui/orientation';
+import { guardGameLoop } from '../../ui/gameLoop';
+import { initLandscapeGuard } from '../../ui/orientation';
 import { densityScaleConfig, trackDensity } from '../../world/density';
 import { ensureStyles, getRoot } from '../../ui/dom';
 import { initToasts } from '../../ui/toasts';
@@ -28,14 +29,15 @@ export function bootLab(art?: PlayerArt): void {
   ensureStyles();
   let game: Phaser.Game | null = null;
   let blocked = false;
+  let syncLoop: (() => void) | undefined;
   initLandscapeGuard({
     onBlock: () => {
       blocked = true;
-      game?.loop.sleep();
+      syncLoop?.();
     },
     onUnblock: () => {
       blocked = false;
-      game?.loop.wake();
+      syncLoop?.();
     },
   });
 
@@ -66,7 +68,7 @@ export function bootLab(art?: PlayerArt): void {
         return new Match(withMorale(withPlays({ ...labSheet(h, traits, tactics.home), rotation: bench }, params.plays), () => params.morale?.home), withMorale(withPlays({ ...labSheet(a, traits, tactics.away), rotation: bench }, params.plays), () => params.morale?.away), seed, { touchJudges: true, ...(scuffles ? {scuffles} : {}), energy: LEGS_ENERGY[legs], weather, calls, ...(params.ai ? { aiCoach: ['home', 'away'] as ('home' | 'away')[] } : {}), ...(params.final ? { goldenPoint: true } : {}) });
       },
       params,
-      art?.onStep, scuffles,
+      art?.onStep, scuffles, 'scene',
     );
     const data: LabSceneData = { home, away, controller: ctrl, weather: params.weather ?? 'clear' };
     if (art) data.createView = art.createView;
@@ -85,9 +87,7 @@ export function bootLab(art?: PlayerArt): void {
         scene: [],
       });
       trackDensity(game);
-      // Same as the club boot: a lab link opened upright must pause once the
-      // loop has started, not on `ready` (that sleep is a no-op, #315).
-      sleepLoopIfPortrait(game, () => blocked);
+      syncLoop = guardGameLoop(game, () => blocked);
       game.events.on(Phaser.Core.Events.POST_STEP, () => panel?.sync());
       game.scene.add(SCENE_KEY, LabScene, true, data);
     } else {

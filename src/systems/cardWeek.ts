@@ -56,7 +56,8 @@ import { PLAYER_ID } from './fixtures';
 import { currentDecree } from './cardBonuses';
 import { needsNominee } from '../data/rogueliteDecrees';
 import { decreeAchievable, decreeAdoptionProblem, decreeDetail, nominees } from './rogueliteDecrees';
-import { weeklyWages } from './economy';
+import { classifyReason, weeklyWages } from './economy';
+import { recordWeek } from '../core/financeWeeks';
 import type { MatchEvent } from '../sim/events';
 import { applyRecoveryCard, recoveryCandidates, recoveryEffect, recoveryTargetViews } from './recoveryCards';
 import { advanceStaffCardCadence, coachedPlayCandidates, retainStaffCards, STAFF_CARD_SOURCE_LABEL, supplyStaffPick } from './cardWeekStaff';
@@ -1398,7 +1399,7 @@ function cardFaceView(state: GameState, card: OfferedCard, index: number, level:
     if (typeof def.role !== 'string' && !expansionAllowed(0, def.id)) {
       view.staff.teaches = true;
       view.staff.plays = playsOfFamily(def.role.attackCoach).filter(p => !ownsPlay(state, p.id)).map(p => p.name);
-      view.hint = 'Learn a play in the Playbook or from a coach card. Equip it in Lineup.';
+      view.hint = 'Learn a play on Matchday, Plays or from a coach card. Take it in there.';
     }
   }
   if (card.kind === 'setPlay') {
@@ -1624,13 +1625,18 @@ const CARD_SAVE_FAILED = 'The change could not be saved. The card and money are 
 
 /** Publish the pick, squad and any payment together. */
 function commit(t: CardTake): boolean {
-  const s = t.money.reduce((state, m) => m.booked ? state
-    : bookPlayerMovement(state, m.amount, 'events', careerActionClock(state)), t.state);
+  // A verified pick must already contain the rows when its payment is announced.
+  const stamp = careerActionClock(t.state);
+  const s = t.money.reduce((state, m) => {
+    const paid = m.booked ? state : bookPlayerMovement(state, m.amount, 'events', stamp);
+    return { ...paid, financeWeeks: recordWeek(paid.financeWeeks, { ...stamp, line: classifyReason(m.reason) }, m.amount) };
+  }, t.state);
   const saveFirst = hasVersionedDeck(s) || (!!t.joined && hasFixedRecruitIntake(s));
   if (saveFirst && !saveIfChanged(s, true)) return false;
   setState({
     squad: s.squad, freeAgents: s.freeAgents, playerPopulation: s.playerPopulation, lineup: s.lineup,
     league: s.league, capAccount: s.capAccount, money: s.money, finance: s.finance, staff: s.staff,
+    ...(s.financeWeeks ? { financeWeeks: s.financeWeeks } : {}),
     playbook: s.playbook, boardPatience: s.boardPatience, cardWeek: s.cardWeek!, unlocks: s.unlocks, clubLoop: s.clubLoop, miniMissions: s.miniMissions,
     ...(s.roguelite ? { roguelite: s.roguelite } : {}),
     ...(s.facilities !== getState().facilities ? { facilities: s.facilities, rngSeed: s.rngSeed } : {}),
@@ -1638,7 +1644,7 @@ function commit(t: CardTake): boolean {
   if (t.built) bus.emit('facility:placed', t.built);
   if (t.joined) bus.emit('player:signed', t.joined);
   for (const m of t.money) bus.emit('money:changed', {
-    delta: m.amount, reason: m.reason, balance: s.money, booked: true, stamp: careerActionClock(s),
+    delta: m.amount, reason: m.reason, balance: s.money, booked: true, weeklyBooked: true, stamp,
   });
   if (!saveFirst) saveIfChanged(getState());
   return true;
@@ -1684,7 +1690,7 @@ export function useOpeningCard(cardId: string, action: 'take' | 'play' | 'discar
 function commitCardWeek(next: GameState, paid = false): boolean {
   const saveFirst = hasVersionedDeck(next);
   if (saveFirst && !saveIfChanged(next, true)) return false;
-  setState({ cardWeek: next.cardWeek!, ...(paid ? { money: next.money, finance: next.finance } : {}) });
+  setState({ cardWeek: next.cardWeek!, ...(paid ? { money: next.money, finance: next.finance, financeWeeks: next.financeWeeks! } : {}) });
   if (!saveFirst) saveIfChanged(getState());
   return true;
 }
@@ -1767,9 +1773,11 @@ export function rerollPick(grant?: number): CardActionResult {
   const s = getState();
   const result = rerollCard(s, grant);
   if (typeof result === 'string') return { ok: false, reason: result };
-  if (!commitCardWeek(result, true)) return { ok: false, reason: CARD_SAVE_FAILED };
   const cost = rerollCost(s);
-  bus.emit('money:changed', { delta: -cost, reason: REROLL_REASON, balance: result.money, booked: true, stamp: careerActionClock(s) });
+  const stamp = careerActionClock(s);
+  const financeWeeks = recordWeek(s.financeWeeks, { ...stamp, line: 'events' }, -cost);
+  if (!commitCardWeek({ ...result, financeWeeks }, true)) return { ok: false, reason: CARD_SAVE_FAILED };
+  bus.emit('money:changed', { delta: -cost, reason: REROLL_REASON, balance: result.money, booked: true, weeklyBooked: true, stamp });
   return { ok: true, outcome: `Pick rerolled for ${fmtMoney(cost)}.` };
 }
 

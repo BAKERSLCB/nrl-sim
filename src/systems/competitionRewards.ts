@@ -1,3 +1,4 @@
+import { recordWeek } from '../core/financeWeeks';
 import { emptyFinance, type Fixture, type GameState, type RivalClub } from '../core/state';
 import {
   isOpenCupDefinitionId, validateCompetitionDefinition, type CompetitionFixture, type CompetitionInstance,
@@ -105,13 +106,14 @@ function creditCash(balance: number, delta: number, label: string): number {
   return next;
 }
 
-export function creditPlayerPrize(state: GameState, season: number, delta: number): GameState {
+export function creditPlayerPrize(state: GameState, season: number, delta: number, week = state.week): GameState {
   const matching = state.finance.filter(book => book.season === season);
   if (matching.length > 1) throw new CompetitionRewardError('Ambiguous competition reward season book');
   const book = matching[0] ?? emptyFinance(season);
   const updated = { ...book, prize: creditCash(book.prize, delta, 'season prize total') };
   return {
     ...state, money: creditCash(state.money, delta, 'player cash balance'),
+    ...(delta ? { financeWeeks: recordWeek(state.financeWeeks, { season, week, line: 'prize' }, delta) } : {}),
     finance: matching.length ? state.finance.map(item => item === book ? updated : item) : [...state.finance, updated],
   };
 }
@@ -146,7 +148,7 @@ function settlePromise(state: GameState, promise: PendingCompetitionReward, inst
         const delta = cash!; // The saved quote has already been validated.
         next = rival
           ? updateRival(next, rival, { cash: creditCash(rival.cash ?? AI_OPENING_CASH, delta, 'rival cash balance') })
-          : creditPlayerPrize(next, promise.season, delta);
+          : creditPlayerPrize(next, promise.season, delta, promise.slot);
         receipts.push({ ...identity, kind: 'cash', delta });
         break;
       }

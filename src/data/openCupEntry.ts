@@ -8,6 +8,7 @@ import {
   type CompetitionInstance,
   type CompetitionResult
 } from './competition';
+import { SERIES_WEEKS, ROUND_ONE_VERSION, SERIES_YEAR } from '../content/career/calendar';
 import { canonicalLeagueJson } from './leagueCareer';
 import { openCupProblem } from '../systems/openCup';
 import { openCupField } from './openCupField';
@@ -83,12 +84,15 @@ export function cupDefinition(c: CompetitionCareerState): CompetitionDefinition 
   const world = c.world!;
   const leagues = world.divisions.map(d => c.instances.find(i => i.id === d.instanceId)!);
   const booked = new Set(leagues.flatMap(i => i.definition.stages.flatMap(s => s.slotIds ?? [])));
+  if (world.profile.version === ROUND_ONE_VERSION && c.calendar!.slots.length === SERIES_YEAR.weeks)
+    for (const slot of SERIES_WEEKS) booked.add(slot);
   const dates = c.calendar!.slots.filter(s => s.kind === 'competition' && !booked.has(s.id)).map(s => s.id);
   if (!same(dates, [7, 10, 13, 16, 19])) throw Error('Unsupported Open Cup dates.');
   const league = leagues[0]!.definition;
   return {
     id: world.profile.id + ':open-cup',
-    version: world.profile.version,
+    // The draw stream and Cup dates have not changed with the League calendar.
+    version: world.profile.version === ROUND_ONE_VERSION ? 1 : world.profile.version,
     pack: world.profile.pack,
     name: 'Open Cup',
     format: { kind: 'knockout' },
@@ -141,8 +145,10 @@ export function validateOpenCupEntry(value: unknown, c: CompetitionCareerState, 
   if (e.version !== 1 || !Array.isArray(e.retained) || e.retained.length > 1) return 'Open Cup entry version or retention';
   const proven = new Set<string>();
   const canonical = [...context.clubIds].sort();
-  const definition = cupDefinition(c);
+  const currentDefinition = cupDefinition(c);
   for (const [index, o] of [e.current, ...e.retained].entries()) {
+    const prior = index && c.instances.find(i => i.season === context.season - 1 && i.definition.format.kind === 'league');
+    const definition = prior ? { ...currentDefinition, slotCount: prior.definition.slotCount } : currentDefinition;
     if (
       !fields(o, [
         'offerId',

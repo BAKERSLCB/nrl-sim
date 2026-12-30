@@ -1,6 +1,7 @@
 import { CENTRE, FOOT } from '../../../art/prototype/player';
 import type { CarryPose } from '../chibi/carry';
 import { sum, type P } from '../chibi/ink';
+import type { TryFinish } from '../../../match/view/tryFinish';
 
 export const TRY_LANDING = 8;
 const SLIDE_STOP = 13;
@@ -16,9 +17,10 @@ export function tryDiveTravel(age: number) {
 }
 
 /** The shadow keeps travelling along the turf as the chest lifts and comes down. */
-export function tryDiveLift(age: number) {
+export function tryDiveLift(age: number, finish?: TryFinish) {
   const t = Math.max(0, Math.min(1, (age - 2) / (TRY_LANDING - 2)));
-  return 6 * 4 * t * (1 - t);
+  const height = finish === 'posts' ? 1.5 : finish ? 9 : 6;
+  return height * 4 * t * (1 - t);
 }
 
 interface DiveBeat {
@@ -52,6 +54,47 @@ const diveBeats: readonly DiveBeat[] = [
     near: [[80, 139], [58, 134], 28], far: [[56, 136], [33, 130], 33], tilt: 55, head: 14, roll: -15 },
   { tick: 17, hip: [76, 111], neck: [89, 81], face: [92, 58], ball: [94, 108], brace: [112, 115],
     near: [[95, 124], [90, 137], 0], far: [[63, 130], [54, 137], 0], tilt: 23, head: 6, roll: -35 },
+];
+
+// Both finishes join the same launching stride and get the same knee
+// back underneath the hips at 17. The oval stays flat on the turf from
+// landing through the slide. Coordinates are in the painter's 4× grid.
+const corner: readonly DiveBeat[] = [
+  diveBeats[0]!,
+  { tick: 4, hip: [65, 99], neck: [102, 84], face: [109, 61], ball: [124, 92], brace: [116, 115],
+    near: [[43, 99], [24, 84], 85], far: [[49, 112], [29, 126], 38], tilt: 66, head: 26, roll: -22 },
+  { tick: 6, hip: [65, 95], neck: [107, 103], face: [115, 82], ball: [150, 111], brace: [128, 133],
+    near: [[38, 87], [23, 67], 105], far: [[46, 109], [23, 113], 60], tilt: 96, head: 31, roll: -12 },
+  { tick: TRY_LANDING, hip: [66, 109], neck: [108, 123], face: [117, 102], ball: [152, GROUND_BALL], brace: [118, 139],
+    near: [[39, 103], [26, 82], 95], far: [[45, 121], [21, 124], 54], tilt: 105, head: 31, roll: -6 },
+  { tick: 10, hip: [65, 124], neck: [106, 127], face: [112, 105], ball: [152, GROUND_BALL], brace: [113, 139],
+    near: [[40, 118], [23, 101], 77], far: [[44, 134], [23, 132], 38], tilt: 93, head: 30, roll: -6 },
+  { tick: SLIDE_STOP, hip: [66, 130], neck: [104, 122], face: [107, 100], ball: [152, GROUND_BALL], brace: [116, 139],
+    near: [[44, 134], [22, 121], 57], far: [[48, 138], [26, 133], 35], tilt: 79, head: 21, roll: -6 },
+  diveBeats[6]!, diveBeats[7]!,
+];
+
+// The leg nearest the touchline kicks up first. Mirror the depth of the
+// two legs at the opposite flag, independently of which way the TV faces.
+const farCorner = corner.map(b => b.tick < 4 || b.tick > SLIDE_STOP ? b : { ...b, near: b.far, far: b.near });
+
+// Under the posts the runner keeps the ball tucked for one more stride,
+// folds onto a knee and presses it down beside the supporting boot.
+const posts: readonly DiveBeat[] = [
+  diveBeats[0]!,
+  { tick: 4, hip: [76, 104], neck: [94, 71], face: [98, 48], ball: [99, 93], brace: [120, 92],
+    near: [[95, 117], [90, 137], 0], far: [[57, 117], [36, 120], 53], tilt: 29, head: 11, roll: -37 },
+  { tick: 6, hip: [76, 110], neck: [102, 82], face: [106, 59], ball: [111, 114], brace: [129, 107],
+    near: [[96, 116], [100, 137], 0], far: [[61, 129], [39, 132], 39], tilt: 45, head: 17, roll: -22 },
+  { tick: TRY_LANDING, hip: [76, 117], neck: [105, 93], face: [111, 71], ball: [123, GROUND_BALL], brace: [133, 119],
+    near: [[99, 117], [104, 137], 0], far: [[64, 139], [42, 134], 30], tilt: 53, head: 25, roll: -6 },
+  { tick: 10, hip: [76, 120], neck: [107, 97], face: [112, 74], ball: [123, GROUND_BALL], brace: [133, 125],
+    near: [[99, 119], [104, 137], 0], far: [[64, 139], [42, 134], 30], tilt: 57, head: 22, roll: -6 },
+  { tick: SLIDE_STOP, hip: [74, 116], neck: [100, 91], face: [106, 68], ball: [123, GROUND_BALL], brace: [127, 117],
+    near: [[99, 116], [104, 137], 0], far: [[62, 139], [40, 134], 30], tilt: 46, head: 15, roll: -6 },
+  { tick: 15, hip: [75, 113], neck: [94, 83], face: [99, 61], ball: [111, 122], brace: [117, 112],
+    near: [[97, 119], [98, 137], 0], far: [[63, 136], [44, 135], 19], tilt: 33, head: 9, roll: -22 },
+  diveBeats[7]!,
 ];
 
 function arm(shoulder: P, wrist: P, bend: number): CarryPose['carry'] {
@@ -100,12 +143,13 @@ function join(a: CarryPose, b: CarryPose, t: number, back: boolean, turn: boolea
   };
 }
 
-export function tryDivePose(age: number, upright: CarryPose, back: boolean, entry?: CarryPose, turn = false) {
+export function tryDivePose(age: number, upright: CarryPose, back: boolean, entry?: CarryPose, turn = false, finish?: TryFinish) {
   if (age <= 0) return entry ?? upright;
   if (age >= 19) return upright;
-  const index = diveBeats.findIndex(beat => beat.tick > age);
-  const before = index === 0 ? undefined : diveBeats[index === -1 ? diveBeats.length - 1 : index - 1];
-  const after = diveBeats[index];
+  const beats = finish === 'posts' ? posts : finish === 'nearCorner' ? corner : finish === 'farCorner' ? farCorner : diveBeats;
+  const index = beats.findIndex(beat => beat.tick > age);
+  const before = index === 0 ? undefined : beats[index === -1 ? beats.length - 1 : index - 1];
+  const after = beats[index];
   const t = (age - (before?.tick ?? 0)) / ((after?.tick ?? 19) - (before?.tick ?? 0));
   return join(before ? keyed(before) : entry ?? upright, after ? keyed(after) : upright, t, back, !before && turn);
 }

@@ -2,10 +2,10 @@
 // The header: Players / Recruit (the main switch), the line, Cards / List and Sort. The
 // pitch is MATCHDAY ▸ Lineup (lineup.ts), and the plan, the plays, the drills, the kit bag
 // and the training focus have their own tabs (#1377). The list: the squad by position group with each group's four
-// stats, stars, fitness and where he is in the side; sorted by position, rating, fitness or
+// stats, stars, injury risk and where he is in the side; sorted by position, rating, injury risk or
 // age. A row opens the player's page, where the deals live (#336). DOM UI kit only; no Phaser.
 
-import { RAIL_QUERY, button, closeModal, el, hintScroll, openModal, openScreen, screenHead, segmented } from '../dom';
+import { RAIL_QUERY, button, closeModal, el, hintScroll, openModal, openScreen, screenHead, segmented, keepScroll } from '../dom';
 import { getState, type GameState, type Player, type PlayerStats, type Position } from '../../core/state';
 import { bus } from '../../core/events';
 import { CAMP_WEEK } from '../../data/economySinks';
@@ -17,8 +17,9 @@ import { DEFAULT_PLAYER_COLORS } from '../../config';
 import { playersWithSpendablePoints } from '../../systems/training';
 import { ensurePlayerTableStyles, fitChips, posShort, tableRow, traitChips, whoCell } from '../playerTable';
 import { openRecruitScreen } from './recruit';
+import { openStaffScreen } from './board';
 import { openSpendPointsScreen, type SpendOrigin } from './spendPoints';
-import { fitnessPct, openPlayerPage, positionLabel, squadNumbers } from './player';
+import { openPlayerPage, positionLabel, squadNumbers } from './player';
 import { capTotals, contractActionView } from '../../systems/cap';
 import { careerActionClock } from '../../core/season';
 import { contractsEndingSoon, endsInTag } from '../../systems/contracts';
@@ -26,9 +27,10 @@ import { fmtMoney } from '../../utils/money';
 import { PLAYER_ID } from '../../systems/fixtures';
 import { kitFromColors } from '../../art/match/kit';
 import { portraitDataUrl } from '../../art/portrait';
-import { ensurePartsStyles, fitnessTone, skillIcon, starsEl, statusDot } from '../parts';
+import { ensurePartsStyles, injuryRiskTone, riskLabel, riskWord, skillIcon, starsEl, statusDot } from '../parts';
 import { cardFace, ensureCardPartStyles } from '../cards';
-import { clubReservations } from '../../systems/playerAvailability';
+import { isFieldable, isSelectable } from '../../systems/lineup';
+import { clubReservations, lineupAbsences } from '../../systems/playerAvailability';
 import { nextReservation, reservationText, tripAttr, tripKind, tripLine, tripShort } from '../playerReservations';
 import { popMenu, type PopItem } from '../anchoredMenu';
 import { activeMiniMission, markMiniMission, miniMissionComparison } from '../miniMission';
@@ -41,11 +43,12 @@ import { gearIcon } from '../clubLoop';
 import { ensureDrillStyles } from './drills';
 import { appendFatigueBar, FATIGUE_LEGEND } from '../weeklyFatigue';
 
-export type SquadTab = 'squad' | 'recruit';
-/** SuperCOOKED 30: Players and Recruit, the screen's main switch (orange), SQUAD's segments (#1377). */
+export type SquadTab = 'squad' | 'recruit' | 'staff';
+/** SuperCOOKED 30: Players, Recruit and Staff, the screen's main switch (orange), SQUAD's segments (#1377). */
 const SQUAD_TABS: readonly { id: SquadTab; label: string; title: string }[] = [
   { id: 'squad', label: 'Players', title: 'Your players: Cards or List' },
   { id: 'recruit', label: 'Recruit', title: 'Free agents' },
+  { id: 'staff', label: 'Staff', title: 'Who runs the club behind the players' },
 ];
 
 /** The summary's wage line (#1647): the salary cap used, as Finance puts it. Wages never touch the cash. */
@@ -54,11 +57,11 @@ export function squadCapText(used: number, cap: number): string {
 }
 
 /**
- * PLAYERS / RECRUIT: the segmented control at the left of the sheets' header row. Players
- * opens the coach's preferred view; the dock lights SQUAD for both.
+ * PLAYERS / RECRUIT / STAFF: the segmented control at the left of the sheets' header row. Players
+ * opens the coach's preferred view; the dock lights SQUAD for all three.
  */
 export function squadTabs(selected: SquadTab): HTMLElement {
-  return segmented(SQUAD_TABS, selected, (id) => (id === 'recruit' ? openRecruitScreen() : openSquadScreen()),
+  return segmented(SQUAD_TABS, selected, (id) => (id === 'recruit' ? openRecruitScreen() : id === 'staff' ? openStaffScreen() : openSquadScreen()),
     { class: 'nrl-sq-tabs', label: 'Squad', main: true }).el;
 }
 
@@ -149,11 +152,11 @@ const POSITION_ORDER: readonly Position[] = [
   'hooker', 'prop', 'second-row', 'lock',
 ];
 
-type SortKey = 'position' | 'rating' | 'fitness' | 'age';
+type SortKey = 'position' | 'rating' | 'risk' | 'age';
 const SORTS: readonly PopItem<SortKey>[] = [
   { id: 'position', label: 'Pos', title: 'By position' },
   { id: 'rating', label: 'Ovr', title: 'By overall rating' },
-  { id: 'fitness', label: 'Fitness', title: 'Fittest first' },
+  { id: 'risk', label: 'Injury risk', title: 'Lowest risk first, injured and banned last' },
   { id: 'age', label: 'Age', title: 'Youngest first' },
 ];
 
@@ -161,7 +164,8 @@ const SORTS: readonly PopItem<SortKey>[] = [
 export function sortSquad(squad: readonly Player[], key: SortKey): Player[] {
   const out = squad.slice();
   if (key === 'rating') out.sort((a, b) => overallRating(b) - overallRating(a));
-  else if (key === 'fitness') out.sort((a, b) => fitnessPct(b) - fitnessPct(a) || overallRating(b) - overallRating(a));
+  else if (key === 'risk') out.sort((a, b) => Number(isFieldable(b)) - Number(isFieldable(a))
+    || a.injuryRisk - b.injuryRisk || overallRating(b) - overallRating(a));
   else if (key === 'age') out.sort((a, b) => a.age - b.age || overallRating(b) - overallRating(a));
   else out.sort((a, b) => POSITION_ORDER.indexOf(a.position) - POSITION_ORDER.indexOf(b.position));
   return out;
@@ -205,7 +209,7 @@ function squadPlayerCard(
 ): HTMLElement {
   const availability = availabilityNote(p);
   const chip = availability ?? (trip ? tripShort(trip) : contract);
-  const fitness = p.injuredWeeks > 0 ? 'OUT' : `Fitness ${fitnessPct(p)}%`;
+  const risk = availability ? 'OUT' : riskLabel(p.injuryRisk);
   const tripNote = trip && tripLine(trip, { camp: 'label', short: true });
   const traits = traitChips(p);
   const side = `In side ${inSide}`;
@@ -214,8 +218,8 @@ function squadPlayerCard(
     family: 'Squad', type: 'Player', title: p.name,
     player: { overall: overallRating(p), position: posShort(p.position), age: p.age, portraitSrc: portrait },
     ...(chip ? { chip: { text: chip, tone: 'new' } } : {}),
-    facts: [[fitness, side], ...(tripNote ? [[tripNote]] : []), ...(contract && contract !== chip ? [[contract]] : [])],
-    description: [positionLabel(p.position), fitness, side, availability, contract,
+    facts: [[risk, side], ...(tripNote ? [[tripNote]] : []), ...(contract && contract !== chip ? [[contract]] : [])],
+    description: [positionLabel(p.position), risk, side, availability, contract,
       ...traits.filter(trait => trait.hasAttribute('data-trait')).map(trait => trait.textContent),
     ].filter(Boolean).join('. '),
   }, { onSelect });
@@ -238,8 +242,8 @@ function squadPlayerCard(
 /**
  * The list (SuperCOOKED 31): the squad by position group, each group with its own four
  * stats (shownStats order), the training focus's stat in the accent, 80+ in green, his
- * lowest grey; stars, fitness, and where he is in the side this week. Sorted within each
- * group by position, rating, fitness or age. A row opens the player's page, where the
+ * lowest grey; stars, injury risk, and where he is in the side this week. Sorted within each
+ * group by position, rating, injury risk or age. A row opens the player's page, where the
  * deals live (#336). Re-renders on 'state:changed'.
  */
 function openSquadRoster(view: 'cards' | 'list'): void {
@@ -274,15 +278,16 @@ function openSquadRoster(view: 'cards' | 'list'): void {
     const eligible = playersWithSpendablePoints(s);
     const pointsByPlayer = new Map(eligible.map(p => [p.id, p.unspentPoints ?? 0]));
     showSquadPoints(points, eligible.length);
-    const fit = s.squad.filter((p) => p.injuredWeeks <= 0 && (p.suspendedWeeks ?? 0) <= 0).length;
+    const away = lineupAbsences(s);
+    const fit = s.squad.filter(p => isSelectable(p, away)).length;
     const out = s.squad.length - fit;
     // Wages sit on the salary cap, not the cash (as Finance says), so the line is the cap used (#1647).
     const cap = capTotals(s.squad, s.capAccount, careerActionClock(s).season);
     summary.replaceChildren(`${s.squad.length} ${s.squad.length === 1 ? 'player' : 'players'} · `,
-      el('span', { class: 'nrl-pos', text: `${fit} fit` }),
+      el('span', { class: 'nrl-pos', text: `${fit} available` }),
       ...(out ? [' · ', el('span', { class: 'nrl-squad-out', text: `${out} out` })] : []),
       ` · ${squadCapText(cap.current, cap.cap)}`);
-    sub.title = `${s.squad.length} ${s.squad.length === 1 ? 'player' : 'players'}: ${fit} fit, ${out} injured or banned · ${squadCapText(cap.current, cap.cap)}. Wages sit on the salary cap, not your cash.`;
+    sub.title = `${s.squad.length} ${s.squad.length === 1 ? 'player' : 'players'}: ${fit} available, ${out} unavailable · ${squadCapText(cap.current, cap.cap)}. Wages sit on the salary cap, not your cash.`;
 
     const players = s.squad;
     if (players.length === 0) {
@@ -309,7 +314,7 @@ function openSquadRoster(view: 'cards' | 'list'): void {
       else list.appendChild(el('div', { class: 'nrl-squad-group', attrs: { role: 'heading', 'aria-level': '3', 'data-group': group } },
         el('span', { attrs: quiet }), el('span', { class: 'nrl-squad-group-name', text: label }), el('span', { text: 'Pos', attrs: quiet }), el('span', { text: 'Rating', attrs: quiet }),
         ...keys.map((k) => el('span', { class: 'nrl-num-head nrl-squad-stat-head', attrs: quiet }, skillIcon(k), STAT_HEAD[k])),
-        el('span', { text: 'Fitness', attrs: quiet }), el('span', { class: 'nrl-num-head', text: 'In side', attrs: quiet })));
+        el('span', { text: 'Risk', attrs: { ...quiet, title: 'Injury risk' } }), el('span', { class: 'nrl-num-head', text: 'In side', attrs: quiet })));
       for (const p of men) {
         const no = numbers.get(p.id);
         const absence = reservationText(trips, p.id);
@@ -327,7 +332,6 @@ function openSquadRoster(view: 'cards' | 'list'): void {
           grid.append(card);
           continue;
         }
-        const pct = fitnessPct(p);
         const values = keys.map((k) => Math.round(p.stats[k]));
         const lowest = Math.min(...values);
         const statCells = keys.map((k, i) => {
@@ -335,7 +339,9 @@ function openSquadRoster(view: 'cards' | 'list'): void {
           const tone = focus === k ? 'nrl-squad-focus-stat' : v >= 80 ? 'nrl-pos' : v === lowest ? 'nrl-muted' : '';
           return el('span', { class: `nrl-num nrl-squad-stat ${tone}`.trim(), text: String(v), attrs: { title: focus === k ? `${STAT_HEAD[k]}: this week's training focus` : STAT_HEAD[k] } });
         });
-        const injured = p.injuredWeeks > 0;
+        const unavailable = availabilityNote(p);
+        const label = unavailable ?? riskLabel(p.injuryRisk);
+        const risk = riskWord(p.injuryRisk);
         const who = whoCell(p.name, trip ? tripLine(trip, { camp: 'label', short: true }) : availabilityNote(p), traitChips(p), contract);
         if (gear) who.prepend(gearIcon(gear.item.id, { label: true }));
         if (pointBadge) who.prepend(pointBadge);
@@ -347,9 +353,9 @@ function openSquadRoster(view: 'cards' | 'list'): void {
           el('span', { class: 'nrl-row-pos', text: posShort(p.position), attrs: { title: positionLabel(p.position) } }),
           starsEl(playerStars(p), { size: 12, class: 'nrl-row-ovr' }),
           ...statCells,
-          el('span', { class: 'nrl-squad-fit', attrs: { title: injured ? `Injured: out ${p.injuredWeeks} wk` : `Fitness ${pct}%: 100 less his injury risk (${p.injuryRisk})` } },
-            statusDot(injured ? 'alert' : fitnessTone(pct), injured ? 'Injured' : `Fitness ${pct}%`),
-            el('span', { class: 'nrl-num', text: injured ? 'OUT' : `${pct}%` })),
+          el('span', { class: 'nrl-squad-fit', attrs: { title: label } },
+            statusDot(unavailable ? 'alert' : injuryRiskTone(p.injuryRisk), label),
+            el('span', { class: 'nrl-num', text: unavailable ? 'OUT' : risk === 'moderate' ? 'Mod' : risk === 'low' ? 'Low' : 'High' })),
           el('span', { class: 'nrl-num nrl-squad-inside', text: trip ? tripShort(trip) : inSide, attrs: { title: no ? (no <= 9 ? 'Starting this week' : 'On the bench this week') : 'Not in the side this week' } }),
         ], inspect);
         if (absence || gear || pointBadge) {
@@ -372,19 +378,22 @@ function openSquadRoster(view: 'cards' | 'list'): void {
   };
   // The phone turned or the window moved: the chips fold again for the room the cells have now (#614).
   let fitted = 0;
-  const turned = !cards && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => { if (list.clientWidth !== fitted) render(); }) : null;
+  const turned = !cards && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => { if (list.clientWidth !== fitted) redraw(); }) : null;
 
   const head = screenHead('', { lead: [squadTabs('squad')], sub, controls: [squadViewSeg(view), sort.button] });
   const content = [head, ...(getState().cardWeek ? [el('p', { class: 'nrl-weekly-fatigue-heading', text: FATIGUE_LEGEND })] : []), list];
-  const screen = el('div', { class: `nrl-screen nrl-sq nrl-squad${cards ? ' nrl-squad-cards' : ''}` },
-    ...(cards ? [el('div', { class: 'nrl-squad-card-browser' }, ...content)] : content));
+  const browser = el('div', { class: 'nrl-squad-card-browser' });
+  if (cards) browser.append(...content);
+  const screen = el('div', { class: `nrl-screen nrl-sq nrl-squad${cards ? ' nrl-squad-cards' : ''}` }, ...(cards ? [browser] : content));
+  // A point spent on a player's page redraws the squad under it: ◂ comes back to the row he is on.
+  const redraw = (): void => keepScroll(cards ? browser : list, render);
   // openScreen closes any other open screen (running its teardown) first.
   openScreen(screen, () => {
     sort.dispose();
     onSquadClosed();
   }, 'squad');
   render();
-  const off = bus.on('state:changed', render);
+  const off = bus.on('state:changed', redraw);
   turned?.observe(list);
   unsub = () => { off(); turned?.disconnect(); };
 }
@@ -506,7 +515,7 @@ html[data-text-size] .nrl-squad .nrl-squad-list { --nrl-squad-cols: 30px minmax(
   html[data-text-size] .nrl-squad-list > .nrl-row, html[data-text-size] .nrl-squad-group { column-gap: 3px; }
   html[data-text-size] .nrl-squad-group { letter-spacing: 0.04em; }
 }
-/* The rail makes the list narrower than the viewport. Keep fitness and availability inside the row. */
+/* The rail makes the list narrower than the viewport. Keep risk and availability inside the row. */
 @media ${RAIL_QUERY} and (max-width: 740px) {
   html:root .nrl-squad .nrl-squad-list {
     --nrl-squad-cols: 28px minmax(3.25rem, 1fr) 2rem 3.7rem repeat(4, 1.65rem) 3.4rem 2.5rem;
@@ -533,6 +542,16 @@ ${LIST_WRAPPED_HEAD}
   .nrl-squad .nrl-squad-fit, .nrl-squad .nrl-squad-group > .nrl-squad-stat-head + :not(.nrl-squad-stat-head) { padding-left: 4px; }
   .nrl-squad .nrl-squad-list > .nrl-row > .nrl-row-who { flex-wrap: wrap; align-content: center; gap: 1px 4px; }
   .nrl-squad .nrl-squad-list > .nrl-row > .nrl-row-who > .nrl-row-name { order: -1; flex: 1 1 100%; min-width: 0; white-space: normal; line-height: 1.15; }
+}
+/* Three tabs, CAMP WEEK, the view and Sort keep to one row: the padding goes first, then a little of the words. */
+@container nrl-squad (max-width: 32rem) {
+  html:root .nrl-squad .nrl-screen-head { column-gap: 3px; }
+  html:root .nrl-squad .nrl-screen-head :is(.nrl-screen-tools, .nrl-camp-tools) { column-gap: 3px; }
+  html:root .nrl-squad .nrl-screen-head :is(.nrl-sq-tabs > .nrl-btn, [data-sort-menu]) { padding-inline: 3px; letter-spacing: 0; }
+  html:root .nrl-squad .nrl-screen-head .nrl-sq-tabs > .nrl-btn { min-width: 44px; }
+}
+@container nrl-squad (max-width: 28rem) {
+  html:root .nrl-squad .nrl-screen-head :is(.nrl-sq-tabs > .nrl-btn, [data-sort-menu]) { font-size: 0.72rem; }
 }
 /* An iPhone SE at Larger, or 568×320: the name needs the room more. His page and Lineup say where he is in the side. */
 @container nrl-squad (max-width: 26.5rem) {

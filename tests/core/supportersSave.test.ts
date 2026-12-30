@@ -1,3 +1,4 @@
+import { legacyLeagueCareer } from '../helpers/clubLoopCareer';
 // Stage 2's saved supporters and outreach (#984, docs/specs/club-loop-stage-2.md, Save
 // section): new careers, the v59 migration, the milestone ladder, the season start, and
 // every shape the save boundary refuses on load and on import. No rule reads them yet.
@@ -6,7 +7,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { exportSave, importSave, installImportedSave, loadSlot, migrateState, MIGRATIONS, writeSlot } from '../../src/core/save';
 import { validateInput } from '../../src/core/saveValidation';
 import { SPONSORS_SAVE_VERSION, SUPPORTERS_SAVE_VERSION } from '../../src/core/saveVersions';
-import { createNewGame, getState, loadState, openClubLoop, openOutreach, openSupporters, SAVE_VERSION, setState, type GameState, openMiniMissions } from '../../src/core/state';
+import { createNewGame, getState, loadState, openClubLoop, openOutreach, openSupporters, SAVE_VERSION, type GameState, openMiniMissions } from '../../src/core/state';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { slotKey } from '../../src/core/storageKeys';
 import { milestonesPassed, SUPPORTER_MILESTONES } from '../../src/data/supporters';
@@ -14,7 +15,7 @@ import { previewLeagueEntry } from '../../src/systems/leagueEntry';
 import { confirmLeagueEntry } from '../../src/systems/leagueEntryCommit';
 import { savedSupporterCount, supporterCount, supporterMilestoneReached } from '../../src/systems/supporters';
 import { leagueCareer, playSlot } from '../helpers/clubLoopCareer';
-import { withStage1ClubLoop, withStage3bClubLoop } from '../helpers/clubLoop';
+import { withoutFinanceWeeks, withStage1ClubLoop, withStage3bClubLoop } from '../helpers/clubLoop';
 import { bytes, installCupTestHooks } from '../helpers/openCupCareer';
 import { leagueSlotState } from '../helpers/leagueSlot';
 
@@ -85,10 +86,10 @@ describe('v59 migration', () => {
   });
 
   it('gives a v58 League career its passed milestones, the count now as the season start, and nothing else', async () => {
-    await leagueCareer();
+    await legacyLeagueCareer();
     for (let i = 0; i < 3; i++) playSlot();
     // 1,560 supporters: past The Hill Has Regulars and Standing Room Only.
-    const s = { ...clone(getState()), reputation: 42 };
+    const s = { ...withoutFinanceWeeks(clone(getState())), reputation: 42 };
     expect(supporterCount(s.reputation)).toBe(1560);
     const old = asV58(s);
     const original = JSON.stringify(old);
@@ -106,9 +107,9 @@ describe('v59 migration', () => {
   });
 
   it('migrates a new club at 1,200 to exactly a new career\'s records', async () => {
-    await leagueCareer();
+    await legacyLeagueCareer();
     for (let i = 0; i < 3; i++) playSlot();
-    const s = clone(getState());
+    const s = withoutFinanceWeeks(clone(getState()));
     const result = migrateState(asV58(s));
     if (!result.ok) throw Error(result.message);
     expect(result.state).toEqual(s);
@@ -126,12 +127,12 @@ describe('v59 migration', () => {
     await leagueCareer(44);
     for (let i = 0; i < 2; i++) playSlot();
     // A save from before mini missions starts its draw count fresh (#1360 can count a draw by now).
-    const s = clone({ ...getState(), miniMissions: openMiniMissions(getState().season) });
+    const s = clone({ ...withoutFinanceWeeks(getState()), miniMissions: openMiniMissions(getState().season) });
     const migrated = migrateState(asV58(s));
     if (!migrated.ok) throw Error(migrated.message);
     expect(migrated.state).toEqual(s);
     const play = (from: GameState): GameState => {
-      setState(clone(from));
+      loadState(clone(from));
       for (let i = 0; i < 4; i++) playSlot();
       return clone(getState());
     };

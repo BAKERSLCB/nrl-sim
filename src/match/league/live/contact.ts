@@ -806,25 +806,34 @@ export abstract class LiveContact extends LivePenalties {
     // runs at the line, not at the two men standing over the mark.
     const dplan = this.defPlan();
     const held = this.markersHeld(h, dplan.markerHold);
-    const free = defenders.filter((d) => !this.locked(d) && this.retreatLine(d) === null && this.tick >= d.cooldownUntil && !(held && this.markers.includes(this.indexOf(d))) && !this.playHolds(d));
     // A defender already behind the carrier can only chase; the ones in front
     // of him are the tackle, so they rank first.
-    const behind = (d: Player): boolean => (d.body.pos.x - h.body.pos.x) * this.dir < 0;
-    // Each defender's cost worked out once, then a stable sort on it (the same order as sorting the men).
-    const ranked = free.map((d) => ({ d, cost: dist(d.body.pos, h.body.pos) + (behind(d) ? 60 : 0) + (this.markers.includes(this.indexOf(d)) ? 8 : 0) }));
+    const ranked: { defender: Player; cost: number; distance: number }[] = [];
+    const carrier = h.body.pos;
+    let ahead = 0;
+    for (const defender of defenders) {
+      if (this.locked(defender) || this.retreatLine(defender) !== null || this.tick < defender.cooldownUntil) continue;
+      const marker = this.markers.includes(this.indexOf(defender));
+      if ((held && marker) || this.playHolds(defender)) continue;
+      const behind = (defender.body.pos.x - carrier.x) * this.dir < 0;
+      if (!behind) ahead++;
+      const distance = dist(defender.body.pos, carrier);
+      ranked.push({ defender, distance, cost: distance + (behind ? 60 : 0) + (marker ? 8 : 0) });
+    }
     ranked.sort((a, b) => a.cost - b.cost);
-    for (let i = 0; i < ranked.length; i++) free[i] = ranked[i]!.d;
-    const ahead = free.filter((d) => !behind(d)).length;
     // A broken line (two or fewer still in front) sends everyone in range after him.
-    const n = ahead <= 2 ? 4 : free[2] && dist(free[2].body.pos, h.body.pos) < 5 ? 3 : 2;
+    const n = ahead <= 2 ? 4 : ranked[2] && ranked[2].distance < 5 ? 3 : 2;
     // Gang-tackle with a nearby spare man, rather than dragging an edge defender
     // across the pitch. Both fits set reach; a fitted middle reads help earlier.
     let squeeze = 0;
     if (this.tactics[h.side].attack === 'grind' && Math.abs(h.body.pos.y - MID_Y) <= MAX_LAT_M && this.compressedEffect(h.side) > 0) {
-      const help = free[n + dplan.commit];
+      const help = ranked[n + dplan.commit];
       const reach = compressedCommitReach(this.planFit[h.side].attack, this.planFit[other(h.side)].defence);
-      if (help && dist(help.body.pos, h.body.pos) <= reach) squeeze = 1;
+      if (help && help.distance <= reach) squeeze = 1;
     }
-    return free.slice(0, Math.min(4, n + dplan.commit + squeeze));
+    const count = Math.min(4, n + dplan.commit + squeeze);
+    const committed: Player[] = [];
+    for (let i = 0; i < count && i < ranked.length; i++) committed.push(ranked[i]!.defender);
+    return committed;
   }
 }

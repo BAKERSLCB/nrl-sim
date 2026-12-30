@@ -1,7 +1,7 @@
 // Real trial and league simulation, production camp commands and durable reports.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, OUT_ROOT, IPHONE_UA, closeWeekSummary, openNav, openLeaguePanel, skipFromPill, log, setupStep, holdDate } from '../common.mjs';
+import { BASE, OUT_ROOT, IPHONE_UA, closeWeekSummary, openNav, openLeaguePanel, skipFromPill, log, waitForClubForm, holdDate } from '../common.mjs';
 
 const SAVE = 'nrl-sim-save-slot-1';
 const SIDECAR = 'nrl-live-match-1';
@@ -20,7 +20,6 @@ async function continueCareer(page, raw) {
   if (!before.settings.hintsSeen?.includes('expansion-intro')) {
     await page.locator('[data-expansion-intro] [data-expansion-work]').click();
   }
-  if (!before.settings.tutorialDone) await page.locator('.nrl-tutorial-skip').click();
 }
 
 async function install(page, raw) {
@@ -131,14 +130,13 @@ export async function runPlayerAssignments(browser) {
   await record('new-league-week-1', [844, 390], async (page, report, shot) => {
     await holdDate(page, 573 * 4294967296 + 7);
     await page.goto(BASE);
-    await setupStep(page);
+    await waitForClubForm(page);
     await page.locator('[data-nrl-start]').click();
     await page.locator('[data-nrl-league-selection]').waitFor({ timeout: 60000 });
     assert(!await page.locator('[data-camp-card]').count(), 'Camp appeared before the league was chosen');
     await page.locator('[data-nrl-league-confirm]').click();
     await page.locator('[data-nrl-league-selection]').waitFor({ state: 'detached' });
     await page.locator('[data-expansion-intro] [data-expansion-work]').click();
-    await page.locator('.nrl-tutorial-skip').click();
     assert((await state(page)).week === 1 && !await page.locator(DIALOG).count(), 'Early opportunity advanced time or forced a popup');
     assert(!await page.locator('.nrl-nav [data-screen="events"] .nrl-nav-dot:not([hidden])').count(), 'Early registration lit SEASON\'s dot'); // #1378
     await openNav(page, 'fixtures');
@@ -204,6 +202,27 @@ export async function runPlayerAssignments(browser) {
       await closeCamp(page);
       await reload(page);
       assert(camp(await state(page)).booking.participantId === id, 'Reload lost the booked player');
+      const checkCampList = async status => {
+        await openNav(page, 'club');
+        await openNav(page, 'events');
+        const row = `[data-assignment-player="${id}"]`;
+        const away = page.locator('[data-missions-away]');
+        const booked = page.locator('[data-missions-booked]');
+        assert((await page.locator('[data-missions-receipts]').textContent()).includes('No mission receipts yet.'), 'Empty receipts must only describe missions');
+        assert(await away.locator(row).count() === Number(status === 'away'), `Away now during ${status}: ${await away.innerText()}`);
+        assert(await booked.locator(row).count() === Number(status === 'booked'), `Wrong booking during ${status}`);
+        if (status !== 'completed') {
+          const card = page.locator(row);
+          await card.scrollIntoViewIfNeeded();
+          const text = await card.textContent();
+          assert(text.includes(camp(await state(page)).booking.participantName) &&
+            text.includes(status === 'away' ? 'Skills Camp · Back W6' : 'Skills Camp · Week 5'), text);
+          assert(await card.evaluate(el => el.scrollWidth <= el.clientWidth + 1), 'Camp row overflow');
+          await shot(`camp-${status}`);
+        }
+        await openNav(page, 'club');
+      };
+      await checkCampList('booked');
       await advanceOne(page); // actual Week 4 trial, the player is still at the club
       const before = await state(page);
       assert(before.week === 5 && camp(before).status === 'booked', 'Camp departed before its committed interval');
@@ -224,6 +243,15 @@ export async function runPlayerAssignments(browser) {
           SIDECAR, { timeout: 30000 });
         const live = await check();
         await shot('club-plays-with-cover');
+        if (!test.manual) {
+          await page.locator('.nrl-mo-controls [data-pause]').tap();
+          await page.locator('.nrl-mo-sheet [data-save-exit]').tap();
+          await page.waitForSelector('body:not(.nrl-match-active) .nrl-dock');
+          await checkCampList('away');
+          await page.locator('[data-hud="advance"]').tap();
+          await page.locator('.nrl-mo-controls [data-skip-pill]').waitFor();
+          await check();
+        }
         if (test.recover) {
           // Keep the genuine checkpoint contents but require a verified rewrite:
           // an already byte-identical save correctly needs no storage write.
@@ -257,6 +285,7 @@ export async function runPlayerAssignments(browser) {
       const returned = await state(page);
       const receipt = camp(returned);
       assert(returned.week === 6 && receipt.status === 'completed' && receipt.booking.participantId === id, 'Camper did not return before Week 6');
+      await checkCampList('completed');
       assert(same(returned.lineup, before.lineup), 'Automatic cover changed the saved team');
       assert(receipt.award.effectiveXp > 0 && receipt.award.mode === (test.manual ? 'manual' : 'auto'), 'Wrong camp award or spending mode');
       assert(returned.squad.filter(p => p.id === id).length === 1, 'Return duplicated or lost the player');

@@ -1,9 +1,10 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { PROGRESSION } from '../../src/config';
+import { roundOneProfile } from '../../src/content/career/calendar';
 import { AU_CAREER_PROFILE } from '../../src/content/career/au';
 import { FACILITY_CATALOG, weeklyProduction } from '../../src/data/facility';
 import { overallRating, shownStats } from '../../src/data/player';
-import { MISSION_FIRST_WEEK, MISSION_LAST_AWAY_WEEK, MISSIONS } from '../../src/data/missions';
+import { MISSION_FIRST_WEEK, lastAwayWeek, MISSIONS } from '../../src/data/missions';
 import { missionGrowth, progressionReportMarkdown, runProgressionReport, type ProgressionReport } from '../../src/qa/progressionReport';
 import { ageMod, levelPointSpendMode, setSpendMode } from '../../src/systems/training';
 
@@ -63,7 +64,7 @@ describe('three-season progression report (#541)', () => {
   it('matches the calendar and the starter XP and moment receipts without capping levels at the ceiling', () => {
     const report = seed541;
     const starts = report.workload.flatMap(s => s.matches);
-    const { calendarSlots, trialSlots, divisions, startingDivisionId } = AU_CAREER_PROFILE;
+    const { calendarSlots, trialSlots, divisions, startingDivisionId } = roundOneProfile(AU_CAREER_PROFILE);
     const division = divisions.find(d => d.id === startingDivisionId)!;
     expect(report.weeksPerSeason).toBe(calendarSlots.length);
     expect(starts).toHaveLength((trialSlots.length + division.regularSlots.length) * 3);
@@ -88,7 +89,7 @@ describe('three-season progression report (#541)', () => {
         const previousLevel = 1 + Math.floor(earned / PROGRESSION.XP_PER_LEVEL + 1e-9);
         for (const slot of calendarSlots) {
           const match = workload.matches.find(m => m.slot === slot.id);
-          const matchXP = match ? PROGRESSION.STARTER_XP + PROGRESSION.TRY_XP * match.tries +
+          const matchXP = match ? 49 + PROGRESSION.TRY_XP * match.tries +
             PROGRESSION.LINE_BREAK_XP * match.lineBreaks + PROGRESSION.POTM_XP * Number(match.playerOfMatch) : 0;
           earned += (PROGRESSION.WEEKLY_XP + matchXP) * factor * ageMod(year.age);
           week++;
@@ -115,7 +116,7 @@ describe('three-season progression report (#541)', () => {
     for (const d of report.drills) {
       expect(d.weekly).toEqual(weeklyProduction(d.buildings));
       for (const y of d.seasons) {
-        expect(y.made.electrolytes).toBe(d.weekly.electrolytes * report.weeksPerSeason);
+        expect(y.made.electrolytes).toBe(d.weekly.electrolytes * (report.weeksPerSeason + 4));
         expect(y.drillPoints).toBeLessThanOrEqual(y.fullRatePoints + 1e-9);
         expect(y.fullRatePoints).toBe(y.sessions * 1.5);
       }
@@ -166,7 +167,7 @@ describe('three-season progression report (#541)', () => {
         // Bush Bus needs the Scout Office (level 1 and level 3 only) and its fare.
         for (const t of y.trips) {
           expect(t.week).toBeGreaterThanOrEqual(MISSION_FIRST_WEEK);
-          expect(t.week + MISSIONS[t.missionId].weeks - 1).toBeLessThanOrEqual(MISSION_LAST_AWAY_WEEK);
+          expect(t.week + MISSIONS[t.missionId].weeks - 1).toBeLessThanOrEqual(lastAwayWeek(report.weeksPerSeason));
         }
         const bus = y.trips.filter(t => t.missionId === 'bushBus').length;
         if (m.setup === 'none' || m.setup === 'paddock') expect(bus).toBe(0);

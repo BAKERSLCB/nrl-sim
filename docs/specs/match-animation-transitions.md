@@ -93,6 +93,39 @@ The earlier ordinary-player art study keeps its old frame API; `/#lab` and caree
 matches are the authority for reviewing these new transitions. The contact study
 also uses the updated recovery and play-the-ball poses.
 
+### Read the effort between plays · 29 December 2026
+
+[Watched Nines #2113](https://github.com/ch-leon/nrl-sim/issues/2113) uses the existing
+legs bands and blown sprint tank in the 44 and 88 px match art. The fresh runner starts
+rising on the third picture of each six-picture step. A tired runner sinks for one
+picture longer. A spent runner sinks for two. His shoulders roll over the supporting
+knee and his elbows follow late. The boots still land on the same turf at the same point
+on the odometer. The carrying hand and the ball stay together.
+
+Watch for one hand at the hip when tired, then two palms braced on the knees when spent.
+This deeper breath waits for a stoppage or a quiet patch at least 15 metres from a live
+ball. A kick in play or a job at the ruck rules it out. Shoulders rise and fall on the
+existing breath. Reduce Motion holds one resting pose. Calls, tackles, celebrations and
+exchanges with the skipper still take priority. The losing side's trudge and a sub
+heading for the gate keep their own pictures.
+
+To compare, open `/?artTrial=88#lab?seed=1&tick=1` and change Legs from **fresh** to
+**last 8 min** and **cooked**. Watch the two number eights before the restart and again
+on the chase through ticks 57–85. For an ordinary game, leave Legs on **fresh**. Nate
+Hetaraka runs his sprint tank dry at tick 1102. Watch the visiting number three labour
+back into line at tick 1137. He gets his wind back at tick 1144.
+
+[Pose and playback tests](../../tests/labs/trial/heavyLegs.test.ts) check both sizes,
+the planted soles, the grip, recovery and a change of player. The Lab example for the
+change is seed 2 on **last 8 min**. At tick 551 Corey Grubberton takes Hunter Faleolo's
+spot. His first frame already uses his own fresh legs.
+
+A local Chromium comparison against `1de19231` sampled 143 ticks per setting with 801
+spectators. All 12 fresh captures matched pixel for pixel. The new pictures added 12
+uploads on **last 8 min** and 23 on **cooked**. All three settings used 24 textures and
+needed no more uploads on pause. The frame cache stayed below the fresh peak of
+2,705,735 bytes in both tired runs. Device checks remain with #1412 and #1708.
+
 ## Review and validation
 
 The standalone comparison shows the same real seed-1 passage from tick 110 on

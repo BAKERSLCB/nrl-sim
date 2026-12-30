@@ -108,6 +108,7 @@ describe('funded player transfers', () => {
     expect(confirmPlayerSale(q.offer).ok).toBe(false);
     expect(seen).toEqual([buyer.id]);
     expect(snapshots).toEqual([true]);
+    expect(getState().financeWeeks).toEqual([{ season: q.offer.season, week: q.offer.week, lines: { transfers: q.offer.fee } }]);
     expect(notices).toHaveLength(1);
     expect(notices[0]).toContain(buyer.name);
     expect(notices[0]).toContain(p.name);

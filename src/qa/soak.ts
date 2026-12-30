@@ -1,3 +1,4 @@
+import { repDuty } from '../systems/repDuty';
 import { discoveredFreeAgents } from '../systems/playerCareer';
 // src/qa/soak.ts — headless multi-season soak of the club/league systems (QA pass).
 // Plays whole seasons through the game's tick pipeline with matches auto-simmed
@@ -12,7 +13,7 @@ import { createNewGame, FINANCE_LINES, getState, loadState, setState, type Finan
 import { advanceWeek, clearSeasonHooks, clearTickHooks, weekHeld, withFastForward } from '../core/time';
 import { bus, type Events } from '../core/events';
 import { migrateState, MIGRATIONS } from '../core/save';
-import { CAREER_SCORE_SAVE_VERSION, ECONOMY_SINKS_SAVE_VERSION, MINI_MISSIONS_SAVE_VERSION, TITLE_SQUAD_SAVE_VERSION } from '../core/saveVersions';
+import { CAREER_SCORE_SAVE_VERSION, ECONOMY_SINKS_SAVE_VERSION, FINANCE_WEEKS_SAVE_VERSION, MINI_MISSIONS_SAVE_VERSION, TITLE_SQUAD_SAVE_VERSION } from '../core/saveVersions';
 import { EVENTS, ON_FIELD, SEASON_ROUNDS, SQUAD_CAP, WEEKS_PER_SEASON, type Difficulty } from '../config';
 import { finalsSeeds, initLeague, isFinalsRound } from '../systems/fixtures';
 import { registerGameSystems } from '../systems/registerGameSystems';
@@ -27,7 +28,7 @@ import { signPlayer, signingFee } from '../systems/freeagency';
 import { capRoomFor, salaryDemand } from '../systems/cap';
 import { chooseEvent, eventAvailable, eventChoiceProblem, signRivalPlayer } from '../systems/events';
 import { RIVAL_SQUAD_MIN } from '../systems/rivals';
-import { STRENGTH_MAX, STRENGTH_MIN } from '../systems/league';
+import { rivalForWeek, STRENGTH_MAX, STRENGTH_MIN } from '../systems/league';
 import { BENCH } from '../match/league/bench';
 import { onRivalPlanChanges, rivalSheet } from '../systems/rivalRound';
 import { BACKS, PACK, type StyleEntry, type TeamTactics } from '../match/league/presets';
@@ -405,6 +406,7 @@ export function checkState(s: GameState): string[] {
 export function asOldSave(s: GameState, version: number): Record<string, unknown> {
   const raw = JSON.parse(JSON.stringify(s)) as Record<string, unknown> & GameState;
   const out: Record<string, unknown> = raw;
+  if (version < FINANCE_WEEKS_SAVE_VERSION) delete out.financeWeeks;
   // The squad behind each League title arrives in v66 (#578).
   if (version < TITLE_SQUAD_SAVE_VERSION) for (const row of raw.history) if (row.league) delete row.league.titleSquad;
   if (version < MINI_MISSIONS_SAVE_VERSION) delete out.miniMissions;
@@ -707,8 +709,8 @@ function manage(setPlays = false): Signed {
  * live sim (in place in Node, which has no Worker). The week holds at the
  * player's kick-off for the Match scene; the soak plays that match here,
  * headless, with the options the watched match was given, and full time
- * ('match:finished') releases the week. That is the rival's break rule and,
- * on Hard, his coach. It is not a fast-forward, so an Assistant Coach does
+ * ('match:finished') releases the week. This includes the rival's break rule.
+ * It is not a fast-forward, so an Assistant Coach does
  * not change the player's plan. Call outside withFastForward.
  */
 /** Clock and field frozen for this process. Field length is not a runMatch argument. */
@@ -742,7 +744,7 @@ export function advanceWeekAsTapped(opts: { playerAiCoach?: boolean } = {}): voi
     seed, weather, length,
     ...(m.live.scuffles ? {scuffles:m.live.scuffles} : {}),
     ...(injuryRate !== undefined ? { injuryRate } : {}),
-    // The rival's difficulty edge (N12.2): Hard and Easy play him up or down, as matchday does.
+    // Apply the same match options as matchday.
     ...(difficultyEdge ? { difficultyEdge } : {}),
     ...(coaches.length ? { aiCoach: coaches } : {}),
     // The rival's plan changes at the breaks (N14.1), as fast-forward plays it.
@@ -982,7 +984,7 @@ function rivalStylesNow(s: GameState): RivalStylesNow {
   const clubs = new Map<string, { tactics: TeamTactics; strength: number; fielded: number; shape: NineShape }>();
   for (const c of s.league.clubs) {
     if (c.id === s.clubId) continue;
-    const sheet = rivalSheet(c);
+    const sheet = rivalSheet(rivalForWeek(c, repDuty(s)));
     const nine = (sheet.roster ?? []).filter((e) => e.stats).map((e) => overallRating({ stats: e.stats!, position: e.position }));
     clubs.set(c.id, {
       tactics: sheet.tactics ?? { attack: 'balanced', defence: 'slide' },

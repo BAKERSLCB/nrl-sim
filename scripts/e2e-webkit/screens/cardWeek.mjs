@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, enableCardWeek, IPHONE_UA, OUT_ROOT, buildListView, confirmStartingLeague, log, openNav, playPhoneWeek, setupStep, toGrounds } from '../common.mjs';
+import { BASE, enableCardWeek, IPHONE_UA, OUT_ROOT, buildListView, confirmStartingLeague, log, openNav, playPhoneWeek, waitForClubForm, toGrounds } from '../common.mjs';
 
 const PICK = '[data-card-pick]';
 const IN_PLAY = '[data-cards-screen]';
@@ -600,7 +600,7 @@ export async function runCardWeek(browser) {
   const ctx = await browser.newContext({
     viewport: { width: 667, height: 375 }, deviceScaleFactor: 2, reducedMotion: 'reduce', hasTouch: true, isMobile: true, userAgent: IPHONE_UA,
   });
-  await ctx.addInitScript(enableCardWeek);
+  await ctx.addInitScript(enableCardWeek, { 'open-all': true });
   await ctx.addInitScript(buildListView); // the blueprint check reads the List rows
   const page = await ctx.newPage();
   page.setDefaultTimeout(20000);
@@ -609,18 +609,14 @@ export async function runCardWeek(browser) {
 
   try {
     await page.goto(BASE);
-    await setupStep(page);
+    await waitForClubForm(page);
     const option = page.locator('[data-nrl-card-week]');
     assert.equal(await option.isChecked(), false);
     await option.check();
-    const veteran = page.locator('[data-nrl-open-all]');
-    assert.match(await veteran.locator('..').textContent(), /open Club tiles now.*blueprints/i);
-    await veteran.check();
     await page.locator('[data-nrl-start]').tap();
     await confirmStartingLeague(page);
     assert.equal(await page.evaluate(() => window.__nrlState().unlocks.screens === undefined), true);
     await page.locator('[data-expansion-work]').tap();
-    await page.locator('.nrl-tutorial-skip').tap();
     await toGrounds(page);
     await page.locator(PICK).waitFor();
     const larger = await page.evaluate(() => {

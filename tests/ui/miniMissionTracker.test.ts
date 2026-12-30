@@ -26,7 +26,7 @@ import { openMissionsScreen } from '../../src/ui/screens/missions';
 import { openPlayerPage } from '../../src/ui/screens/player';
 import { openSquadScreen } from '../../src/ui/screens/squad';
 import { initWeekSummary, type WeekStart } from '../../src/ui/weekSummary';
-import { initFirstVisitHints } from '../../src/ui/tutorial';
+import { initFirstVisitHints } from '../../src/ui/hints';
 import { leagueCareer, playSlot } from '../helpers/clubLoopCareer';
 import { finisherSquad } from '../helpers/miniMissionMentoring';
 import { cash, draw, ezra } from '../helpers/miniMissionDiscovery';

@@ -1,7 +1,7 @@
-import { advanceOnce, confirmStartingLeague, playTrials } from '../common.mjs';
+import { advanceOnce, confirmStartingLeague, checkRoundOne } from '../common.mjs';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, toGrounds, openNav, setupStep } from '../common.mjs';
+import { closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, toGrounds, openNav, waitForClubForm } from '../common.mjs';
 
 // ── The ladder's form column at every text size (#426) ──────────────────────
 /**
@@ -51,15 +51,14 @@ export async function runLadderForm(browser) {
 
   await step('new-game', async () => {
     await page.goto(BASE);
-    await setupStep(page);
+    await waitForClubForm(page);
     await page.locator('[data-nrl-start]').tap();
     await confirmStartingLeague(page);
     await page.locator('[data-expansion-work]').tap();
-    await page.locator('.nrl-tutorial-skip').tap();
-      await playTrials(page);
+      await checkRoundOne(page);
   });
   await step('five-rounds', async (rec) => {
-    // Rest weeks and trials sit among the regular rounds. Sixteen advances covers five results.
+    // Cup dates sit among the regular rounds. Sixteen advances covers five results.
     for (let i = 0; i < 16; i++) {
       if (await page.evaluate(() => Math.min(...window.__nrlState().league.ladder.map((r) => r.played)) >= 5)) break;
       const at = await page.evaluate(() => window.__nrlState().week);

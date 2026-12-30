@@ -308,6 +308,20 @@ describe('crowd scale and reactions (#641)', () => {
     expect(flying.x1 - flying.x0).toBeGreaterThan(furled.x1 - furled.x0 + 20 * FAN_PX);
   });
 
+  it('keeps the same texels on the pole when the cloth flies left (#2069)', () => {
+    const fan = fanSpot({ x: 143.2, y: 51.8 });
+    for (const frame of FLAG_FRAMES) {
+      const flag = drawFlag(home.jersey, home.trim, frame);
+      // Below the cloth the row contains only the pole and its outline.
+      const row = Array.from({ length: flag.w }, (_, i) => i).filter(x => flag.get(x, flag.h - 5).alpha);
+      const right = flagSpot(fan);
+      const left = flagSpot(fan, true);
+      expect(row.length).toBeGreaterThan(1);
+      expect(row.map(x => right.x + x)).toEqual(row.map(x => left.x + flag.w - x - 1).reverse());
+      expect(right.y).toBe(left.y);
+    }
+  });
+
   it('the near terraces read as full: few empty places, shoulder to shoulder; six flags in the home end', () => {
     const seats = crowdSeats();
     expect(seats.filter((s) => s.layer === 'front').length).toBeGreaterThan(330);

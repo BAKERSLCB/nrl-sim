@@ -18,15 +18,26 @@ const MAX_DRIFT_M = 10;
  * line, or away from a lone defender, else straight ahead.
  */
 export function gapTarget(carrier: Vec, dir: 1 | -1, defenders: readonly Vec[]): Vec {
-  const ahead = defenders
-    .filter((d) => {
-      const dx = (d.x - carrier.x) * dir;
-      return dx > 0.5 && dx < GAP_RANGE_M;
-    })
-    .sort((a, b) => Math.abs(a.y - carrier.y) - Math.abs(b.y - carrier.y));
+  let a: Vec | undefined;
+  let b: Vec | undefined;
+  let first = Infinity;
+  let second = Infinity;
+  for (const defender of defenders) {
+    const dx = (defender.x - carrier.x) * dir;
+    if (!(dx > 0.5 && dx < GAP_RANGE_M)) continue;
+    const distance = Math.abs(defender.y - carrier.y);
+    // Keep the field order when two defenders are equally close to the line.
+    if (!a || distance < first) {
+      b = a;
+      second = first;
+      a = defender;
+      first = distance;
+    } else if (!b || distance < second) {
+      b = defender;
+      second = distance;
+    }
+  }
   let y = carrier.y;
-  const a = ahead[0];
-  const b = ahead[1];
   if (a && b) y = (a.y + b.y) / 2;
   else if (a) y = carrier.y + (carrier.y >= a.y ? 1 : -1) * 4;
   y = clamp(y, carrier.y - MAX_DRIFT_M, carrier.y + MAX_DRIFT_M);
@@ -113,6 +124,11 @@ export const MAX_LAT_M = 12;
 /** A receiver must stand at least this far behind the passer (also Flat chat's pass, live/setPlays.ts). */
 export const RECEIVER_MIN_DEPTH_M = 0.3;
 
+/** The ordinary pass window, also used to show a support option in open play. */
+export function inPassWindow(depth: number, lat: number, maxLat = MAX_LAT_M): boolean {
+  return depth >= RECEIVER_MIN_DEPTH_M && depth <= 8 && lat >= 2 && lat <= maxLat;
+}
+
 /**
  * A candidate's pass score from `passer`, or null when he is no option: busy,
  * not behind the passer, or outside the 2–`maxLat` m window.
@@ -121,7 +137,7 @@ function receiverScore(passer: Vec, dir: 1 | -1, c: Candidate, maxLat: number, w
   if (c.busy) return null;
   const depth = (passer.x - c.pos.x) * dir;
   const lat = Math.abs(c.pos.y - passer.y);
-  if (depth < RECEIVER_MIN_DEPTH_M || depth > 8 || lat < 2 || lat > maxLat) return null;
+  if (!inPassWindow(depth, lat, maxLat)) return null;
   // Flat and wide beats deep: a deep receiver gives ground back.
   return -Math.abs(lat - 6) * (1 - widthBias) - 0.7 * depth + (c.prefer ?? 0);
 }
@@ -199,7 +215,7 @@ export function intercept(from: Vec, speed: number, pos: Vec, vel: Vec, maxT = 1
       const r = Math.sqrt(disc);
       const t1 = (-b - r) / (2 * a);
       const t2 = (-b + r) / (2 * a);
-      const best = Math.min(...[t1, t2].filter((v) => v > 1e-6));
+      const best = Math.min(t1 > 1e-6 ? t1 : Infinity, t2 > 1e-6 ? t2 : Infinity);
       if (Number.isFinite(best)) t = best;
     }
   }

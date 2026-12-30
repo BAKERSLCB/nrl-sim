@@ -8,7 +8,7 @@
 #     /opt/homebrew/opt/ruby/bin/ruby scripts/ios/add-widget-target.rb
 #
 # What it sets up:
-# - BigCoachWidgets: an app extension (WidgetKit), au.com.supercooked.bigrugbycoach.dev.widgets,
+# - BigCoachWidgets: an app extension (WidgetKit) under each app ID with suffix .widgets,
 #   iOS 16.2, iPhone only, signing team unset, embedded in App.app/PlugIns.
 # - Folders Xcode keeps in step with the disk (file-system-synchronised groups, Xcode 16+),
 #   so a later phase adds a Swift file or an asset catalogue by dropping it in the folder,
@@ -16,14 +16,13 @@
 #     ios/App/BigCoachWidgets/   the extension (its Info.plist and entitlements excepted)
 #     ios/App/Shared/            compiled into both App and the extension (MatchActivityAttributes)
 #     ios/App/App/LiveActivity/  the App target's native code for it (LiveMatchPlugin)
-# - The App Group group.au.com.supercooked.bigrugbycoach.dev on both targets, through
-#   entitlements files (App Groups work on a free Apple ID). No paid-only capability.
+# - App and extension share the group and link scheme for their build configuration.
 require 'xcodeproj'
 
 ROOT = File.expand_path('../../ios/App', __dir__)
 PROJECT = File.join(ROOT, 'App.xcodeproj')
 NAME = 'BigCoachWidgets'
-BUNDLE_ID = 'au.com.supercooked.bigrugbycoach.dev.widgets'
+BUNDLE_ID = '$(BIGCOACH_BUNDLE_ID).widgets'
 DEPLOYMENT = '16.2'
 
 project = Xcodeproj::Project.open(PROJECT)
@@ -45,6 +44,15 @@ def synced_group(project, parent, path)
   group
 end
 
+# Mirror the committed project when rebuilding from the Capacitor template.
+project.build_configurations.each do |config|
+  release = config.name == 'Release'
+  settings = config.build_settings
+  settings['BIGCOACH_BUNDLE_ID'] = release ? 'au.straightcooked.bigrugbycoach' : 'au.com.supercooked.bigrugbycoach.dev'
+  settings['BIGCOACH_APP_GROUP'] = "group.#{settings['BIGCOACH_BUNDLE_ID']}"
+  settings['BIGCOACH_URL_SCHEME'] = release ? '$(BIGCOACH_BUNDLE_ID)' : 'bigcoach'
+end
+
 # --- The extension target -------------------------------------------------------------
 ext = project.new_target(:app_extension, NAME, :ios, DEPLOYMENT, nil, :swift)
 ext.build_configurations.each do |config|
@@ -59,7 +67,7 @@ ext.build_configurations.each do |config|
   s['GENERATE_INFOPLIST_FILE'] = 'YES'
   s['INFOPLIST_FILE'] = "#{NAME}/Info.plist"
   s['INFOPLIST_KEY_CFBundleDisplayName'] = 'Big Coach'
-  s['MARKETING_VERSION'] = '1.0'
+  s['MARKETING_VERSION'] = '1.0.0'
   s['CURRENT_PROJECT_VERSION'] = '1'
   s['APPLICATION_EXTENSION_API_ONLY'] = 'YES'
   s['SKIP_INSTALL'] = 'YES'
@@ -109,6 +117,7 @@ build_file.settings = { 'ATTRIBUTES' => ['RemoveHeadersOnCopy'] }
 app_entitlements = app_group.new_reference('App.entitlements')
 app_entitlements.last_known_file_type = 'text.plist.entitlements'
 app.build_configurations.each do |config|
+  config.build_settings['PRODUCT_BUNDLE_IDENTIFIER'] = '$(BIGCOACH_BUNDLE_ID)'
   config.build_settings['CODE_SIGN_ENTITLEMENTS'] = 'App/App.entitlements'
 end
 

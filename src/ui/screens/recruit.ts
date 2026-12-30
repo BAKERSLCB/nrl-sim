@@ -5,7 +5,7 @@ import { missionFinds } from '../../systems/playerCareer';
 // his face, age, traits or what he grows to, stars, fee and cap, and SIGN inline.
 // Built on the DOM UI kit (src/ui/dom.ts). No Phaser imports.
 
-import { el, button, closeModal, guardDoubleTap, hintScroll, openModal, openScreen, RAIL_QUERY, segmented } from '../dom';
+import { el, button, closeModal, guardDoubleTap, hintScroll, openModal, openScreen, RAIL_QUERY, segmented, keepScroll } from '../dom';
 import { settledRender } from '../settledRender';
 import { getState, stateInstallation, type GameState, type Player } from '../../core/state';
 import { headlineTrait, traitLabel } from '../../data/traits';
@@ -98,9 +98,9 @@ html[data-text-size] .nrl-recruit { --nrl-recruit-cols: 30px minmax(0, 1fr) 2.6r
 /* A small phone held sideways (667 wide), a notch's safe area or Large text: the same two
    rows, tighter. When the pool changes goes to the All count's title; the scouts' button
    wraps its second line. */
-@container recruit-head (max-width: 760px) {
+@container recruit-head (max-width: 850px) {
   .nrl-recruit-row { gap: 4px 6px; }
-  .nrl-recruit .nrl-recruit-head .nrl-seg > .nrl-btn { padding: 0 8px; letter-spacing: 0.04em; }
+  .nrl-recruit .nrl-recruit-head .nrl-seg > .nrl-btn { padding: 0 6px; letter-spacing: 0.02em; }
   .nrl-recruit .nrl-recruit-head .nrl-recruit-which-count { margin-left: 3px; }
   .nrl-recruit-gauges { gap: 4px 10px; }
   .nrl-recruit-gauge { min-width: 4.5rem; }
@@ -180,7 +180,17 @@ html[data-text-size] .nrl-recruit { --nrl-recruit-cols: 30px minmax(0, 1fr) 2.6r
   html[data-text-size="larger"] .nrl-recruit .nrl-recruit-head :is(.nrl-seg > .nrl-btn, .nrl-recruit-tools > .nrl-btn) { font-size: 0.7rem; }
 }
 /* The smallest phones (640 and 667 wide): no smaller than Normal's, and still two rows. */
+/* Three tabs beside the filter: bigger text gives up a little size sooner, to stay on one row. */
+@container recruit-head (max-width: 640px) {
+  .nrl-recruit .nrl-recruit-head .nrl-recruit-row:first-child .nrl-seg > .nrl-btn { padding-inline: 4px; letter-spacing: 0; }
+  html[data-text-size="large"] .nrl-recruit .nrl-recruit-head .nrl-recruit-row:first-child .nrl-seg > .nrl-btn { padding-inline: 2px; font-size: 0.72rem; letter-spacing: 0; }
+  html[data-text-size="larger"] .nrl-recruit .nrl-recruit-head .nrl-recruit-row:first-child .nrl-seg > .nrl-btn { padding-inline: 2px; font-size: 0.65rem; letter-spacing: 0; }
+}
 @container recruit-head (max-width: 530px) {
+  /* Three squad tabs and five positions beside the gauges: the words give a little so the row holds. */
+  .nrl-recruit .nrl-recruit-head .nrl-recruit-row:first-child .nrl-seg > .nrl-btn { padding-inline: 1px; font-size: 0.72rem; letter-spacing: 0; }
+  .nrl-recruit .nrl-recruit-head .nrl-recruit-row:first-child .nrl-seg { padding-inline: 0; }
+  html[data-text-size="larger"] .nrl-recruit .nrl-recruit-head .nrl-recruit-row:first-child .nrl-seg > .nrl-btn { font-size: 0.65rem; }
   html[data-text-size="large"] .nrl-recruit .nrl-recruit-head .nrl-seg > .nrl-btn { font-size: 0.72rem; }
   html[data-text-size="large"] .nrl-recruit-gauge-label { font-size: 0.55rem; gap: 4px; letter-spacing: 0.02em; }
   html[data-text-size="large"] .nrl-recruit-gauge-label > b { font-size: 0.65rem; }
@@ -189,6 +199,9 @@ html[data-text-size] .nrl-recruit { --nrl-recruit-cols: 30px minmax(0, 1fr) 2.6r
   html[data-text-size="larger"] .nrl-recruit-scouts :is(.nrl-btn-why, .nrl-recruit-scouts-help) { font-size: 0.5rem; }
   html[data-text-size="larger"] .nrl-recruit-gauge-label { font-size: 0.5rem; gap: 4px; letter-spacing: 0.02em; }
   html[data-text-size="larger"] .nrl-recruit-gauge-label > b { font-size: 0.575rem; }
+}
+@container recruit-head (max-width: 500px) {
+  html[data-text-size] .nrl-recruit .nrl-recruit-head .nrl-recruit-row:first-child .nrl-seg { gap: 0; }
 }
 /* A face the scouts just brought: marked until the screen closes. */
 .nrl-chip-new { color: var(--nrl-pos); }
@@ -296,10 +309,6 @@ html[data-text-size] .nrl-recruit { --nrl-recruit-cols: 30px minmax(0, 1fr) 2.6r
   .nrl-recruit-signbar-actions .nrl-btn { padding-inline: 6px; }
 }
 .nrl-recruit-signbar-actions .nrl-btn:disabled { background: var(--nrl-raised); color: var(--nrl-neg); opacity: 1; text-transform: none; }
-/* The Recruit tutorial normally docks at the foot. Keep it clear of the selected player's actions. */
-#ui-root:has(> .nrl-recruit-cards .nrl-recruit-signbar:not([hidden])) .nrl-tutorial-bubble[data-step="recruit"] {
-  top: calc(var(--nrl-hud-h, 0px) + var(--nrl-safe-t) + 4px); bottom: auto;
-}
 .nrl-card-motion-signed { position: absolute; inset-inline: 10px; top: 42%; text-align: center; font: 400 1.125rem/1 var(--nrl-f-display); border-width: 2px; }
 `;
 
@@ -714,7 +723,7 @@ export function openRecruitScreen(): void {
     const key = (n: Element): string | null => n.getAttribute('data-recruit-card') ?? (n.hasAttribute('data-recruit-more') ? 'more' : null);
     const boxes = new Map<string, DOMRect>();
     if (!reduced) for (const n of Array.from(list.children)) { const k = key(n); if (k) boxes.set(k, n.getBoundingClientRect()); }
-    render();
+    redraw();
     if (reduced) return;
     for (const n of Array.from(list.children) as HTMLElement[]) {
       const k = key(n);
@@ -950,10 +959,12 @@ export function openRecruitScreen(): void {
     if (layout === 'list') fitChips(list);
     fitted = list.clientWidth;
   };
+  /** The same list drawn again (a signing, a turn of the phone) stays where the coach had it. */
+  const redraw = (): void => keepScroll(catalog, render);
   // The phone turned or the window moved: the chips fold again for the room the cells have now (#617; as Squad, #614).
   // The width is read after fitChips, so a redraw that settles at a new width does not wake it again.
   let fitted = 0;
-  const turned = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => { if (layout === 'list' && list.clientWidth !== fitted) render(); }) : null;
+  const turned = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => { if (layout === 'list' && list.clientWidth !== fitted) redraw(); }) : null;
 
   sort.button.classList.add('nrl-btn-outline');
   const tabs = squadTabs('recruit');
@@ -991,7 +1002,7 @@ export function openRecruitScreen(): void {
     onRecruitClosed();
   }, 'recruit');
   render();
-  const { flush, stop } = settledRender(screen, render);
+  const { flush, stop } = settledRender(screen, redraw);
   const offSigned = bus.on('player:signed', flush); // the signing's own motion reads the redrawn cards
   turned?.observe(list);
   unsub = () => { stop(); offSigned(); turned?.disconnect(); cancelSigningMotion(); };

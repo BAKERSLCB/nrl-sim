@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, confirmStartingLeague, IPHONE_UA, openDecisionsFromInbox, openNav, OUT_ROOT, setupStep, toGrounds } from '../common.mjs';
+import { BASE, confirmStartingLeague, holdDate, IPHONE_UA, openDecisionsFromInbox, openNav, OUT_ROOT, waitForClubForm, toGrounds } from '../common.mjs';
 
 const CASES = [
   [390, 844, 'normal', 1, 'portrait'],
@@ -44,13 +44,14 @@ export async function runDecisionsTraits(browser) {
           window.matchMedia = (query) => matchMedia(query === '(orientation: portrait) and (pointer: coarse)' ? 'not all' : query);
         });
       }
+      // This opening has a stronger rival centre and a full starting nine.
+      const rivalCase = width > height && size !== 'larger';
+      if (rivalCase) await holdDate(page, 573 * 4294967296 + 8);
       await page.goto(BASE);
-      await setupStep(page);
+      await waitForClubForm(page);
       await page.locator('[data-nrl-start]').tap();
       await confirmStartingLeague(page);
       await page.locator('[data-expansion-work]').tap();
-      await page.locator('.nrl-tutorial-skip').tap();
-      await page.locator('.nrl-tutorial').waitFor({ state: 'detached' });
       await toGrounds(page);
       const installHint = page.locator('.nrl-toast').filter({ hasText: 'Add to Home Screen' });
       if (await installHint.isVisible()) await installHint.tap();
@@ -91,6 +92,28 @@ export async function runDecisionsTraits(browser) {
       await review();
       await choice.last().tap();
       assert.equal(await page.evaluate(() => window.__nrlState().eventDeck.pending.length), 0);
+
+      if (rivalCase) {
+        const id = await page.evaluate(() => {
+          window.__nrlState().money = 300000;
+          if (!window.__nrlShowCard('rivalUnsettled')) throw Error('No rival offer');
+          return window.__nrlState().eventDeck.pending[0].subjectId;
+        });
+        await review();
+        const bring = choice.first();
+        await checkCards(choice, true);
+        assert.match(await bring.innerText(), /Projected bench/i);
+        assert.doesNotMatch(await bring.innerText(), /Sure:|Starts:/i);
+        await page.screenshot({ path: join(out, `rival-offer-${width}.png`) });
+        await bring.tap();
+        await openNav(page, 'club');
+        await openNav(page, 'lineup');
+        const recruit = page.locator(`[data-side-list="bench"] [data-player-open="${id}"]`);
+        await recruit.scrollIntoViewIfNeeded();
+        assert.match(await recruit.getAttribute('data-spot'), /^b/);
+        assert.ok(!await page.evaluate(id => window.__nrlState().lineup.starters.includes(id), id));
+        await openNav(page, 'club');
+      }
 
       await openNav(page, 'squad');
       await page.locator(`[data-player-open="${playerId}"] .nrl-row-name`).tap();

@@ -34,7 +34,7 @@ export interface RosterEntry {
   startingEnergy?: number;
   /** His morale at kick-off (1–100), absent when neutral: the live sim moves his Handling and Footy IQ by it (match/league/morale.ts). */
   morale?: number;
-  /** Points on the four stats his position shows, for this match only: the twins (match/league/boost.ts). */
+  /** Points on the four stats his position shows, for this match only: the twins and the home crowd (match/league/boost.ts). */
   boost?: number;
   /** Levelled traits (BAK-208 §3): the live sim fires them; the event-log engine nudges on a few. */
   traits?: TraitInstance[];
@@ -230,11 +230,31 @@ export interface PlayCredit {
   playerId?: string;
 }
 
+/** One decision the call judge settled. Report-only, timed at the outcome. */
+export interface CoachMoment {
+  side: 'home' | 'away';
+  tick: number;
+  minute: number;
+  second: number;
+  paid: boolean;
+  /** The same result the coach saw by the call button, including any measured gain. */
+  text: string;
+  how: string;
+  playerId?: string;
+  player?: string;
+  play?: PlayCredit['play'];
+  special?: SpecialRecord['special'];
+  /** Where this specific pass is due. A completed lesson must independently confirm the catch. */
+  offload?: { receiverId: string; arrivesTick: number };
+}
+
 export interface WhatWon {
   traits: TraitCredit[];
   specials: SpecialRecord[];
   /** Only the plays that led to something; absent with none. */
   plays?: PlayCredit[];
+  /** Human calls only. The report picks at most one of each outcome for our side. */
+  coaching?: CoachMoment[];
 }
 
 /**

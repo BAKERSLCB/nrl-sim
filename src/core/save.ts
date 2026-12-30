@@ -35,9 +35,9 @@ import { isCountedAcademyFixture } from '../data/roguelite';
 import { milestonesPassed } from '../data/supporters';
 import { savedSupporterCount } from '../systems/supporters';
 import { backfillCareerCompletion } from '../systems/careerScore';
-import { ACADEMY_CLUB_SAVE_VERSION, BOOT_DEAL_SAVE_VERSION, CAREER_SCORE_SAVE_VERSION, CLUB_LOOP_SAVE_VERSION, ECONOMY_SINKS_SAVE_VERSION, TITLE_SQUAD_SAVE_VERSION, COMPETITION_CAP_REWARD_SAVE_VERSION, FIXED_GROUNDS_SAVE_VERSION, GEAR_SAVE_VERSION, HEAD_TO_HEAD_CHALLENGE_SAVE_VERSION, LEAGUE_TITLE_PRIZE_SAVE_VERSION, MICK_DERBY_SAVE_VERSION, MINI_MISSIONS_SAVE_VERSION, MISSIONS_SAVE_VERSION, ROGUELITE_OPENING_SAVE_VERSION, SPONSORS_SAVE_VERSION, SUPPORTERS_SAVE_VERSION } from './saveVersions';
+import { ACADEMY_CLUB_SAVE_VERSION, BOOT_DEAL_SAVE_VERSION, CAREER_SCORE_SAVE_VERSION, CLUB_LOOP_SAVE_VERSION, ECONOMY_SINKS_SAVE_VERSION, FINANCE_WEEKS_SAVE_VERSION, TITLE_SQUAD_SAVE_VERSION, COMPETITION_CAP_REWARD_SAVE_VERSION, FIXED_GROUNDS_SAVE_VERSION, GEAR_SAVE_VERSION, HEAD_TO_HEAD_CHALLENGE_SAVE_VERSION, LEAGUE_TITLE_PRIZE_SAVE_VERSION, MICK_DERBY_SAVE_VERSION, MINI_MISSIONS_SAVE_VERSION, MISSIONS_SAVE_VERSION, ROGUELITE_OPENING_SAVE_VERSION, SPONSORS_SAVE_VERSION, SUPPORTERS_SAVE_VERSION } from './saveVersions';
 import { hasBootDealFields, hasCompetitionCapRewardFields, hasEconomySinkFields, hasGearFields, hasLeagueTitlePrizeFields, hasMissionFields, hasSponsorFields, hasSupporterFields, hasTitleSquadFields, hasV33Fields, isCardWeek, isCardWeekV36, LEGACY_CARD_OFFER_SIZE, validDeckForWrite, validateInput, validateCurrent, WEEKLY_IMPORT_NOTICE, type SaveRepair } from './saveValidation';
-import { emptyFinance, getState, openClubLoop, openGear, openMiniMissions, openMissions, openOutreach, openSponsors, openSupporters, SAVE_VERSION, setState, stateInstallation } from './state';
+import { emptyFinance, getState, hasCareer, openClubLoop, openGear, openMiniMissions, openMissions, openOutreach, openSponsors, openSupporters, SAVE_VERSION, setState, stateInstallation } from './state';
 import { fromLegacy, isTraitId, traitLevel, type TraitInstance } from '../data/traits';
 import { withRivalSquads } from '../systems/rivals';
 import { autoPick } from '../systems/lineup';
@@ -579,6 +579,8 @@ export const MIGRATIONS: readonly MigrationStep[] = [
   } },
   // Nothing in an older save proves who was at the club for a past title, so none is given a squad.
   { from: ECONOMY_SINKS_SAVE_VERSION, to: TITLE_SQUAD_SAVE_VERSION, run: old => old },
+  // A season total cannot tell us when its movements took place.
+  { from: TITLE_SQUAD_SAVE_VERSION, to: FINANCE_WEEKS_SAVE_VERSION, run: old => old },
 ];
 
 /** Old string traits → instances; instances already in the new shape pass through. */
@@ -670,6 +672,8 @@ function migrateChecked(raw: unknown): MigrateResult {
     return {ok:false, outcome:'unrecoverable', reason:'corrupt', message:'The save contains goals from a later format.'};
   if (version < ECONOMY_SINKS_SAVE_VERSION && hasEconomySinkFields(cur))
     return {ok:false, outcome:'unrecoverable', reason:'corrupt', message:'The save contains sponsor renewals or camp data from a later format.'};
+  if (version < FINANCE_WEEKS_SAVE_VERSION && 'financeWeeks' in cur)
+    return {ok:false, outcome:'unrecoverable', reason:'corrupt', message:'The save contains weekly finance data from a later format.'};
   if (version < TITLE_SQUAD_SAVE_VERSION && hasTitleSquadFields(cur))
     return {ok:false, outcome:'unrecoverable', reason:'corrupt', message:'The save contains a title-winning squad from a later format.'};
   const competitions = cur.competitions;
@@ -1068,6 +1072,16 @@ export function __flushSaveMeta(): void {
 /** The state save() last wrote to the active slot: any later one holds a change not saved yet. */
 let lastSaved: GameState | null = null;
 
+// A drill, cap purchase or new season can install an entire state immediately
+// after saving it. Only that exact object continues this in-memory session.
+// Reloads and imports decode new objects even for identical career bytes.
+const savedCandidates = new WeakMap<GameState, { installation: number; slot: number; namespace: string | null }>();
+
+export function savedFromInstallation(state: GameState, installation: number): boolean {
+  const owner = savedCandidates.get(state);
+  return owner?.installation === installation && owner.slot === activeSlot && owner.namespace === careerNamespace();
+}
+
 /**
  * Set while the page switches careers (Developer settings, #519): save() writes
  * nothing more on this page, so the reload's pagehide can't write one career's
@@ -1164,13 +1178,14 @@ export function saveIfChanged(state: GameState, verifyPayload = true): boolean {
   return persistIfChanged(state, verifyPayload);
 }
 
-type QuitSaveResult =
+type CareerCheckpointResult =
   | { kind: 'saved' }
   | { kind: 'blocked'; message: string }
   | { kind: 'reopen'; canReopen: () => boolean };
 
-/** Checkpoint the open career, or offer recovery if its week has been quarantined. */
-export function saveForQuit(): QuitSaveResult {
+/** Verify the open career is safe to leave, or identify recovery for a quarantined week. */
+export function checkpointCareerForReload(): CareerCheckpointResult {
+  if (!hasCareer()) return { kind: 'saved' };
   const slot = activeSlot;
   const namespace = careerNamespace();
   const installation = stateInstallation();
@@ -1200,7 +1215,7 @@ export function saveForQuit(): QuitSaveResult {
     if (retryPendingLeagueSave() || !current()) return failure;
     return saveIfChanged(getState()) && current() ? { kind: 'saved' } : failure;
   } catch (error) {
-    console.warn('nrl-sim: quit checkpoint failed', error);
+    console.warn('nrl-sim: career checkpoint failed', error);
     return failure;
   }
 }
@@ -1223,6 +1238,7 @@ function persistIfChanged(state: GameState, verifyPayload: boolean): boolean {
     else if (!persistSlot(store, slot, state, original, {payload, verifyPayload, current})) return false;
     if (!current()) return false;
     lastSaved = state;
+    if (state !== source) savedCandidates.set(state, { installation, slot, namespace });
     return true;
   } catch { return false; } // An unreadable or replaced slot cannot safely be used.
 }

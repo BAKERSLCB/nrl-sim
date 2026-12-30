@@ -5,9 +5,9 @@ import { validateCompetitions, type CompetitionCareerState } from '../data/compe
 import { canonicalLeagueJson } from '../data/leagueCareer';
 import { cupDefinition, offerIdentity, type CupChoice, type OpenCupOffer } from '../data/openCupEntry';
 import { leagueCareerStateProblem } from './leagueEntryValidation';
-import { drawOpenCup, isOpenCupInstance } from './openCup';
+import { drawOpenCup, isOpenCupInstance, knockedOutOfCup } from './openCup';
 import { expireImpossibleSponsorDeal } from './sponsorDeals';
-import { finaliseCalendarFixture, fixtureBridge } from './competitionCalendar';
+import { finaliseCalendarFixture, fixtureBridge, type CalendarFixture } from './competitionCalendar';
 
 export interface OpenCupWithdrawal {
   offerId: string;
@@ -30,7 +30,7 @@ const refused = (reason: OpenCupEntryRefusal['reason'], message: string): OpenCu
 export function createOpenCupOffer(state: GameState): GameState {
   const c = state.competitions;
   if (!c?.leagueCareer || c.leagueCareer.phase !== 'active' || c.openCupEntry?.current.season === state.season) return state;
-  const definition = structuredClone(c.openCupEntry?.current.definition ?? cupDefinition(c));
+  const definition = structuredClone(c.openCupEntry?.current.definition.slotCount === c.calendar?.slots.length && c.openCupEntry ? c.openCupEntry.current.definition : cupDefinition(c));
   const dates = [...definition.stages[0]!.slotIds!];
   const prior = c.openCupEntry?.current;
   const retained = prior?.lifecycle === 'drawn' && c.instances.some(i => i.id === prior.instanceId) ? [prior] : [];
@@ -94,7 +94,7 @@ export function previewOpenCupEntry(state: GameState): OpenCupEntryPreviewResult
     !o.withdrawal &&
     !!cup &&
     ['scheduled', 'active'].includes(cup.status) &&
-    !cup.fixtures.some(f => f.result && (f.homeId === state.clubId || f.awayId === state.clubId) && f.result.winnerId !== state.clubId);
+    !knockedOutOfCup(cup, state.clubId);
   const { draw: _provenance, ...terms } = structuredClone(o);
   return {
     ok: true,
@@ -166,22 +166,29 @@ export function requestOpenCupWithdrawal(state: GameState, selection: OpenCupWit
   return { ok: true, state: expireImpossibleSponsorDeal(changeOffer(s, { ...o, withdrawal: { requestSlot: s.week, fulfilled: null } })) };
 }
 
-export function resolveOpenCupWithdrawal(state: GameState): GameState {
+/** The scheduled tie that a confirmed withdrawal will settle this week. */
+export function pendingOpenCupWithdrawal(state: GameState): (CalendarFixture & { offerId: string }) | undefined {
   const c = state.competitions,
     o = c?.openCupEntry?.current;
-  if (!c || !o?.withdrawal || o.withdrawal.fulfilled) return state;
+  if (!c || !o?.withdrawal || o.withdrawal.fulfilled) return undefined;
   const instance = c.instances.find(i => i.id === o.instanceId)!;
   const fixture = instance.fixtures.find(
     f => f.slot === state.week && f.status === 'scheduled' && (f.homeId === state.clubId || f.awayId === state.clubId)
   );
-  if (!fixture) return state;
+  return fixture ? { instance, fixture, offerId: o.offerId } : undefined;
+}
+
+export function resolveOpenCupWithdrawal(state: GameState): GameState {
+  const withdrawal = pendingOpenCupWithdrawal(state);
+  if (!withdrawal) return state;
+  const { fixture, offerId } = withdrawal;
   const home = fixture.homeId === state.clubId;
   const next = finaliseCalendarFixture(
     state,
-    fixtureBridge({ instance, fixture }),
+    fixtureBridge(withdrawal),
     { homeScore: home ? 0 : FORFEIT_SCORE, awayScore: home ? FORFEIT_SCORE : 0 },
     true,
-    { kind: 'open-cup-withdrawal', offerId: o.offerId }
+    { kind: 'open-cup-withdrawal', offerId }
   );
   if (!next.competitions?.openCupEntry?.current.withdrawal?.fulfilled) throw Error('The Open Cup withdrawal could not be settled.');
   return next;

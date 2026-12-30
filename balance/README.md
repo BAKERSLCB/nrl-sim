@@ -113,10 +113,9 @@ moves (#322).
   same pair either way round; a rival with no `rating` is level with the other side's
   best nine. `traits`, `tactics`, `bench` and `rotation` override what the squad gets.
   `results*.jsonl` carries each squad's best nine (`nine`) and the home side's signed
-  margin (`homeMargin`). `"rivalOf": "hard"` on a side plays it as the rival of a player
-  on that difficulty: with the difficulty's edge after the spread
-  (`difficulty.hard.rivalEdge`), as the game gives it. `balance/plans/difficulty.json`
-  and `level-rating.json` use them. `"style": "expansive"` (any attack) on a rival
+  margin (`homeMargin`). `"rivalOf": "normal"` applies the rival edge after
+  the spread. Only Normal is tuned or measured for new careers.
+  `"style": "expansive"` (any attack) on a rival
   squad draws, each seed, rival squads until one's nine reads as that attack
   under the style thresholds (tuning §28), so a style's own squads can be played
   against a level rival (#322; `expansive-speed.json`).
@@ -473,19 +472,16 @@ checks each signed counter, own-fit cap, six-offload floor and 53% plan average.
 `tests/match/balance/acceptance.test.ts` guards paired swings and the revised
 42–58% preset bounds. The manual acceptance workflow runs these guards.
 
-Compare complete soak JSON with
-`python3 scripts/check-counters-soak.py <main.json> <enabled.json>`: all 120
-fresh careers and saves v1–20 remain included; Normal idle and managed each
-must stay within three win points. Mean final money in each mode/difficulty
-must remain within the baseline mean ±2 baseline standard errors, including
-careers that ended early. Both six-row tables belong in the PR.
+Compare the full results with
+`python3 scripts/check-counters-soak.py <main.json> <enabled.json>`.
+Both runs need all 40 Normal careers, idle and managed for each of 20 seeds.
+The pinned baseline also loads saves v1–20. The current build tests old saves
+separately. In each mode the win rate must stay within three percentage points
+and mean final money within two baseline standard errors, including early exits.
 
-`npm run soak -- --difficulties easy,normal,hard --jobs 4 --shard i/7`
-partitions the original case list across seven runners (1 ≤ i ≤ 7). It preserves
-every case's seed, difficulty, mode and planned seasons, including saves v1–20.
-The unsharded command is unchanged. Pool all seven JSON files and enforce the
-complete 140-case guard before reporting an acceptance result; individual shards
-are not a complete soak. `tests/qa/shard.test.ts` verifies exact partition coverage
+`npm run soak -- --jobs 4 --shard i/7` partitions the 40 fresh cases across seven
+runners. Pool all seven files before applying the guard.
+`tests/qa/shard.test.ts` verifies exact partition coverage
 and preserves case objects and their order within each shard.
 
 ### Match realism sample

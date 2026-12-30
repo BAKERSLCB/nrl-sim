@@ -8,7 +8,7 @@ import { initLeague } from '../../src/systems/fixtures';
 import { bus } from '../../src/core/events';
 import { advanceUntil, stopAdvance } from '../../src/core/advance';
 import { CSS } from '../../src/ui/dom';
-import { boardWantsBlock, BOARD_WANTS_CSS } from '../../src/ui/boardGoals';
+import { BOARD_WANTS_CSS } from '../../src/ui/boardGoals';
 import { ECON } from '../../src/config';
 
 // jsdom is not installed and the vitest environment is 'node' (see vite.config.ts),
@@ -280,7 +280,7 @@ describe('the board chip (#368)', () => {
   });
 
   it('the board\'s goals are in their block, not on the grounds (#1378, #1379), amber at risk and red off track', () => {
-    // club-dock.md rules 1 and 3: nothing pinned to the grounds; the goals block on the Ladder and Staff & Board.
+    // club-dock.md rules 1 and 3: nothing pinned to the grounds; the goals block on the Ladder.
     expect(CSS).not.toContain('.nrl-hub-chips');
     expect(CSS).not.toContain('.nrl-board-chip');
     expect(BOARD_WANTS_CSS).toMatch(/\.nrl-board-status-at-risk \{[^}]*var\(--nrl-accent\)/);
@@ -371,11 +371,11 @@ describe('the money tile in debt (N12.5, #607)', () => {
 describe('essential routes bypass Office locks (#482)', () => {
   beforeEach(() => { stubDocument(); bus.clear(); createNewGame('Locked', 2); });
   afterEach(() => vi.unstubAllGlobals());
-  it('money still opens Finance, the Ladder\'s goals link to Staff & Board once it opens, and an early contract warning opens Contracts', () => {
+  it('money still opens Finance, and an early contract warning opens Contracts', () => {
     setState({ money: -1, objectives: [{ id: 'solvent', kind: 'solvent', text: 'Stay solvent', target: 0, status: 'pending' }] });
     const nav = createNav();
-    const finance = vi.fn(), staff = vi.fn(), contracts = vi.fn();
-    for (const [id, open] of [['finance', finance], ['staff', staff], ['contracts', contracts]] as const) {
+    const finance = vi.fn(), contracts = vi.fn();
+    for (const [id, open] of [['finance', finance], ['contracts', contracts]] as const) {
       nav.registerScreen(id, id, open, { more: true, locked: () => screenLockReason(getState(), id) });
       expect(screenLockReason(getState(), id)).not.toBeNull();
     }
@@ -388,12 +388,6 @@ describe('essential routes bypass Office locks (#482)', () => {
     balance.click();
     expect(finance).toHaveBeenCalledOnce();
     expect(body.querySelector('[data-hud="board"]')).toBeNull();
-    // #1379: while Staff & Board is locked the Ladder is where the goals are; no link to a locked screen.
-    expect((boardWantsBlock(getState(), 'ladder') as unknown as StubNode).querySelector('[data-board-wants-staff]')).toBeNull();
-    setState({ unlocks: { facilities: getState().unlocks!.facilities, screens: [...(getState().unlocks!.screens ?? []), 'staff'] } });
-    const link = (boardWantsBlock(getState(), 'ladder') as unknown as StubNode).querySelector('[data-board-wants-staff]')!;
-    link.click(); expect(staff).toHaveBeenCalledOnce();
-    expect((boardWantsBlock(getState(), 'staff') as unknown as StubNode).querySelector('[data-board-wants-staff]')).toBeNull();
     let action: (() => void) | undefined;
     bus.on('ui:notify', (n) => { if (n.action?.label === 'Contracts') action = n.action.run; });
     setState({ squad: getState().squad.map((p, i) => i === 0 ? { ...p, contractWeeks: 9 } : p) });
@@ -405,6 +399,9 @@ describe('essential routes bypass Office locks (#482)', () => {
 
 import { earnMoney } from '../../src/data/club';
 import { MATCH_ACTIVE_CLASS } from '../../src/ui/screens/matchOverlay';
+import { closeModal, el, openModal } from '../../src/ui/dom';
+import { openRewardMoments } from '../../src/ui/rewardMoment';
+import { competitions, progress } from '../data/leagueCareerFixtures';
 
 describe('the balance flashes the way the week went (#599)', () => {
   // The body class is how the HUD knows the match view has gone; the stub DOM has no observers.
@@ -445,6 +442,26 @@ describe('the balance flashes the way the week went (#599)', () => {
     resources.add('cash', 5_000);
     expect(protein.textContent).toBe('0');
     expect(cash.textContent).toBe('$200,000');
+    hud.destroy();
+  });
+
+  it('holds the credit behind a win or miss card, so the coins still count it up, but shows it behind any other dialog', () => {
+    setState({ competitions: { ...competitions(1, false), leagueCareer: progress() } });
+    const hud = createHud();
+    const protein = (): string => body().querySelector('[data-resource="electrolytes"]')!.querySelector('.nrl-resource-number')!.textContent;
+    const shown = protein();
+    const have = getState().clubLoop.electrolytes;
+    bus.emit('clubLoop:paid', { facilities: [], other: { electrolytes: 4, smarts: 0, snags: 0 }, total: { electrolytes: 4, smarts: 0, snags: 0 },
+      sources: { supporterSnags: 0, sponsors: { electrolytes: 0, smarts: 0, snags: 0 }, scarfSnags: 0 } });
+    openRewardMoments([{ id: 'boot', outcome: 'won', kicker: 'Kit bag', title: 'New gear!', why: 'A long injury.', prizes: [] }]);
+    setState({ clubLoop: { ...getState().clubLoop, electrolytes: have + 4 } });
+    expect(protein()).toBe(shown);
+
+    openModal(el('div'));
+    setState({ money: getState().money });
+    vi.advanceTimersByTime(1000);
+    expect(protein()).toBe(String(have + 4));
+    closeModal();
     hud.destroy();
   });
 

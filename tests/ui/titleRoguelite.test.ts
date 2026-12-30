@@ -35,7 +35,7 @@ describe('Roguelite in new League careers (#1313)', () => {
     stubDocument();
     stubLocalStorage();
     vi.stubGlobal('navigator', {});
-    __setLabs(null);
+    __setLabs({ visible: true, on: {}, hintsSeen: [], overrides: { 'show-roguelite': true } });
     setActiveSlot(1);
   });
   afterEach(() => {
@@ -46,7 +46,6 @@ describe('Roguelite in new League careers (#1313)', () => {
 
   it('offers a labelled choice before revealing starting clubs and the goal, with Management selected', async () => {
     const { choice, choose, get } = title();
-    get('nrl-next').click();
     expect(get('nrl-management')).toMatchObject({ checked: true, type: 'radio' });
     expect(get('nrl-roguelite')).toMatchObject({ checked: false, type: 'radio' });
     expect(get('nrl-roguelite').parentNode!.textContent).toMatch(/Open 8 cards.*2 per League match.*Finish a season.*library/);
@@ -63,17 +62,16 @@ describe('Roguelite in new League careers (#1313)', () => {
     expect(get('nrl-start').textContent).toBe('Open pack ▸');
     choose('management');
     expect(clubs.hidden).toBe(true);
-    expect(get('nrl-start').textContent).toBe('Start season ▸');
+    expect(get('nrl-start').textContent).toBe('Start career ▸');
     get('nrl-start').click();
     const state = await start(choice);
     expect(state.cardWeek).toBeUndefined();
     expect(state.roguelite).toBeUndefined();
   });
 
-  it.each(['local', 'academy'] as const)('starts and reloads %s outside Labs, keeping a second save ordinary', async club => {
+  it.each(['local', 'academy'] as const)('starts and reloads %s with the developer switch, keeping a second save ordinary', async club => {
     if (club === 'academy') localStorage.setItem(ACADEMY_CLUB_KEY, '1');
     const first = title();
-    first.get('nrl-next').click();
     first.choose('roguelite');
     first.get(`starting-${club}`).click();
     expect(first.get('pin-academy').hidden).toBe(club === 'academy');
@@ -85,13 +83,14 @@ describe('Roguelite in new League careers (#1313)', () => {
     const second = title();
     expect(second.get('nrl-slot-1').textContent).toContain('Roguelite');
     second.get('nrl-new-2').click();
-    second.get('nrl-next').click();
     expect(second.get('nrl-management').checked).toBe(true);
     second.get('nrl-start').click();
     const ordinary = await start(second.choice);
     expect(ordinary.cardWeek).toBeUndefined();
     expect(ordinary.roguelite).toBeUndefined();
     expect(localStorage.getItem(slotKey(1))).toBe(bytes);
+    // A player can continue an existing run in a public build with the switch gone.
+    vi.stubEnv('VITE_RELEASE', '1');
     const reopen = title();
     expect(reopen.get('nrl-slot-2').textContent).not.toContain('Roguelite');
     reopen.get('nrl-continue-1').click();
@@ -107,7 +106,6 @@ describe('Roguelite in new League careers (#1313)', () => {
     const { choice, choose, get } = title();
     const resume = get('nrl-continue-1');
     get('nrl-new-1').click();
-    get('nrl-next').click();
     get('nrl-start').click();
     const confirm = get('nrl-start-confirm');
     choose('roguelite');
@@ -116,9 +114,7 @@ describe('Roguelite in new League careers (#1313)', () => {
     const oldStart = get('nrl-start');
     const pin = get('pin-academy');
     get('nrl-back').click();
-    get('nrl-back').click();
     get('nrl-new-2').click();
-    get('nrl-next').click();
     resume.click();
     oldStart.click();
     pin.click();
@@ -130,25 +126,41 @@ describe('Roguelite in new League careers (#1313)', () => {
     expect(localStorage.getItem(ACADEMY_PIN_KEY)).toBeNull();
   });
 
-  it('offers Roguelite in a release build with developer tests disabled, even with old Labs preferences', async () => {
-    __setLabs({ visible: true, on: { 'card-week': true }, hintsSeen: [] });
+  it('preserves a legacy save when starting a new public club in another slot', async () => {
+    const old = await leagueSlotState('Veterans');
+    old.settings.difficulty = 'easy';
+    expect(writeSlot(1, old)).toBe(true);
     vi.stubEnv('VITE_RELEASE', '1');
-    const { choice, choose, get } = title();
-    get('nrl-next').click();
-    choose('roguelite');
-    expect(get('nrl-card-week')).toBeNull();
-    expect(get('nrl-mick-preset')).toBeNull();
+    const before = localStorage.getItem(slotKey(1));
+    const next = title();
+    next.get('nrl-new-2').click();
+    expect(next.get('nrl-roguelite')).toBeNull();
+    next.get('nrl-start').click();
+    expect((await start(next.choice)).settings.difficulty).toBe('normal');
+    expect(localStorage.getItem(slotKey(1))).toBe(before);
+    const resume = title();
+    resume.get('nrl-continue-1').click();
+    expect(await resume.choice).toEqual({ mode: 'continue' });
+    expect(loadCareer()).toMatchObject({ status: 'ok', state: { settings: { difficulty: 'easy' } } });
+  });
+
+  it('ignores all saved developer choices in a release build', async () => {
+    __setLabs({ visible: true, on: { 'card-week': true }, hintsSeen: [], newClubDifficulty: 'hard',
+      overrides: { 'show-roguelite': true, 'open-all': true } });
+    vi.stubEnv('VITE_RELEASE', '1');
+    const { choice, get } = title();
+    for (const key of ['nrl-roguelite', 'nrl-management', 'nrl-card-week', 'nrl-mick-preset', 'starting-local']) {
+      expect(get(key)).toBeNull();
+    }
     get('nrl-start').click();
     const result = await choice;
-    expect(result).toMatchObject({ mode: 'new', roguelite: true, startingClub: 'local' });
-    expect(result.mickPreset).toBeUndefined();
-    expect(result.cardWeek).toBeUndefined();
+    expect(result).toMatchObject({ mode: 'new', difficulty: 'normal' });
+    expect(result.openAll || result.roguelite || result.cardWeek).toBeFalsy();
   });
 
   it('leaves Card Week and Silver City in Labs and makes the three modes mutually exclusive', async () => {
-    __setLabs({ visible: true, on: { 'card-week': true }, hintsSeen: [] });
+    __setLabs({ visible: true, on: { 'card-week': true }, hintsSeen: [], overrides: { 'show-roguelite': true, 'open-all': true } });
     const { choice, choose, get, root } = title();
-    get('nrl-next').click();
     expect(get('nrl-card-week').checked).toBe(false);
     // main shows the Silver City presets as buttons (aria-pressed), not a select.
     const preset = (id: string) => root.querySelector(`[data-nrl-mick-preset="${id}"]`)!;

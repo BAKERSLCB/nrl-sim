@@ -10,7 +10,7 @@ import type { PitchPicture } from './pose';
 
 /** Every extra picture a standing man can ask the frame cache for. Shared by all the gestures (#1708). */
 export type Stand = 'nearFoot' | 'farFoot' | 'lookAhead' | 'lookBehind' | 'shakeIn' | 'shakeOut'
-  | 'hipsUp' | 'hips' | 'pointUp' | 'point';
+  | 'hipsUp' | 'hips' | 'pointUp' | 'point' | 'wipeHigh' | 'wipeLow';
 type Gesture = 'shift' | 'look' | 'shake' | 'hips' | 'point';
 
 export const STANDING = {
@@ -71,20 +71,25 @@ function held(p: PitchPicture): PitchPicture {
   return { ...still, frame: p.action === 'ready' && p.frame === 2 ? 2 : 0 };
 }
 
+/** A quiet patch for a gesture or a breather. Nobody rests under a live kick. */
+export function canRest(player: PlayerSnap, s: Snapshot) {
+  if (player.speed > STANDING.stillSpeed) return false;
+  const kind = s.phase?.kind ?? '';
+  if (STANDING.dead.includes(kind)) return !s.ball.flight || kind !== 'restart';
+  return STANDING.quiet.includes(kind) && !s.ball.flight &&
+    Math.hypot(s.ball.x - player.x, s.ball.y - player.y) >= STANDING.quietM;
+}
+
 export function standing(p: PitchPicture, player: PlayerSnap, previous: PlayerSnap | undefined, s: Snapshot,
-  screenDir: number, reduced: boolean): PitchPicture {
+  screenDir: number, reduced: boolean, wetHooker = false): PitchPicture {
   if (reduced) return held(p);
   if (p.action !== 'idle' || p.possession) return p;
   if (p.stop || p.lookUp || p.movement || p.turn || player.kick || player.goalKick || player.binned) return p;
-  if (player.speed > STANDING.stillSpeed || (previous?.speed ?? 0) > STANDING.stillSpeed) return p;
+  if (!canRest(player, s) || (previous?.speed ?? 0) > STANDING.stillSpeed) return p;
   const kind = s.phase?.kind ?? '';
   const { ball } = s;
   const dead = STANDING.dead.includes(kind);
-  if (!dead && !STANDING.quiet.includes(kind)) return p;
-  // Everyone is in the game once a ball is on its way, except a kick for goal or touch: nobody can contest that.
-  if (ball.flight && (!dead || kind === 'restart')) return p;
   const dx = ball.x - player.x, dy = ball.y - player.y;
-  if (!dead && Math.hypot(dx, dy) < STANDING.quietM) return p;
 
   const who = `${player.side}/${player.slot}/${p.who}`;
   const own = hashString(who) >>> 7;
@@ -93,6 +98,14 @@ export function standing(p: PitchPicture, player: PlayerSnap, previous: PlayerSn
   // standing begin a gesture at its start. Live phases come and go too fast for that: he keeps his own time.
   const clock = dead ? s.tick - s.phase!.since - (own >>> 5) % STANDING.settle : s.tick + (own >>> 5) % every;
   if (clock < 0) return p;
+  // One wipe on the shorts in his first idle window. Keep his usual offset
+  // from the whistle and give the hands straight back to a restart or catch.
+  if (wetHooker && dead && kind !== 'half-time' && clock < 12 && !p.tired && !player.interchanging &&
+      !player.absent && !player.react && player.who === p.who && !ball.flight &&
+      !(ball.holder?.side === player.side && ball.holder.slot === player.slot)) {
+    const { blink: _, ...rest } = p;
+    return { ...rest, frame: 0, stand: clock % 6 < 3 ? 'wipeHigh' : 'wipeLow' };
+  }
   const age = clock % every;
   const roll = hashString(`${Math.floor(clock / every)}/${dead ? s.phase!.since : ''}/${who}`) >>> 7;
   const choices = !dead ? QUIET : p.tired ? WEARY : DEAD;
@@ -125,6 +138,16 @@ export function standPose(q: CarryPose, p: PitchPicture) {
     return;
   }
   const { carry: near, free: far } = q;
+  if (stand === 'wipeHigh' || stand === 'wipeLow') {
+    const low = stand === 'wipeLow';
+    q.neck = sum(q.neck, 3, low ? 5 : 2);
+    bend(near, sum(q.hip, low ? -6 : -14, low ? 10 : -5), -10);
+    bend(far, sum(q.hip, low ? 9 : 16, low ? 8 : -6), 10);
+    q.nearHand = q.farHand = 'palm';
+    q.nearAngle = low ? 65 : 95;
+    q.freeAngle = low ? 115 : 85;
+    return;
+  }
   if (stand === 'nearFoot' || stand === 'farFoot') {
     // The hip rides out over the standing leg and the shoulder on that side drops.
     const side = stand === 'nearFoot' ? -1 : 1;

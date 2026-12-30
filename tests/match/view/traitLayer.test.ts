@@ -126,6 +126,24 @@ describe('trait moves', () => {
     expect(ground.strokes).toHaveLength(2); // dark outline and colored cut
     expect(overlay.strokes).toHaveLength(0);
   });
+
+  it('draws a Brick Wall stop as a flash of lines, with no bricks (#2111)', () => {
+    const lines: unknown[] = [], shapes: string[] = [];
+    const overlay: Record<string, unknown> = new Proxy({}, {
+      get: (_t, p) => (...args: unknown[]) => {
+        if (p === 'lineBetween') lines.push(args);
+        else if (/^(fill|stroke)(?!Style)/.test(String(p))) shapes.push(String(p));
+        return overlay;
+      },
+    });
+    const layer = new TraitLayer({ add: { graphics: () => overlay } } as never, 74_000);
+    layer.setRoster(roster);
+    const two = ev('tackle', { side: 'away', slot: 1, contact: contactOf(['home', 6, 'h1'], [['away', 1, 'a1'], ['away', 2, 'a2']]) });
+    layer.note(two, snap([walker('home', 6, 40, 30, 'h1'), walker('away', 1, 42, 30, 'a1'), walker('away', 2, 44, 31, 'a2')]));
+    layer.update(16, 1, (x, y) => ({ x, y }), () => ({ x: 40, y: 30 }), 1);
+    expect(lines).toHaveLength(6);
+    expect(shapes).toEqual([]);
+  });
 });
 
 describe('the player page says what to look for', () => {

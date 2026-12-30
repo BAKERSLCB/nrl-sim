@@ -1,7 +1,7 @@
 // src/ui/parts.ts — the SuperCOOKED shared parts (docs/specs/ui-supercooked.md §4; mockups
 // docs/design/supercooked/00-shared-parts.html and 01-more-shared-parts.html), built once and
 // used by every screen as it is reworked. Each takes the values to show, never game state:
-// the caller works out the stars (starsForOverall, potentialStars), the fitness (fitnessPct),
+// the caller works out the stars (starsForOverall, potentialStars), the injury risk,
 // the portrait (portraitDataUrl) and the roles (sideRoles), as the screens do today.
 //
 // The buttons, segmented control, screen header, toasts, placement bar, rotate card and dock
@@ -23,7 +23,7 @@ import { button, closeModal, el, ensureStyles, openModal } from './dom';
 /** What a status colour means: green good, amber watch, red bad, grey neither. */
 export type Tone = 'pos' | 'neg' | 'alert' | 'muted';
 
-/** A status pill: a dot and a word, tinted with its tone (fitness, morale, injury). */
+/** A status pill: a dot and a word, tinted with its tone (injury risk, morale, availability). */
 export function statusPill(word: string, tone: Tone): HTMLElement {
   ensurePartsStyles();
   return el('span', { class: 'nrl-pill', attrs: { 'data-tone': tone } },
@@ -45,9 +45,17 @@ export function statusDot(tone: Tone, label: string): HTMLElement {
   return el('span', { class: 'nrl-dot', attrs: { 'data-tone': tone, role: 'img', 'aria-label': label, title: label } });
 }
 
-/** Fitness tone for the Squad list: 85+ good, 65+ watch, otherwise low. */
-export function fitnessTone(pct: number): Tone {
-  return pct >= 85 ? 'pos' : pct >= 65 ? 'neg' : 'alert';
+// Susceptibility to injury, not stamina or the probability of an injury in a match.
+export function riskWord(risk: number) {
+  return risk < 34 ? 'low' : risk < 67 ? 'moderate' : 'high';
+}
+
+export function injuryRiskTone(risk: number): Tone {
+  return ({ low: 'pos', moderate: 'neg', high: 'alert' } as const)[riskWord(risk)];
+}
+
+export function riskLabel(risk: number): string {
+  return `Injury risk: ${riskWord(risk)}`;
 }
 
 // ── Stars: five, in half steps, no number (§3.5) ───────────────────────────────────────
@@ -153,7 +161,7 @@ export interface PlayerCardIn {
   stars: number;
   /** The position code ("FB", "5/8"). */
   position: string;
-  /** Fitness: its tone and its word for the dot's spoken label ("Fit 88%", "Injured, out 3 weeks"). */
+  /** Injury risk or absence, with a spoken label for the dot. */
   fitness: { tone: Tone; word: string };
   captain?: boolean;
   kicker?: boolean;
@@ -165,7 +173,7 @@ export interface PlayerCardIn {
   onClick?: () => void;
 }
 
-/** A player card (34px portrait slot, surname, stars, position, fitness dot, C / K tag): a button. */
+/** A player card (34px portrait slot, surname, stars, position, injury risk dot, C / K tag): a button. */
 export function playerCard(p: PlayerCardIn): HTMLButtonElement {
   ensurePartsStyles();
   const face = el('span', { class: 'nrl-pcard-face' });
@@ -302,7 +310,7 @@ export const PARTS_CSS = `
 .nrl-stat-tile[data-focus] .nrl-stat-label { color: var(--nrl-accent); }
 .nrl-stat-tile[data-focus] .nrl-stat-fill { background: var(--nrl-accent); }
 
-/* Player card (00): 52 tall, a 34px portrait slot, the name in Oswald, stars and position, the fitness dot. */
+/* Player card (00): 52 tall, a 34px portrait slot, the name in Oswald, stars and position, the injury risk dot. */
 .nrl-pcard { pointer-events: auto; cursor: pointer; position: relative; display: flex; align-items: stretch; width: 8.25rem; min-height: 52px; padding: 0; margin: 0; border-radius: 10px; border: 0; box-shadow: inset 0 0 0 1px var(--nrl-line-2); background: var(--nrl-navy); color: var(--nrl-text); overflow: hidden; text-align: left; font: inherit; box-sizing: border-box; }
 .nrl-pcard:focus-visible { outline: 2px solid var(--nrl-accent); outline-offset: 2px; }
 .nrl-pcard:active { transform: scale(var(--nrl-press)); transition: transform var(--nrl-dur-press) var(--nrl-ease-out); }

@@ -8,6 +8,7 @@ import { inTrials, seasonWeekLabel } from '../core/season';
 // call destroy() to unsubscribe and remove it.
 
 import { createResourceStrip, type ResourceStrip } from './resourceStrip';
+import { rewardMomentsOpen } from './rewardMoment';
 import { clubLoopOn } from '../systems/clubLoop';
 import { bus } from '../core/events';
 import { getState, stateInstallation, type GameState } from '../core/state';
@@ -403,7 +404,7 @@ export function createHud(opts: HudOpts = {}): Hud {
   let pendingPayout = false;
   function deferBalances(s: GameState): boolean {
     return clubLoopOn(s) && s.settings.weekSummary !== false && !s.sacked
-      && (leagueIntervalInProgress() || advanceInProgress() || (pendingPayout && !activeScreen() && !dialogOpen()));
+      && (leagueIntervalInProgress() || advanceInProgress() || (pendingPayout && !activeScreen() && (!dialogOpen() || rewardMomentsOpen())));
   }
 
   function renderMoney(balance: number, instant = false): void {

@@ -26,6 +26,7 @@ export function currentDivisionClubIds(state: GameState, clubId: string = state.
 
 export function buildDivisionTrials(world: DivisionSchedule, profile: RegionalCareerProfile, season: number, seed: number): CompetitionInstance[] {
   if (!Number.isSafeInteger(season) || season < 1 || !Number.isSafeInteger(seed) || seed < 0 || seed > 0xffffffff || world.instances.some(i => i.season !== season)) throw new Error('Invalid trial season');
+  if (!profile.trialSlots.length) return [];
   const trials: CompetitionInstance[] = [];
   for (const division of world.divisions) {
     const league = world.instances.find(i => i.id === division.instanceId)!;

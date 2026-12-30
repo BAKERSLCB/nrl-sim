@@ -5,6 +5,10 @@ import { appearanceFor } from '../../../src/art/prototype/player';
 import { uniform } from '../../../src/labs/art/trial/frame';
 import { highlight } from '../../../src/labs/art/trial/highlights';
 import { catchHighlight } from '../../../src/labs/art/trial/catchHighlight';
+import { drawRockets } from '../../../src/labs/art/trial/rocketBoots';
+import { matchPose } from '../../../src/labs/art/trial/pose';
+import type { Snapshot } from '../../../src/match/core/snapshot';
+import { rocketBoots } from '../../../src/match/view/bombContest';
 import { hitHighlight } from '../../../src/labs/art/trial/hitHighlight';
 import { tryHighlight } from '../../../src/labs/art/trial/tryHighlight';
 import { fallenTackler, type MissFrame } from '../../../src/labs/art/trial/miss';
@@ -35,6 +39,84 @@ describe('exceptional match pictures', () => {
       for (let t = 1023; t >= 0; t -= 11) expect(highlight(moves[i], t, { ...player })).toBe(draw[t]);
     }
     expect(draws[4].filter(Boolean).length).toBeLessThan(draws[5].filter(Boolean).length);
+  });
+
+  it('keeps wings more common, with the same choice for a named jumper through a seek or shirt change', () => {
+    const clock = { half: 1, seconds: 75, minute: 2, siren: false, finished: false };
+    const s: Snapshot = { tick: 2127, players: [], events: [], label: '', clock, score: { home: 0, away: 0 },
+      ball: { x: 45, y: 30, lift: 1, holder: null } };
+    const wade = { side: 'away' as const, slot: 0, who: 'Wade Fullbrook' };
+    const picks = Array.from({ length: 1024 }, (_, t) => rocketBoots(s, wade, t));
+    expect(picks.filter(Boolean).length).toBeGreaterThan(240);
+    expect(picks.filter(Boolean).length).toBeLessThan(410);
+    for (let t = 1023; t >= 0; t -= 13) {
+      expect(rocketBoots({ ...s, tick: t - 3 }, { ...wade, slot: 4 }, t)).toBe(picks[t]);
+    }
+    expect(rocketBoots(s, wade, 2127)).toBe(true);
+    expect(rocketBoots(s, wade, 1102)).toBe(false);
+    clock.half = 2;
+    for (const lead of [-8, -7, -6, 0, 6, 7, 8]) {
+      s.score = { home: 18 + lead, away: 18 };
+      expect(rocketBoots(s, wade, 2127)).toBe(Math.abs(lead) > 7);
+    }
+    expect(rocketBoots({ ...s, phase: { kind: 'play', since: 1, golden: true } }, wade, 2127)).toBe(false);
+    expect(rocketBoots({ ...s, clock: { ...clock, finished: true } }, wade, 2127)).toBe(false);
+    clock.half = 3;
+    expect(rocketBoots(s, wade, 2127)).toBe(false);
+  });
+
+  it('follows both boots in either direction and leaves only the last puffs as the player lands', () => {
+    const q = matchPose(person.look, { action: 'airCatch', frame: 0, facing: 'front', left: false,
+      possession: false, who: 'tackler', lift: 18 }, 0);
+    const before = structuredClone(q);
+    const ink = (t: number, left: boolean) => pixels(g => drawRockets(g, 150, 100, t, 18, q, left));
+    expect(ink(-4, false)).toEqual([]);
+    expect(ink(5, true)).toEqual([]);
+    const a = ink(0, false), b = ink(0, true);
+    expect(a.filter(r => r[4] === 0xc0eeff)).toHaveLength(2);
+    expect(a.filter(r => r[4] === 0xfffee2).length).toBeGreaterThan(10);
+    expect(a).toHaveLength(b.length);
+    for (const [i, [x, y, w, h, colour, alpha]] of a.entries()) {
+      const [otherX, ...rest] = b[i]!;
+      expect(Math.abs(x + otherX + w - 300)).toBeLessThanOrEqual(1);
+      expect(rest).toEqual([y, w, h, colour, alpha]);
+      expect(y).toBeGreaterThan(62);
+      expect(y + h).toBeLessThanOrEqual(104);
+    }
+    expect(ink(4, false).every(r => r[1] > 94)).toBe(true);
+    expect(ink(0, false)).toEqual(a);
+    expect(q).toEqual(before);
+  });
+
+  it('moves the jet collar with the sole as the boot turns around its ankle', () => {
+    const q = matchPose(person.look, { action: 'airCatch', frame: 0, facing: 'front', left: false,
+      possession: false, who: 'tackler', lift: 18 }, 0);
+    const collar = (angle: number) => {
+      const pose = { ...q, near: { ...q.near, angle, left: false } };
+      return pixels(g => drawRockets(g, 150, 100, 0, 18, pose, false)).find(r => r[4] === 0xc0eeff)!;
+    };
+    const [x, y] = collar(-90);
+    const [u, v] = collar(90);
+    expect(x - u).toBe(4);
+    expect(v - y).toBeGreaterThanOrEqual(2);
+  });
+
+  it('sweeps the wings from shoulder height, folds them and sheds feathers above the grass', () => {
+    const ink = (age: number, height: number) => pixels(g => catchHighlight(g, 150, 100, age, height));
+    const full = ink(-1, 36), low = ink(-1, 29);
+    expect(low).toEqual(full.map(([x, y, ...rest]) => [x, y + 7, ...rest]));
+    const span = (age: number) => Math.max(...ink(age, 35).filter(r => r[4] === 0x1a7589 && r[2] === 1).map(r => r[0]));
+    expect(span(-1)).toBeGreaterThan(span(-3));
+    expect(span(-1)).toBeGreaterThan(span(3));
+    for (let age = -4; age < 5; age += .25) {
+      expect(ink(age, 12).every(([x, y, w, h]) => [x, y, w, h].every(Number.isInteger)
+        && w > 0 && h > 0 && y + h <= 100)).toBe(true);
+    }
+    const drift = ink(4, 18);
+    expect(drift.some(([x]) => x < 110)).toBe(true);
+    expect(drift.some(([x]) => x > 190)).toBe(true);
+    expect(ink(5, 18)).toEqual([]);
+    expect(ink(-1, 36)).toEqual(full);
   });
 
   it.each(['collapse', 'shoulder', 'airWrap'] as const)('adds the %s gag only during its own action', reaction => {

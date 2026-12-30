@@ -261,7 +261,7 @@ describe('gear payouts in the League interval', () => {
   });
 
   it('pays neither item in an exhibition or an Open Cup tie', async () => {
-    await leagueCareer(43);
+    await leagueCareer(43, true);
     playSlot(); // The second trial can have already worn-in gear.
     for (const kind of ['exhibition', 'knockout'] as const) {
       if (kind === 'knockout') enterOpenCup();

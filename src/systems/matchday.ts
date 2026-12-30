@@ -17,7 +17,7 @@ import { freezeMatchEffects, matchIncomePatch, commitMatchState, reconcileMatchE
 import { firstReunion, type Reunion } from '../prologue/reunion';
 import { finalsStage, inFinalsTrial } from '../prologue/finalsTrial';
 import { isChampionsSeries } from '../data/championsSeries';
-import { spendsPointsMyself, applyMatchXp, xpBonusFacilities } from './training';
+import { spendsPointsMyself, applyMatchXp, regularWeeks, xpBonusFacilities } from './training';
 import { DEFAULT_TACTICS } from '../match/league/presets';
 import type { RivalPlanContext } from '../match/league/ai';
 import { bus, type LiveMatchData } from '../core/events';
@@ -35,6 +35,7 @@ import { applyResult, getCurrentFixture, isFinalsRound, PLAYER_ID } from './fixt
 import type { MatchInjury, MatchResult, TeamSheet } from '../sim/events';
 import { makeRng } from '../utils/rng';
 import { runMatch } from '../match/league/match';
+import { withHomeCrowd } from './homeCrowd';
 import { rivalEdge } from '../match/league/spread';
 import { canUseWorker, MatchFallbackError, playMatchFallback, playMatchesInWorker } from './matchJobs';
 import { aiCoachSides, unlockedCalls } from '../match/league/calls';
@@ -47,7 +48,7 @@ import { grantClubGear, readLeagueMatchGear, wornGear } from './gear';
 import { longInjuryIn } from './missionOffers';
 import { awayPlayerIds } from './playerAssignments';
 import { curfewOmitted, lineupAbsences } from './playerAvailability';
-import { autoPick, describeFills, resolveLineup } from './lineup';
+import { fitRivalSquad, autoPick, describeFills, resolveLineup } from './lineup';
 import { calendarFixtureContext, calendarGoldenPoint, calendarKnockout, finaliseCalendarFixture, hasStructuralCalendar, sameFixtureIdentity } from './competitionCalendar';
 
 /**
@@ -296,7 +297,7 @@ function applyPlayerResult(fixture: Fixture, home: TeamSheet, away: TeamSheet, s
     ...(withAcademy.roguelite !== before.roguelite ? { roguelite: withAcademy.roguelite! } : {}),
     ...((structural ? context?.instance.definition.stages.find(s => s.id === fixture.stageId)?.kind === 'league' : fixture.round > 0) ? { recentPlans: [{ ...(ownSheet.tactics ?? DEFAULT_TACTICS) }, ...getState().recentPlans].slice(0, 3) } : {}),
     squad: seriesDecider ? squad : applyMatchXp(squad,
-      ownSheet, sim, fixture.homeId, fixture.awayId, xpBonusFacilities(before), before.training.focus, spendsPointsMyself(before), ownSheet === home ? away : home),
+      ownSheet, sim, fixture.homeId, fixture.awayId, xpBonusFacilities(before), before.training.focus, spendsPointsMyself(before), ownSheet === home ? away : home, regularWeeks(before)),
   });
   if (withGrant.money !== withAcademy.money) bus.emit('money:changed', {
     delta: withGrant.money - withAcademy.money, reason: 'Old Boys’ Day wage grant', booked: true, balance: withGrant.money,
@@ -392,7 +393,7 @@ export function registerPlayerMatchSystem(): void {
       const context = calendarFixtureContext(state, fixture)!;
       const rivalId = fixture.homeId === PLAYER_ID ? fixture.awayId : fixture.homeId;
       const rival = state.league.clubs.find(c => c.id === rivalId)!;
-      if (fitSquadCount(rival.squad ?? []) < context.instance.definition.lineup.minSquad) {
+      if (fitRivalSquad(state, rival).length < context.instance.definition.lineup.minSquad) {
         const score = forfeitResult(fixture, rivalId);
         const next = finaliseCalendarFixture(state, fixture, score, true);
         commitMatchState(next);
@@ -462,7 +463,7 @@ export function registerPlayerMatchSystem(): void {
     const resumed = stale ? null : sameFixture;
     const savedSheets = stale ? undefined : recordedSheets;
     if (waiting && !savedSheets) bus.emit('ui:notify', { text: `Preparation held over · ${waiting}`, kind: 'info', match: true });
-    const home = savedSheets?.home ?? (fixture.homeId === PLAYER_ID ? player : opponent);
+    const home = savedSheets?.home ?? withHomeCrowd(matchState, fixture, fixture.homeId === PLAYER_ID ? player : opponent);
     const away = savedSheets?.away ?? (fixture.awayId === PLAYER_ID ? player : opponent);
     const missionMatch = savedSheets ? savedMatch : freshMatch;
     // The match on screen is the match (BAK-207; coach calls #73). The week

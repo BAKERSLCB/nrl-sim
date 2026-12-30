@@ -22,6 +22,7 @@ import { BOARD, PRIZE, SEASON_ROUNDS, WEEKS_PER_SEASON, difficultyMultipliers, s
 import { repayBoardLoan } from './contracts';
 import { REP_MAX } from './league';
 import { ordinal } from '../utils/ordinal';
+import { activeBoardObjectives, boardBuildCapacity, isBoardObjectiveActive } from './boardEligibility';
 
 /** Facts about the season just played, supplied by the fixtures season hook. */
 export interface SeasonOutcome {
@@ -54,10 +55,7 @@ export function finalsObjectiveText(top: number): string {
   return `Finish in the top ${top} (${FINALS_OBJECTIVE_CLAUSE})`;
 }
 
-function buildCapacity(state: GameState): number {
-  const duplicates = state.facilities.length - new Set(state.facilities.map(f => f.defId)).size;
-  return Object.keys(FACILITY_CATALOG).length + duplicates;
-}
+export { activeBoardObjectives } from './boardEligibility';
 
 /** Count distinct purchases on open plots at today's prices. Upgrades do not add a building. */
 function affordableBuilds(state: GameState): number {
@@ -149,7 +147,7 @@ function objectivesForField(state: GameState, top: number): Objective[] {
       const target = state.facilities.length + extra;
       const goal: Objective = { id: `s${season}-build`, kind: 'build', target, status: 'pending', text: `Have ${target} facilities built` };
       // A later demolition must not erase an achievable goal on older grounds.
-      if (target > Object.keys(FACILITY_CATALOG).length) goal.buildCapacity = buildCapacity(state);
+      if (target > Object.keys(FACILITY_CATALOG).length) goal.buildCapacity = boardBuildCapacity(state);
       out.push(goal);
     }
   }
@@ -195,8 +193,7 @@ export interface BoardReview {
 export function reviewObjectives(state: GameState, outcome: SeasonOutcome): BoardReview {
   // Old saves can already ask for a thirteenth building. Keep any legacy duplicates
   // in the count, but never award a grant or take patience for an impossible target.
-  const objectives = state.objectives
-    .filter(o => o.kind !== 'build' || o.target <= (o.buildCapacity ?? buildCapacity(state)))
+  const objectives = activeBoardObjectives(state)
     .map((o): Objective => ({ ...o, status: evaluateObjective(o, state, outcome) ? 'met' : 'missed' }));
   const met = objectives.filter((o) => o.status === 'met').length;
   const missed = objectives.length - met;
@@ -357,12 +354,11 @@ export function objectiveLine(o: Objective, state: GameState): string {
 }
 
 // ── Objective risk (#368) ────────────────────────────────────────────────────
-// How each pending objective stands mid-season, for "The board wants" on the Ladder and
-// Staff & Board (#1379). A read only: objectives are still judged at season end.
+// How each pending objective stands mid-season, for "The board wants" on the Ladder (#1379). A read only: objectives are still judged at season end.
 
 export type ObjectiveRisk = 'on-track' | 'at-risk' | 'off-track';
 
-/** The word the hub and Staff & Board show for each risk. */
+/** The word the goals block shows for each risk. */
 export const RISK_WORD: Readonly<Record<ObjectiveRisk, string>> = {
   'on-track': 'On track', 'at-risk': 'At risk', 'off-track': 'Off track',
 };
@@ -411,6 +407,7 @@ function ladderRisk(gap: number, roundsLeft: number, winPoints = 2): ObjectiveRi
  * against the weeks left. A judged objective is on track (there is nothing left to do).
  */
 export function objectiveRisk(o: Objective, state: GameState, runwayWeeks: number | null = null): ObjectiveRisk {
+  if (!isBoardObjectiveActive(o, state)) return 'on-track';
   if (o.status !== 'pending') return 'on-track';
   const view = leagueSeasonView(state);
   const winPoints = view?.instance.definition.standings?.win ?? 2;
@@ -449,7 +446,7 @@ const RISK_RANK: Readonly<Record<ObjectiveRisk, number>> = { 'on-track': 0, 'at-
 /** The single worst objective that is at risk or worse, or null when every one is on track. Earlier objectives win ties. */
 export function worstObjective(state: GameState, runwayWeeks: number | null = null): { objective: Objective; risk: ObjectiveRisk } | null {
   let worst: { objective: Objective; risk: ObjectiveRisk } | null = null;
-  for (const o of state.objectives) {
+  for (const o of activeBoardObjectives(state)) {
     const risk = objectiveRisk(o, state, runwayWeeks);
     if (risk !== 'on-track' && (!worst || RISK_RANK[risk] > RISK_RANK[worst.risk])) worst = { objective: o, risk };
   }
@@ -474,7 +471,7 @@ export function registerBoardSystem(): void {
   };
   registerSeasonHook('board-season', 20, () => announceObjectives());
   const s = getState();
-  // The first goals belong in News without queuing a toast over the tutorial.
+  // The first goals belong in News without queuing a toast over the welcome.
   if (!s.sacked && s.objectives.length === 0 && s.league.clubs.length > 0) announceObjectives(true);
   else ensureObjectives();
 }

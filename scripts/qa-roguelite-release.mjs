@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
 import { preview } from 'vite';
 import { IPHONE_UA, openNav } from './e2e-webkit/common.mjs';
-import { confirmStartingLeague, setupStep } from './e2e-webkit/newClub.mjs';
+import { confirmStartingLeague, checkPublicClubForm } from './e2e-webkit/newClub.mjs';
 import { checkDismissal } from './qa-roguelite-dismissal.mjs';
 
 const server = await preview({ preview: { host: '127.0.0.1', port: 0, open: false }, logLevel: 'error' });
@@ -30,35 +30,28 @@ try {
   const bytes = slot => page.evaluate(slot => localStorage.getItem('nrl-sim-save-slot-' + slot), slot);
   const read = async slot => JSON.parse(await bytes(slot));
 
+  // A release must ignore both the URL and settings left by a previous testing build.
+  await page.addInitScript(() => {
+    localStorage.setItem('nrl-sim-dev-settings-unlocked', '1');
+    localStorage.setItem('nrl-sim-labs', JSON.stringify({
+      visible: true, hintsSeen: [], on: { 'card-week': true }, newClubDifficulty: 'hard',
+      overrides: { 'open-all': true, 'show-roguelite': true },
+    }));
+  });
   await page.goto(base + '?labs=1&weeklyTrial=1&scoutTrial=1&memoryTrial=1&derbyTrial=warning,cover,recap');
-  await setupStep(page);
-  assert.ok(await page.locator('[data-nrl-management]').isChecked());
-  await tap('[data-nrl-roguelite]');
-  assert.equal(await page.locator('[data-starting-local]').getAttribute('aria-pressed'), 'true');
-  assert.equal(await page.locator('[data-start-weekly],[data-nrl-card-week],[data-nrl-mick-preset]').count(), 0,
-    'Release switches are visible. Check VITE_RELEASE=1 and rebuild.');
+  await checkPublicClubForm(page);
+  await tap('[data-nrl-settings]');
+  assert.equal(await page.locator('.nrl-labs-open').count(), 0, 'Use a VITE_RELEASE=1 build');
+  await tap('.nrl-settings-modal .nrl-screen-x');
   await tap('[data-nrl-start]');
-  await page.locator('[data-roguelite-opening]').getByRole('button', { name: 'Skip', exact: true }).tap();
-  assert.equal(await page.locator('[data-opening-pack-card]').count(), 8);
-  await tap('[data-opening-library]');
-  assert.equal(await page.locator('[data-opening-library-select]').count(), 0);
-  await tap('[data-opening-confirm]');
   await confirmStartingLeague(page);
   await tap('[data-expansion-work]');
-  await tap('.nrl-tutorial-skip');
-  await tap('[data-screen="club"]');
-  assert.match(await page.locator('[data-opening-record]').textContent(), /League start · 0\/5/);
-  await tap('[data-tray-in-play]');
   const first = await read(1);
-  assert.equal(first.roguelite.startingClub, 'local');
-  assert.equal(first.roguelite.deckVersion, 12);
-  const pack = first.roguelite.opening.pack;
-  assert.equal(new Set(pack.map(card => card.cardId)).size, 8);
-  const support = pack.find(card => card.kind === 'staff' || card.kind === 'blueprint');
-  assert.ok(support, 'Missing guaranteed staff or blueprint');
-  await tap(`[data-opening-card="${support.cardId}"]`);
-  await tap('[data-opening-play]');
-  await page.waitForFunction(() => JSON.parse(localStorage.getItem('nrl-sim-save-slot-1')).roguelite.opening.remaining.length === 7);
+  assert.equal(first.settings.difficulty, 'normal');
+  assert.ok(!first.roguelite && !first.cardWeek && first.unlocks);
+  await openNav(page, 'settings');
+  assert.equal(await page.locator('.nrl-labs-open, .nrl-unlocks-open').count(), 0);
+  await tap('.nrl-settings-modal .nrl-screen-x');
 
   // Load the ordinary root URL under service-worker control before dropping the network.
   await page.waitForFunction(async () => Boolean((await navigator.serviceWorker.ready).active));
@@ -67,11 +60,13 @@ try {
   await context.setOffline(true);
   const response = await page.reload();
   assert.ok(response?.fromServiceWorker(), 'Offline reload did not come from the game cache');
-  assert.match(await page.locator('[data-nrl-slot-1]').textContent(), /Roguelite/);
+  assert.doesNotMatch(await page.locator('[data-nrl-slot-1]').textContent(), /Roguelite/);
   await tap('[data-nrl-continue-1]');
-  await page.locator('[data-opening-record]').waitFor();
-  const left = pack.map(card => card.cardId).filter(id => id !== support.cardId);
-  assert.deepEqual((await read(1)).roguelite.opening.remaining, left);
+  await page.locator('[data-hud="advance"]').waitFor();
+  const resumed = await read(1);
+  assert.equal(resumed.clubName, first.clubName);
+  assert.equal(resumed.settings.difficulty, 'normal');
+  assert.ok(!resumed.roguelite && !resumed.cardWeek && resumed.unlocks);
   if (process.env.QA_WEEKLY_EXPORT) {
     await openNav(page, 'settings');
     const current = await bytes(1);
@@ -96,16 +91,15 @@ try {
   await page.reload();
   await tap('[data-nrl-new-2]');
   const before = await bytes(1);
-  await setupStep(page);
-  assert.ok(await page.locator('[data-nrl-management]').isChecked());
+  await checkPublicClubForm(page);
   await tap('[data-nrl-start]');
   await confirmStartingLeague(page);
   await page.locator('[data-expansion-work]').waitFor();
   const second = await read(2);
-  assert.ok(second && !second.roguelite && !second.cardWeek);
-  assert.equal((await bytes(1)) === before, true, 'Management changed the Roguelite save');
+  assert.ok(second && !second.roguelite && !second.cardWeek && second.unlocks && second.settings.difficulty === 'normal');
+  assert.equal((await bytes(1)) === before, true, 'New club changed the first save');
   assert.deepEqual(errors, []);
-  console.log('Passed release setup, ' + support.cardId + ', offline resume and separate Management slot.');
+  console.log('Passed Normal Management release setup, developer isolation, offline resume and separate slot.');
   if (process.env.QA_DISMISSAL_EXPORT) {
     await context.close();
     await checkDismissal(browser, base, process.env.QA_DISMISSAL_EXPORT);

@@ -28,4 +28,10 @@ describe('statsWindow', () => {
   it('prints a compact line', () => {
     expect(statsLine({ tackles: 31, breaks: 7, offloads: 2, errors: 3, kicks: 4, tries: 1, traits: 5, seconds: 252 })).toBe('last 4:12 · T 31 · Brk 7 · Off 2 · Err 3 · K 4 · Try 1 · Skill 5');
   });
+  it('rounds a paused tick across the minute before splitting the time', () => {
+    expect(statsLine(statsWindow([], 1189))).toMatch(/^last 0:59 /);
+    expect(statsLine(statsWindow([], 1199))).toMatch(/^last 1:00 /);
+    expect(statsLine(statsWindow([], 2399))).toMatch(/^last 2:00 /);
+    expect(statsLine(statsWindow([], 5999))).toMatch(/^last 5:00 /);
+  });
 });

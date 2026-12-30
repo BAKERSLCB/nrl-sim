@@ -11,7 +11,7 @@ import type { CompetitionRewardRecord } from '../data/competitionRewards';
 import type { CareerCompletion } from '../systems/careerScore';
 import { bus } from './events';
 import { getState, hasCareer, peekState, putState } from './stateStore';
-import { TITLE_SQUAD_SAVE_VERSION } from './saveVersions';
+import { FINANCE_WEEKS_SAVE_VERSION } from './saveVersions';
 import type { MiniMissionsState } from '../data/miniMissions';
 import type { MissionId, MissionOfferReason } from '../data/missions';
 import type { GearId, GearSource } from '../data/gear';
@@ -59,6 +59,7 @@ export interface Player {
   catalogueId?: string; // fixed identity carried through transfers, release and retirement
   appearanceKey?: string; // permanent art key, absent for players drawn by career ID
   name: string;
+  commentaryName?: import('../data/commentaryNames').CommentaryName; // absent = automatic
   age: number; // 17-36
   position: Position;
   learnedProp?: import('../data/miniMissions').LearnedProp;
@@ -292,8 +293,8 @@ export interface LeagueState {
 export type WeatherKind = 'clear' | 'rain' | 'wind';
 
 /** v30 adds player histories, v31 optional league progression, and v32 exact
- * protected agreements. v33 adds Open Cup entry and v34 optional Skills Camp records. v35 adds individual challenge checkpoints. v36 adds the optional card week (#846). v53 adds the club loop's balances (#963), v54 the personal derby camp (#941) and v55 starting club presets with tracked junior starts (#943), v56 the club loop's missions and the scouts' count (#992), v57 the club loop's kit bag (#1006), v58 the club loop's named sponsors (#1017) v59 the supporter milestones and outreach markers (#984), v60 the boot deal in match income receipts (#1009), v61 fixed grounds coordinates, v62 head-to-head challenge rules, v63 the Champions Series score and v64 club mini missions (#1353), v65 sponsor renewals and Protein camps (#1308), and v66 the squad behind each League title (#578). Finance state migrates from v28; v27 requires a new career. */
-export const SAVE_VERSION = TITLE_SQUAD_SAVE_VERSION;
+ * protected agreements. v33 adds Open Cup entry and v34 optional Skills Camp records. v35 adds individual challenge checkpoints. v36 adds the optional card week (#846). v53 adds the club loop's balances (#963), v54 the personal derby camp (#941) and v55 starting club presets with tracked junior starts (#943), v56 the club loop's missions and the scouts' count (#992), v57 the club loop's kit bag (#1006), v58 the club loop's named sponsors (#1017) v59 the supporter milestones and outreach markers (#984), v60 the boot deal in match income receipts (#1009), v61 fixed grounds coordinates, v62 head-to-head challenge rules, v63 the Champions Series score and v64 club mini missions (#1353), v65 sponsor renewals and Protein camps (#1308), v66 the squad behind each League title (#578), and v67 the last six finance weeks (#2062). Finance state migrates from v28; v27 requires a new career. */
+export const SAVE_VERSION = FINANCE_WEEKS_SAVE_VERSION;
 
 /** The hires the facilities don't cover (N14.5), and the attack coach who opens set plays to buy (#326). */
 export type StaffRole = 'assistantCoach' | 'analyst' | 'welfare' | 'attackCoach';
@@ -596,7 +597,7 @@ export interface GameState {
     runId: string;
     formerClubId: 'rival-reapers';
     ending: 'sacked' | 'champion';
-    /** Durable receipts. The player or building can leave later. */
+    /** Legacy first-day receipts. Neither is required to play. */
     firstFacility?: string;
     firstSigning?: string;
     /** Stable identity of the first competitive meeting, including a cup tie. */
@@ -632,14 +633,16 @@ export interface GameState {
    * playbackSpeed: a legacy setting used to resume a match saved before its progress record stored speed.
    * keyMoments: slow the match for line breaks, tries and the last two minutes (#366); on when absent.
    * weekSummary: the weekly summary card after each advance (#368); on when absent.
-   * hintsSeen: the screens whose first-visit hint has shown (#370). Absent: no hints (a save
-   * from before the three-tap onboarding); `[]`: armed by the onboarding, none seen yet.
+   * tutorialDone: retained for save compatibility. The guided tour has been retired.
+   * hintsSeen: screens whose hint has shown. Absent on old saves with hints disabled.
+   * openingsSeen: the features whose "Now open" card has shown, or that opened before there was one (ui/nowOpen.ts).
+   *   Absent until the first week settles.
    * textSize: the UI's text size (#371: ui/textSize.ts); absent reads as 'normal'.
    * teamLetters: each side's letter over its players on the pitch (#371); off when absent.
    * haptics: the buzz under a tap (ui/haptics.ts); on when absent.
    * (An old save's liveMatch flag is ignored: every match is live since BAK-207 Phase 4.)
    */
-  settings: { muted: boolean; volume: number; tutorialDone: boolean; difficulty: Difficulty; coachCalls?: boolean; liveRivals?: boolean; playbackSpeed?: 1 | 2 | 4 | 8; keyMoments?: boolean; weekSummary?: boolean; hintsSeen?: string[]; textSize?: TextSize; teamLetters?: boolean; haptics?: boolean;
+  settings: { muted: boolean; volume: number; tutorialDone: boolean; difficulty: Difficulty; coachCalls?: boolean; liveRivals?: boolean; playbackSpeed?: 1 | 2 | 4 | 8; keyMoments?: boolean; weekSummary?: boolean; hintsSeen?: string[]; openingsSeen?: string[]; textSize?: TextSize; teamLetters?: boolean; haptics?: boolean;
     /** SuperCOOKED §7 #1: level points bank on the player page for the coach to spend; off (unset), the training focus spends them as they are earned. */
     spendPointsMyself?: boolean };
   history: SeasonRecord[];
@@ -667,6 +670,8 @@ export interface GameState {
   /** Frozen competition reward promises and their settlement evidence. */
   competitionRewards: CompetitionRewardRecord[];
   finance: SeasonFinance[];
+  /** Oldest first. Absent until the first movement, including after migration. */
+  financeWeeks?: import('./financeWeeks').FinanceWeek[];
   /** The coach's nine, bench and rotation (#69); old saves get today's auto pick. */
   lineup: Lineup;
   /** Kick-off plans from played league matches, newest first, at most three. */

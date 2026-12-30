@@ -75,6 +75,19 @@ const tuned = <T>(overrides: Overrides, run: () => T): T => {
 };
 
 describe('impact interchanges', () => {
+  it('never gives a reserve the previous occupant’s mistake (#2030)', () => {
+    const sim = new ImpactSim();
+    const current = sim.replace('home');
+    current.react = { tick: sim.tick, kind: 'error' };
+    const before = sim.snapshot().players.find(p => p.side === 'home' && p.slot === 6)!;
+    expect(before.react).toBe('error');
+    sim.replace('home');
+    const after = sim.snapshot().players.find(p => p.side === 'home' && p.slot === 6)!;
+    expect(after.who).not.toBe(before.who);
+    expect(after.react).toBeUndefined();
+    expect(after.reactTick).toBeUndefined();
+  });
+
   it('shares two uses between carrying and tackling and resets them only on a new stint', () => {
     const sim = new ImpactSim();
     expect(sim.contestBall('home')).toBe(1);

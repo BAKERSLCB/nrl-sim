@@ -1,8 +1,7 @@
 // src/match/view/eyesUp.ts — eyes on the bomb (#671): while a bomb is in the air, the few men
 // under where it will come down (the catcher and the nearest chasers) tip their heads back,
-// and level off as it comes down. Pure over the two snapshots the view already holds: the ball's
-// height two ticks running gives its rise and so its peak, and the horizontal pace gives where it
-// lands. No state, no dice, nothing the sim reads, so pause, seek and replay show the same heads.
+// and level off as it comes down. Follow the recorded drop. For older pictures, the heights
+// two ticks running give its rise and the horizontal pace gives where it lands.
 import type { Snapshot } from '../core/snapshot';
 import { TICK_S } from '../core/engine';
 
@@ -40,17 +39,21 @@ export function eyesUp(prev: Snapshot, cur: Snapshot): EyesUp | null {
   if (prev === cur || cur.tick <= prev.tick) return null;
   const h = cur.ball.lift;
   if (h < EYES_UP.levelAtM[0]!) return null;
-  const peak = flightPeak(prev, cur);
+  const flight = cur.ball.flight;
+  const peak = flight?.kick?.peak ?? flightPeak(prev, cur);
   if (peak === null || peak < EYES_UP.bombPeakM) return null;
-  // Where it lands: on at its pace over the ground for the time it still has to fall.
-  const dt = (cur.tick - prev.tick) * TICK_S;
-  const v = (h - prev.ball.lift) / dt - (GRAVITY * dt) / 2;
-  const left = (v + Math.sqrt(v * v + 2 * GRAVITY * h)) / GRAVITY;
-  const at = { x: cur.ball.x + ((cur.ball.x - prev.ball.x) / dt) * left, y: cur.ball.y + ((cur.ball.y - prev.ball.y) / dt) * left };
+  const at = flight?.to ?? estimatedLanding(prev, cur);
   const near = cur.players
-    .filter((p) => !p.binned && Math.hypot(p.x - at.x, p.y - at.y) <= EYES_UP.radiusM)
+    .filter((p) => !p.binned && !p.absent && Math.hypot(p.x - at.x, p.y - at.y) <= EYES_UP.radiusM)
     .sort((a, b) => Math.hypot(a.x - at.x, a.y - at.y) - Math.hypot(b.x - at.x, b.y - at.y) || a.slot - b.slot)
     .slice(0, EYES_UP.watchers);
   if (near.length === 0) return null;
   return { level: h >= EYES_UP.levelAtM[1]! ? 2 : 1, who: new Set(near.map((p) => `${p.side}/${p.slot}`)) };
+}
+
+function estimatedLanding(prev: Snapshot, cur: Snapshot) {
+  const dt = (cur.tick - prev.tick) * TICK_S;
+  const v = (cur.ball.lift - prev.ball.lift) / dt - (GRAVITY * dt) / 2;
+  const left = (v + Math.sqrt(v * v + 2 * GRAVITY * cur.ball.lift)) / GRAVITY;
+  return { x: cur.ball.x + ((cur.ball.x - prev.ball.x) / dt) * left, y: cur.ball.y + ((cur.ball.y - prev.ball.y) / dt) * left };
 }

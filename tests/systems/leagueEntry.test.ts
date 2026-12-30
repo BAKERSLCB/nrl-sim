@@ -7,7 +7,9 @@ import { allocateLeagueFields } from '../../src/systems/leagueSelection';
 import { createOpenCupOffer } from '../../src/systems/openCupEntry';
 import { captureCapUpgradePreview, confirmCapUpgrade } from '../../src/systems/capUpgrade';
 import { drillClub } from '../../src/systems/drills';
-import { __setStorage, loadSlot } from '../../src/core/save';
+import { __setStorage, loadSlot, saveIfChanged } from '../../src/core/save';
+import { ledgerRows } from '../../src/ui/screens/finance';
+import { registerFinanceSystem } from '../../src/systems/economy';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createNewGame, getState, loadState, type GameState } from '../../src/core/state';
 import { validateCurrent } from '../../src/core/saveValidation';
@@ -20,7 +22,7 @@ import { leagueCommitmentPreview } from '../../src/systems/leagueSelection';
 import { closeLeagueSeason } from '../../src/systems/leagueCareer';
 import { prepareDivisionFinals } from '../../src/systems/divisionCareer';
 import { competitionLadder, finaliseCalendarFixture, fixtureBridge, finaliseCalendarRound, currentCalendarFixtures } from '../../src/systems/competitionCalendar';
-import { emptyFinance } from '../../src/core/state';
+import { emptyFinance, FINANCE_LINES } from '../../src/core/state';
 import { activePack, preparePack, selectPack } from '../../src/content';
 import { AU_CAREER_PROFILE } from '../../src/content/career/au';
 import { UK_CAREER_PROFILE } from '../../src/content/career/uk';
@@ -191,20 +193,66 @@ describe('League chooser previews', () => {
 });
 
 describe('League entry quotes and atomic candidates', () => {
-  it('saves a cash upgrade once and carries it into the retained Premier cap', async () => {
+  it('reads a settled payout from the saved League slot before another week, with no replay', async () => {
+    const opening = accept(await initial());
     const bytes = new Map<string, string>();
     __setStorage({ getItem: k => bytes.get(k) ?? null, setItem: (k, v) => { bytes.set(k, v); }, removeItem: k => { bytes.delete(k); } });
+    loadState(opening);
+    registerAllSystems();
+    const notices = vi.fn();
+    bus.on('money:changed', notices);
+    withFastForward(() => advanceWeek());
+    const settled = getState();
+    const paid = settled.money - opening.money;
+    expect(paid).toBeGreaterThan(0);
+    const oldBook = opening.finance[0]!;
+    const book = settled.finance[0]!;
+    expect(FINANCE_LINES.reduce((sum, line) => sum + book[line] - oldBook[line], 0)).toBe(paid);
+    expect(ledgerRows(settled.financeWeeks)).toMatchObject([{ season: 1, week: 1, net: paid }]);
+    expect(saveIfChanged(settled, true)).toBe(true);
+    const announced = notices.mock.calls.length;
+    const loaded = loadSlot();
+    if (loaded.status !== 'ok') throw Error(loaded.status);
+    loadState(loaded.state);
+    expect(getState().money).toBe(settled.money);
+    expect(getState().finance).toEqual(settled.finance);
+    expect(getState().financeWeeks).toEqual(settled.financeWeeks);
+    expect(reconcileMatchIncome(getState())).toBe(getState());
+    expect(notices).toHaveBeenCalledTimes(announced);
+  });
+
+  it('saves a cash upgrade once and carries it into the retained Premier cap', async () => {
+    const bytes = new Map<string, string>();
+    let fail = false;
+    __setStorage({ getItem: k => bytes.get(k) ?? null, setItem: (k, v) => {
+      if (fail) throw new Error('quota');
+      bytes.set(k, v);
+    }, removeItem: k => { bytes.delete(k); } });
     const opening = await initial();
     const [local, championship, premier] = opening.competitions!.world!.divisions.map(d => d.id);
     const second = accept(settleWithTitle(accept(opening), true), championship);
     loadState({ ...second, money: 120_000 });
+    registerFinanceSystem();
+    const original = getState();
+    expect(saveIfChanged(original, true)).toBe(true);
+    const moves = vi.fn();
+    bus.on('money:changed', moves);
     const quote = captureCapUpgradePreview();
     if (!quote.ok) throw Error(quote.message);
+    fail = true;
+    expect(confirmCapUpgrade(quote.preview).ok).toBe(false);
+    expect(getState()).toBe(original);
+    expect(moves).not.toHaveBeenCalled();
+    expect(loadSlot()).toMatchObject({ status: 'ok', state: { money: original.money, finance: original.finance, financeWeeks: original.financeWeeks } });
+    fail = false;
     expect(confirmCapUpgrade(quote.preview)).toEqual({ ok: true });
+    expect(moves).toHaveBeenCalledTimes(1);
     expect(confirmCapUpgrade(quote.preview)).toEqual({ ok: false, message: 'Bought this season' });
     const loaded = loadSlot();
     if (loaded.status !== 'ok') throw Error(loaded.status);
     expect(loaded.state.money).toBe(60_000);
+    expect(loaded.state.financeWeeks).toEqual(getState().financeWeeks);
+    expect(ledgerRows(loaded.state.financeWeeks)[0]).toMatchObject({ season: 2, week: 1, net: -60_000, otherLines: { other: -60_000 } });
     expect(loaded.state.finance.find(f => f.season === 2)?.other).toBe(-60_000);
     expect(loaded.state.capAccount).toMatchObject({ purchasedLevel: 1, lastPurchaseSeason: 2 });
     expect(validateCurrent(JSON.parse(JSON.stringify(loaded.state))).ok).toBe(true);
@@ -275,6 +323,7 @@ describe('League entry quotes and atomic candidates', () => {
     expect(reload.ok).toBe(true);
     const afterSweep = reconcileMatchIncome({ ...(reload.ok ? reload.state : sweep), week: 4 }, 4);
     expect(afterSweep.money - sweep.money).toBe(4500);
+    expect(ledgerRows(afterSweep.financeWeeks)[0]).toMatchObject({ week: 4, income: 4500, net: 4500 });
     expect(reconcileMatchIncome(afterSweep)).toBe(afterSweep);
     const decider = reconcileMatchIncome(play(play(game1, 2, false), 3, false), 4);
     expect(seriesFor(decider).winnerId).toBe(expected);

@@ -14,7 +14,7 @@ struct ClubWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: ClubSnapshotStore.widgetKind, provider: ClubProvider()) { entry in
             ClubWidgetView(snapshot: entry.snapshot)
-                .widgetURL(ClubSnapshotStore.openURL)
+                .widgetURL(WidgetLink.club)
         }
         .configurationDisplayName("Big Coach")
         .description("Your next match, who is injured and the points you can spend. Counts in rounds; it changes when you play.")

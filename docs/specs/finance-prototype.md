@@ -487,5 +487,11 @@ season's sponsor renewals when pricing annual entry. The private draw that choos
 still consumed, so later seasons stay on the same sequence. Cash itself is not
 judged.
 
+The same eligibility check applies before review to active board reads. An
+impossible legacy building target is omitted from the Ladder block, its risk
+chip and warnings, and the first-season intro. It earns no grant or supporter
+change and costs no patience. Other goals remain visible and are judged as
+before. Cash spent after a target is set does not make that target impossible.
+
 The persona report records each season’s judged objectives and, for every
 sacking, which goal was missed.

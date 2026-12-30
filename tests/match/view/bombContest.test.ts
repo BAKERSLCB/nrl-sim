@@ -5,6 +5,7 @@ import '../../helpers/onField100';
 import { replayBeforeRunningLines } from '../../helpers/runningLines';
 import { describe, expect, it } from 'vitest';
 import { sideSheet } from '../../../src/match/balance/measure';
+import { lineM } from '../../../src/match/core/field';
 import type { Side, Snapshot } from '../../../src/match/core/snapshot';
 import { DEFAULT_AWAY, DEFAULT_HOME, labSheet } from '../../../src/match/lab/sheets';
 import { highBall, KICK_CONTEST } from '../../../src/match/league/kickContest';
@@ -14,6 +15,7 @@ import type { KickChoice } from '../../../src/match/league/tactics';
 import { buildKit } from '../../../src/art/match/kit';
 import { PlayerFrameCache } from '../../../src/scenes/matchPlayers';
 import { KickWatch } from '../../../src/match/view/kickLayer';
+import { kickContact } from '../../../src/match/view/kickSound';
 import { BALL_CENTRE_Y } from '../../../src/match/view/aerialBall';
 import { LiveView, type ActorView } from '../../../src/match/view/liveView';
 import { pictureContext, playerPicture, type PlayerPicture } from '../../../src/match/view/playerPicture';
@@ -38,6 +40,21 @@ class KickFixture extends LiveSim {
     if (left === 3) this.at('home', 0).body.pos.x += .25;
     if (left === 2 && this.withdraw) this.at('home', 0).body.pos.x = b.to.x - 8;
     if (left === 1 && this.lateChaser) this.at('home', 1).body.pos.x = b.to.x - .2;
+  }
+
+  touchFinder(onFull: boolean) {
+    this.tick = 100;
+    this.ends = 1;
+    this.phase = { kind: 'play' };
+    for (const p of this.players) p.body.pos = { x: lineM(30), y: 34 };
+    this.pendingKick = { at: 101, kicker: this.indexOf(this.at('home', 5)), to: { x: lineM(86), y: onFull ? -1 : 1 },
+      receiver: null, peak: 11, kickoff: false, kind: 'long', aim: '40-20' };
+    const frames = [this.snapshot()];
+    do {
+      this.step();
+      frames.push(this.snapshot());
+    } while (this.ball.kind === 'flight' && this.tick < 260);
+    return frames;
   }
 
   kick(outcome: Outcome, kind: KickChoice = 'bomb', { lone = false, kickoff = false, outside = false, goal = false } = {}) {
@@ -83,6 +100,85 @@ function jumpers(snap: Snapshot, previous: Snapshot): PlayerPicture[] {
 }
 
 describe('contested open-play bombs', () => {
+  it.each([true, false])('keeps the actual ruling and sounds one strike on a 40/20 attempt (on full %s)', onFull => {
+    const frames = new KickFixture().touchFinder(onFull);
+    const end = frames[frames.length - 1]!;
+    const before = frames[frames.length - 2]!;
+    const heard = frames.slice(1).map((s, i) => kickContact(frames[i]!, s)).filter(c => !!c);
+    expect(end.events.some(e => e.kind === (onFull ? 'on-full' : '40-20'))).toBe(true);
+    expect(end.ball.holder!.side).toBe(onFull ? 'away' : 'home');
+    expect(heard.filter(c => c.kind === 'boot')).toEqual([{ kind: 'boot', tick: 101 }]);
+    let visible = false, holders = 0, y = 0;
+    const players = () => Array.from({ length: 9 }, () => ({
+      place() {}, play() {}, paint(p: PlayerPicture) { if (p.possession) holders++; },
+    }));
+    const view = new LiveView({ players: { home: players(), away: players() }, fieldToWorld: (x, y) => ({ x, y }),
+      ball: { place(_x, py) { y = py; }, setRendered(v) { visible = v; } } });
+    const watch = new KickWatch();
+    const sought = new KickWatch();
+    for (let i = 1; i < frames.length; i++) {
+      expect(watch.kick?.ending).toBeUndefined();
+      watch.observe(frames[i - 1]!, frames[i]!, view, false);
+      sought.observe(frames[i - 1]!, frames[i]!, view, true);
+    }
+    const kick = watch.kick!, incoming = before.ball.flight!;
+    expect(sought.kick).toEqual(kick);
+    expect(kick.ending).toMatchObject({ kind: onFull ? 'on-full' : '40-20', tick: end.tick, at: { y: 0 } });
+    if (onFull) {
+      expect(heard).toHaveLength(1);
+      expect(kick.rebound).toBeUndefined();
+      expect(kick.path[kick.path.length - 1]).toEqual({ ...incoming.to, lift: 0 });
+    } else {
+      expect(incoming.to.y).toBe(0);
+      expect(heard.filter(c => c.kind === 'turf')).toHaveLength(incoming.rebound!.bounces + 1);
+      expect(heard[heard.length - 1]).toMatchObject({ kind: 'turf', tick: end.tick });
+      expect(kick.skids[kick.skids.length - 1]).toMatchObject({ y: 0, tick: end.tick });
+      const low = kick.rebound!.path;
+      expect(low[low.length - 1]).toEqual({ ...incoming.to, lift: 0 });
+    }
+    view.draw(before, end, .99);
+    expect({ visible, holders, y }).toEqual({ visible: true, holders: 0, y: onFull ? -1 : 0 });
+    view.draw(before, end, 1);
+    expect({ visible, holders }).toEqual({ visible: false, holders: 1 });
+  });
+
+  it.each<Outcome>(['caught', 'contest', 'knock-on'])('uses the named pair and a single hands sound for a real %s', outcome => {
+    const at = new KickFixture().kick(outcome);
+    const watch = new KickWatch();
+    const launch = at(101 - at(0).tick);
+    for (const e of launch.events) watch.event(e, launch);
+    expect(watch.kick?.flight?.landing).toEqual(launch.ball.flight?.to);
+    for (let t = -4; t < 0; t++) watch.tick(at(t));
+    expect(watch.kick?.contest).toEqual(at(-1).bombContest!.players);
+    expect(watch.kick?.fielders).toEqual(at(-1).bombContest!.players);
+    const award = at(0);
+    for (const e of award.events) watch.event(e, award);
+    watch.tick(award);
+    const caught = outcome !== 'knock-on';
+    expect(kickContact(at(-1), award)).toEqual({ kind: caught ? 'catch' : 'spill', tick: award.tick });
+    if (caught) expect(watch.kick?.winner).toMatchObject({ ...award.ball.holder, who: expect.any(String) });
+    else {
+      expect(watch.kick?.winner).toBeNull();
+      expect(award.ball.flight?.rebound).toBeDefined();
+      expect(watch.kick?.rebound?.flight.spill).toEqual(award.ball.flight?.spill);
+      for (let t = 1; t <= 7; t++) watch.tick(at(t));
+      expect(watch.kick?.skids[0]?.tick).toBe(award.tick + 6);
+      expect(kickContact(at(5), at(6))).toMatchObject({ kind: 'turf', tick: award.tick + 6 });
+    }
+  });
+
+  it('shows no opposing ring when a receiver is alone or a jumper withdraws', () => {
+    for (const lone of [false, true]) {
+      const at = new KickFixture(false, !lone).kick('caught', 'bomb', { lone });
+      const watch = new KickWatch();
+      const launch = at(101 - at(0).tick);
+      for (const e of launch.events) watch.event(e, launch);
+      for (let t = -4; t < 0; t++) watch.tick(at(t));
+      expect(watch.kick?.contest).toBeNull();
+      if (lone) expect(watch.kick?.fielders).toEqual(at(-1).highCatch!.players);
+    }
+  });
+
   it.each<Outcome>(['caught', 'contest', 'knock-on'])('connects the grounded plant, reach and the actual %s', outcome => {
     const at = new KickFixture().kick(outcome);
     const cue = at(-1).bombContest!;

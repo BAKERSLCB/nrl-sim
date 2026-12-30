@@ -6,7 +6,7 @@ import {
 } from '../../data/miniMissions';
 import { wornGear } from '../gear';
 import { leagueSeasonView } from '../leagueSeasonView';
-import { isFieldable } from '../lineup';
+import { fitRivalSquad } from '../lineup';
 import { missingMiniMissionPlayer, requiredMiniMissionPeople } from './participants';
 import { clubReservations, reservationCovers, scheduledClubFixtures } from '../playerAvailability';
 import { injuryRecoveryPerWeek } from '../training';
@@ -81,7 +81,7 @@ export function miniMissionSchedule(s: GameState, run: MiniMissionRun, fromWeek 
     if (week === s.week && view) {
       const rival = s.league.clubs.find(c => c.id === opponentId);
       if (!s.squad.some(p => fit(p,week))) schedule.unplayed = 'forfeit';
-      else if (rival?.squad && rival.squad.filter(isFieldable).length < view.instance.definition.lineup.minSquad) {
+      else if (rival?.squad && fitRivalSquad(s, rival).length < view.instance.definition.lineup.minSquad) {
         schedule.unplayed = 'walkover';
       }
       if (schedule.unplayed) continue;
@@ -158,7 +158,12 @@ export function settleMiniMissions(s: GameState, facts: IntervalFacts): GameStat
     const conditioning = s.miniMissions.conditioning.map(c => c.runKey === report.runKey && !c.training ? report : c);
     s = {...s,miniMissions:{...s.miniMissions,conditioning}};
   }
-  const sheets = projectedMiniMissionSheets(s, facts.match);
+  const projected = projectedMiniMissionSheets(s, facts.match);
+  // If the sheet was lost for a played game the previous sheets are no longer
+  // consecutive. Rebuild from the next accepted game, as after migration.
+  const sheets = !facts.match && projected.length && regularMiniMissionGames(s).some(f =>
+    f.slot === s.week && f.status === 'completed' && f.result && f.result.decider !== 'forfeit')
+    ? [] : projected;
   const expired = expireCurfewChoice(s,true);
   if (expired !== s.miniMissions) s = {...s,miniMissions:expired};
   const m = facts.match && sheets !== s.miniMissions.sheets ? markFormerClubStart(s,facts.match.sheet) : s.miniMissions;

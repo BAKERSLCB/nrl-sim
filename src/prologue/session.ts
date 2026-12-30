@@ -121,7 +121,7 @@ export function startPrologue(previous: Prologue | null, name: string, replay: b
   });
 }
 
-/** Another crack at the semi. A fresh attempt: the old club goes when the new one is opened. */
+/** Replace an unreadable finals club after the coach confirms recovery. */
 export function retryFinals(run: Prologue): Saved {
   if (run.version !== 2 || run.result) return busy;
   return commit(run, { ...run, id: newDeviceId() });

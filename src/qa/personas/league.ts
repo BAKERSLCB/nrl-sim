@@ -7,6 +7,7 @@ import { careerNamespace, setCareerNamespace } from '../../core/storage/local';
 import { clearHeldWeek, clearSeasonHooks, clearTickHooks, failedIntervalProblem, registerTickHook, TICK_ORDER, weekHeld } from '../../core/time';
 import { BLUEPRINT_CARDS, WEEKLY_FATIGUE } from '../../data/cards';
 import { FACILITY_CATALOG, type FacilityDefId } from '../../data/facility';
+import { isChampionsSeries } from '../../data/championsSeries';
 import { canonicalLeagueJson } from '../../data/leagueCareer';
 import { overallRating } from '../../data/player';
 import { ON_FIELD } from '../../config';
@@ -37,7 +38,7 @@ import { createPersonaManager } from './policy';
 import type { SkippedSpend, SpendingWeek, SpendKind } from './types';
 
 const injuryLine = WEEKLY_FATIGUE.INJURY_TIERS[1].above;
-type MatchKind = 'regular' | 'final' | 'trial' | 'cup';
+type MatchKind = 'regular' | 'final' | 'trial' | 'cup' | 'series';
 interface Kickoff {
   starters: {id: string; fatigue: number}[];
   benchIds?: string[];
@@ -114,6 +115,7 @@ export interface LeaguePersonaResult {
 }
 
 function kindOf(view: NonNullable<ReturnType<typeof leagueSeasonView>>, row: LeagueFixtureView): MatchKind {
+  if (isChampionsSeries(row.instance)) return 'series';
   if (row.stageKind === 'exhibition') return 'trial';
   if (row.instance.id !== view.instance.id) return 'cup';
   return row.stageKind === 'league' ? 'regular' : 'final';

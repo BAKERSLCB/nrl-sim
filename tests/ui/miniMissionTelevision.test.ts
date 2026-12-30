@@ -38,7 +38,7 @@ it('publishes who comes in, who sits down, the dates and the payoff before the c
   await vi.waitFor(() => expect(q('[data-mini-preview]')).toBeTruthy());
   const rows = all('[data-mini-vote]');
   expect(rows).toHaveLength(3);
-  expect(rows[0].words()).toMatch(/Beau Edmunds.*30 in for Reece Rewiti 40 at fullback.*Week \d+ · (Home|Away) v .+/);
+  expect(rows[0].words()).toMatch(/Beau Edmunds.*30 in for Reece Rewiti 41 at fullback.*Week \d+ · (Home|Away) v .+/);
   const words = q('[data-mini-preview]')!.words();
   expect(words).toMatch(/No cash cost.*\$5,000 · \+180 supporters/);
   expect(words).toMatch(/usual one-game TV spot/);

@@ -14,8 +14,8 @@ import { releasedState, signPlayer } from '../../src/systems/freeagency';
 import { asOldSave, registerAllSystems } from '../../src/qa/soak';
 import { acceptLeagueEntry, previewLeagueEntry } from '../../src/systems/leagueEntry';
 import { commitLineup, placeAt } from '../../src/systems/lineup';
-import { leagueCareer, playSlot } from '../helpers/clubLoopCareer';
-import { withoutMiniMissions } from '../helpers/clubLoop';
+import { legacyLeagueCareer, playSlot } from '../helpers/clubLoopCareer';
+import { withoutFinanceWeeks, withoutMiniMissions } from '../helpers/clubLoop';
 import { draw as drawProp, accept as signProp } from '../helpers/miniMissionConversion';
 import { finisherSquad } from '../helpers/miniMissionMentoring';
 import { bytes, clone, installCupTestHooks } from '../helpers/openCupCareer';
@@ -38,7 +38,7 @@ const games = (s: GameState) => division(s).fixtures.filter(f => f.status === 'c
 let sample: GameState;
 async function career(): Promise<GameState> {
   if (!sample) {
-    await leagueCareer(51); // Rhys Bootle rolls a breakthrough in this career.
+    await legacyLeagueCareer(51); // Rhys Bootle rolls a breakthrough in this career.
     const rhys = getState().squad.find(p => p.catalogueId === 'v1-local-157')!;
     commitLineup(placeAt(getState().lineup, {kind:'bench', index:0}, rhys.id));
     // Play two qualifying games and two later games without drawing a story.
@@ -185,15 +185,17 @@ describe('mini mission save boundary (#1353)', () => {
     const played = await career();
     expect(played.miniMissions.sheets.map(sheet => sheet.fixtureId)).toEqual(games(played).slice(-2).map(f => f.id));
     expect({ ...played.miniMissions, sheets: [] }).toEqual(empty());
-    expect(SAVE_VERSION).toBe(66);
+    expect(SAVE_VERSION).toBe(67);
     expect(MIGRATIONS.find(m => m.from === 62)?.to).toBe(63);
     expect(MIGRATIONS.find(m => m.from === 63)?.to).toBe(64);
     expect(MIGRATIONS.find(m => m.from === 64)?.to).toBe(65);
+    expect(MIGRATIONS.find(m => m.from === 65)?.to).toBe(66);
+    expect(MIGRATIONS.find(m => m.from === 66)?.to).toBe(67);
   });
 
   it.each([62, 63])('migrates a v%i League decision without inventing an invitation or reconstructing past starts', async version => {
     const current = invite(await career());
-    const { miniMissions: _track, ...prior } = current;
+    const { miniMissions: _track, ...prior } = withoutFinanceWeeks(current);
     const raw = JSON.stringify({ ...withoutMiniMissions(current), version });
     const installed = installImportedSave(raw, 2);
     if (!installed.ok) throw Error(installed.message);
@@ -346,7 +348,7 @@ describe('mini mission save boundary (#1353)', () => {
   });
 
   it('allows the second answer date on a week-one decision before any League games', async () => {
-    await leagueCareer(51);
+    await legacyLeagueCareer(51);
     playSlot();
     playSlot();
     const s = clone(getState());
@@ -473,7 +475,7 @@ describe('mini mission save boundary (#1353)', () => {
     const kept = exportSave(s);
     bytes.set(slotKey(1), kept);
     for (const state of [s, createNewGame('Classic', 12)]) {
-      const forged = { ...state, version, clubLoop: { ...withoutMiniMissions({ clubLoop: state.clubLoop }).clubLoop } };
+      const forged = { ...withoutFinanceWeeks(state), version, clubLoop: { ...withoutMiniMissions({ clubLoop: state.clubLoop }).clubLoop } };
       const original = JSON.stringify(forged);
       expect(validateInput(forged, version)).toMatch(/mini missions/);
       expect(migrateState(forged)).toMatchObject({ ok: false, reason: 'corrupt' });

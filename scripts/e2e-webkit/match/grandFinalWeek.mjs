@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-  IPHONE_UA, OUT_ROOT, advanceOnce, closeWeekSummary, leaveFullTimeForClub,
+  IPHONE_UA, OUT_ROOT, checkPublicClubForm, advanceOnce, closeWeekSummary, leaveFullTimeForClub,
   holdDateFromHere, log, openNav, openLeaguePanel, playSkippedWeek, skipFromPill, startServer, watchPage,
 } from '../common.mjs';
 import { playFinalsTrial } from './finalsTrial.mjs';
@@ -18,13 +18,14 @@ export async function runGrandFinalWeek(browser) {
   const url = await startServer({ commercial: true });
   const runs = process.env.E2E_PROLOGUE_NORMAL === '1'
     ? [{ width: 568, height: 320, seed: 3, option: 1, path: 'normal' }]
-    : [{ width: 844, height: 390, seed: 28, option: 0, path: 'fast' },
+    : [{ width: 844, height: 390, seed: 16, option: 0, path: 'fast' },
        // The skip has to lose, so the loss board stays covered. Revision 48 (dummy-half cover, #1762)
        // turned seed 4's skip into a 32–16 win, as revision 46 did seed 2's. Revision 50 (morale on match
        // day: this route goes on the radio, so the Reapers play at 57) did the same to seed 10's, and revision 52
        // (set plays that finish, #1814) to seed 12's, and revision 55 (direct plays that hold a defender, #1817)
-       // to seed 13's; seed 17 loses.
-       { width: 568, height: 320, seed: 17, option: 1, path: 'skip' }];
+       // to seed 13's, and revision 63 (a runner through a hole keeps the ball) to seed 17's, and revision 64 (better choices
+       // with the ball) to seed 12's; seed 13 loses again.
+       { width: 568, height: 320, seed: 13, option: 1, path: 'skip' }];
   let failures = await playFinalsTrial(browser, url);
   for (const route of runs) {
     const { width, height, seed, option, path } = route;
@@ -200,7 +201,7 @@ export async function runGrandFinalWeek(browser) {
     const loadClub = async () => {
       await page.reload();
       await nrl('continue-1');
-      await visible('[data-nrl-local]');
+      await visible('[data-hud="advance"]');
       await size();
     };
     try {
@@ -324,8 +325,12 @@ export async function runGrandFinalWeek(browser) {
       // Revision 52 (set plays that finish, #1814): fast was seed 28 at 42–18, skip was seed 12 at 6–26. Seed 33 wins 22–10 whoever wins the scuffle.
       // Revision 55 (direct plays that hold a defender, #1817): fast is unchanged, skip was seed 13 at 12–16.
       // Revision 57 (meet the pass near the line, #1629): fast was seed 33 at 22–10, skip was 10–30. Seed 28 wins 24–19 whoever wins the scuffle.
-      if (path === 'fast') assert.deepEqual([result.scored, result.conceded], [24, 19]);
-      if (path === 'skip') assert.deepEqual([result.scored, result.conceded], [10, 16]);
+      // Revision 62 (a man level with him no longer makes a runner pass): fast was 24–19, skip was 10–16. Fast still wins and skip still loses.
+      // Revision 63 (a runner through a hole keeps the ball): fast was seed 28 at 22–16, which now wins only when the scuffle is lost, and skip was
+      // seed 17 at 4–28. Seed 16 wins 20–8 whoever wins the scuffle.
+      // Revision 64 (better choices with the ball): fast was 20–8 and still wins whoever wins the scuffle, skip was seed 12 at 16–24.
+      if (path === 'fast') assert.deepEqual([result.scored, result.conceded], [32, 12]);
+      if (path === 'skip') assert.deepEqual([result.scored, result.conceded], [6, 12]);
       if (result.won) {
         assert.ok(await page.locator('.gf-cup').evaluate(cup => {
           const copy = document.querySelector('.gf-poster-copy');
@@ -347,66 +352,88 @@ export async function runGrandFinalWeek(browser) {
       await visible('[data-nrl-clubname]');
       await page.fill('[data-nrl-clubname]', 'Toowoomba Bandits');
       await page.fill('[data-nrl-groundname]', 'The Patch');
-      await nrl('next');
+      await checkPublicClubForm(page);
       await nrl('start');
-      await visible('[data-nrl-local-build]');
+      await visible('[data-hint="local-welcome"]');
       await size();
       await page.waitForTimeout(2100);
       await snap('12-local');
-      assert.equal(await page.locator('.gf-local-ground.nrl-toast-reserve, .nrl-toast-lane:not([hidden]) .nrl-toast').count(), 0);
+      assert.equal(await page.locator('[data-nrl-local], [data-nrl-paywall], .nrl-tutorial').count(), 0);
+      const local = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), SLOT);
+      assert.equal(local.settings.difficulty, 'normal');
+      assert.ok(local.unlocks && !local.roguelite && !local.cardWeek);
       const start = await club();
       assert.equal(start.story.ending, result.won ? 'champion' : 'sacked');
       assert.equal(start.coach, 'Sam');
       assert.equal(start.building.length, 0);
       assert.equal(start.week, 1);
-      for (const step of option ? ['sign', 'build'] : ['build', 'sign']) {
-        assert.equal(await page.locator('[data-nrl-paywall]').count(), 0);
-        await nrl('local-' + step);
-        await visible('.gf-local-choice');
-        await snap('13-' + step);
-        await tap('.gf-local-choice');
-        const saved = await club();
-        assert.ok(saved.story[step === 'build' ? 'firstFacility' : 'firstSigning']);
-        if (!saved.story.firstSigning || !saved.story.firstFacility) {
-          await loadClub();
-          assert.deepEqual(await club(), saved);
-        }
+      const note = page.locator('[data-hint="local-welcome"]');
+      assert.match(await note.textContent(), /Training Paddock.*sign a player.*Play Week.*Week 1 is free/);
+      assert.ok(await note.evaluate(el => {
+        const box = el.getBoundingClientRect();
+        const play = document.querySelector('[data-hud="advance"]').getBoundingClientRect();
+        return box.top >= 0 && box.bottom <= innerHeight && (box.bottom <= play.top || box.top >= play.bottom
+          || box.right <= play.left || box.left >= play.right);
+      }), 'Mick must leave Play Week clear');
+      if (option) {
+        await loadClub();
+        assert.equal(await note.count(), 0, 'Continue should not repeat Mick’s note');
       }
-      // Nothing is offered until the coach asks to play on, straight away or after a reload.
-      await visible('[data-nrl-local-play-on]');
-      assert.equal(await page.locator('[data-nrl-paywall]').count(), 0);
-      await snap('14-ready');
-      await nrl('local-play-on');
-      await visible('[data-nrl-paywall]');
+      const ready = await club();
+      assert.equal(ready.club, 'Toowoomba Bandits');
+      assert.equal(ready.ground, 'The Patch');
+      assert.deepEqual(ready, start);
+      assert.equal(await page.locator('[data-nrl-local], [data-nrl-paywall], .nrl-tutorial').count(), 0);
+      await snap('14-free-week');
+      await tap('[data-hud="advance"]');
+      await visible('.nrl-mo-controls', 90000);
+      const restart = page.locator('.nrl-mo-restart [data-restart-lane="middle"]');
+      if (await restart.isVisible()) await restart.tap();
+      await tap('.nrl-mo-controls [data-pause]');
+      await tap('.nrl-mo-sheet [data-skip]');
+      await visible('.nrl-mo-ft [data-back-to-club]', 90000);
+      await page.waitForFunction(() => window.__nrlState().week === 2);
       const waiting = await club();
-      assert.equal(waiting.club, 'Toowoomba Bandits');
-      assert.equal(waiting.ground, 'The Patch');
-      assert.deepEqual(waiting.building, [waiting.story.firstFacility]);
-      assert.equal(waiting.players.length, start.players.length + 1);
-      assert.ok(waiting.players.includes(waiting.story.firstSigning));
-      assert.ok(waiting.money < start.money);
-      assert.equal(waiting.week, 1);
-      await snap('14-offer');
+      assert.equal(waiting.week, 2);
+      assert.deepEqual(waiting.story, ready.story);
+      assert.equal(await page.locator('[data-nrl-paywall]').count(), 0);
+      const freeRound = () => page.evaluate(key => {
+        const s = JSON.parse(localStorage.getItem(key));
+        if (s.competitions.calendar.slots.length !== 21 || s.league.ladder.some(r => r.played !== 1)) return null;
+        return s.competitions.instances.flatMap(i => i.fixtures)
+          .find(f => f.stageId === 'regular' && f.round === 1 && f.slot === 1 && [f.homeId, f.awayId].includes(s.clubId))?.result;
+      }, SLOT);
+      const resultSaved = await freeRound();
+      assert.ok(resultSaved);
+      await snap('15-free-result');
+      await page.evaluate(closeWeekSummary);
+      await leaveFullTimeForClub(page);
+      assert.equal(await page.locator('[data-nrl-paywall]').count(), 0);
+      await tap('[data-hud="advance"]');
+      await visible('[data-nrl-paywall]');
+      assert.equal(await page.locator('[data-nrl-paywall-buy]').count(), 1);
+      assert.equal(await page.locator('[data-nrl-paywall-buy="standard"]').count(), 1);
+      assert.match(await page.locator('[data-nrl-paywall]').textContent(), /Test store · No charge/);
+      assert.equal(await page.locator('[data-nrl-paywall-replay]').count(), 0);
+      assert.match(await page.locator('[data-nrl-paywall]').textContent(), /Week 2/);
+      await snap('15-offer');
       const later = page.locator('[data-nrl-paywall-later]');
       assert.ok(await later.evaluate(el => {
         const r = el.getBoundingClientRect();
         return r.top >= 0 && r.bottom <= innerHeight && el.contains(document.elementFromPoint(r.x + r.width/2, r.y + r.height/2));
       }), 'Not now should be visible without a scroll');
       await nrl('paywall-later');
-      await visible('[data-nrl-local-play-on]');
+      await page.waitForSelector('[data-nrl-local]', { state: 'detached' });
       assert.equal(await page.locator('[data-nrl-paywall]').count(), 0);
-      await nrl('local-exit');
+      await page.reload();
       await nrl('continue-1');
-      await nrl('local-play-on');
+      await visible('[data-hud="advance"]');
+      await size();
+      assert.equal(await page.locator('[data-nrl-local], [data-nrl-paywall]').count(), 0);
+      assert.deepEqual(await club(), waiting);
+      assert.deepEqual(await freeRound(), resultSaved);
+      await tap('[data-hud="advance"]');
       await visible('[data-nrl-paywall]');
-      assert.deepEqual(await club(), waiting);
-      await nrl('paywall-replay');
-      await nrl('prologue-start');
-      await visible('[data-nrl-finals-guide]:not([hidden])');
-      assert.equal((await run()).replay, true);
-      await loadClub();
-      assert.deepEqual(await club(), waiting);
-      await nrl('local-play-on');
       await nrl('paywall-restore');
       await visible('.nrl-paywall-status:not(:empty)');
       assert.deepEqual(await club(), waiting);
@@ -418,20 +445,10 @@ export async function runGrandFinalWeek(browser) {
       } else await nrl('paywall-buy="standard"');
       await page.waitForSelector('[data-nrl-local]', { state: 'detached' });
       assert.deepEqual(await club(), waiting);
-      await snap('15-unlocked');
-      await tap('[data-hud="advance"]');
-      await visible('.nrl-mo-controls', 90000);
-      const restart = page.locator('.nrl-mo-restart [data-restart-lane="middle"]');
-      if (await restart.isVisible()) await restart.tap();
-      await tap('.nrl-mo-controls [data-pause]');
-      await tap('.nrl-mo-sheet [data-skip]');
-      await visible('.nrl-mo-ft [data-back-to-club]', 90000);
-      await page.waitForFunction(() => window.__nrlState().week === 2);
-      assert.equal((await club()).week, 2);
-      await snap('16-week-two');
+      assert.deepEqual(await freeRound(), resultSaved);
+      await snap('16-unlocked-week-two');
       if (path !== 'normal') {
         await page.evaluate(closeWeekSummary);
-        await leaveFullTimeForClub(page);
         for (let i = 2; i < 6; i++) await playSkippedWeek(page);
         assert.equal((await club()).week, 6);
         await openNav(page, 'fixtures');
@@ -474,6 +491,7 @@ export async function runGrandFinalWeek(browser) {
       await page.reload();
       await nrl('new-2');
       await visible('[data-nrl-form-2]');
+      await checkPublicClubForm(page);
       assert.equal(await page.locator('[data-nrl-prologue-start]').count(), 0);
       assert.deepEqual(await club(), saved);
       assert.deepEqual(errors, []);

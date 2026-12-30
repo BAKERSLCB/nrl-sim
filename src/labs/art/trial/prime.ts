@@ -18,7 +18,7 @@ export class Primer {
 
   request(job: GaitJob) {
     const p = job.picture;
-    if (this.stopped || p.movement || (p.action !== 'run' && p.action !== 'carry') ||
+    if (this.stopped || p.signal || p.movement || (p.action !== 'run' && p.action !== 'carry') ||
       (p.strideFrame ?? -1) < 0 || this.started.has(job.person.id)) return;
     try {
       if (!this.worker) {

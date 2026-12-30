@@ -532,6 +532,30 @@ describe('Cards and new grants', () => {
     expect(getState().cardWeek!.owed).toBe(2);
   });
 
+  it('keeps the first pick unseen under the league loader and opens it afterwards', async () => {
+    const s = await fresh();
+    vi.useFakeTimers();
+    loadState(s);
+    const loading = el('div', { attrs: { 'data-nrl-league-loading': '' } });
+    document.body.appendChild(loading);
+    const stop = initCardWeekPick();
+    try {
+      vi.advanceTimersByTime(1000);
+      expect(pick()).toBeNull();
+      expect(getState().cardWeek!.offers[0]!.seen).toBeUndefined();
+      loading.remove();
+      openModal(el('p', { text: 'League choice' }));
+      vi.advanceTimersByTime(400);
+      expect(document.body.querySelector('[data-card-pick]')).toBeNull();
+      closeModal();
+      vi.advanceTimersByTime(400);
+      expect(pick().getAttribute('data-card-grant')).toBe('1');
+    } finally {
+      loading.remove();
+      stop();
+    }
+  });
+
   it('keeps older match grants unshown when opening a newer match first', async () => {
     const s = await fresh();
     const matchOffers = [4, 5].map(grant => ({ ...s.cardWeek!.offers[0]!, kind: 'match' as const, grant }));
@@ -700,14 +724,14 @@ describe('active card and strike displays', () => {
       { id: 'cash', kind: 'solvent', target: 20_000, status: 'pending', text: 'Finish with $20,000' },
     ] });
     // "The board wants" heads SEASON ▸ Ladder (#1379), drawn from the state each time.
-    const board = boardWantsBlock(getState(), 'ladder', 2) as unknown as StubNode;
+    const board = boardWantsBlock(getState(), 2) as unknown as StubNode;
     expect(board.querySelector('.nrl-board-goal-detail')!.textContent).toBe('You have $12k');
     expect(board.querySelector('[data-board-strikes]')!.textContent).toBe('No strikes this season');
 
     setState({ cardWeek: { ...base.cardWeek!, strikes: { season: base.season, count: 1, lossRun: 0,
       log: [{ week: 1, reason: 'margin', margin: 24 }],
     } } });
-    const struck = boardWantsBlock(getState(), 'ladder', 2) as unknown as StubNode;
+    const struck = boardWantsBlock(getState(), 2) as unknown as StubNode;
     expect(struck.querySelector('.nrl-board-goal-detail')!.textContent).toBe('You have $12k');
     expect(struck.querySelector('[data-board-strikes]')!.textContent).toBe('1 strike this season · last: lost by 24');
   });
@@ -720,7 +744,7 @@ describe('active card and strike displays', () => {
       ] },
     } };
     loadState(after);
-    const board = boardWantsBlock(getState(), 'ladder') as unknown as StubNode;
+    const board = boardWantsBlock(getState()) as unknown as StubNode;
     expect(board.querySelector('[data-board-strikes]')!.words()).toContain('3 strikes this season · last: lost by 30 (absorbed)');
     expect(board.querySelector('[data-board-patience]')!.getAttribute('aria-label')).toBe('Board patience 1 of 5');
     openInPlaySheet();

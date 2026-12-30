@@ -28,28 +28,36 @@ import type { PlayId } from '../../data/plays';
 import type { SpecialId } from '../../data/specials';
 import { SPECIALS } from '../league/specials';
 import type { SpecialTile } from '../league/live/setPlays';
-import { SPECIAL_CARD_MS, specialFired } from './specialCard';
+import { SPECIAL_CARD_MS, sheetEntry, specialFired } from './specialCard';
 import type { KickoffCall, RestartLane } from '../league/kickoff';
 import type { PlayFit } from '../league/plays';
 import type { DifficultyEdge } from '../league/spread';
 import type { TeamTactics } from '../league/presets';
 import { NINES } from '../league/rules';
 import { LiveView, type ViewSurface } from './liveView';
-import { heldUpCarrier } from './contactAnimation';
+import { heldUpCarrier, heldUpPicture } from './contactAnimation';
 import { BreakClock, breakKind, fullTimeBeat, whistleFrame, whistlePicture } from './walkOff';
 import { RUN_DONE, runOnMs, type RunOn } from './runOn';
+import { BigWordLayer, type WordFrame } from './bigWordLayer';
+import { paidWord, wordFor } from './bigWords';
 import { PopupLayer } from './popupLayer';
 import { callPaidPopup, playBreakPopup, popupFor, surnameOf } from './popups';
-import { impactTier, playImpact, reducedMotion, saveKind } from './impact';
-import { GroundMarks, SprintLayer } from './sprintLayer';
+import { impactTier, playImpact, reducedMotion, reducedMotionQuery, saveKind } from './impact';
+import { GAS_BAR_DROP, GAS_BAR_H, GroundMarks, SprintLayer } from './sprintLayer';
 import { WrestleBar } from './wrestleBar';
 import { ZoneLayer, bonusTryEnd } from './zoneLayer';
+import { awardCaption, CallerCGeneral, oneToBeat, takesLead } from '../../fx/callerCGeneral';
+import { callerReplay, type CallerContext } from '../../fx/callerC';
 import type { VoiceCommentary } from '../../fx/voiceCommentary';
 import { Commentator, lessonCommentary, lineKey, type PlayHit } from './commentary';
-import { HighlightCalls, finishCall, type ReplayCall } from './highlights';
+import { DefensiveReplay, HighlightCalls, finishCall, type ReplayCall } from './highlights';
+import { HighlightIndex, localClip, matchesClip, type FullTimeHighlights, type MatchClip } from './fullTimeHighlights';
 import { HALF_BREAK, shownBreak } from './lineBreak';
+import { followChase, type Chase } from './chase';
+import { finishCrowd } from './finishCrowd';
 import { SHOT_MAX_SPEED, shotHeld, shotPace, tryShot, type TryShot } from './tryShot';
-import { FRAME_MARGIN, KickLayer, KickWatch, framingHeld, kickCaught, kickFrame, kickPoints, type Frame } from './kickLayer';
+import { FRAME_MARGIN, KickLayer, KickWatch, type Frame } from './kickLayer';
+import { KickSounds } from './kickSound';
 import { TRAIT_FAST_FROM, TRAIT_SLOW_FACTOR, TRAIT_SLOW_MS, TraitLayer, TraitRoster } from './traitLayer';
 import { ContestLayer } from './contestLayer';
 import { SetPlayLayer } from './setPlayLayer';
@@ -124,14 +132,15 @@ const SET_PHASES: ReadonlySet<string> = new Set(['play', 'tackle', 'ruck', 'scru
  * the tackle that makes it SET_TACKLES is already the other side's first. The sim
  * hands a kick to the receivers as it leaves the boot, so with the ball in the air
  * and the sim's possession changed, it holds the kicking side's count until someone
- * has the ball. Through a try, a conversion, a restart or a set piece it holds,
- * unless the ball has changed hands: then it is the new side's first. Pure, and the
+ * has the ball. A restart always opens a fresh set, even when the scorer receives
+ * again. Other dead time holds until possession changes. Pure, and the
  * same object back while nothing changed.
  */
 export function holdTackle(held: ShownTackle | null, phase: string, side: Side, count: number, inHand: boolean): ShownTackle {
   let next: ShownTackle;
   if (phase === 'play' && !inHand && held && held.side !== side) return held;
-  if (SET_PHASES.has(phase)) next = count >= SET_TACKLES ? { side: side === 'home' ? 'away' : 'home', count: 0 } : { side, count };
+  if (phase === 'restart') next = { side, count: 0 };
+  else if (SET_PHASES.has(phase)) next = count >= SET_TACKLES ? { side: side === 'home' ? 'away' : 'home', count: 0 } : { side, count };
   else if (!held || held.side !== side) next = { side, count: 0 };
   else return held;
   return held && held.side === next.side && held.count === next.count ? held : next;
@@ -250,6 +259,8 @@ interface Sprite {
 
 /** What the live playback needs of the Match scene. */
 export interface LivePlaybackScene extends ViewSurface {
+  /** What the camera shows this frame, world px. */
+  popupView?(): PopupView;
   popupFrame?(): { view: PopupView; obstacles: PopupView[] };
   players: Record<Side, readonly (ViewSurface['players'][Side][number] & { sprite: Sprite })[]>;
   cameras: { main: { zoom: number; width?: number; worldView: { x: number; y: number; width: number; height: number }; shake?(ms: number, intensity: number): unknown } };
@@ -300,12 +311,17 @@ export interface LivePlaybackOptions {
   knockout?: boolean;
   /** The selected speed for a resumed match. */
   speed?: PlaybackSpeed;
+  /** Big words (bigWords.ts): one big word at a time, and the runner's name, instead of the pop-ups. */
+  bigWords?: boolean;
   /** Spoken commentary for this watched match. */
   voice?: VoiceCommentary;
+  caller?: CallerContext;
+  /** Private listening comparison. Omit for a seeded choice. */
+  callerScrum?: 'straight' | 'cheeky';
   /** Slow down for big moments (#366), read as the match plays so the setting can change mid-match. Absent: off. */
   keyMoments?: () => boolean;
   /** A call was judged, paid or not (#366): every side's, as it happens on screen. */
-  onCallResult?: (v: CallVerdict) => void;
+  onCallResult?: (v: CallVerdict) => unknown;
   /** The coach's set play came off (#825): a brief zoom. Reduced motion is the scene's to drop. */
   onPlayPayoff?: (how: PlayHit) => void;
   /**
@@ -342,6 +358,7 @@ export class LivePlayback {
   private whistleSpeed = 1;
   private whistleShot: { view: { width: number; height: number }; frame: Frame | null } | null = null;
   private readonly popups: PopupLayer;
+  private readonly words: BigWordLayer | null;
   private readonly wrestleBar: WrestleBar;
   private readonly sprintLayer: SprintLayer;
   /** Reused only when large-player art is selected; normal matches allocate no ground canvas. */
@@ -349,6 +366,7 @@ export class LivePlayback {
   private readonly zone: ZoneLayer;
   /** Kicks go wide (N15.3): the kick being watched, and its trail and contest. */
   private readonly kicks = new KickWatch();
+  private readonly kickSounds = new KickSounds();
   private readonly kickLayer: KickLayer;
   /** Traits you can see (N15.4): the arm, the cut, the cut-out line, the drive, the shock. */
   private readonly traits: TraitLayer;
@@ -359,6 +377,7 @@ export class LivePlayback {
   private readonly duelLayer: DuelLayer;
   private readonly recorder: MatchRecorder;
   private readonly commentator: Commentator;
+  private readonly callerGeneral?: CallerCGeneral;
   private readonly controls: ControlInput[];
   private engaged = '';
   private speed: PlaybackSpeed = LIVE_DEFAULT_SPEED;
@@ -370,7 +389,10 @@ export class LivePlayback {
   /** Verdicts already passed on (LiveSim.verdicts, #366). */
   private verdictsSeen = 0;
   private finishEmitted = false;
-  private skipping = false;
+  /** A resume or Skip Set can stop in flight. Only a full skip discards the picture. */
+  private skipping: 'seek' | 'finish' | null = null;
+  private pursuit: Chase | null = null;
+  private readonly chaseMotion = reducedMotionQuery();
   /** Skip has posted the match elsewhere and waits for its result (N10.4). */
   private awaitingSkip = false;
   private now = 0;
@@ -408,8 +430,14 @@ export class LivePlayback {
   /** The replay's own kick watch: the live one only goes forward (N15.3's note). */
   private readonly replayKicks = new KickWatch();
   private readonly highlights: HighlightCalls;
+  private highlightIndex: HighlightIndex | null = null;
+  fullTimeHighlights: FullTimeHighlights | undefined;
+  private watching: { controller: AbortController; next: () => void } | null = null;
+  /** Between passages keep the final picture painted, without its snapshot array. */
+  private replayStill: Frame | null = null;
+  private readonly defensiveReplay = new DefensiveReplay();
   /** Finish the dive before offering it. A replay can only show ticks already played. */
-  private pendingSave: ReplayCall | null = null;
+  private pendingSave: { tick: number; call: ReplayCall } | null = null;
   private standsSeen = 0;
   /** The tackle count on the chip (holdTackle), null until the first frame. */
   private shownTackle: ShownTackle | null = null;
@@ -421,8 +449,10 @@ export class LivePlayback {
     const { home, away } = opts;
     this.plans = opts.plans ?? [];
     this.controls = opts.controls ?? [];
-    this.recorder = new MatchRecorder({ home: home.clubId, away: away.clubId }, home.mission ?? away.mission, { home, away });
+    this.recorder = new MatchRecorder({ home: home.clubId, away: away.clubId }, home.mission ?? away.mission, { home, away }, opts.aiCoach);
     this.highlights = new HighlightCalls(opts.seed);
+    if (opts.fixture) this.highlightIndex = new HighlightIndex();
+    if (opts.caller) this.callerGeneral = new CallerCGeneral(opts.seed, NINES.halfMinutes, opts.voice?.banter);
     this.commentator = new Commentator(opts.seed, { home: home.name, away: away.name }, { home, away }, { knockout: !!opts.knockout });
     // Exactly the sim runMatch would play: same sheets, seed, weather, injury rate, difficulty and calls.
     const simOpts: LiveOptions = { touchJudges: true, ...(opts.scuffles ? { scuffles:opts.scuffles } : {}), weather: opts.weather, calls: opts.calls, plans: this.plans, controls: this.controls, ...(opts.injuryRate !== undefined ? { injuryRate: opts.injuryRate } : {}), ...(opts.difficultyEdge ? { difficultyEdge: opts.difficultyEdge } : {}), ...(opts.ratingSpread !== undefined ? { ratingSpread: opts.ratingSpread } : {}), ...(opts.aiCoach?.length ? { aiCoach: opts.aiCoach } : {}), ...(opts.aiRival ? { aiRival: opts.aiRival } : {}), ...(opts.breakRuleSides?.length ? { breakRuleSides: opts.breakRuleSides } : {}), ...(opts.goldenPoint ? { goldenPoint: true } : {}) };
@@ -443,27 +473,51 @@ export class LivePlayback {
     this.duelLayer = new DuelLayer(scene, DEPTH_POPUP - 3);
     this.speed = playbackSpeedOf(opts.speed);
     opts.voice?.setSpeed(this.speed);
+    this.view = opts.art?.view ?? new LiveView(scene);
     this.runner = new Runner(this.factory, opts.seed);
     this.runner.onStep = () => {
+      // A seek rebuilds the picture without playing event effects. Read the
+      // break here so the camera and the two sidelines come back together.
+      const s = this.runner.cur;
+      this.view.watchTry(s, this.runner.history);
+      const broke = s.events.length ? s.events.find(e => e.kind === 'line-break') : undefined;
+      if (broke || this.pursuit) this.pursuit = followChase(s, this.pursuit, broke && shownBreak(broke, s));
       opts.art?.onStep(this.runner);
-      this.recorder.clock(this.sim.matchSeconds);
+      this.recorder.clock(this.sim.matchSeconds, this.sim);
       // Compatible recovery loses at most one interval (liveMatchRecord.ts).
       // An engine update may restart the whole fixture; matchday explains it.
       this.maybePersist();
       // The commentator watches the ball land: a kick picked up off the ground is a scoop, not a catch.
       this.commentator.ball(this.runner.cur.ball, this.runner.cur.tick);
-      if (!this.skipping) this.kicks.tick(this.runner.cur, this.view.kickPoint(this.runner.cur, this.runner.prev));
+      const silent = !!this.skipping || !this.runner.onEvents;
+      if (this.skipping !== 'finish') this.kicks.observe(this.runner.prev, s, this.view, silent);
+      if (!silent) {
+        this.kicks.slowDrop(s.tick, this.runner);
+        this.kickSounds.step(this.runner.prev, s);
+      }
       // Every tick, so a break ends on its tackle however many ticks a frame steps.
       if (!this.skipping) this.keyMoments.phase(this.sim.phaseKind);
+      if (this.callerGeneral) {
+        const cur = this.runner.cur;
+        const action = this.callerGeneral.action(cur, this.sim.tackleCount, this.sim.openPlayChoice);
+        if (action) {
+          const cue = this.callerGeneral.choose(action, cur, undefined, opts.callerScrum);
+          if (!silent) opts.voice?.offer(action, '', cue, cur.phase?.since);
+        }
+      }
       this.finishHighlights();
       this.passVerdicts();
       if (this.runOn?.state === 'armed' && this.sim.phaseKind === 'restart' && this.half === 2) this.stageRunOn(2);
       this.checkScrum();
       if (!this.skipping && (this.scufflePrompt || this.waitingForCoach)) {
+        if (this.callerGeneral) opts.voice?.stop();
         this.runner.pause();
         this.persistProgress();
       }
-      if (!this.skipping && this.restartKickPrompt) this.runner.pause();
+      if (!this.skipping && this.restartKickPrompt) {
+        if (this.callerGeneral) opts.voice?.stop();
+        this.runner.pause();
+      }
       if (opts.controlsSide && !this.skipping && this.sim.inPossession === opts.controlsSide) {
         this.runner.setSpeed(Math.min(1, this.runner.speed));
         const key = this.sim.controlEngagement;
@@ -477,22 +531,23 @@ export class LivePlayback {
     // Rebuild from the same ticks as live play, then publish the current view once.
     const restored: TimedMatchEvents[] = [];
     if (opts.resumeAt) {
-      this.skipping = true;
+      this.skipping = 'seek';
       this.runner.onEvents = (events) => this.onSimEvents(events, restored);
       while (!this.runner.finished && this.runner.tick < opts.resumeAt) {
         this.runner.step();
         this.tallyTackle();
       }
       opts.overlay?.caughtUp?.();
-      this.skipping = false;
+      this.skipping = null;
     }
     this.runner.onEvents = (events) => this.onSimEvents(events);
     // Kick-off and a resume already wrote this tick; the next write is one interval on.
     this.lastSavedTick = this.runner.tick;
     this.playWhenReady();
     this.checkScrum();
-    this.view = opts.art?.view ?? new LiveView(scene);
     this.popups = new PopupLayer(scene, DEPTH_POPUP);
+    const css = (side: Side): string => `#${(scene.sideColors?.[side] ?? 0xffffff).toString(16).padStart(6, '0')}`;
+    this.words = opts.bigWords ? new BigWordLayer({ home: css('home'), away: css('away') }) : null;
     this.wrestleBar = new WrestleBar(scene, DEPTH_POPUP);
     this.sprintLayer = new SprintLayer(scene, DEPTH_POPUP - 1);
     this.sprintLayer.setRoster(new TraitRoster({ home, away }));
@@ -627,7 +682,9 @@ export class LivePlayback {
     const start = this.runner.tick;
     this.keyMoments.clear();
     this.opts.voice?.stop();
-    this.skipping = true;
+    this.skipping = 'seek';
+    // Nobody sees a word go by at this pace: the banners say it all, as they do with the old pop-ups.
+    this.opts.overlay?.wordless?.(true);
     try {
       do {
         this.runner.step();
@@ -636,7 +693,7 @@ export class LivePlayback {
           if (this.sim.inPossession !== side || (!lastAlready && this.sim.tackleCount >= SET_TACKLES - 1) || this.sim.tickEvents.some((e) => e.kind === 'try' || e.kind === 'set-start')) break;
         } else if (this.sim.inPossession === side && (this.sim.phaseKind === 'play' || this.sim.phaseKind === 'ruck' || this.sim.tickEvents.some((e) => e.kind === 'set-start'))) break;
       } while (!this.runner.finished && this.runner.tick - start < CONTROLS_SKIP_MAX_TICKS);
-    } finally { this.skipping = false; this.playWhenReady(); }
+    } finally { this.pursuit = null; this.skipping = null; this.opts.overlay?.wordless?.(false); this.playWhenReady(); }
     this.checkScrum();
     this.view.draw(this.runner.prev, this.runner.cur, 1, 0.001);
     const ball = this.runner.cur.ball;
@@ -872,6 +929,8 @@ export class LivePlayback {
     return !this.finishEmitted && !this.awaitingSkip;
   }
 
+  get skipPending(): boolean { return this.awaitingSkip; }
+
   /** Write the record now and start the interval again from this tick. False when the write did not land. */
   private persistProgress(): boolean {
     if (this.finishEmitted) return false;
@@ -983,13 +1042,19 @@ export class LivePlayback {
     }
     while (this.verdictsSeen < vs.length) {
       const v = vs[this.verdictsSeen++]!;
-      this.opts.onCallResult?.(v);
+      // True when the result went up on the chip over COACH; with coach calls off there is no COACH to put it over.
+      const chip = this.opts.onCallResult?.(v) === true;
       // The player's own call paying off: a pop-up over the man who made it count, and the rising tone (#639).
       if (v.paid && v.side === this.opts.coachSide) {
         const who = this.lastActor[v.side];
         // A called play that broke the line or scored has its banner and shout already (#825).
         const shown = v.call === 'set-play' && this.playShown !== null && this.playShown !== 'bust' && (v.how === 'line-break' || v.how === 'try');
-        if (who !== undefined && !shown) this.popups.show(callPaidPopup(callResultText(v)), v.side, who);
+        if (who !== undefined && !shown) {
+          const result = callResultText(v);
+          if (!this.words) this.popups.show(callPaidPopup(result), v.side, who);
+          // Big words say it once: the chip has it, or a tag does.
+          else if (!chip) this.words.say(paidWord(result, v.side, who));
+        }
         bus.emit('match:call-paid', { call: v.call, ...(this.opts.fixture ? { fixture: this.opts.fixture } : {}) });
       }
     }
@@ -1049,8 +1114,9 @@ export class LivePlayback {
       return;
     }
     this.awaitingSkip = true;
-    this.skipping = true;
-    this.kicks.clear();
+    this.pursuit = null;
+    this.skipping = 'finish';
+    // Keep the parked flight until the worker returns. A failure resumes here.
     this.runner.pause();
     void elsewhere({ home: this.opts.home, away: this.opts.away, opts: this.runOptions() })
       .then((result) => {
@@ -1066,7 +1132,7 @@ export class LivePlayback {
         if (!this.awaitingSkip) return;
         console.error('could not skip the rest of the match', err);
         this.awaitingSkip = false;
-        this.skipping = false;
+        this.skipping = null;
         this.playWhenReady();
         onFailure?.();
       });
@@ -1104,39 +1170,59 @@ export class LivePlayback {
     // The score is final. A failed display observer must not rewind to the
     // parked tick and deliver part of this event stream a second time.
     const current = () => this.awaitingSkip;
-    for (const ev of result.events.slice(this.recorder.events.length)) {
-      if (!current()) return;
-      bus.emitSettled('match:event', ev, current);
+    // A display failure must never interrupt delivery or replay a partial result.
+    const batch = (on: boolean) => {
+      try { this.opts.overlay?.batchSkippedEvents?.(on); }
+      catch (error) { console.error('could not batch the scoreboard after Skip', error); }
+    };
+    batch(true);
+    try {
+      for (const ev of result.events.slice(this.recorder.events.length)) {
+        if (!current()) return;
+        bus.emitSettled('match:event', ev, current);
+      }
+    } finally {
+      batch(false);
     }
     if (!current()) return;
+    // Older replies kept the parked clock for a golden-point winner.
+    const shown = finalClock ?? (result.events.some(e => e.kind === 'full-time' && e.detail === 'golden-point')
+      ? undefined : { half: 2, seconds: NINES.halfMinutes * 60 });
     try {
       if (result.calls) {
         const [mh, ma] = result.calls.made;
         const [ph, pa] = result.calls.paid;
         this.opts.overlay?.setCalls?.({ home: mh, away: ma }, { home: ph, away: pa });
       }
-      if (finalClock) this.showClockFrom(finalClock);
-      // Older replies kept the parked clock for a golden-point winner.
-      else if (!result.events.some((e) => e.kind === 'full-time' && e.detail === 'golden-point')) {
-        this.opts.overlay?.setClock(2 * NINES.halfMinutes * 60, 2);
-      }
+      this.showClockFrom(shown);
     } catch (error) {
       console.error('could not update the full-time overlay after Skip', error);
     }
     if (!current()) return;
     this.awaitingSkip = false;
-    this.skipping = false;
+    this.skipping = null;
+    this.kicks.clear();
     this.finishEmitted = true;
+    this.highlightIndex = null;
     this.whistle = whistlePicture(this.runner.cur, { home: result.homeScore, away: result.awayScore });
+    // The players stay where Skip found them. Give the officials and turf
+    // the same time as the overlay without touching the parked runner.
+    if (shown) {
+      const { half, seconds } = shown;
+      const minute = Math.floor((half - 1) * NINES.halfMinutes + seconds / 60);
+      const siren = seconds >= (half > 2 ? NINES.goldenPointMinutes : NINES.halfMinutes) * 60;
+      this.whistle.clock = { half, seconds, minute, siren, finished: true };
+    }
     if (this.opts.fixture) bus.emit('match:finished', { fixture: this.opts.fixture, result, skipped: true, ...(whatWon ? { whatWon } : {}) });
   }
 
   /** Skip on the main thread: step the sim to full time. */
   private skipHere(): void {
     if (this.finishEmitted) return;
-    this.skipping = true;
+    this.skipping = 'finish';
+    this.kicks.clear();
     while (!this.runner.finished) this.runner.step();
-    this.skipping = false;
+    this.skipping = null;
     this.view.draw(this.runner.prev, this.runner.cur, 1, 0.001);
     this.showClock();
     this.finish(true);
@@ -1145,6 +1231,7 @@ export class LivePlayback {
   /** Step the sim by real time and place the sprites (before the camera follows the ball). */
   update(deltaMs: number): void {
     this.now += deltaMs;
+    if (this.replayStill) return;
     if (this.replay) {
       // Replays advance on their own clock while the live runner is paused.
       if (!this.callsOpen) this.stepReplay(deltaMs);
@@ -1163,13 +1250,14 @@ export class LivePlayback {
       picture.ms = (picture.ms ?? 0) + deltaMs;
       if (picture.ms >= picture.total) this.endRunOn();
     }
-    this.opts.voice?.flush();
+    this.opts.voice?.flush(r.cur.phase?.since, this.opts.overlay?.callerAside, this.sim.openPlayChoice);
     // The walk-off and the huddle play on behind the half-time card and after the full-time whistle (#675),
     // but not under the player's own pause: the sim is stood still then, and the picture with it (#682).
     const behindCard = !r.playing && this.cardHolds > 0 && this.cardHolds === this.holds;
     const cur = this.whistle ?? r.cur;
     const run = this.runPicture ?? (this.ranOn && breakKind(cur) === 'walk-on' ? RUN_DONE : null);
     this.view.draw(this.whistle ?? r.prev, cur, this.heldScrum || this.whistle || this.onSpots ? 1 : r.alpha, r.playing ? r.speed : 0.001, this.breakClock.advance(cur, deltaMs, this.finishEmitted ? this.whistleSpeed : r.speed, behindCard || r.finished || cur === this.whistle), run);
+    if (!this.skipping && r.playing) this.kickSounds.draw(cur, r.alpha);
     this.showClock();
     if (this.closeupUntil && this.now > this.closeupUntil) {
       this.closeupUntil = 0;
@@ -1197,8 +1285,11 @@ export class LivePlayback {
     if (!shown) return;
     const picture = this.runner.cur;
     const shot = this.controlPhase === 'conversion' ? picture.conversion ? 'Conversion' : 'Penalty goal' : undefined;
-    this.opts.overlay?.setTackle?.(this.finished || this.replay ? null : shown.count, shown.side,
-      this.controlPhase === 'scrum', finishCall(picture, shown.side), shot);
+    // At a restart the sim has already given the set to the receivers. Follow Coach
+    // while the kicker holds it, without carrying the kicker into the set held through flight.
+    const side = this.controlPhase === 'restart' ? this.inPossession : shown.side;
+    this.opts.overlay?.setTackle?.(this.finished || this.replay ? null : shown.count, side,
+      this.controlPhase === 'scrum', finishCall(picture, side), shot);
   }
 
   /** The overlay's clock off the sim's: match seconds and the half. */
@@ -1208,8 +1299,41 @@ export class LivePlayback {
     this.showClockFrom(this.runner.cur.clock);
   }
 
+  /** Where the men and the ball are in the window, for the big words. The canvas fills it. */
+  private wordFrame(zoom: number): WordFrame {
+    const v = this.scene.cameras.main.worldView;
+    const { left, top } = this.scene.popupView?.() ?? { left: v.x, top: v.y };
+    const tall = this.view.largePlayers ? 74 : 40;
+    const at = (x: number, y: number): { x: number; y: number } => ({ x: (x - left) * zoom, y: (y - top) * zoom });
+    const head = (side: Side, slot: number): { x: number; y: number } | null => {
+      const a = this.scene.players[side][slot];
+      // A man in a tackle is drawn by the pair's picture, but his own sprite still stands where he is.
+      return a ? at(a.sprite.x, a.sprite.y - tall) : null;
+    };
+    // As drawn: a man held up keeps the ball while he is down, though the sim has already given it to the next.
+    const cur = heldUpPicture(this.runner.cur);
+    const { ball } = cur;
+    const man = ball.holder && this.scene.players[ball.holder.side][ball.holder.slot];
+    const on = toFieldPt(ball);
+    const w = man ? man.sprite : this.scene.fieldToWorld(on.fx, on.fy);
+    // Whoever has it, or the ball and a little air round it.
+    const mid = at(w.x, w.y);
+    const half = (man ? 18 : 10) * zoom, up = (man ? tall : 20) * zoom;
+    return { head, keepClear: [{ left: mid.x - half, top: mid.y - up, width: 2 * half, height: up }], runner: this.runnerAt(cur, { x: mid.x, y: mid.y + GAS_BAR_DROP * zoom + GAS_BAR_H + 2 }) };
+  }
+
+  /** Whoever has the ball, by surname, at `under`: below his boots and the gas bar there. Nobody while the live picture is not on screen or the match has stopped. */
+  private runnerAt(cur: Snapshot, under: { x: number; y: number }): WordFrame['runner'] {
+    const h = cur.ball.holder;
+    if (!h || this.replay || this.skipping || this.awaitingSkip || this.finishEmitted || this.runPicture || breakKind(cur)) return null;
+    const who = cur.players.find((p) => p.side === h.side && p.slot === h.slot)?.who;
+    const name = surnameOf(sheetEntry(this.opts[h.side], who)?.name);
+    return name ? { side: h.side, slot: h.slot, name, ...under } : null;
+  }
+
   /** Pop-ups, the wrestle bar and sprint streaks, once the camera has moved this frame. */
   late(deltaMs: number): void {
+    if (this.replayStill) return;
     const cam = this.scene.cameras.main;
     // Screen-sized layers take the zoom in CSS terms; the canvas renders at the screen's density (#627).
     const zoom = cssZoom(cam);
@@ -1218,6 +1342,7 @@ export class LivePlayback {
       const a = this.scene.players[side][slot];
       return a ? { x: a.sprite.x, y: a.sprite.y } : null;
     };
+    if (this.words) this.words.update(deltaMs, this.wordFrame(zoom));
     if (this.popups.active) {
       const frame = this.scene.popupFrame?.();
       const v = cam.worldView;
@@ -1228,15 +1353,13 @@ export class LivePlayback {
         this.view.largePlayers, frame?.obstacles);
     }
     this.zone.update(deltaMs);
-    const kick = this.replay ? this.replayKicks.kick : this.kicks.kick;
-    this.kickLayer.update(kick, deltaMs, zoom, (fx, fy) => this.scene.fieldToWorld(fx, fy), (side, slot) => {
-      const actor = this.scene.players[side][slot];
-      return actor ? { x: actor.sprite.x, y: actor.groundY ?? actor.sprite.y } : null;
-    }, this.view.kickTip, this.view.largePlayers);
+    const kick = this.replay ? this.replayKicks.kick : this.liveKick;
+    const shown = this.replay ? this.replay.snaps[this.replay.index]! : this.whistle ?? this.runner.cur;
+    const advancing = this.replay ? !this.callsOpen : this.runner.playing;
+    this.kickLayer.draw(kick, advancing ? deltaMs : 0, zoom, this.scene, this.view, shown);
     this.traits.update(deltaMs, zoom, (fx, fy) => this.scene.fieldToWorld(fx, fy), feet, this.replay ? 1 : this.runner.speed, ground);
     this.contest.update(deltaMs, zoom, (fx, fy) => this.scene.fieldToWorld(fx, fy), feet);
     // The picture on screen is the replay's tick, not the live match still paused underneath.
-    const shown = this.replay ? this.replay.snaps[this.replay.index]! : this.whistle ?? this.runner.cur;
     this.setPlayInk.update(shown, zoom, (side, slot) => {
       const a = this.scene.players[side][slot];
       return a ? { x: a.sprite.x, y: a.groundY ?? a.sprite.y } : null;
@@ -1256,10 +1379,15 @@ export class LivePlayback {
 
   destroy(): void {
     this.awaitingSkip = false;
+    this.highlightIndex = null;
+    this.fullTimeHighlights = undefined;
+    this.watching?.controller.abort();
+    this.watching = null;
     this.opts.voice?.destroy();
     this.abortReplay();
     this.runner.onEvents = null;
     this.popups.destroy();
+    this.words?.destroy();
     this.wrestleBar.destroy();
     this.sprintLayer.destroy();
     this.groundMarks.destroy();
@@ -1271,6 +1399,10 @@ export class LivePlayback {
     this.duelLayer.destroy();
   }
 
+  private get liveKick() {
+    return this.awaitingSkip || this.finishEmitted || this.runner.tick === 0 ? null : this.kicks.kick;
+  }
+
   /**
    * The framing a kick asks of the camera (N15.3): where it comes down, the kicker and
    * the top of its flight, at the widest whole-number zoom from `base` they need, while
@@ -1279,9 +1411,7 @@ export class LivePlayback {
    */
   kickFraming(view: { width: number; height: number }, base: number): Frame | null {
     if (this.replay) return null;
-    const k = this.kicks.kick;
-    if (!k || !this.kickLayer.active || !framingHeld(this.kickLayer.msSinceDown)) return null;
-    return kickFrame(kickPoints(k, (fx, fy) => this.scene.fieldToWorld(fx, fy)), view, base);
+    return this.kickLayer.framing(this.liveKick, (fx, fy) => this.scene.fieldToWorld(fx, fy), view, base, FRAME_MARGIN, this.kicks.drop);
   }
 
   /** The camera on the reactions at full time (#1728), or null before it. The men stand still for them, so it is worked out once for a screen. */
@@ -1291,6 +1421,14 @@ export class LivePlayback {
     const world = (p: { x: number; y: number }) => { const f = toFieldPt(p); return this.scene.fieldToWorld(f.fx, f.fy); };
     this.whistleShot = { view: { ...view }, frame: whistleFrame(this.whistle ?? this.runner.cur, world, view, zoom, screenDensity()) };
     return this.whistleShot.frame;
+  }
+
+  /** One cue for the picture and the ground. Use the speed the coach chose,
+   * even if a key moment has briefly slowed a fast match. */
+  get chase(): Chase | null {
+    if (!this.pursuit || this.pursuit.age < 0 || this.speed > 2 || this.replayGate !== 'off' || this.skipping || this.awaitingSkip ||
+        this.finishEmitted || this.chaseMotion?.matches || this.runner.tick < this.pursuit.started) return null;
+    return this.pursuit;
   }
 
   /** The try scorer the camera closes in on now (#1568), or null: not in a replay, once Skip or full time has the match, or under reduced motion. */
@@ -1305,14 +1443,18 @@ export class LivePlayback {
    * Null while the live match is on screen. The live kick watch is not rewound.
    */
   replayFraming(): Frame | null {
+    if (this.replayStill) return this.replayStill;
     const replay = this.replay;
     if (!replay) return null;
     const cur = replay.snaps[replay.index];
     const prev = replay.snaps[Math.max(0, replay.index - 1)];
     if (!cur || !prev) return null;
-    const a = replay.index === 0 ? 0 : Math.min(0.999, replay.acc / TICK_MS);
-    // Stay on the wrap when the restart has already been awarded ten metres back.
-    const ball = heldUpCarrier(cur) ?? cur.ball;
+    const a = this.replayAlpha(cur.tick);
+    // Stay at the decision, even if the snapshot has already put the
+    // ball at the next restart. The replay still owns the wide camera.
+    const end = this.replayKicks.kick?.ending;
+    const spot = end?.tick === cur.tick ? end.kind === 'goal' ? prev.ball.flight?.to : end.at : undefined;
+    const ball = spot ?? heldUpCarrier(cur) ?? cur.ball;
     const f = toFieldPt({ x: prev.ball.x + (ball.x - prev.ball.x) * a, y: prev.ball.y + (ball.y - prev.ball.y) * a });
     const w = this.scene.fieldToWorld(f.fx, f.fy);
     return replayFrame(w);
@@ -1320,6 +1462,7 @@ export class LivePlayback {
 
   private onSimEvents(events: readonly SimEvent[], restoring?: TimedMatchEvents[]): void {
     const cur = this.runner.cur;
+    if (this.skipping !== 'finish') this.highlightIndex?.note(cur, this.runner.prev.score);
     this.duels.sync(this.runner.history);
     for (const sim of events) {
       if (sim.kind === 'offload-caught') continue; // Receipt only, never a second offload animation.
@@ -1329,11 +1472,9 @@ export class LivePlayback {
       if (e.side !== undefined && e.slot !== undefined && e.kind !== 'call-paid' && e.kind !== 'coach-call' && e.kind !== 'goal-line-stand') this.lastActor[e.side] = e.slot;
       // The whoosh and the crowd (audio); a skipped or resumed stretch is not heard.
       if (!this.skipping && e.kind === 'line-break' && e.detail !== HALF_BREAK) bus.emit('match:clean-break', { tick: e.tick });
-      if (!this.skipping && kickCaught(sim, cur)) bus.emit('match:kick-caught', { tick: e.tick });
-      // A kick struck or brought down (N15.3); a skipped or resumed stretch shows none.
+      // The kick itself is reconstructed onStep. A skipped stretch shows none.
       if (this.skipping) {
         if (!restoring) {
-          this.kicks.clear();
           this.traits.clear();
           this.contest.clear();
           this.duelLayer.clear();
@@ -1341,7 +1482,6 @@ export class LivePlayback {
         this.traits.tally(e, cur); // a Workhorse's set is still counted
       } else {
         this.duelLayer.note(duel);
-        this.kicks.event(e, cur);
         // At ×4 and ×8 a one-second move is gone before it can be read. Ease the match; the mark also holds longer.
         const cue = this.traits.note(e, cur);
         if (cue && !cue.ordinary && this.runner.speed >= TRAIT_FAST_FROM) this.runner.slowMo(TRAIT_SLOW_MS, TRAIT_SLOW_FACTOR);
@@ -1361,11 +1501,27 @@ export class LivePlayback {
       let payoff = false;
       // Rebuild the commentator's match memory through a resume or Skip.
       const said = this.commentator.said(e, cur.score, cur.clock?.minute, cur.ball.y);
+      let memory = said[1]?.playHit ? undefined : said[1]?.text;
+      if (this.opts.caller && this.callerGeneral) {
+        let cue = this.opts.caller.cue(e, this.commentator, said);
+        if (e.kind === 'try' && !cue?.milestone && !cue?.story && takesLead(e.side, this.runner.prev.score, cur.score)) {
+          cue = cue?.name ? { name: cue.name, front: true } : { front: true };
+        }
+        if (e.kind === 'try') memory = callerReplay(cue) ?? memory;
+        if (e.kind === 'line-break' && e.detail !== HALF_BREAK && !cue?.payoff && oneToBeat(e, cur)) {
+          cue = { ...cue, one: true };
+        }
+        const key = this.callerGeneral.eventKey(e, lineKey(e, false, cur.score), cur);
+        const chosen = this.callerGeneral.choose(key, cur, cue, this.opts.callerScrum);
+        if (!this.skipping) {
+          const award = awardCaption(key, e.side, this.opts.coachSide);
+          this.opts.voice?.offer(key, said[0]?.text ?? e.text, award ? { ...chosen, award } : chosen, cur.phase?.since);
+        }
+      }
       if (!this.skipping) {
         const first = said[0];
         const line = duel && duel.wins > 1 && !first?.important && !first?.counter ? duel.text : first?.text;
-        // The spoken set only uses event and score keys.
-        if (line && this.opts.voice) this.opts.voice.offer(lineKey(e, false, cur.score), line);
+        if (line && this.opts.voice && !this.opts.caller) this.opts.voice.offer(lineKey(e, false, cur.score), line);
         if (e.side === this.opts.coachSide) for (const cue of said) {
           if (cue.playHit) {
             payoff = true;
@@ -1374,10 +1530,9 @@ export class LivePlayback {
           if (cue.playMiss) this.playMissed();
         }
       }
-      const memory = said[1]?.playHit ? undefined : said[1]?.text;
       const call = this.highlights.note(e, cur, memory);
       if (call && !this.skipping) {
-        if (e.kind === 'tackle') this.pendingSave = call;
+        if (e.kind === 'tackle') this.pendingSave = { tick: e.tick, call };
         else this.offerHighlight(e.tick, call);
       }
       if (!restoring && (e.kind === 'coach-call' || e.kind === 'call-paid')) this.opts.overlay?.setCalls?.(this.sim.callsMade, this.sim.callsPaid);
@@ -1389,8 +1544,13 @@ export class LivePlayback {
       // A bonus try: the zone it was grounded in lights up under the pop-up (#77).
       const end = this.skipping ? null : bonusTryEnd(e, cur);
       if (end) this.zone.flash(end);
+      if (this.words && !this.skipping && !bannered) {
+        // Off the coach's own play, a half break is the clean break's word (#825).
+        const word = wordFor(payoff && e.kind === 'line-break' ? { ...e, detail: 'clean' } : e, events, this.opts.coachSide, cur.ball.holder);
+        if (word) this.words.say(word);
+      }
       if (p && e.side !== undefined && e.slot !== undefined) {
-        this.popups.show(p, e.side, e.slot);
+        if (!this.words) this.popups.show(p, e.side, e.slot);
         const tier = impactTier(e, p);
         if (tier && playImpact(tier, { runner: this.runner, camera: this.scene.cameras.main })) this.closeupUntil = this.now + CLOSEUP_MS;
       }
@@ -1414,20 +1574,28 @@ export class LivePlayback {
     if (!this.skipping) for (const e of events) {
       if (e.kind === 'goal-line-stand' && e.side) bus.emit('match:goal-line-stand', { side: e.side, x: toFieldPt(cur.ball).fx });
       if (saveKind(e) && e.side) bus.emit('match:try-saved', { side: e.side, teamId: this.opts[e.side].clubId });
+      if (!restoring && e.kind === 'charge-down' && e.side && finishCrowd(cur)) {
+        bus.emit('match:field-goal-blocked', { side: e.side, teamId: this.opts[e.side].clubId });
+      }
     }
   }
 
   private finishHighlights(): void {
-    if (this.pendingSave && (this.skipping || this.sim.phaseKind !== 'tackle')) {
-      if (!this.skipping) this.offerHighlight(this.runner.tick, this.pendingSave);
+    const silent = !!this.skipping || !this.runner.onEvents;
+    // A seek to kick-off has no silent steps on which to clear an old fall.
+    if (this.pendingSave && this.runner.tick < this.pendingSave.tick) this.pendingSave = null;
+    const win = this.defensiveReplay.step(this.runner.cur, silent || !!this.pendingSave);
+    if (win) this.offerHighlight(win.tick, win.call);
+    if (this.pendingSave && (silent || this.sim.phaseKind !== 'tackle')) {
+      if (!silent) this.offerHighlight(this.runner.tick, this.pendingSave.call);
       this.pendingSave = null;
     }
     const stands = this.sim.goalLineStands;
     while (this.standsSeen < stands.length) {
       const { side, sets, outcome } = stands[this.standsSeen++]!;
       const heldOnLast = outcome === 'held-up' && this.runner.cur.events.some(e => e.kind === 'handover');
-      if (!this.skipping && (heldOnLast || outcome === 'turnover' || outcome === 'strip' || outcome === 'error')) {
-        this.opts.overlay?.lineHeld?.(side === 'home' ? 'away' : 'home', sets);
+      if (!silent && (heldOnLast || outcome === 'turnover' || outcome === 'strip' || outcome === 'error')) {
+        this.opts.overlay?.lineHeld?.(side === 'home' ? 'away' : 'home', sets, ...(this.words?.saying ? [true] : []));
       }
     }
   }
@@ -1436,10 +1604,45 @@ export class LivePlayback {
     this.opts.overlay?.offerReplay(() => void this.beginReplay(tick), call);
   }
 
+  /** One clip in memory at a time. Nothing here steps the match that handed
+   * its result to the club, or sends its events to the live listeners. */
+  private readonly watchHighlights: FullTimeHighlights['watch'] = (show, done) => {
+    const clips = this.fullTimeHighlights?.clips;
+    if (!clips || this.watching || this.replayGate !== 'off') { done(); return () => {}; }
+    const controller = new AbortController();
+    const { signal } = controller;
+    const stop = (): void => {
+      if (this.watching?.controller !== controller) return;
+      this.watching = null;
+      controller.abort();
+      this.abortReplay();
+      this.showClock();
+    };
+    let index = 0;
+    const next = async (): Promise<void> => {
+      while (index < clips.length) {
+        const i = index++;
+        const clip = clips[i]!;
+        show(null);
+        const started = await this.beginReplay(clip.to, { clip, signal }).catch(() => {
+          if (!signal.aborted) this.abortReplay();
+          return false;
+        });
+        if (signal.aborted) return;
+        if (started) { show(i); return; }
+      }
+      stop();
+      done();
+    };
+    this.watching = { controller, next };
+    void next();
+    return stop;
+  };
+
   /** Pause and replay the last eight seconds up to the finish of the move. */
-  private async beginReplay(endTick: number): Promise<void> {
+  private async beginReplay(endTick: number, highlight?: { clip: MatchClip; signal: AbortSignal }): Promise<boolean> {
     // Full time does not cancel the offer: at ×8 the siren often beats the eight seconds.
-    if (this.replayGate !== 'off' || this.awaitingSkip || this.heldScrum) return;
+    if (this.replayGate !== 'off' || this.awaitingSkip || this.heldScrum) return false;
     const gen = ++this.replayGen;
     this.replayGate = 'loading';
     this.opts.voice?.stop();
@@ -1451,47 +1654,62 @@ export class LivePlayback {
     if (canUseWorker()) {
       // The Worker's time is not main-thread block: time only the hand-off, and the fallback if it fails.
       const t0 = performance.now();
-      const pending = playReplayInWorker(req, REPLAY_WORKER_MS);
+      const pending = playReplayInWorker(req, REPLAY_WORKER_MS, highlight?.signal);
       block = performance.now() - t0;
       snaps = await pending;
     } else snaps = null;
     // Skip or leaving the match bumps the generation. The siren, during the wait, does not.
-    if (gen !== this.replayGen) {
-      if (this.replayGate === 'loading') this.replayGate = 'off';
-      return;
-    }
-    if (snaps === null) {
+    if (gen !== this.replayGen) return false;
+    if (snaps === null && highlight) {
+      const local = await localClip(this.factory, this.opts.seed, endTick, highlight.signal);
+      if (gen !== this.replayGen) return false;
+      snaps = local.snaps;
+      block = Math.max(block, local.block);
+    } else if (snaps === null) {
       const t1 = performance.now();
       snaps = replayRange(this.factory, this.opts.seed, from, endTick, copySnapshot);
       block = performance.now() - t1;
     }
     this.opts.overlay?.noteReplayBlock(block);
-    if (snaps.length === 0) {
+    if (snaps.length === 0 || (highlight && !matchesClip(highlight.clip, snaps))) {
       this.replayGate = 'off';
       this.playWhenReady();
-      return;
+      return false;
     }
     this.replayKicks.clear();
     this.traits.clear();
     this.popups.clear();
+    this.words?.clear();
     this.contest.clear();
+    this.replayStill = null;
     this.replay = { snaps, index: 0, acc: 0 };
     this.feedReplay(snaps[0]!);
     this.replayGate = 'playing';
     this.opts.overlay?.setPlayOn?.(null);
     this.opts.overlay?.setReplaying(true);
     this.showReplayPicture();
+    return true;
   }
 
   /** One replayed tick: its kicks and trait moves, on the replay's own watch. */
   private feedReplay(snap: Snapshot): void {
     for (const sim of snap.events) {
       const e = shownBreak(sim, snap);
-      this.replayKicks.event(e, snap);
       this.traits.note(e, snap);
       this.contest.note(e, snap);
     }
-    this.replayKicks.tick(snap, this.view.kickPoint(snap));
+    const prev = this.replay && this.replay.snaps[this.replay.index - 1];
+    this.replayKicks.observe(prev ?? snap, snap, this.view, false);
+  }
+
+  /** A kick's last snapshot has no following interpolant. Show the actual
+   * ruling, block or catch within that last tick, without adding a tail. */
+  private replayAlpha(tick: number): number {
+    const replay = this.replay;
+    if (!replay || replay.index === 0) return 0;
+    const kick = this.replayKicks.kick;
+    if (replay.index === replay.snaps.length - 1 && (kick?.downTick === tick || kick?.reboundUntil === tick)) return 1;
+    return Math.min(0.999, replay.acc / TICK_MS);
   }
 
   /** Draw the replay's current tick and put its clock and score on the overlay. */
@@ -1500,7 +1718,7 @@ export class LivePlayback {
     if (!replay) return;
     const cur = replay.snaps[replay.index]!;
     const prev = replay.snaps[Math.max(0, replay.index - 1)]!;
-    const a = replay.index === 0 ? 0 : Math.min(0.999, replay.acc / TICK_MS);
+    const a = this.replayAlpha(cur.tick);
     // The siren or handover can end the clip on the very tick the defence gets under the ball.
     const finish = replay.index === replay.snaps.length - 1 && cur.contact?.outcome === 'held-up';
     this.view.draw(prev, cur, a, 1, finish ? replay.acc / TICK_MS : 0);
@@ -1529,6 +1747,13 @@ export class LivePlayback {
 
   /** Back to the live picture, the live clock and the speed the match was on. */
   private endReplay(): void {
+    if (this.watching) {
+      this.replayStill = this.replayFraming();
+      this.replay = null;
+      this.replayGate = 'off';
+      this.watching.next();
+      return;
+    }
     this.replay = null;
     this.replayKicks.clear();
     this.traits.clear();
@@ -1545,13 +1770,15 @@ export class LivePlayback {
   /** Drop a replay (Skip, leaving the match) without starting the live clock. */
   private abortReplay(): void {
     this.replayGen++;
-    const was = this.replayGate;
+    const wasActive = this.replayGate !== 'off' || this.replayStill !== null;
+    this.replayStill = null;
     this.replay = null;
     this.replayKicks.clear();
     this.replayGate = 'off';
-    if (was === 'off') return;
+    if (!wasActive) return;
     this.traits.clear();
     this.popups.clear();
+    this.words?.clear();
     this.contest.clear();
     this.opts.overlay?.setReplaying(false);
     this.opts.overlay?.showLiveScore();
@@ -1564,6 +1791,11 @@ export class LivePlayback {
     this.finishEmitted = true;
     const cur = this.runner.cur;
     if (cur.ball.holder && cur.score) this.whistle = whistlePicture(cur, cur.score);
+    const clips = !skipped && this.highlightIndex?.finish(cur.tick);
+    this.highlightIndex = null;
+    if (this.opts.fixture && clips && clips.length) {
+      this.fullTimeHighlights = { fixture: this.opts.fixture, clips, watch: this.watchHighlights };
+    }
     if (!skipped) this.whistleSpeed = Math.min(this.speed, late ?? this.speed);
     const result = this.recorder.result(this.sim);
     const whatWon = this.recorder.whatWon();

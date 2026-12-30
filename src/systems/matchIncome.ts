@@ -1,5 +1,7 @@
+import { ROUND_ONE_YEAR } from '../content/career/calendar';
 // FIN v1: kickoff promises and ordinary match receipts share the result boundary.
 import { SEASON_ROUNDS } from '../config';
+import { recordWeek } from '../core/financeWeeks';
 import { bus } from '../core/events';
 import { emptyFinance, getState, setState, type Fixture, type GameState } from '../core/state';
 import { isExecutableCompetitionRewardPolicy, isOpenCupDefinitionId } from '../data/competition';
@@ -57,11 +59,16 @@ function receiptSponsors(record: MatchIncomeRecord, result: MatchResultView, win
     sideResult(fixture, result, winner, home));
 }
 
+/** The compact year's first played round carries both former quarter-base payments. */
+export function openingGrant(f: Fixture, weeks?: number): boolean {
+  return weeks === ROUND_ONE_YEAR.weeks && f.stageId === 'regular' && f.round === 1 && f.slot === 1;
+}
+
 function incomeReceipt(record: MatchIncomeRecord, result: MatchResultView,
-  winner: string | undefined, unplayed: boolean): { home: MatchCashQuote; away: MatchCashQuote } {
+  winner: string | undefined, unplayed: boolean, weeks?: number): { home: MatchCashQuote; away: MatchCashQuote } {
   const fixture = record.fixture;
   const quote = (home: boolean): MatchCashQuote => matchCashQuote({
-    matchBase: record.matchBase, kind: unplayed ? 'unplayed' : record.kind,
+    openingGrant: openingGrant(fixture, weeks), matchBase: record.matchBase, kind: unplayed ? 'unplayed' : record.kind,
     venue: record.neutral ? 'neutral' : home ? 'home' : 'away',
     result: sideResult(fixture, result, winner, home),
     sponsorLevel: home ? record.homeSponsor : record.awaySponsor, grandstandLevel: home ? record.homeStand : 0,
@@ -153,7 +160,7 @@ export function reconcileMatchIncome(state: GameState, settlingWeek?: number): G
     // Game 2 is played on Week 3 but replaces the Week 4 trial payment.
     if (!unplayed && isChampionsSeries(context) && fixture.round === 2 && settlingWeek !== DEFERRED_TRIAL_PAY_WEEK) continue;
     const winner = context ? actual?.result?.winnerId : result?.homeScore === result?.awayScore && fixture.round > SEASON_ROUNDS ? fixture.homeId : undefined;
-    const quotes = incomeReceipt(record, result, winner, unplayed);
+    const quotes = incomeReceipt(record, result, winner, unplayed, context?.definition.slotCount);
     const named = receiptSponsors(record, result, winner, unplayed, state.clubId);
     const receipt = { ...quotes, ...(named.length ? { sponsors: named } : {}) };
     const namedTotal = named.reduce((sum, p) => sum + p.amount, 0);
@@ -175,9 +182,21 @@ export function reconcileMatchIncome(state: GameState, settlingWeek?: number): G
       if (!Object.values(lines).every(Number.isSafeInteger)) throw new Error('Match income exceeds safe season book total');
       return { ...book, ...lines };
     }) : next.finance;
+    // Settle the weekly breakdown with the receipt, even if the result is
+    // reconciled at close without a separate match publication.
+    let financeWeeks = next.financeWeeks;
+    if (playerQuote && !cancelled) {
+      const week = isChampionsSeries(context) && fixture.round === 2
+        ? DEFERRED_TRIAL_PAY_WEEK : fixture.slot ?? fixture.round;
+      for (const [line, delta] of [['grant', playerQuote.base], ['gate', playerQuote.home],
+        ['sponsor', playerQuote.sponsor + namedTotal], ['other', playerQuote.performance]] as const) {
+        if (delta) financeWeeks = recordWeek(financeWeeks, { season: record.season, week, line }, delta);
+      }
+    }
     // Dummy-Half Pizza's feed (#1021): Protein with its cash, in the change that settles the receipt.
     const feed = sponsorMatchElectrolytes(named);
     next = { ...next, money, league: { ...next.league, clubs }, finance,
+      ...(financeWeeks ? { financeWeeks } : {}),
       ...(feed ? { clubLoop: { ...next.clubLoop, electrolytes: next.clubLoop.electrolytes + feed } } : {}),
       matchIncome: next.matchIncome.map(r => r.id === record.id ? { ...r, receipt } : r),
     };
@@ -217,8 +236,9 @@ export function deferredTrialGrant(source: GameState, settled: GameState): numbe
 }
 
 /** Include this patch whenever a result owner commits its returned state. */
-export function matchIncomePatch(state: GameState): Pick<GameState, 'money' | 'finance' | 'matchIncome' | 'competitionRewards' | 'reputation'> {
+export function matchIncomePatch(state: GameState): Pick<GameState, 'money' | 'finance' | 'financeWeeks' | 'matchIncome' | 'competitionRewards' | 'reputation'> {
   return { money: state.money, finance: state.finance, matchIncome: state.matchIncome,
+    ...(state.financeWeeks ? { financeWeeks: state.financeWeeks } : {}),
     competitionRewards: state.competitionRewards, reputation: state.reputation };
 }
 
@@ -284,7 +304,7 @@ export function validMatchIncome(value: unknown, state?: { season: number; week?
         if (actual.status !== 'completed' && actual.status !== 'cancelled') return false;
         const unplayed = actual.status === 'cancelled' || actual.result?.decider === 'forfeit';
         if ((r.receipt as Record<string, unknown>).bootDeal !== undefined && (unplayed || instance?.definition.format.kind !== 'league')) return false;
-        const expected = incomeReceipt(r as unknown as MatchIncomeRecord, actual.result, actual.result?.winnerId, unplayed);
+        const expected = incomeReceipt(r as unknown as MatchIncomeRecord, actual.result, actual.result?.winnerId, unplayed, instance?.definition.slotCount);
         for (const side of ['home', 'away'] as const) {
           const q = (r.receipt as Record<string, unknown>)[side] as Record<string, unknown>;
           if (Object.keys(q).some(k => !['base', 'home', 'performance', 'sponsor', 'total'].includes(k))
@@ -322,7 +342,7 @@ export function commitMatchState(next: GameState, extra: Partial<GameState> = {}
   const sponsorDef = sponsor?.payout && sponsor !== before.cardWeek?.sponsorResult && cardFor(next, sponsor.cardId);
   if (sponsorDef) {
     bus.emit('money:changed', { reason: `card: ${sponsorDef.title}`, delta: sponsor.payout,
-      balance: next.money, booked: true, stamp: { season: sponsor.season, week: sponsor.week } });
+      balance: next.money, booked: true, weeklyBooked: true, stamp: { season: sponsor.season, week: sponsor.week } });
   }
   for (const r of next.matchIncome) {
     if (!r.receipt || delivered.has(r.id)) continue;
@@ -331,7 +351,7 @@ export function commitMatchState(next: GameState, extra: Partial<GameState> = {}
     // Named sponsors (club loop) land in the ledger's sponsor line with the Sponsor Board's cash.
     const named = (r.receipt.sponsors ?? []).reduce((sum, p) => sum + p.amount, 0);
     for (const [reason, delta] of [['grant', q.base], ['gate', q.home], ['sponsor', q.sponsor + named], ['match performance', q.performance]] as const) {
-      if (delta) bus.emit('money:changed', { reason, delta, balance: getState().money, booked: true, stamp: { season: r.season, week: r.fixture.slot ?? r.fixture.round } });
+      if (delta) bus.emit('money:changed', { reason, delta, balance: getState().money, booked: true, weeklyBooked: true, stamp: { season: r.season, week: r.fixture.slot ?? r.fixture.round } });
     }
   }
   const deliveredPrizes = new Set(before.competitionRewards.flatMap(r => r.status === 'settled' ? r.receipts.map(receipt => receipt.id) : []));
@@ -340,7 +360,7 @@ export function commitMatchState(next: GameState, extra: Partial<GameState> = {}
     for (const receipt of record.receipts) {
       if (receipt.kind !== 'cash' || receipt.clubId !== next.clubId || deliveredPrizes.has(receipt.id) || !receipt.delta) continue;
       bus.emit('money:changed', { reason: 'prize', delta: receipt.delta, balance: getState().money,
-        booked: true, stamp: { season: record.season, week: record.slot } });
+        booked: true, weeklyBooked: true, stamp: { season: record.season, week: record.slot } });
     }
   }
 }

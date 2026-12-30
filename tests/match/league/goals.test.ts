@@ -125,7 +125,19 @@ describe('field goals in the live sim', () => {
       expect(Math.hypot(toPosts.x - px, toPosts.y - 34)).toBeLessThanOrEqual(GOALS.fieldGoalRangeM + 3);
     }
     expect(results.length).toBeGreaterThan(0);
-    for (const result of results) expect(result.snap.conversion).toBeUndefined();
+    for (const [i, result] of results.entries()) {
+      expect(result.snap.conversion).toBeUndefined();
+      // A field goal is judged at the crossbar, even for a kick from out wide.
+      const f = drops[i]!.snap.ball.flight!;
+      const line = f.to.x > FIELD_LENGTH / 2 ? FIELD_LENGTH : 0;
+      const u = (line - f.from.x) / (f.to.x - f.from.x);
+      const width = f.from.y + (f.to.y - f.from.y) * u;
+      expect(u).toBeGreaterThan(.5);
+      expect(u).toBeLessThan(1);
+      expect(4 * f.kick!.peak * u * (1 - u)).toBeGreaterThan(3);
+      expect(Math.abs(width - 34) < GOALS.halfPosts).toBe(result.e.detail === 'good');
+      expect(f.arrivesTick).toBe(result.e.tick);
+    }
     for (const a of after) if (a.e.kind === 'set-start') expect(a.e.text).toMatch(/20-metre restart/);
   }, 30_000);
 

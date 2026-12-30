@@ -32,7 +32,7 @@ public class LaunchTest {
     private static final String DEBUG_PACKAGE = "au.straightcooked.bigrugbycoach.test";
     private static final String TITLE = "text('[data-nrl-title] h1') === 'BIG COACH'";
     private static final String EMPTY_SLOTS = "[1, 2, 3].every(slot => find(`[data-nrl-slot-${slot}][data-empty]`))";
-    private static final String SETUP_STEP_ONE = "visible(find('[data-nrl-setup-step=\"1\"]'))";
+    private static final String CLUB_FORM = "visible(find('[data-nrl-clubname]'))";
     private static final String NO_CAREER_DATA = """
             !Object.keys(localStorage).some(key => key.startsWith('nrl-sim-save-')
                 || key.startsWith('nrl-live-match-') || key.startsWith('nrl-sim-devtest')
@@ -92,10 +92,10 @@ public class LaunchTest {
         ActivityScenario<MainActivity> first = ActivityScenario.launch(launch);
         try (first) {
             firstView = webView(first);
-            waitFor(firstView, "initial title or club setup", SETUP_STEP_ONE + " || " + TITLE);
+            waitFor(firstView, "initial title or club setup", CLUB_FORM + " || " + TITLE);
             requireEmptyStorage(firstView);
             // A clean launch opens slot 1's setup directly. Back shows the title and all slots.
-            if ("true".equals(evaluate(firstView, SETUP_STEP_ONE))) {
+            if ("true".equals(evaluate(firstView, CLUB_FORM))) {
                 waitFor(firstView, "Back to title slots", "click('[data-nrl-back]')");
             }
             waitFor(firstView, "Big Coach title", TITLE);
@@ -113,9 +113,8 @@ public class LaunchTest {
             requireEmptyStorage(firstView);
             waitFor(firstView, "open empty slot 1", "click('[data-nrl-slot-1][data-empty] [data-nrl-new-1]')");
             waitFor(firstView, "name the new club", "fill('[data-nrl-form-1] [data-nrl-clubname]', " + club + ")");
-            waitFor(firstView, "Next in club setup", "click('[data-nrl-next]')");
             requireEmptyStorage(firstView);
-            waitFor(firstView, "Start season", "click('[data-nrl-start]')");
+            waitFor(firstView, "Start career", "click('[data-nrl-start]')");
             waitFor(firstView, "new club at league selection", "leagueClub(" + club + ")");
 
             first.moveToState(Lifecycle.State.CREATED);
@@ -161,7 +160,7 @@ public class LaunchTest {
         } while (SystemClock.elapsedRealtime() < deadline);
         String page = evaluate(view, """
                 ({ url: location.href, ready: document.readyState, viewport: [innerWidth, innerHeight],
-                   title: !!find('[data-nrl-title]'), step: find('[data-nrl-setup-step]')?.dataset.nrlSetupStep,
+                   title: !!find('[data-nrl-title]'), clubForm: !!find('[data-nrl-clubname]'),
                    continue: !!find('[data-nrl-continue-1]'), replacement: !!find('[data-nrl-start-confirm]'),
                    league: text('#nrl-league-selection-title'), rotate: visible(find('.nrl-rotate')) })
                 """);

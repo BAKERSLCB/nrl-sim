@@ -1,4 +1,4 @@
-// #1613: rain and wind on a small phone, with Reduce Motion turned on and off during the match.
+// #1613, #2069: rain and wind on a small phone, with Reduce Motion turned on and off during the match.
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -42,6 +42,22 @@ export async function runMatchWeather(browser) {
         }
         assert.deepEqual(got, want, `${wx}, ${name}`);
         await page.waitForTimeout(600);
+        if (wx === 'wind') {
+          const flags = await page.evaluate(() => {
+            const { ctrl, game } = window.__lab;
+            const scene = game.scene.getScene('Lab');
+            const fans = scene.crowdBobs.filter(c => c.flag);
+            const corners = scene.officials.windFlags;
+            const wind = ctrl.runner.current.wind;
+            return {
+              aligned: !!wind && corners.length > 0 && corners.every(c => c.scaleX === wind)
+                && fans.length > 0 && fans.every(c => c.flag.flipX === (wind < 0)),
+              frames: fans.map(c => c.flag.frame.name),
+            };
+          });
+          assert.ok(flags.aligned, `supporter and corner flags follow the wind, ${name}`);
+          assert.ok(flags.frames.every(f => name === 'reduced' ? f === 'flag-2' : /^flag-[123]$/.test(f)));
+        }
         await page.screenshot({ path: join(out, `${wx}-${name}.png`) });
       };
       await check('full', full);

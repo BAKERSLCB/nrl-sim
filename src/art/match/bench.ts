@@ -69,12 +69,14 @@ export function drawRefereeSixAgain(look: Appearance, kit: Kit, pose: number, fr
  * his knees, the number on his back. Same frame as a player's (WIDTH × HEIGHT, feet
  * on FOOT at CENTRE).
  */
-export function drawSeatedPlayer(look: Appearance, kit: Kit): PixelBuffer {
+export function drawSeatedPlayer(look: Appearance, kit: Kit, reaction: import('../../match/view/officials').BenchPose = 'sit'): PixelBuffer {
   const out = new PixelBuffer(WIDTH, PAINT_H);
   const brush = contactPainter(out);
   // The standing figure's joints (moments.ts stand()), the hips dropped onto a seat.
-  const drop = 3;
-  const p = body([18, 27 + drop], [18, 20 + drop], [11, 3 + drop], [24, 27 + drop], [24, 34], [21, 27 + drop], [21, 34]);
+  const up = reaction === 'rise';
+  const lean = reaction === 'lean' ? 3 : up ? 2 : 0;
+  const drop = up ? 0 : 3;
+  const p = body([up ? 20 : 18, 27 + drop], [18 + lean, 20 + drop], [11 + lean, 3 + drop], [24, 30], [24, 34], [21, 30], [21, 34]);
   brush.legs(p, look, kit);
   const far = bentContactArm([p.shoulder[0] - 3, p.shoulder[1] + 1], [22, 30], 1);
   brush.arm(far.shoulder, far.elbow, far.hand, look, true);
@@ -84,7 +86,7 @@ export function drawSeatedPlayer(look: Appearance, kit: Kit): PixelBuffer {
   if (look.number !== undefined) {
     const digits = String(look.number);
     // A 3×5 digit per number, on the jersey between the shoulder blades.
-    let x = 17 - (digits.length - 1) * 2;
+    let x = 17 + lean - (digits.length - 1) * 2;
     // A plain panel under the digits keeps them off hoops, stripes and the V (as on a standing man).
     out.fillRect(x - 1, p.shoulder[1] + 1, digits.length * 4 + 1, 5, kit.jersey);
     for (const d of digits) {

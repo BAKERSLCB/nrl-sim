@@ -1,6 +1,6 @@
 // src/commercial/demo.ts — the demo gate (commercial foundations 03, #362).
 //
-// Local starts stop before the first week. Legacy demos keep DEMO.lastWeek. Advance
+// Local starts include the Week 1 league game. Legacy demos keep DEMO.lastWeek. Advance
 // Week, the ▾ runs and fast forward all end there. The gate is one check at the
 // top of advanceWeek (core/time.ts), after a held week has had its chance to
 // finish, so it never stops mid-match; the ▾ run (core/advance.ts) stops before
@@ -48,19 +48,14 @@ export interface FirstRun {
 
 /**
  * Pure: whether `ent` may play the week `state` is on. False only with the flag
- * on. A Local licence pays before its first week. The legacy allowance is
+ * on. A Local licence includes Round 1 with any squad and facilities. The legacy allowance is
  * kept for earlier saves without a prologue receipt.
  */
 export function demoAllowsAdvance(state: Pick<GameState, 'season' | 'week' | 'prologue'>, ent: Entitlements): boolean {
   if (!commercialEnabled() || hasFullGame(ent, PLATFORM)) return true;
-  if (state.prologue) return false;
+  if (state.prologue) return state.season === 1 && state.week === 1;
   if (state.season !== DEMO.season) return state.season < DEMO.season;
   return state.week <= DEMO.lastWeek;
-}
-
-/** Only a verified first build and signing may open the Local offer (#1327). */
-export function clubReady(state: Pick<GameState, 'prologue'>): boolean {
-  return !!(state.prologue?.firstFacility && state.prologue.firstSigning);
 }
 
 // ── Grandfathering ──────────────────────────────────────────────────────────
@@ -163,6 +158,10 @@ export function slotEntitlements(state: Pick<GameState, 'clubName' | 'prologue'>
  */
 export function demoBlocked(state: GameState = getState()): boolean {
   return commercialEnabled() && !careerNamespace() && !demoAllowsAdvance(state, slotEntitlements(state));
+}
+
+export function localDemoEnded(state: GameState): boolean {
+  return !!state.prologue && (state.season > 1 || state.week > 1) && demoBlocked(state);
 }
 
 /** advanceWeek's check: blocked, it says so (commercial:demoEnded) and the week isn't played. */

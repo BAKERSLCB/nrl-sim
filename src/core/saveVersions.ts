@@ -54,3 +54,6 @@ export const ECONOMY_SINKS_SAVE_VERSION = 65;
 
 /** First save format that records the squad behind each League title (#578). */
 export const TITLE_SQUAD_SAVE_VERSION = 66;
+
+/** First format with optional recent weekly totals for Finance (#2062). */
+export const FINANCE_WEEKS_SAVE_VERSION = 67;

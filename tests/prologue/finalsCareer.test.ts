@@ -2,6 +2,9 @@
 // weekly tick, live match and settlement. No seed or score is pinned, so a
 // change to the match engine cannot break these.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { callerContext } from '../../src/fx/callerC';
+import { sideSheet } from '../../src/match/balance/measure';
+import { Commentator } from '../../src/match/view/commentary';
 import { demoBlocked } from '../../src/commercial/demo';
 import { __setCommercial } from '../../src/commercial/flags';
 import { bus } from '../../src/core/events';
@@ -21,7 +24,9 @@ import { chooseEvent } from '../../src/systems/events';
 import { getCurrentFixture } from '../../src/systems/fixtures';
 import { leagueCareerStateProblem } from '../../src/systems/leagueEntryValidation';
 import { settledMoments } from '../../src/systems/rewardMoments';
-import { finalsPrompt } from '../../src/ui/prologue/finalsGuide';
+import { sortSquad } from '../../src/ui/screens/squad';
+import { fiveEighthRemark } from '../../src/ui/screens/matchReport';
+import { finalsPrompt, openTrialOver } from '../../src/ui/prologue/finalsGuide';
 import type { MemStorage } from '../commercial/memStorage';
 import { localStore } from './local';
 
@@ -33,6 +38,7 @@ afterEach(() => {
   __setCommercial(null);
   bus.clear();
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
 });
 
 const ok = <T>(r: { ok: true } & T | { ok: false; message: string }): T => { if (!r.ok) throw new Error(r.message); return r; };
@@ -79,6 +85,64 @@ describe('the finals club (#1321)', () => {
     expect([...storage.map.keys()].filter(k => k.startsWith(FINALS_PREFIX) && !FINALS_KEYS.includes(k))).toEqual([]);
   });
 
+  it('calls both opening finals from play alone, even after a reload', async () => {
+    const run = start();
+    await open(run);
+    for (const stage of ['semi', 'final']) {
+      expect(await reload(run)).toBe(stage);
+      const state = getState();
+      const fixture = getCurrentFixture(state, state.clubId)!;
+      const side = fixture.homeId === state.clubId ? 'home' : 'away';
+      const sheets = { home: sideSheet(fixture.homeId, {}), away: sideSheet(fixture.awayId, {}) };
+      const scorer = state.squad[0]!;
+      scorer.name = 'Finn Marlow';
+      scorer.commentaryName = 'turbo';
+      scorer.career = { games: 99, tries: 0, tackles: 0, lineBreaks: 0 };
+      Object.assign(sheets[side].roster![0]!, { name: scorer.name, id: scorer.id });
+      const context = callerContext(state, fixture, { planSide: side }, sheets);
+      expect(context).toMatchObject({ names: [], former: false });
+      const commentator = new Commentator(5, { home: 'Home', away: 'Away' }, sheets);
+      const event = { tick: 1, kind: 'try', text: '', side, playerId: scorer.id } as const;
+      for (let tick = 1; tick <= 3; tick++) {
+        const play = { ...event, tick };
+        const said = commentator.said(play, { home: 4, away: 4 });
+        expect(context!.cue(play, commentator, said)).toBeUndefined();
+      }
+      const payoff = [{ text: 'Play called', important: true, playHit: 'try' }] as const;
+      expect(context!.cue(event, commentator, payoff)).toEqual({ payoff: true });
+      expect(context!.cue({ ...event, side: side === 'home' ? 'away' : 'home' }, commentator, payoff)).toBeUndefined();
+      expect(callerContext(state, { ...fixture, id: 'wrong' }, { planSide: side }, sheets)).toBeUndefined();
+      controlledSportingInterval(true);
+    }
+  });
+
+  it('names players on both finals sheets on dev without calling authored career milestones', async () => {
+    vi.stubEnv('VITE_APP_ENV', 'dev');
+    vi.stubEnv('VITE_DEV_COMMENTARY', '1');
+    const run = start();
+    await open(run);
+    for (const stage of ['semi', 'final']) {
+      expect(await reload(run)).toBe(stage);
+      const state = getState();
+      const fixture = getCurrentFixture(state, state.clubId)!;
+      const side = fixture.homeId === state.clubId ? 'home' : 'away';
+      const sheets = { home: sideSheet(fixture.homeId, {}), away: sideSheet(fixture.awayId, {}) };
+      const scorer = state.squad.find(p => p.name === 'Jarrah Ironbark')!;
+      Object.assign(sheets[side].roster![0]!, { name: scorer.name, id: scorer.id });
+      const context = callerContext(state, fixture, { planSide: side, seed: 4 }, sheets)!;
+      const commentator = new Commentator(5, { home: 'Home', away: 'Away' }, sheets);
+      expect(context.names).toContain('ironbark');
+      const kickoff = { tick: 1, kind: 'kickoff', text: '', side } as const;
+      const opening = stage === 'semi' ? 'semi' : [fixture.homeId, fixture.awayId].includes('rival-wolves') ? 'wolves' : 'southport';
+      expect(context.cue(kickoff, commentator, [])).toEqual({ finals: { side, opening } });
+      for (let tick = 2; tick <= 4; tick++) {
+        const event = { tick, kind: 'try', text: '', side, playerId: scorer.id } as const;
+        expect(context.cue(event, commentator, commentator.said(event, { home: 4, away: 0 }))).toEqual({ name: 'ironbark' });
+      }
+      controlledSportingInterval(true);
+    }
+  });
+
   it('gives a new attempt the same club and its own match', async () => {
     const run = start(), first = await open(run);
     setCareerNamespace(null);
@@ -88,10 +152,36 @@ describe('the finals club (#1321)', () => {
     expect(second.rngSeed).not.toBe(first.rngSeed);
   });
 
+  it('offers a live comparison only while both five-eighths are available and the radio is pending', async () => {
+    const state = await open(start());
+    const { starter, reserve } = finalsPrompt(state)!.pair!;
+    expect([starter.name, reserve.name]).toEqual(['Nash Wingfield', 'Tama Whakarua']);
+    expect(state.lineup.starters).toContain(starter.id);
+    expect(state.lineup.starters).not.toContain(reserve.id);
+    const squad = state.squad.map(p => p === reserve ? { ...p, suspendedWeeks: 1 } : p);
+    expect(finalsPrompt({ ...state, squad })?.decision).toBe(true);
+    expect(sortSquad([starter, reserve], 'risk')).toEqual([reserve, starter]);
+    expect(sortSquad(squad, 'risk')[squad.length - 1]?.id).toBe(reserve.id);
+    expect(chooseEvent(state.eventDeck.pending[0]!.id, 0)).toBe(true);
+    expect(finalsPrompt(getState())?.pair).toBeUndefined();
+  });
+
+  it('only credits the five-eighth on the kick-off sheet for his own plays', () => {
+    const sheet = { clubId: 'ours', roster: [{ id: 'a', name: 'Tama', position: 'five-eighth' as const }] };
+    const play = { teamId: 'ours', playerId: 'a', player: 'Tama', kind: 'try' as const, t: 3 };
+    const others = [{ ...play, playerId: 'b' }, { ...play, teamId: 'theirs' }];
+    expect(fiveEighthRemark(sheet, others)).toBeUndefined();
+    expect(fiveEighthRemark(sheet, [...others, { ...play, kind: 'tackle' }])).toContain('Tama made 1 tackle');
+    const hit = { ...play, kind: 'big-hit' as const };
+    expect(fiveEighthRemark(sheet, [hit])).toContain('Tama’s big hit');
+    expect(fiveEighthRemark(sheet, [{ ...play, kind: 'tackle' }, hit])).toContain('Tama made 2 tackles');
+    expect(fiveEighthRemark(sheet, [{ ...play, kind: 'kick' }, play])).toContain('Tama crossed');
+  });
+
   it('wins through to a grand final, surviving a reload at each step, and pays each week once', async () => {
     const run = start();
     await open(run);
-    expect(finalsPrompt(getState())!.screen).toBe('squad');
+    expect(finalsPrompt(getState())!.pair?.starter.name).toBe('Nash Wingfield');
     expect(await reload(run)).toBe('semi');
     const semi = getState();
     controlledSportingInterval(true);
@@ -131,20 +221,19 @@ describe('the finals club (#1321)', () => {
     expect(await reload(run)).toBe('over');
   });
 
-  it('replays a lost semi without touching a career slot, and drops the old attempt', async () => {
+  it('leaves a lost semi through Save & quit with no intermediate replay or confirmation', async () => {
     storage.setItem(slotKey(1), '{"mine":true}');
     storage.setItem(liveMatchKey(1), 'my match');
     const run = start();
     await open(run);
     controlledSportingInterval(false);
+    const quit = vi.fn();
+    bus.on('ui:openScreen', quit);
+    openTrialOver();
+    expect(quit).toHaveBeenCalledWith({ id: 'quit' });
     save(getState());
     setCareerNamespace(null);
-    const next = ok(retryFinals(run)).run;
-    expect(next).toMatchObject({ coachName: 'Sam', replay: false });
-    expect(retryFinals(run).ok).toBe(false);
-    expect(readFinals(next).at).toBe('fresh');
-    const s = await open(next);
-    expect(finalsStage(s)!.at).toBe('semi');
+    expect(readFinals(run)).toMatchObject({ at: 'over', result: { semi: true, won: false } });
     expect(storage.getItem(slotKey(1))).toBe('{"mine":true}');
     expect(storage.getItem(liveMatchKey(1))).toBe('my match');
   });

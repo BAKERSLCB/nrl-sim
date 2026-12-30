@@ -5,6 +5,8 @@ import { PENALTY } from '../league/penalties';
 import { variantIndex } from './commentary';
 import { saveKind } from './impact';
 import { surnameOf } from './popups';
+import { REPLAY_TICKS } from './replay';
+import { contactPlayerKey } from './contactAnimation';
 
 const lastMinute = (clock: NonNullable<Snapshot['clock']>): boolean =>
   clock.half === 2 && clock.seconds >= (NINES.halfMinutes - 1) * 60;
@@ -103,6 +105,13 @@ export class HighlightCalls {
       if (margin === NINES.fieldGoalPoints) return { label, line: clock.siren ? 'Wins it at the siren!' : 'One point in front!' };
     }
     if (previous && stopped) return { label, line: `${who} saves another!` };
+    if (kind === 'held-up' && e.player && snap.contact?.outcome === 'held-up') {
+      const [first] = snap.contact.defenders;
+      if (first && first.side === player?.side && first.slot === player.slot && first.who === player.who &&
+          (!e.playerId || first.who === e.playerId)) {
+        return { label, line: snap.contact.defenders.length === 1 ? `${who} gets under it!` : `${who} and the cover!` };
+      }
+    }
     if (key && kind === 'try' && previous === 'saved') {
       this.saves.set(key, 'scored');
       return { label, line: `${who} saved one. Now he’s scored one!` };
@@ -116,5 +125,72 @@ export class HighlightCalls {
       return { label, line: this.lastLine };
     }
     return { label, line: '' };
+  }
+}
+
+/** Keep at least two seconds before the win, even if the return goes much
+ * further before the first stoppage. The clip never reads an unplayed tick. */
+const RETURN_TICKS = Math.floor(REPLAY_TICKS * .75);
+
+function defensiveWin(e: SimEvent, s: Snapshot): ReplayCall | null {
+  if (e.tick !== s.tick || e.recalled || !e.side || e.slot === undefined ||
+      (e.kind !== 'strip' && e.kind !== 'intercept' && e.kind !== 'charge-down')) return null;
+  const man = s.players.find(p => p.side === e.side && p.slot === e.slot);
+  if (!man?.who || man.binned || man.absent || (e.playerId && e.playerId !== man.who)) return null;
+  const name = surnameOf(e.player);
+  // A charged-down kick can go straight back to the attackers. Credit the block alone.
+  if (e.kind === 'charge-down') return { label: 'Replay charge-down', line: name ? name + ' gets a hand to it!' : '' };
+  const holder = s.ball.holder;
+  if (holder?.side !== man.side || holder.slot !== man.slot || s.attacking !== man.side) return null;
+  // If he is tackled the instant he picks it off the catch picture is
+  // already gone. The new contact still names him as the carrier.
+  if (e.kind === 'strip' && (e.contact?.outcome !== 'strip' || e.contact.resolvedTick !== s.tick ||
+      e.contact.defenders.length !== 1)) return null;
+  const won = e.kind === 'strip' ? e.contact?.defenders[0]
+    : s.interception?.tick === e.tick ? s.interception.player
+    : s.contact?.startedTick === e.tick ? s.contact.carrier : undefined;
+  if (won?.side !== man.side || won.slot !== man.slot || won.who !== man.who) return null;
+  if (e.kind === 'strip') return { label: 'Replay strip', line: name ? name + ' rips it free!' : '' };
+  return { label: 'Replay intercept', line: name ? name + ' picks it off!' : '' };
+}
+
+/** Wait for the return to finish. Two steals in the same scramble share one
+ * clip. A try, save or scoring kick owns its own offer and cancels this one. */
+export class DefensiveReplay {
+  private pending: { tick: number; call: ReplayCall } | null = null;
+  private pursuit: SimEvent | undefined;
+
+  step(s: Snapshot, silent: boolean): { tick: number; call: ReplayCall } | null {
+    if (!this.pending && !this.pursuit && !s.events.length) return null;
+    if (silent || s.events.some(e => e.recalled || highlight(e))) {
+      this.pending = null;
+      this.pursuit = undefined;
+      return null;
+    }
+    // A run-down is announced at first contact. He can still bust free
+    // or ground the ball. Wait for this exact duel to end in a tackle.
+    const chase = s.events.find(e => e.kind === 'run-down' && e.tick === s.tick) ?? this.pursuit;
+    this.pursuit = undefined;
+    if (chase?.duel) {
+      const { winner, loser } = chase.duel;
+      const stop = s.events.find(e => (e.kind === 'tackle' || e.kind === 'big-hit') && e.contact?.startedTick === chase.tick);
+      const c = stop?.contact;
+      if (c?.defenders[0] && contactPlayerKey(c.defenders[0]) === contactPlayerKey(winner) &&
+          contactPlayerKey(c.carrier) === contactPlayerKey(loser)) {
+        const name = surnameOf(winner.name);
+        this.pending = { tick: chase.tick, call: { label: 'Replay run-down', line: name ? name + ' reels him in!' : '' } };
+      } else if (!stop && s.phase?.kind === 'tackle' && s.contact?.startedTick === chase.tick) this.pursuit = chase;
+    }
+    for (const e of s.events) {
+      const call = defensiveWin(e, s);
+      if (call) this.pending = { tick: s.tick, call };
+    }
+    const saved = this.pending;
+    if (!saved) return null;
+    const phase = s.phase?.kind;
+    if (s.tick >= saved.tick && !s.clock?.finished && (phase === 'play' || phase === 'tackle')) return null;
+    this.pending = null;
+    if (s.tick < saved.tick) return null;
+    return { tick: Math.min(s.tick, saved.tick + RETURN_TICKS), call: saved.call };
   }
 }

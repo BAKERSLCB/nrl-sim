@@ -90,6 +90,28 @@ export const LIVE = {
   joinM: 6,
   /** Carrier starts deciding (pass / into contact) with a defender this close. */
   engageM: 4.5,
+  /**
+   * Run on (1): a carrier about to pass keeps the ball when the nearest defender is level with him
+   * (or behind, with nobody in front) and nobody in front is within engageM. 0 = he passes as he would with a man in front.
+   */
+  runOnOn: 1,
+  /** …a man counts as in front once he is more than this far ahead, metres. */
+  runOnAheadM: 0.5,
+  /**
+   * Through the hole: further out than finishFromM, a carrier about to pass also keeps the ball when only one
+   * defender is within this many metres in front of him, and that man is more across than ahead. 0 = off.
+   */
+  holeM: 8,
+  /**
+   * The free man: with wallMen or more defenders within wallM in front of him, the nearest in his path, and a team-mate he
+   * can reach with nobody within freeManM, a carrier is this much likelier to pass, and it goes to that man. 0 = off.
+   */
+  freeManPass: 0.4,
+  freeManM: 8,
+  wallM: 8,
+  wallMen: 3,
+  /** A marked man: he keeps an ordinary pass when a defender is within this many metres of the man he picked. 0 = off. */
+  markedM: 5,
   /** A defender this close to the carrier makes the tackle. */
   tackleReach: 1.2,
   /** The defensive line stands this far off the ruck. */
@@ -105,6 +127,13 @@ export const LIVE = {
   holdGoalLine: 1,
   /** A pass coming down this close to the try line is met: the nearest free defender goes to the receiver while the ball is in the air (#1629). 0 = off. */
   meetPassM: 10,
+  /**
+   * Back himself: this close to the try line, a carrier about to pass keeps it when no
+   * defender can get to him before he is over. 0 = off.
+   */
+  finishFromM: 10,
+  /** …and still counts as clear when the quickest cover would get this far inside tackling reach. */
+  finishSlackM: 0.5,
   /** A big hit drives the carrier back this far. */
   driveBack: 2.5,
   /** A support runner this close can take an offload. */

@@ -1,6 +1,6 @@
 // N10.5 (#154): the next fixture's match art is painted ahead, in the art worker,
 // and kept by kit design until the match scene takes it.
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import { bus } from '../../src/core/events';
 import { createNewGame, getState, loadState, setState } from '../../src/core/state';
 import { acceptLeagueEntry, previewLeagueEntry } from '../../src/systems/leagueEntry';
@@ -71,10 +71,34 @@ describe('the next fixture painted ahead (N10.5)', () => {
     expect(takeFixtureArt(a.key)).toBeNull();
   }, 30_000);
 
-  it("the worker's painting equals painting here, byte for byte", async () => {
+  it('reuses the host’s stand, then repaints a renamed venue in the same texture budget (#2031)', async () => {
     stubWorker('paint');
-    const art = await fixtureArtFor(offsetX, kitsA);
-    const here = paintFixtureArt(offsetX, kitsA);
+    const ground: GroundLook = {
+      stand: 2, sponsor: 1, canteen: 1, fill: 0.44,
+      signs: { kind: 'host', club: 'TIGERS', ground: 'FIGTREE OVAL' },
+    };
+    const first = await fixtureArtFor(offsetX, kitsA, ground);
+    expect(await fixtureArtFor(offsetX, kitsA, structuredClone(ground))).toBe(first);
+    const renamed = await fixtureArtFor(offsetX, kitsA, { ...ground, signs: { kind: 'host', club: 'TIGERS', ground: 'NORTH OVAL' } });
+    expect(posted).toBe(2);
+    expect(fixtureArtPieces(renamed)).toHaveLength(fixtureArtPieces(first).length);
+    expect(renamed.bg.some((c, i) => !sameBytes(c.buf.data, first.bg[i]!.buf.data))).toBe(true);
+    expect(takeFixtureArt(first.key)).toBeNull();
+    expect(takeFixtureArt(renamed.key)).toBe(renamed);
+  }, 30_000);
+
+  const premiers: GroundLook = {
+    stand: 3, sponsor: 2, canteen: 2, fill: 0.77, queue: 7, premierSeason: 5,
+    signs: { kind: 'host', club: 'TIGERS', ground: 'FIGTREE OVAL' },
+  };
+  it.each([undefined, premiers])("the worker's painting equals painting here, byte for byte (%#)", async ground => {
+    stubWorker('paint');
+    const art = await fixtureArtFor(offsetX, kitsA, ground);
+    expect(await fixtureArtFor(offsetX, kitsA, structuredClone(ground))).toBe(art);
+    expect(posted).toBe(1);
+    const here = paintFixtureArt(offsetX, kitsA, ground);
+    expect(art.key).toBe(here.key);
+    expect(art.fg.every((c, i) => sameBytes(c.buf.data, here.fg[i]!.buf.data))).toBe(true);
     expect(art.bg.every((c, i) => sameBytes(c.buf.data, here.bg[i]!.buf.data))).toBe(true);
     for (const view of ['front', 'back'] as const) {
       expect(sameBytes(art.crowd[view].buf.data, here.crowd[view].buf.data)).toBe(true);
@@ -204,6 +228,22 @@ describe('the next fixture painted ahead (N10.5)', () => {
       off();
     }
   }, 30_000);
+
+  it('a disposed host cannot replace the new fixture art with a delayed retry', () => {
+    vi.useFakeTimers();
+    const busy = vi.fn(() => true);
+    const off = initMatchArtAhead({ textures: () => null, busy });
+    try {
+      vi.advanceTimersByTime(0);
+      expect(busy).toHaveBeenCalledOnce();
+      off();
+      vi.advanceTimersByTime(1000);
+      expect(busy).toHaveBeenCalledOnce();
+    } finally {
+      off();
+      vi.useRealTimers();
+    }
+  });
 
   it('uploads the painting one texture per slice, never under a match; another fixture frees them', async () => {
     const live = new Set<string>();

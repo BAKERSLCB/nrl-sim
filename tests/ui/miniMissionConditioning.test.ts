@@ -42,7 +42,7 @@ it('compares both paid paths, the actual cover and the gap to starting before ch
   const preview = q('[data-mini-preview]')!;
   expect(preview.words()).toMatch(/Book the coach.*Workhorse I.*15 → 18.*Workhorse II.*19.8.*\+6 Stamina/);
   expect(q('[data-mini-sacrifice]')?.words()).toContain(s.squad.find(p => p.id === s.lineup.bench[0])!.name);
-  expect(q('[data-mini-conditioning-xp]')?.words()).toMatch(/36 XP.*72.*36 less/);
+  expect(q('[data-mini-conditioning-xp]')?.words()).toMatch(/46.8 XP.*88.2.*41.4 less/);
   expect(q('[data-mini-deadline]')?.words()).toMatch(/By Week 12/);
   expect(preview.querySelectorAll('[data-mini-date]')).toHaveLength(3);
   expect(q('[data-mini-confirm]')!.words()).toContain('$8,000');
@@ -58,7 +58,7 @@ it('guides both swaps, shows the final bench warning and separates Stamina from 
   const home = () => (miniMissionHome(active()) as unknown as StubNode).words();
   expect(home()).toMatch(/0\/2.*Toby.*starting/i);
   openMiniMissionDetail(key);
-  expect(q('[data-mini-conditioning-xp]')?.words()).toContain('36 less');
+  expect(q('[data-mini-conditioning-xp]')?.words()).toContain('41.4 less');
   tap('[data-mini-swap]');
   tap(`[data-mini-bench="${toby().id}"]`);
   closeScreen();
@@ -174,14 +174,15 @@ it('asks before the first point and the fractional drill that reduce the remaini
   expect(active().reward).toContain('+5 Stamina');
   closeModal();
   openDrillsScreen(undefined,'stairwellOfRegret');
-  tap(`[data-drill-player="${id}"]`);
-  expect(q('[data-drills-status]')?.words()).toMatch(/Stamina.*\+5 → \+4\./);
   tap('[data-drills-run]');
+  tap(`[data-drill-player="${id}"]`);
+  expect(q('[data-drill-pick-status]')?.words()).toMatch(/Stamina.*\+5 → \+4\./);
+  tap('[data-drill-start]');
   expect(q('.nrl-confirm-line')?.words()).toContain('+5 → +4.');
   tap('[data-confirm="no"]');
   expect(toby().stats.stamina).toBe(63);
   expect(getState().clubLoop.electrolytes).toBe(50);
-  tap('[data-drills-run]');
+  tap('[data-drill-start]');
   tap('[data-confirm="yes"]');
   expect(active().reward).toMatch(/\+4\.\d+ Stamina/);
   closeModal();

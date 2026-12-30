@@ -39,7 +39,12 @@ it.each(['AU', 'GB'])('prepares and installs the complete regional opening gate 
   expect(activePack().id).toBe('au');
   expect(bytes.size).toBe(0);
   expect(leagueCareerStateProblem(candidate)).toBeNull();
-  expect(candidate.competitions!.instances).toHaveLength(27);
+  expect(candidate.competitions!.instances).toHaveLength(3);
+  expect(candidate.competitions!.calendar!.slots).toHaveLength(21);
+  for (const league of candidate.competitions!.instances) {
+    expect(league.definition.format.kind).toBe('league');
+    expect(league.fixtures.filter(f => f.slot === 1 && f.round === 1)).toHaveLength(4);
+  }
   expect(candidate.league.clubs).toHaveLength(24);
   expect(candidate.freeAgents).toHaveLength(12);
   expect(candidate.playerPopulation.shortlistIds).toEqual(candidate.freeAgents.map(p => p.id));

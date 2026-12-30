@@ -54,6 +54,40 @@ describe('Reserves empty state (#1078)', () => {
   });
 });
 
+describe('A redraw of the bench', () => {
+  it('keeps its place, and starts the other tab at its top', () => {
+    openLineupScreen();
+    const body = document.body as unknown as StubNode;
+    const list = () => body.querySelector('.nrl-side-cards') as StubNode & { scrollTop: number };
+    list().scrollTop = 86;
+    bus.emit('state:changed', getState());
+    expect(list().scrollTop).toBe(86);
+    body.querySelector('[data-side-tab="reserves"]')!.click();
+    try {
+      expect(list().scrollTop || 0).toBe(0);
+    } finally {
+      body.querySelector('[data-side-tab="bench"]')!.click();
+    }
+  });
+});
+
+describe('A redraw of the pitch', () => {
+  it('keeps its place when Safari 26.0 would send it to its top', () => {
+    openLineupScreen();
+    const body = document.body as unknown as StubNode;
+    const field = body.querySelector('.nrl-lineup-field') as StubNode & { scrollTop: number };
+    const replace = field.replaceChildren.bind(field);
+    field.replaceChildren = (...nodes: Parameters<typeof replace>) => { replace(...nodes); field.scrollTop = 0; };
+    field.scrollTop = 92;
+    bus.emit('state:changed', getState());
+    expect(field.scrollTop).toBe(92);
+    for (let tap = 0; tap < 2; tap++) { // into a swap, and out again
+      body.querySelector('[data-swap-start]')!.click();
+      expect(field.scrollTop).toBe(92);
+    }
+  });
+});
+
 describe('Long press to swap on touch (#731 review)', () => {
   /** Fire `ev`'s listeners on a stub node, as the browser would. */
   const fire = (node: StubNode, ev: string): void => {
@@ -126,7 +160,7 @@ describe('a short bench with a free reserve', () => {
     const summary = body.querySelector('.nrl-lineup-summary');
     expect(summary).not.toBeNull();
     expect(summary!.textContent).toMatch(/9\/9 picked/);
-    expect(summary!.textContent).toMatch(/fit/);
+    expect(summary!.textContent).toMatch(/available/);
   });
 });
 
@@ -141,7 +175,7 @@ describe('Fit by kickoff', () => {
     expect(card.textContent).toContain('Fit by kickoff');
     expect(card.attrs['data-out']).toBeUndefined();
     const summary = body.querySelector('.nrl-squad-summary-copy')!;
-    expect(summary.textContent).toContain(`${s.squad.length}/${s.squad.length} fit`);
+    expect(summary.textContent).toContain(`${s.squad.length} available`);
     expect(summary.textContent).not.toContain('on the day');
     body.querySelector('[data-auto-pick]')!.click();
     expect(getState().lineup.starters).toContain(id);

@@ -71,6 +71,55 @@ describe('browser-local Labs', () => {
       expect(readLabs(raw)).toEqual({ visible: false, on: {}, hintsSeen: [] });
     }
   });
+  it('keeps Caller C confined to the enabled test build', () => {
+    vi.stubEnv('VITE_CALLER_C', '1');
+    __setLabs(readLabs(JSON.stringify({ visible: true, on: {}, hintsSeen: [], commentary: 'caller-c' })));
+    expect(commentaryMode()).toBe('caller-c');
+    vi.stubEnv('VITE_RELEASE', '1');
+    expect(commentaryMode()).toBe('off');
+    vi.stubEnv('VITE_RELEASE', '0');
+    vi.stubEnv('VITE_DEV_SETTINGS', '0');
+    expect(commentaryMode()).toBe('off');
+    vi.stubEnv('VITE_DEV_SETTINGS', '1');
+    vi.stubEnv('VITE_CALLER_C', '0');
+    expect(commentaryMode()).toBe('off');
+  });
+  it('defaults to the recorded caller only on the dedicated dev deployment, with no experiment marker', () => {
+    vi.stubEnv('VITE_APP_ENV', 'dev');
+    vi.stubEnv('VITE_DEV_COMMENTARY', '1');
+    __setLabs({ visible: false, on: {}, hintsSeen: [] });
+    expect(commentaryMode()).toBe('caller-c');
+    expect(devSettingsEntryVisible()).toBe(false);
+    expect(labsBlocksAnalytics()).toBe(false);
+    expect(developerSession()).toBeNull();
+    vi.stubEnv('VITE_APP_ENV', 'prod');
+    expect(commentaryMode()).toBe('off');
+    vi.stubEnv('VITE_APP_ENV', 'dev');
+    vi.stubEnv('VITE_DEV_SETTINGS', '0');
+    expect(commentaryMode()).toBe('off');
+    vi.stubEnv('VITE_DEV_SETTINGS', '1');
+    vi.stubEnv('VITE_RELEASE', '1');
+    expect(commentaryMode()).toBe('off');
+  });
+  it('honours existing choices, an explicit Off and Reset all after reloading dev', () => {
+    vi.stubEnv('VITE_APP_ENV', 'dev');
+    vi.stubEnv('VITE_DEV_COMMENTARY', '1');
+    const data = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => data.get(key) ?? null,
+      setItem: (key: string, value: string) => { data.set(key, value); },
+    });
+    for (const mode of ['stock', 'phone', 'off', 'caller-c'] as const) {
+      setCommentaryMode(mode);
+      __setLabs(null);
+      expect(commentaryMode()).toBe(mode);
+      expect(labsBlocksAnalytics()).toBe(mode === 'stock' || mode === 'phone');
+    }
+    turnAllOff();
+    __setLabs(null);
+    expect(commentaryMode()).toBe('off');
+    expect(developerSession()).toBeNull();
+  });
   it('stores voice mode only in Labs and Reset all switches it off', () => {
     const data = new Map<string, string>();
     vi.stubGlobal('localStorage', {

@@ -36,9 +36,9 @@ beforeEach(() => setCareerNamespace(null));
 const SYDNEY = { town: 'Sydney', country: 'AU', lat: -33.8688, lon: 151.2093 };
 
 /** A club loop career opening in the bottom league. */
-async function career(seed = 42): Promise<GameState> {
+async function career(seed = 42, legacyCalendarForQA = false): Promise<GameState> {
   await preparePack('au');
-  const started = await startLeagueCareer({ clubName: 'Quest FC', seed });
+  const started = await startLeagueCareer({ clubName: 'Quest FC', seed, legacyCalendarForQA });
   if (!started.ok) throw Error(started.message);
   const s = getState();
   const preview = previewLeagueEntry(s, s.competitions!.world!.divisions[0]!.id);
@@ -93,8 +93,8 @@ describe('win three league or finals matches', () => {
     expect(validateInput(JSON.parse(JSON.stringify(won)), won.version)).toBeNull();
   });
 
-  it('counts nothing for a trial or a Cup tie regardless of opponent', async () => {
-    await career();
+  it('counts nothing for a trial or a Cup tie regardless of opponent in a saved v1 year', async () => {
+    await career(42, true);
     enterOpenCup();
     // The Open Cup's ties are drawn during the season.
     const drawn = (i: CompetitionInstance) => isOpenCupInstance(i) && i.fixtures.length > 0;

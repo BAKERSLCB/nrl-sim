@@ -7,7 +7,7 @@ import { chromium } from 'playwright-core';
 import { webkit } from 'playwright-core-webkit';
 import { createServer } from 'vite';
 import { toGrounds } from './e2e-webkit/common.mjs';
-import { confirmStartingLeague, setupStep } from './e2e-webkit/newClub.mjs';
+import { confirmStartingLeague, waitForClubForm } from './e2e-webkit/newClub.mjs';
 
 const useWebKit = process.argv.includes('--webkit');
 const image = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==', 'base64');
@@ -122,15 +122,13 @@ try {
 
   const landscape = await open(568, 320);
   const club = landscape.page;
-  await setupStep(club, 1);
+  await waitForClubForm(club);
   await club.fill('[data-nrl-clubname]', 'Test Club');
-  await setupStep(club, 2);
   await club.locator('[data-nrl-start]').tap();
   await club.locator('[data-nrl-league-selection]').waitFor();
   assert.equal(await club.evaluate(msg => window.announcement.show(msg), bulletin), false, 'never interrupts a league choice');
   await confirmStartingLeague(club);
   await club.locator('[data-expansion-work]').tap();
-  if (await club.locator('.nrl-tutorial-skip').count()) await club.locator('.nrl-tutorial-skip').tap();
   await toGrounds(club);
   await club.waitForFunction(() => window.__nrlGame?.scene.isActive('Grounds') && !document.querySelector('.nrl-screen-region, .nrl-expansion'));
   await club.evaluate(async () => (await import('/src/ui/textSize.ts')).applyTextSize('larger'));

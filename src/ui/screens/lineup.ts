@@ -20,7 +20,7 @@ import { roundLabel } from '../../systems/matchday';
 // screens of their own below. Saved at once, so a side picked and then
 // the app closed is not lost. DOM UI kit only; the rules are pure and tested
 // in systems/lineup.ts. No Phaser.
-import { RAIL_QUERY, el, button, hintScroll, openScreen, openModal, closeModal, screenHead, segmented } from '../dom';
+import { RAIL_QUERY, el, button, hintScroll, keepScroll, openScreen, openModal, closeModal, screenHead, segmented } from '../dom';
 import { matchdayTabs } from '../dockTabs';
 import { openCoachCallsScreen } from './coachCalls';
 import { getState, type GameState, type Player, type Position } from '../../core/state';
@@ -44,12 +44,7 @@ import { showSquadPoints, squadPointBadge, squadPointsButton } from './squad';
 import { playersWithSpendablePoints } from '../../systems/training';
 import { ensurePlayerTableStyles } from '../playerTable';
 import { lineupSpecials, type LineupSpecialRow, type LineupSpecials } from '../lineupSpecials';
-import { PLAYS_BY_ID } from '../../data/plays';
-import { PLAYS } from '../../match/league/plays';
-import { ownedPlays, takePlay, validPlays } from '../../systems/playbook';
-import { playFitLine, playFitShort, playWhenLine, todaysNine } from '../playbookText';
-import { openPlaybookScreen } from './playbook';
-import { fitnessPct, openPlayerPage } from './player';
+import { openPlayerPage } from './player';
 import { DEFAULT_PLAYER_COLORS } from '../../config';
 import { kitFromColors, type Kit } from '../../art/match/kit';
 import { portraitDataUrl } from '../../art/portrait';
@@ -58,8 +53,8 @@ import { gearDef } from '../../data/gear';
 import { TWIN_BOOST, twinBond } from '../../systems/miniMissions/twinBond';
 import { ROMAN, TRAITS, playerTraitTier } from '../../data/traits';
 import { gearIcon } from '../clubLoop';
-import { ensurePartsStyles, fitnessTone, playerCard, skillIcon, starsEl, statusPill } from '../parts';
-import { clubReservations, curfewOmitted, lineupAbsences } from '../../systems/playerAvailability';
+import { ensurePartsStyles, injuryRiskTone, riskLabel, playerCard, skillIcon, starsEl, statusPill } from '../parts';
+import { awayDescription, clubReservations, curfewOmitted, lineupAbsences } from '../../systems/playerAvailability';
 import { lineupBoosterLabels } from '../../systems/matchBoosters';
 import { previewWeeklyFatigue, type WeeklyFatiguePreview } from '../../systems/fatiguePreview';
 import { weeklyFatigueOf } from '../../systems/weeklyFatigue';
@@ -325,8 +320,6 @@ ${TWO_ROW_HEAD}
 /* MATCHDAY ▸ Game plan and Plays (#342, #326; screens since #1377): the half-time sheet's rows (3r). */
 .nrl-lineup-plan { display: flex; flex-direction: column; gap: 4px; }
 .nrl-matchday-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; container: nrl-matchday / inline-size; }
-.nrl-matchday-body.nrl-lineup-plays { overflow: hidden; }
-.nrl-matchday-body .nrl-lineup-plays-list { flex: 1 1 auto; min-height: 0; max-height: none; }
 .nrl-lineup-plan-head { display: flex; align-items: baseline; gap: 12px; min-width: 0; }
 .nrl-lineup-plan-sub { flex: 0 1 auto; min-width: 0; font-size: 0.8125rem; color: var(--nrl-text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nrl-lineup-opp { margin-left: auto; flex: 0 1 auto; min-width: 0; font-size: 0.75rem; color: var(--nrl-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -363,22 +356,6 @@ ${PLAN_FIT_CSS}
   .nrl-lineup-plan .nrl-lineup-tac > .nrl-btn { flex: 1 1 calc(50% - 4px); }
   .nrl-lineup-rot-row .nrl-seg { flex: 1 1 auto; max-width: 100%; }
 }
-/* The Plays sheet (#326): the plays owned as rows, a numbered tick for each taken, in the order taken. */
-.nrl-lineup-plays-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 6px; max-height: min(52vh, 320px); max-height: min(52dvh, 320px); overflow-y: auto; overscroll-behavior: contain; }
-.nrl-lineup-play { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 4px 10px; border: 0; border-radius: 10px; background: var(--nrl-button); color: var(--nrl-text); text-align: left; cursor: pointer; min-width: 0; font: inherit; }
-.nrl-lineup-play[aria-pressed="true"] { background: var(--nrl-me); }
-/* Pressed (#604): a button's pressed fill, so it shows under reduced motion too (dom.ts adds the scale). */
-.nrl-lineup-play:not([aria-pressed="true"]):active { background: var(--nrl-raised-hover); }
-.nrl-lineup-play[data-full] { opacity: 0.55; }
-.nrl-lineup-play:focus-visible { outline: 2px solid var(--nrl-accent); outline-offset: -2px; }
-.nrl-lineup-play-tick { flex: 0 0 auto; width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--nrl-line); display: flex; align-items: center; justify-content: center; font-family: var(--nrl-f-num); font-size: 0.875rem; font-weight: 700; box-sizing: border-box; }
-.nrl-lineup-play[aria-pressed="true"] .nrl-lineup-play-tick { background: var(--nrl-accent); border-color: var(--nrl-accent); color: var(--nrl-navy); }
-.nrl-lineup-play-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
-.nrl-lineup-play-name { font-size: 0.875rem; font-weight: 600; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
-.nrl-lineup-play-fit { font-size: 0.6875rem; font-weight: 500; color: var(--nrl-pos); }
-.nrl-lineup-play-fit.nrl-lineup-play-short { color: var(--nrl-accent); }
-.nrl-lineup-play-when { font-size: 0.6875rem; color: var(--nrl-muted); overflow-wrap: anywhere; }
-.nrl-lineup-plays-empty { margin: 4px 0; font-size: 0.8125rem; color: var(--nrl-text-2); }
 @media (max-width: 760px) {
   .nrl-lineup-plan .nrl-seg > .nrl-btn { font-size: 0.9375rem; padding: 0 4px; }
 }
@@ -560,11 +537,10 @@ export function openLineupScreen(missionEdit?: { runKey: string; from?: MiniMiss
     const returning = returnsForKickoff(p);
     const injured = p.injuredWeeks > 0 && !returning;
     const banned = (p.suspendedWeeks ?? 0) > 0;
-    const pct = fitnessPct(p);
     const away = clubReservations(getState()).find(t=>t.away && t.playerId===p.id);
     const omitted = curfewOmitted(getState()) === p.id;
     const word = omitted ? `left out this game${cover ? `, ${cover.name} covers` : ''}`
-      : away ? `away at ${away.title}, back Week ${away.lastWeek + 1}${cover ? `, ${cover.name} covers` : ''}` : injured ? `injured, out ${p.injuredWeeks} weeks` : banned ? `banned ${p.suspendedWeeks} weeks` : `fit ${pct}%`;
+      : away ? `${awayDescription(away.title, false)}, back Week ${away.lastWeek + 1}${cover ? `, ${cover.name} covers` : ''}` : injured ? `injured, out ${p.injuredWeeks} weeks` : banned ? `banned ${p.suspendedWeeks} weeks` : riskLabel(p.injuryRisk);
     // The traits his match sheet will carry, lent gear included: his card wears their tier's frame (#1584).
     const sheetTraits = traitsWithGear(getState(), p);
     const tier = playerTraitTier(sheetTraits.map(t => t.trait));
@@ -573,7 +549,7 @@ export function openLineupScreen(missionEdit?: { runKey: string; from?: MiniMiss
       name: tileName ?? shortName(p.name),
       stars: playerStars(p),
       position: slotPos ? POSITION_SHORT[slotPos] : POSITION_SHORT[p.position],
-      fitness: { tone: omitted || away || injured || banned ? 'alert' : fitnessTone(pct), word: returning ? 'Fit by kickoff' : word },
+      fitness: { tone: omitted || away || injured || banned ? 'alert' : injuryRiskTone(p.injuryRisk), word: returning ? 'Fit by kickoff' : word },
       captain: spot?.kind === 'starter' && roles.captain === p.id,
       kicker: spot?.kind === 'starter' && roles.kicker === p.id,
       ...(tier ? { tier } : {}),
@@ -618,7 +594,9 @@ export function openLineupScreen(missionEdit?: { runKey: string; from?: MiniMiss
       if (banked) {
         const badge = squadPointBadge(banked);
         badges.append(badge);
-        c.setAttribute('aria-label', `${c.getAttribute('aria-label')}. ${badge.title}`);
+        const points = badge.getAttribute('title');
+        const prior = c.getAttribute('aria-label');
+        if (points && prior) c.setAttribute('aria-label', prior + '. ' + points);
       }
       if (state.cardWeek) badges.append(c.querySelector('.nrl-pcard-fit')!);
       body.append(badges);
@@ -632,7 +610,7 @@ export function openLineupScreen(missionEdit?: { runKey: string; from?: MiniMiss
     if (swapping && spot && sameSpot(swapping, spot)) c.setAttribute('data-selected', '');
     if (swapping && !(spot && sameSpot(swapping, spot))) c.setAttribute('data-dim', '');
     const fit = slotPos ? playerFit(p, slotPos) : 1;
-    c.title = `${p.name} · ${positionLabel(p.position)}${slotPos && fit < 1 ? ` · at ${positionLabel(slotPos)} ×${fit}` : ''}${away ? ` · Away at ${away.title} · back Week ${away.lastWeek + 1}${cover ? ` · ${cover.name} covers` : ''}` : injured ? ` · injured, out ${p.injuredWeeks}w` : banned ? ` · suspended, banned ${p.suspendedWeeks}w` : ''}`;
+    c.title = `${p.name} · ${positionLabel(p.position)}${slotPos && fit < 1 ? ` · at ${positionLabel(slotPos)} ×${fit}` : ''}${away ? ` · ${awayDescription(away.title)} · back Week ${away.lastWeek + 1}${cover ? ` · ${cover.name} covers` : ''}` : injured ? ` · injured, out ${p.injuredWeeks}w` : banned ? ` · suspended, banned ${p.suspendedWeeks}w` : ''}`;
     // A tap opens his page; while choosing or swapping, it picks the card for the swap.
     let pressed = 0;
     let held = false;
@@ -657,7 +635,9 @@ export function openLineupScreen(missionEdit?: { runKey: string; from?: MiniMiss
     return c;
   };
 
-  const render = (): void => {
+  // A redraw leaves the pitch where it was: on a short phone the notes under the nine make it scroll.
+  const render = (): void => keepScroll(field, draw);
+  const draw = (): void => {
     const s = getState();
     mission = activeMiniMission(s);
     // A man who has left the club is replaced in the saved lineup as soon as the screen sees it.
@@ -840,9 +820,12 @@ export function openLineupScreen(missionEdit?: { runKey: string; from?: MiniMiss
       const empty = sideTab === 'reserves' && cards.length === 0
         ? el('p', { class: 'nrl-lineup-pick', text: 'No reserves. Everyone in the squad is in the nine or on the bench. Sign more from Recruit.' })
         : null;
-      const list = el('div', { class: 'nrl-lineup-bench nrl-side-cards' }, ...cards, ...(empty ? [empty] : []));
+      const list = el('div', { class: 'nrl-lineup-bench nrl-side-cards', attrs: { 'data-side-list': sideTab } }, ...cards, ...(empty ? [empty] : []));
       hintScroll(list);
+      // The same tab drawn again stays where it was; the other tab starts at its top.
+      const keep = side.querySelector<HTMLElement>(`[data-side-list="${sideTab}"]`)?.scrollTop ?? 0;
       side.replaceChildren(tabs.el, list);
+      if (keep) list.scrollTop = keep;
     }
 
     const fitCount = squad.filter((p) => isSelectable(p, away)).length;
@@ -861,8 +844,8 @@ export function openLineupScreen(missionEdit?: { runKey: string; from?: MiniMiss
     } else {
       summary.replaceChildren(el('span', { class: 'nrl-lineup-summary' },
         el('span', { text: `${pickedN}/${LINEUP_SLOTS.length} picked · rated ${avg} ·` }), ' ',
-        el('span', { text: `${fitCount}/${s.squad.length} fit` })), notes);
-      sub.title = `${pickedN}/${LINEUP_SLOTS.length} picked · nine rated ${avg} as they play · ${fitCount} fit of ${s.squad.length}${notes}`;
+        el('span', { text: `${fitCount} available` })), notes);
+      sub.title = `${pickedN}/${LINEUP_SLOTS.length} picked · nine rated ${avg} as they play · ${fitCount} available of ${s.squad.length}${notes}`;
     }
     swapBtn.setAttribute('aria-pressed', String(choosing || swapping !== null));
   };
@@ -1058,52 +1041,4 @@ export function openPlanScreen(): HTMLElement {
   render();
   const off = bus.on('state:changed', () => { if (plan.isConnected) render(); });
   return openScreen(screen, off, 'plan');
-}
-
-/** MATCHDAY ▸ Plays (#326; a screen since #1377): the plays owned, tap to take or leave out; a way to the Playbook. */
-export function openPlaysScreen(): HTMLElement {
-  ensureLineupStyles();
-  const playsSub = el('span', { class: 'nrl-lineup-plan-sub' });
-  const playsList = el('div', { class: 'nrl-lineup-plays-list', attrs: { 'data-plays-list': '' } });
-  const toBook = button('Playbook ▸', () => openPlaybookScreen({ label: 'Plays', open: openPlaysScreen }), { class: 'nrl-btn-outline' });
-  toBook.setAttribute('data-plays-playbook', '');
-  const body = el('div', { class: 'nrl-lineup nrl-lineup-plan nrl-lineup-plays nrl-matchday-body' },
-    el('div', { class: 'nrl-lineup-plan-head' }, playsSub),
-    playsList,
-    el('div', { class: 'nrl-lineup-plan-foot' }, toBook),
-  );
-  const sheet = el('div', { class: 'nrl-screen nrl-matchday-screen', attrs: { 'data-plays-sheet': '' } },
-    screenHead('', { lead: [matchdayTabs('plays')] }), body);
-  const render = (): void => {
-    const s = getState();
-    const owned = ownedPlays(s);
-    const taken = validPlays(s.lineup.plays, owned);
-    playsSub.textContent = owned.length === 0 ? 'None bought yet' : `${taken.length} of ${PLAYS.takeMax} · your half picks what suits; order breaks ties`;
-    if (owned.length === 0) {
-      playsList.replaceChildren(el('p', { class: 'nrl-lineup-plays-empty', text: 'Buy plays on the Playbook: hire an attack coach and he opens a family of them.' }));
-      return;
-    }
-    const nine = todaysNine(s);
-    playsList.replaceChildren(...owned.flatMap((id) => {
-      const play = PLAYS_BY_ID[id];
-      if (!play) return [];
-      const at = taken.indexOf(id);
-      const full = at < 0 && taken.length >= PLAYS.takeMax;
-      const short = playFitShort(play, nine);
-      const row = el('button', {
-        class: 'nrl-lineup-play',
-        attrs: { type: 'button', 'data-play': id, 'aria-pressed': String(at >= 0), title: full ? 'Three is the most' : playFitLine(play, nine) },
-        onClick: () => takePlay(id),
-      },
-      el('span', { class: 'nrl-lineup-play-tick', attrs: { 'aria-hidden': 'true' }, text: at >= 0 ? String(at + 1) : '' }),
-      el('span', { class: 'nrl-lineup-play-text' },
-        el('span', { class: 'nrl-lineup-play-name' }, play.name, el('span', { class: `nrl-lineup-play-fit${short.ok ? '' : ' nrl-lineup-play-short'}`, text: short.text })),
-        el('span', { class: 'nrl-lineup-play-when', text: full ? 'Three is the most: leave one out first' : playWhenLine(play) })));
-      if (full) row.setAttribute('data-full', '');
-      return [row];
-    }));
-  };
-  render();
-  const off = bus.on('state:changed', () => { if (sheet.isConnected) render(); });
-  return openScreen(sheet, off, 'plays');
 }

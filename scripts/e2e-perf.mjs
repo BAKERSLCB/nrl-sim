@@ -71,7 +71,7 @@ import { weeksAdvanced } from './e2e-week-count.mjs';
 import { advanceProfileMarkdown, installAdvanceProfile } from './e2e-perf-advance.mjs';
 import { frameStats, playbackSample } from './e2e-perf-playback.mjs';
 import { openInbox, toGrounds } from './e2e-webkit/common.mjs';
-import { confirmStartingLeague, setupStep } from './e2e-webkit/newClub.mjs';
+import { confirmStartingLeague, waitForClubForm } from './e2e-webkit/newClub.mjs';
 import { HOST, requireFreePort, startPreview } from './lib/previewServer.mjs';
 
 const argv = process.argv.slice(2);
@@ -448,6 +448,8 @@ async function run() {
     new MutationObserver(() => {
       document.querySelector('.nrl-mo-restart [data-restart-lane="middle"]')?.click();
       document.querySelector('.biff[data-mode=intro] [data-hb-skip], .biff[data-mode=result] [data-hb-continue]')?.click();
+      // A win, a miss or a "Now open" card holds the dock until closed, as in e2e-season.mjs.
+      document.querySelector('[data-reward-close]')?.click();
     }).observe(document, { childList: true, subtree: true, attributeFilter: ['data-mode'] });
     window.__nrlLongTasks = [];
     try {
@@ -475,11 +477,10 @@ async function run() {
     const t = await page.evaluate(() => Math.round(performance.now()));
     return `${t} ms since navigation start in-page`;
   });
-  // The new club's Club and Start steps (SuperCOOKED 13, 14), outside the timings.
+  // The new club form, outside the timings.
   await page.evaluate(() => window.__nrlRestoreClock());
-  await setupStep(page, 1);
+  await waitForClubForm(page);
   await page.fill('[data-nrl-clubname]', 'Budget FC');
-  await setupStep(page, 2);
   await timed('Start → grounds (textures painted, HUD up)', async () => {
     await page.waitForFunction(() => !document.querySelector('[data-nrl-start]')?.disabled);
     await clickTimed('[data-nrl-start]');
@@ -489,7 +490,6 @@ async function run() {
     await page.locator('[data-expansion-work]').tap();
     await page.waitForFunction(() => document.querySelector('.nrl-dock') && window.__nrlGame?.scene.isActive('Grounds'));
   });
-  if (await page.locator('.nrl-tutorial-skip').count()) await page.locator('.nrl-tutorial-skip').tap();
   await wait(500);
   await timed('grounds frame rate (3 s)', async () => {
     const fps = await page.evaluate(() => new Promise((res) => {

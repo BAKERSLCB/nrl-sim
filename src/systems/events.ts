@@ -1,3 +1,4 @@
+import { repDuty } from './repDuty';
 import { awaitingCampReplay } from './parkedLeagueFixture';
 // src/systems/events.ts — the random events deck (GitHub #75). Draws at most one
 // card a week from data/events.ts, resolves the player's choice (or the card's
@@ -24,6 +25,7 @@ import { BOARD, EVENTS, ON_FIELD, SQUAD_CAP, WEEKS_PER_SEASON, WILDCARDS } from 
 import { transferBetweenClubs } from './playerTransfers';
 import { bookPlayerMovement } from './playerCareer';
 import { answerBid, BID_ANSWERS, bidAnswerProblem, bidVerdict, starBidDue, starBidStands, type BidAnswer } from './starBid';
+import { recordWeek } from '../core/financeWeeks';
 import { stampMovement } from './economy';
 import { sponsorPerkOn } from './sponsors';
 import { applyAssignmentAward } from './assignmentTraining';
@@ -255,7 +257,8 @@ export function rivalStar(state: GameState, club: RivalClub | undefined) {
   if (state.squad.length >= SQUAD_CAP || !club?.squad || club.id === PLAYER_ID) return;
   const own = state.squad.map(overallRating).sort((a, b) => b - a);
   const cut = own[Math.min(ON_FIELD, own.length) - 1] ?? 0;
-  const player = club.squad.filter((p) => p.injuredWeeks <= 0)
+  const away = repDuty(state)?.get(club.id);
+  const player = club.squad.filter((p) => p.injuredWeeks <= 0 && !away?.has(p.id))
     .sort((a, b) => overallRating(b) - overallRating(a) || a.id.localeCompare(b.id))[0];
   if (!player || overallRating(player) <= cut) return;
   const fee = signingFee(state,player);
@@ -279,9 +282,8 @@ export function deckWaitsForLeagueChoice(state: Pick<GameState, 'competitions'>)
 }
 
 /**
- * Classic week windows, read on a League career year. A 25-week year maps onto
- * the 27-week Classic scale, so weeks 1–4 stay the pre-season block and the
- * finals sit past a [1, 24] window. Equal lengths stay as written.
+ * Classic week windows, read on a League career year. Scale the early and mid-season
+ * windows to the saved year. Keep both finals outside regular-season windows.
  */
 function cardWeek(state: GameState): number {
   const slots = leagueCareerEvents(state) ? state.competitions!.calendar!.slots.length : 0;
@@ -943,13 +945,16 @@ export function eventsTick(state: GameState, sheets = state.miniMissions?.sheets
 /** Share the ordinary ledger and the already-booked transfer with binding replies. */
 export function bookDecision(a: Applied) {
   const movements = a.money.map(m => ({ ...m, stamp: stampMovement(a.state, m.reason) }));
-  const state = movements.reduce((s, m) => m.booked ? s : bookPlayerMovement(s, m.amount, m.stamp.line, m.stamp), a.state);
+  const state = movements.reduce((s, m) => {
+    const paid = m.booked ? s : bookPlayerMovement(s, m.amount, m.stamp.line, m.stamp);
+    return { ...paid, financeWeeks: recordWeek(paid.financeWeeks, m.stamp, m.amount) };
+  }, a.state);
   return { state, movements, news: a.news };
 }
 
 export function publishDecision({ state, movements, news }: ReturnType<typeof bookDecision>): void {
   for (const { amount, reason, stamp } of movements) bus.emit('money:changed', {
-    delta: amount, reason, balance: state.money, booked: true, stamp: { season: stamp.season, week: stamp.week },
+    delta: amount, reason, balance: state.money, booked: true, weeklyBooked: true, stamp: { season: stamp.season, week: stamp.week },
   });
   for (const n of news) bus.emit('ui:notify', n);
 }
@@ -961,6 +966,7 @@ function commit(a: Applied): void {
   setState({
     squad: state.squad, reputation: state.reputation, boardPatience: state.boardPatience,
     eventDeck: state.eventDeck, league: state.league, money: state.money, finance: state.finance,
+    ...(state.financeWeeks ? { financeWeeks: state.financeWeeks } : {}),
     capAccount: state.capAccount, lineup: state.lineup, miniMissions: state.miniMissions,
     // A sale to a Big Three club can return his gear, and puts anyone they cut on the market.
     freeAgents: state.freeAgents, playerPopulation: state.playerPopulation, clubLoop: state.clubLoop,

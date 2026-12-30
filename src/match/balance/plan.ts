@@ -8,7 +8,7 @@ import { WEEKLY_FATIGUE } from '../../data/cards';
 import { STANDARD_POSITIONS } from '../league/sheets';
 import { POSITIONS } from '../../data/player';
 import type { RosterStats, WeatherKind } from '../../sim/events';
-import { DIFFICULTIES, type Difficulty } from '../../config';
+import type { Difficulty } from '../../config';
 import { isCoachCall, type CoachCall } from '../league/calls';
 import { isPlayId, type PlayId } from '../../data/plays';
 import { isSpecialId, type SpecialId } from '../../data/specials';
@@ -68,13 +68,13 @@ export interface SideSpec {
    * a style's own squads can be played against a level rival (#322).
    */
   style?: AttackPreset;
-  /** A `player` squad's difficulty (its start rating); normal unless given. */
+  /** New balance runs use the Normal starting squad. */
   difficulty?: Difficulty;
   /** A `player` squad with its star swapped for a first-grader at his position (what the squad's shape is worth). */
   noStar?: boolean;
   /** Set plays taken into the match (#326), in order, at most three (`plays.on` 0 ignores them). */
   plays?: PlayId[];
-  /** This side is the rival of a player on this difficulty: it plays with the difficulty's edge after the spread (`difficulty.<d>.rivalEdge`), as matchday.ts gives it (N12.2). */
+  /** This side is the rival of a player on this difficulty: it plays with the difficulty's edge after the spread (`difficulty.normal.rivalEdge`), as matchday.ts gives it (N12.2). */
   rivalOf?: Difficulty;
 }
 
@@ -250,8 +250,8 @@ export function checkPlan(p: Plan): string[] {
       if (spec.squad !== undefined && spec.club !== undefined) errs.push(`${s.name} ${side}: a side is a club or a squad, not both`);
       if (spec.style !== undefined && !isAttackPreset(spec.style)) errs.push(`${s.name} ${side}: unknown style "${spec.style}"`);
       if (spec.style !== undefined && spec.squad !== 'rival') errs.push(`${s.name} ${side}: style needs squad rival`);
-      if (spec.difficulty !== undefined && !DIFFICULTIES.includes(spec.difficulty)) errs.push(`${s.name} ${side}: difficulty must be easy / normal / hard`);
-      if (spec.rivalOf !== undefined && !DIFFICULTIES.includes(spec.rivalOf)) errs.push(`${s.name} ${side}: rivalOf must be easy / normal / hard`);
+      if (spec.difficulty !== undefined && spec.difficulty !== 'normal') errs.push(`${s.name} ${side}: difficulty must be normal`);
+      if (spec.rivalOf !== undefined && spec.rivalOf !== 'normal') errs.push(`${s.name} ${side}: rivalOf must be normal`);
     }
   }
   if (p.base) errs.push(...checkTuning(p.base).map((e) => `base: ${e}`));

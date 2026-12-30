@@ -3,7 +3,7 @@ import { bus } from '../core/events';
 import { getActiveSlot } from '../core/save';
 import { stateInstallation, type Fixture, type GameState } from '../core/state';
 import { browserStorage, careerNamespace, type StorageLike } from '../core/storage/local';
-import { clubReady, demoBlocked } from '../commercial/demo';
+import { demoBlocked, localDemoEnded } from '../commercial/demo';
 import { fixtureBridge } from '../systems/competitionCalendar';
 import { isFinalsRound, PLAYER_ID } from '../systems/fixtures';
 import { kickoffDelay, localDay, openMilestones } from './careerMilestones';
@@ -72,6 +72,8 @@ export function initGameAnalytics(start: GameState, fresh: boolean, options: Car
   function first(name: 'first_signing' | 'first_starting_nine_change' | 'first_facility_built' | 'demo_completed'): void {
     if (current() && marks.first(name)) track(name, {});
   }
+  // A reload can follow a successful write before its settlement event was delivered.
+  if (localDemoEnded(start)) first('demo_completed');
   const off = [
     bus.on('state:changed', next => {
       const before = state;
@@ -105,6 +107,7 @@ export function initGameAnalytics(start: GameState, fresh: boolean, options: Car
           }
         }
       }
+      if (localDemoEnded(state)) first('demo_completed');
     }),
     bus.on('match:started', ({ fixture }) => {
       const club = state.clubId ?? PLAYER_ID;
@@ -136,7 +139,6 @@ export function initGameAnalytics(start: GameState, fresh: boolean, options: Car
     bus.on('facility:built', () => first('first_facility_built')),
     bus.on('week:advanced', () => { if (!state.prologue && current() && demoBlocked(state)) first('demo_completed'); }),
     bus.on('commercial:demoEnded', () => { if (!state.prologue) first('demo_completed'); }),
-    bus.on('commercial:clubReady', () => { if (clubReady(state) && demoBlocked(state)) first('demo_completed'); }),
     bus.on('season:ended', ({ season }) => { if (current()) track('season_finished', {}, String(season)); }),
   ];
   return () => off.forEach(unsubscribe => unsubscribe());

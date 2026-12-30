@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, IPHONE_UA, OUT_ROOT, toGrounds, confirmStartingLeague, reachProblems, setupStep } from '../common.mjs';
+import { BASE, IPHONE_UA, OUT_ROOT, toGrounds, confirmStartingLeague, reachProblems, waitForClubForm } from '../common.mjs';
 
 export async function runRecruitCards(browser) {
   const out = join(OUT_ROOT, 'webkit', 'recruit-cards');
@@ -57,13 +57,11 @@ export async function runRecruitCards(browser) {
     };
     try {
       await page.goto(BASE);
-      await setupStep(page);
+      await waitForClubForm(page);
       await press('[data-nrl-start]');
       await page.evaluate(() => window.__restoreRecruitClock());
       await confirmStartingLeague(page, press);
       await press('[data-expansion-work]');
-      await press('.nrl-tutorial-skip');
-      await page.waitForSelector('.nrl-tutorial', { state: 'detached' });
       // #1377: no home tab; the lit tab (or CLUB, for its tiles) closes what is up. Clicks: portrait has no touch.
       const home = () => toGrounds(page, (loc) => loc.click());
       await home();

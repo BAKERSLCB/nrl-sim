@@ -8,7 +8,7 @@ import { LINEUP_SLOTS } from '../../src/systems/lineup';
 
 const profile = AU_CAREER_PROFILE;
 const big = bigThreeForProfile(profile.id)!;
-const settings = ['easy', 'normal', 'hard'] as const;
+const difficulty = 'normal';
 const starts = ['local', 'academy'] as const;
 
 function cover(people: readonly { position: string }[], slots: readonly string[]): boolean {
@@ -25,7 +25,7 @@ describe('opening catalogue supply', () => {
     const starters = new Set<string>();
     const strengths = new Map<string, Set<string>>();
     const flexibleSlots = new Map<string, Set<string>>();
-    for (const start of starts) for (const difficulty of settings) for (let seed = 1; seed <= 168; seed++) {
+    for (const start of starts) for (let seed = 1; seed <= 504; seed++) {
       const opening = dealOpeningPlayers(seed, difficulty, start);
       const everyone = [...opening.squad, ...opening.freeAgents, ...Object.values(opening.rivals).flat()];
       expect(new Set(everyone.map(player => player.profile.id)).size, `${start} ${difficulty} ${seed}`).toBe(everyone.length);

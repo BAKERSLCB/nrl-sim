@@ -1,7 +1,7 @@
 # QA — PWA (BAK-204 / WU-16)
 
-The install and offline behaviours below cannot run headless; they require real
-devices/browsers. Run these manually before shipping a build.
+Use physical devices to check installation and the standalone launch. The
+Chromium checks below exercise offline reopening and updates in a disposable browser.
 
 ## Prerequisites
 - `npm run build` (runs `prebuild` → generates icons) then serve `dist/` over
@@ -66,6 +66,25 @@ it is and asks before swapping itself.
    A keeps playing, even after its service worker changes. Finish the match
    in A. After **Back to Club**, choose **Reload** there and confirm the saved
    career can resume offline. Repeat with just one tab and a new version.
+
+### UK career updates in Chromium (#2124)
+
+Build three web outputs from an isolated checkout with the same `BASE_PATH`
+and Git HEAD so the build label stays the same. Build with the old worker
+configuration first, restore the new configuration and rebuild, then change a
+UK club's name in `src/content/uk.ts` and build again. Keep the temporary content
+edit out of the PR. Use a regular non-release build so the script can read the loaded pack via
+the career test hook. For the unchanged control the worker itself must differ.
+
+```bash
+node scripts/e2e-pwa-uk-update.mjs <before> <unchanged-pack-update> <changed-pack-update> /nrl-sim/
+```
+
+Omit the last argument for root builds. Set `CHROMIUM_PATH` when Chromium is
+installed outside Playwright's cache. The script uses a local server that switches
+between real build directories and clears Chromium's HTTP cache. It checks
+first-load handoff, offline Reload and Continue with unchanged and changed UK
+chunks, invalid server responses, recovery after eviction, and AU-only use.
 
 ## Notes
 - A single tab can activate the new service worker for the whole origin. Each

@@ -7,7 +7,7 @@
 import type { Events } from '../core/events';
 import type { GameState, MissionOffer } from '../core/state';
 import {
-  lunchOfferReason, lunchOfferSponsor, MISSION_FIRST_WEEK, MISSION_LAST_AWAY_WEEK, MISSION_LONG_INJURY_WEEKS, MISSION_OFFER_RULES, MISSION_OFFER_WEEKS,
+  lunchOfferReason, lunchOfferSponsor, MISSION_FIRST_WEEK, lastAwayWeek, MISSION_LONG_INJURY_WEEKS, MISSION_OFFER_RULES, MISSION_OFFER_WEEKS,
   MISSION_IDS, MISSIONS, type LunchSponsorId, type MissionId, type MissionOfferReason,
 } from '../data/missions';
 import { SPONSORS } from '../data/sponsors';
@@ -24,9 +24,16 @@ export function missionOfferRoll(seed: number, season: number, week: number, mis
   return makeRng(hashString(`mission-offer:${seed}:${season}:${week}:${missionId}`)).next();
 }
 
+// Keep the expected number of random offers per season before cooldowns.
+// Event-triggered offers, gap lengths and the saved RNG stream stay unchanged.
+export function offerChance(missionId: MissionId, slots?: number): number {
+  const offset = MISSION_FIRST_WEEK + MISSIONS[missionId].weeks - 2;
+  return MISSION_OFFER_RULES[missionId].chance * ((lastAwayWeek() - offset) / (lastAwayWeek(slots) - offset));
+}
+
 /** The last week `missionId` can leave and still be back before the finals. */
-function lastLeaveWeek(missionId: MissionId): number {
-  return MISSION_LAST_AWAY_WEEK - MISSIONS[missionId].weeks + 1;
+function lastLeaveWeek(state: GameState, missionId: MissionId): number {
+  return lastAwayWeek(state.competitions?.calendar?.slots?.length) - MISSIONS[missionId].weeks + 1;
 }
 
 /** The calendar count the career is on: the slots settled so far. */
@@ -40,7 +47,7 @@ export function missionOfferProblem(state: GameState, missionId: MissionId): str
   if (!mission) return 'unknown mission';
   if (!clubLoopOn(state) || state.competitions?.leagueCareer?.phase !== 'active') return 'closed';
   if (state.week < MISSION_FIRST_WEEK) return 'too early';
-  if (state.week > lastLeaveWeek(missionId)) return 'too late';
+  if (state.week > lastLeaveWeek(state, missionId)) return 'too late';
   if (mission.building && !state.facilities.some(f => f.defId === mission.building)) return 'no building';
   const m = state.clubLoop.missions;
   if (m.offers.some(o => o.missionId === missionId)) return 'already on offer';
@@ -70,7 +77,7 @@ export function postMissionOffer(state: GameState, missionId: MissionId, why: Mi
   if ((missionId === 'showAndTell') !== (why === 'afterOutreach')) return state;
   if (missionOfferProblem(state, missionId)) return state;
   const now = calendarCount(state);
-  const open = Math.min(MISSION_OFFER_WEEKS - 1, lastLeaveWeek(missionId) - state.week);
+  const open = Math.min(MISSION_OFFER_WEEKS - 1, lastLeaveWeek(state, missionId) - state.week);
   const offer: MissionOffer = { missionId, offeredAt: now, lapsesAfter: now + open, why };
   const m = state.clubLoop.missions;
   return { ...state, clubLoop: { ...state.clubLoop, missions: {
@@ -126,7 +133,7 @@ export interface MissionOfferChanges {
 export function settleMissionOffers(state: GameState, opts: { final: boolean; longInjury: boolean }): MissionOfferChanges {
   const m = state.clubLoop.missions;
   const now = calendarCount(state);
-  const gone = (o: MissionOffer): boolean => opts.final || now > o.lapsesAfter || state.week > lastLeaveWeek(o.missionId);
+  const gone = (o: MissionOffer): boolean => opts.final || now > o.lapsesAfter || state.week > lastLeaveWeek(state, o.missionId);
   const lapsed = m.offers.filter(gone);
   let next = lapsed.length ? { ...state, clubLoop: { ...state.clubLoop, missions: { ...m, offers: m.offers.filter(o => !gone(o)) } } } : state;
   const seed = state.competitions?.leagueCareer?.scheduleSeed;
@@ -140,7 +147,7 @@ export function settleMissionOffers(state: GameState, opts: { final: boolean; lo
       const why: MissionOfferReason | null = missionId === 'longLunch' ? (lunch ? lunchOfferReason(lunch) : null)
         : missionId === 'showAndTell' ? (outreachDayLastWeek(next) && supporterCount(next.reputation) < SUPPORTERS_TOP ? 'afterOutreach' : null)
         : missionId === 'bushBus' && opts.longInjury ? 'longInjury'
-          : missionOfferRoll(seed, state.season, state.week, missionId) < MISSION_OFFER_RULES[missionId].chance ? 'random' : null;
+          : missionOfferRoll(seed, state.season, state.week, missionId) < offerChance(missionId, state.competitions?.calendar?.slots?.length) ? 'random' : null;
       if (why) next = postMissionOffer(next, missionId, why);
     }
   }

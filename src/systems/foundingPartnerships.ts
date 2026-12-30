@@ -131,7 +131,7 @@ function routes(original: GameState, state: GameState, steps: [Step, Step]): Fou
         return name + (trait?.playerId === p.id && trait.trait ? ` + ${TRAITS[trait.trait].name}` : '');
       };
       const call = cutOut ? `Cut-out ${edge}` : 'Offload';
-      const cost = cutOut && !ownsPlay(state, CUT_OUT) ? [`Cut-out costs ${fmtMoney(PLAYS_BY_ID[CUT_OUT].price)} in the Playbook.`] : [];
+      const cost = cutOut && !ownsPlay(state, CUT_OUT) ? [`Cut-out costs ${fmtMoney(PLAYS_BY_ID[CUT_OUT].price)} on Matchday, Plays.`] : [];
       const when = cutOut ? playWhenLine(PLAYS_BY_ID[CUT_OUT], true)
         : `Call on tackles 1–${CALLS.offload.beforeTackle}. The Jets fullback supports the prop for ${CALLS.offload.plays} carries.`;
       found.push({

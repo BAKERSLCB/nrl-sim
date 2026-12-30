@@ -2,13 +2,12 @@
 //
 // A nav screen (it sits between the HUD and the nav like Fixtures) with a row
 // of page tabs, the page, and a footer with the build label, an update button
-// when a new build is waiting and Replay tutorial; the ✕ closes it. Pages are data
+// when a new build is waiting; the ✕ closes it. Pages are data
 // (pages.ts for the club, nines.ts for the match) so they can be edited without
 // touching this file. No Phaser.
 
 import { buildLabel } from '../buildInfo';
 import { button, closeScreen, el, openModal, screenHead } from '../dom';
-import { startTutorial } from '../tutorial';
 import { reloadForUpdate, updateReady } from '../../fx/pwa';
 import { CLUB_PAGES, guidePageForCareer, type GuideFigure, type GuidePage, type GuideScreen, type GuideSection } from './pages';
 import { openFinanceScreen } from '../screens/finance';
@@ -17,7 +16,7 @@ import { openLineupScreen } from '../screens/lineup';
 import { openLadderScreen } from '../screens/fixtures';
 import { openBuildScreen } from '../screens/build';
 import { openCoachCallsScreen } from '../screens/coachCalls';
-import { openPlaybookScreen } from '../screens/playbook';
+import { openPlaysScreen } from '../screens/playbook';
 import { openInboxScreen } from '../inbox';
 import { NINES_PAGE } from './nines';
 import { bonusZoneSvg } from './zonePicture';
@@ -39,7 +38,7 @@ export const GUIDE_SCREENS: Record<GuideScreen, { label: string; open: () => voi
   ladder: { label: 'Open Ladder', open: () => openLadderScreen() },
   build: { label: 'Open Build', open: () => openBuildScreen() },
   calls: { label: 'Open Coach calls', open: () => openCoachCallsScreen() },
-  playbook: { label: 'Open Playbook', open: () => openPlaybookScreen() },
+  plays: { label: 'Open Plays', open: () => openPlaysScreen() },
 };
 
 /** Each picture's markup (a static SVG built from the page's facts). */
@@ -123,12 +122,6 @@ export function openGuideScreen(pageId?: string): HTMLElement {
   if (updateReady()) {
     foot.append(button('New version: reload', () => reloadForUpdate(), { class: 'nrl-guide-update nrl-btn-primary' }));
   }
-  foot.append(
-    button('Replay tutorial', () => {
-      closeScreen();
-      startTutorial(true);
-    }, { class: 'nrl-guide-replay' }),
-  );
 
   const rail = el('div', { class: 'nrl-guide-rail' }, tabs);
   const sub = el('span', { class: 'nrl-screen-sub', text: `${GUIDE_PAGES.length} topics` });

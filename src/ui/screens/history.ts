@@ -182,7 +182,7 @@ export interface HistoryRowView {
   pfpa: string;
   /** Ladder points: two a win, one a draw. */
   pts: string;
-  /** The player of the season: most player-of-the-match awards, else the top try-scorer. */
+  /** The player of the season, with the leading try-scorer as a fallback for seasons without awards. */
   player: string;
   /** The rest of the season in a line: how it ended past the ladder, the top try-scorer, the rules it was played under. */
   note: string;
@@ -192,13 +192,15 @@ export interface HistoryRowView {
 
 export function historyRowView(entry: SeasonHistoryEntry, state: Pick<GameState, 'finance' | 'money' | 'history'>): HistoryRowView {
   const best = computeRecords({ history: state.history, squad: [], season: 0 }).bestFinish;
-  const potm = entry.review?.potm?.best;
+  const awards = entry.review?.potm;
+  const potm = awards?.best;
   const top = entry.topScorer;
-  const player = potm ? potm.name : top ? top.name : '—';
+  const player = awards ? potm?.name ?? '—' : top?.name ?? '—';
   const notes: string[] = [];
   const out = fmtFinalsOutcome(entry);
   if (out) notes.push(out[0]!.toUpperCase() + out.slice(1));
   if (potm) notes.push(`${potm.count} player-of-the-match award${potm.count === 1 ? '' : 's'}`);
+  else if (awards) notes.push(`${awards.total} club player-of-the-match award${awards.total === 1 ? '' : 's'}`);
   if (top && (potm || top.tries > 0)) notes.push(`top try-scorer ${top.name} (${top.tries})`);
   const rules = fmtRulesNote(entry);
   if (rules) notes.push(rules);
