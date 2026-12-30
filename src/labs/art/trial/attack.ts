@@ -1,9 +1,8 @@
 import { inPlay, MID_Y } from '../../../match/core/field';
 import type { PlayerSnap, Side, Snapshot } from '../../../match/core/snapshot';
-import { inPassWindow } from '../../../match/league/tactics';
 import { screenHeading } from '../../../match/view/screenFacing';
 import { tiredLevel } from '../../../match/view/playerPicture';
-import type { Signals } from '../../../match/view/support';
+import { inPassWindow, type Signals } from '../../../match/view/support';
 import type { Uniform } from './frame';
 import type { PitchPicture } from './pose';
 
