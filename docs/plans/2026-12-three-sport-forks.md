@@ -1,6 +1,6 @@
 # Rugby union, Aussie rules and gridiron: the fork plan
 
-**Updated 26 December 2026 · Planning only until rugby league launches.** Follow-up to [#1903](https://github.com/ch-leon/nrl-sim/issues/1903) and [PR #1905](https://github.com/ch-leon/nrl-sim/pull/1905). The three games are in scope. No new build has been authorised by this plan.
+**Updated 29 December 2026 · Aussie Rules has started. Union and Gridiron are planning only until rugby league launches.** Follow-up to [#1903](https://github.com/ch-leon/nrl-sim/issues/1903) and [PR #1905](https://github.com/ch-leon/nrl-sim/pull/1905). The three games are in scope. This plan authorises no build. Leon [asked for Aussie Rules to start](../project/records/decision-log/three-more-sports-formats-and-timing.md#29-december-2026--aussie-rules-starts-first) on 29 December.
 
 | Order | Whole game | Decision to prove on a phone | Match |
 |---|---|---|---|
@@ -20,8 +20,9 @@ Each whole-game plan owns its club design, first ten minutes and ordered backlog
 | 25 December | Gridiron is **eight a side, with most players playing both attack and defence** |
 | 25 December | **Plan only** until rugby league has launched |
 | 26 December | [Direction endorsed for planning](../project/records/decision-log/three-more-sports-formats-and-timing.md): finish all three, prove the club decision early and play a season before advancing to the next sport |
+| 29 December | [Start Aussie Rules now](../project/records/decision-log/three-more-sports-formats-and-timing.md#29-december-2026--aussie-rules-starts-first), in its own repository, ahead of the launch and ahead of Union |
 
-The order above follows that direction. Numerical settings, working names and release choices remain proposals. See
+The order above follows that direction, except that Aussie Rules now starts first. Numerical settings, working names and release choices remain proposals. See
 [Questions for Leon](#questions-for-leon).
 
 ## What already exists
@@ -35,7 +36,9 @@ The order above follows that direction. Numerical settings, working names and re
   jumper, read which end of the lineout the defence has loaded, and choose the throw. It is commit
   `404ff70d4` on the branch `codex/union-lineout-build-test`, on Leon's Mac only. The union design
   uses its lineout idea and starting numbers, so nothing depends on the branch surviving.
-- **Nothing** for Aussie rules or gridiron.
+- **Aussie rules:** a fork, `BAKERSLCB/big-coach-afl`, pinned at league revision `724b21e9`. It has its own
+  identity and slice A1 first. Its docs are the live ones from here; the copies in this repository stay as the plan it started from.
+- **Nothing** for gridiron.
 
 ## What basketball cost up to its first playable season
 
@@ -104,7 +107,7 @@ carry over, it is nearer 16,000 to 18,000, so slice U1 checks that first.
 | C | Fork from basketball | Already stripped | Its positions, stats, squads, weather, draws, grass and posts have been changed or removed. Union would have to put most of that back |
 | D | One shared codebase with sport settings | Fixes land everywhere | Turned down on 16 December, and nothing since has changed the reasons |
 
-**Working approach B.** After the launch hold, pin the exact league revision. Keep the league remote and separate game repositories. Disable copied deployments, store access and analytics first. Use private test identities before any save. Apply B1–B7 once as small reusable commits in an isolated fork. Record the resulting starting revision before adding the first sport. No continuously merged base repository. Reapply reviewed fixes by patch with a per-game record of what landed or was deliberately skipped.
+**Working approach B.** After the launch hold (lifted for Aussie Rules on 29 December), pin the exact league revision. Keep the league remote and separate game repositories. Disable copied deployments, store access and analytics first. Use private test identities before any save. Apply B1–B7 once as small reusable commits in an isolated fork. Record the resulting starting revision before adding the first sport. No continuously merged base repository. Reapply reviewed fixes by patch with a per-game record of what landed or was deliberately skipped.
 
 ### The base
 

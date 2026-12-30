@@ -1,3 +1,4 @@
+import { ledgerRows } from '../../src/ui/screens/finance';
 import { entrySnapshots } from '../data/leagueCareerFixtures';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createNewGame, getState, setState, loadState, openMiniMissions, emptyFinance as importedEmptyFinance, type GameState } from '../../src/core/state';
@@ -77,6 +78,9 @@ describe('pure League season close', () => {
     s=freezeMatchIncome(s,fixtureBridge({instance:i,fixture:f}));
     f.status='completed';f.result=result;i.status='completed';i.winnerId=result.winnerId!;
     const paid=reconcileMatchIncome(s);const closed=closeLeagueSeason(s);
+    const rows = ledgerRows(JSON.parse(JSON.stringify(closed)).financeWeeks);
+    expect(rows.reduce((sum, row) => sum + row.net, 0)).toBe(paid.money - s.money + 40_000);
+    expect(rows[0]).toMatchObject({ season: s.season, week: s.week, otherLines: { prize: 40_000 } });
     expect(closed.money).toBe(paid.money + 40_000);expect(closed.league.clubs).toEqual(paid.league.clubs);
     expect(closed.finance).toEqual(paid.finance.map(b => ({...b, prize: b.prize + 40_000})));
     expect(closed.clubLoop.gear.owned).toEqual([
@@ -605,6 +609,7 @@ describe('League interval gate', () => {
     expect(loadSlot(1).status).toBe('corrupt'); expect(exportOriginalSave(1)).toBe(frozen);
     expect(installImportedSave(frozen,1).ok).toBe(false); expect(bytes.get(DEV_TEST_PREFIX + slotKey(1))).toBe(frozen);
     loadState(JSON.parse(frozen)); advanceWeek(); expect(JSON.stringify(getState())).toBe(frozen); expect(ended).toHaveBeenCalledTimes(1);
+    expect(getState().financeWeeks).toMatchObject([{ season: 1, week: 5, lines: { prize: 40_000 } }]);
   });
   it('refuses malformed promises and historical debt before hooks, preserving live bytes', async () => {
     for (const fault of ['missing fixture', 'debt'] as const) {

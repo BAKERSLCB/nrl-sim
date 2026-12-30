@@ -36,7 +36,7 @@ import { initMatchArtAhead, warmMatchArt } from './scenes/matchArtAhead';
 import { installBack, reloadApp } from './ui/back';
 import { registerSaveAndQuit } from './ui/saveAndQuit';
 import { createNav, TAB_HOLDS } from './ui/nav';
-import { activeScreen, button, closeModal, closeScreen, dialogOpen } from './ui/dom';
+import { activeScreen, button, closeModal, closeScreen, coverModalBackground, dialogOpen } from './ui/dom';
 import { showAssignmentRecovery } from './ui/assignmentRecovery';
 import { initToasts } from './ui/toasts';
 import { noticeSettled } from './systems/noticeSubjects';
@@ -74,7 +74,7 @@ import { openFixturesScreen, openLadderScreen } from './ui/screens/fixtures';
 import { initSeasonEndFeedback, openHistoryScreen } from './ui/screens/history';
 import { initMinorPremiershipCelebration } from './ui/seasonCelebration';
 import { initRewardMoments } from './ui/rewardMoment';
-import { financeSummary, initFinanceLedger, openFinanceScreen } from './ui/screens/finance';
+import { financeSummary, openFinanceScreen } from './ui/screens/finance';
 import { runwayWeeks } from './systems/runway';
 import { openContractsScreen } from './ui/screens/contracts';
 import { initNewsInbox, openInboxScreen } from './ui/inbox';
@@ -199,7 +199,6 @@ async function boot(): Promise<void> {
   initSeasonEndFeedback({onChooseLeague});
   initMinorPremiershipCelebration();
   initRewardMoments();
-  initFinanceLedger();
   initNewsInbox();
   setTitleArt(mountTitleScene);
   warmMatchArt(); // the match ground painted in the art worker while the title is up (N10.5)
@@ -664,6 +663,12 @@ async function boot(): Promise<void> {
   }
   if (getState().sacked) { loading.remove(); return; }
   if (leagueChoiceRequired(getState())) {
+    // Let the browser lay out the dock beneath the loader before focusing the
+    // first league dialog. Otherwise focus forces all that work into boot.
+    if (freshGame && loading.element.isConnected && !document.hidden) {
+      const uncover = coverModalBackground(uiRoot, loading.element, false);
+      try { await nextFrame(); } finally { uncover(); }
+    }
     loading.remove();
     onChooseLeague();
     return;

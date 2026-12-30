@@ -25,6 +25,7 @@ import { BOARD, EVENTS, ON_FIELD, SQUAD_CAP, WEEKS_PER_SEASON, WILDCARDS } from 
 import { transferBetweenClubs } from './playerTransfers';
 import { bookPlayerMovement } from './playerCareer';
 import { answerBid, BID_ANSWERS, bidAnswerProblem, bidVerdict, starBidDue, starBidStands, type BidAnswer } from './starBid';
+import { recordWeek } from '../core/financeWeeks';
 import { stampMovement } from './economy';
 import { sponsorPerkOn } from './sponsors';
 import { applyAssignmentAward } from './assignmentTraining';
@@ -944,13 +945,16 @@ export function eventsTick(state: GameState, sheets = state.miniMissions?.sheets
 /** Share the ordinary ledger and the already-booked transfer with binding replies. */
 export function bookDecision(a: Applied) {
   const movements = a.money.map(m => ({ ...m, stamp: stampMovement(a.state, m.reason) }));
-  const state = movements.reduce((s, m) => m.booked ? s : bookPlayerMovement(s, m.amount, m.stamp.line, m.stamp), a.state);
+  const state = movements.reduce((s, m) => {
+    const paid = m.booked ? s : bookPlayerMovement(s, m.amount, m.stamp.line, m.stamp);
+    return { ...paid, financeWeeks: recordWeek(paid.financeWeeks, m.stamp, m.amount) };
+  }, a.state);
   return { state, movements, news: a.news };
 }
 
 export function publishDecision({ state, movements, news }: ReturnType<typeof bookDecision>): void {
   for (const { amount, reason, stamp } of movements) bus.emit('money:changed', {
-    delta: amount, reason, balance: state.money, booked: true, stamp: { season: stamp.season, week: stamp.week },
+    delta: amount, reason, balance: state.money, booked: true, weeklyBooked: true, stamp: { season: stamp.season, week: stamp.week },
   });
   for (const n of news) bus.emit('ui:notify', n);
 }
@@ -962,6 +966,7 @@ function commit(a: Applied): void {
   setState({
     squad: state.squad, reputation: state.reputation, boardPatience: state.boardPatience,
     eventDeck: state.eventDeck, league: state.league, money: state.money, finance: state.finance,
+    ...(state.financeWeeks ? { financeWeeks: state.financeWeeks } : {}),
     capAccount: state.capAccount, lineup: state.lineup, miniMissions: state.miniMissions,
     // A sale to a Big Three club can return his gear, and puts anyone they cut on the market.
     freeAgents: state.freeAgents, playerPopulation: state.playerPopulation, clubLoop: state.clubLoop,

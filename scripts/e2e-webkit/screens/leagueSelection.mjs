@@ -166,15 +166,20 @@ export async function runLeagueSelection(browser) {
       await waitForClubForm(page);
       await shot('new-game');
       await page.evaluate(() => {
-        window.__leagueLoadingObserved = false;
+        window.__coveredDock = false;
         const observer = new MutationObserver(() => {
-          if (document.querySelector('[data-nrl-league-loading]')) { window.__leagueLoadingObserved = true; observer.disconnect(); }
+          const loading = document.querySelector('[data-nrl-league-loading]');
+          const dock = document.querySelector('.nrl-dock');
+          if (!loading || !dock) return;
+          window.__coveredDock = !!dock.closest('[inert]') && !loading.closest('[inert]');
+          observer.disconnect();
         });
         observer.observe(document, { childList: true, subtree: true });
       });
       await page.locator('[data-nrl-start]').tap();
       await page.locator(CHOOSER).waitFor({ timeout: 60000 });
-      assert(await page.evaluate(() => window.__leagueLoadingObserved), 'Production League loading transition was not shown');
+      assert(await page.evaluate(() => window.__coveredDock), 'Dock must be inert while the loader covers it');
+      assert(await page.evaluate(() => document.activeElement?.matches('[data-nrl-league-choice]')), 'Initial league choice did not receive focus');
       assert(!await page.locator('[data-nrl-league-loading]').count(), 'Loader remained over the initial choice');
       const initial = await state(page);
       assert(initial.pack === pack && progress(initial).phase === 'initial-choice', 'Production setup opened the wrong competition or phase');
@@ -193,6 +198,7 @@ export async function runLeagueSelection(browser) {
         assert(!reward.includes('In your Kit Bag'), 'Fresh preview describes the cap as earned');
       }
       await closeChoice(page);
+      assert(!await page.locator('.nrl-dock').evaluate(dock => !!dock.closest('[inert]')), 'Dock stayed inert after the chooser closed');
       assert(JSON.stringify(await state(page)) === JSON.stringify(initial), 'Closing the initial chooser advanced time');
       await openChoice(page);
       await resume(page);

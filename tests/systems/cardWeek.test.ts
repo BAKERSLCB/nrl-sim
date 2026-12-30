@@ -1429,10 +1429,13 @@ describe('Phase 2 rerolls', () => {
     const loaded = loadCareer();
     expect(loaded).toMatchObject({ status: 'ok', state: { cardWeek: after.cardWeek, money: before.money - 1500 } });
     expect(after.finance[0]!.events).toBe(before.finance[0]!.events - 1500);
+    expect(after.financeWeeks).toMatchObject([{ lines: { events: -1500 } }]);
+    expect(loaded).toMatchObject({ state: { financeWeeks: after.financeWeeks } });
     loadState(planted(getState(), 'cashInjection'));
     expect(playChosenCard('pick', 0)).toMatchObject({ ok: true, outcome: 'Cash injection: +$15,000.' });
     const paid = loadCareer();
     expect(paid).toMatchObject({ status: 'ok', state: { money: before.money + 13_500 } });
+    expect(paid).toMatchObject({ state: { financeWeeks: [{ lines: { events: 13_500 } }] } });
     expect(moves).toEqual(['card: reroll', 'card: Cash injection']);
   });
 });

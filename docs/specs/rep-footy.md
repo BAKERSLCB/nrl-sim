@@ -222,7 +222,7 @@ A starting point from main at `5c621de`, not a required structure.
 
 - Keep the series beside the other seasonal records in `state.competitions`. Save the season, side
   hash version, picks with their club and reason, answers, status of each match, results and receipts.
-- Save v67 reserves `competitions.repFooty` for this series ([#1932](https://github.com/ch-leon/nrl-sim/issues/1932)).
+- Save v68 reserves `competitions.repFooty` for this series ([#1932](https://github.com/ch-leon/nrl-sim/issues/1932)).
   The calendar adds a call on entry into the week. An answer replaces it with a booking.
   The interval keeps the match result until the club week settles and replaces the booking
   with one receipt. A cancelled game has no awards. A parked match replays from the saved

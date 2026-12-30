@@ -21,6 +21,13 @@ export function asCurrent<T extends Dated>(old: T): T & { version: typeof SAVE_V
   return { ...old, version: SAVE_VERSION, clubLoop: migratedClubLoop(old), miniMissions: openMiniMissions(old.season) };
 }
 
+/** Pre-v67 fixtures have no recent transactions. Migration cannot reconstruct them. */
+export function withoutFinanceWeeks<T extends object>(state: T): T {
+  const copy = { ...state };
+  delete (copy as { financeWeeks?: unknown }).financeWeeks;
+  return copy;
+}
+
 /** Before v66 no title kept its squad (#578). */
 function withoutTitleSquads<T extends object>(state: T): T {
   const { history } = state as T & { history?: GameState['history'] };
@@ -34,7 +41,7 @@ function withoutTitleSquads<T extends object>(state: T): T {
 
 /** v63 and earlier have no decision mini missions, and nothing before v65 has sponsor renewals or the Protein camp record. */
 export function withoutMiniMissions<T extends object>(state: T): Omit<T, 'miniMissions'> {
-  const { miniMissions: _track, ...rest } = withoutTitleSquads(state) as T & { miniMissions?: unknown; clubLoop?: ClubLoopState };
+  const { miniMissions: _track, ...rest } = withoutTitleSquads(withoutFinanceWeeks(state)) as T & { miniMissions?: unknown; clubLoop?: ClubLoopState };
   const loop = rest.clubLoop;
   if (!loop?.sponsors) return rest;
   const { camp: _camp, ...clubLoop } = loop;
@@ -44,7 +51,7 @@ export function withoutMiniMissions<T extends object>(state: T): Omit<T, 'miniMi
 
 /** A current career as it was before either branch existed. */
 export function withoutClubLoop<T extends object>(state: T): Omit<T, 'clubLoop' | 'miniMissions'> {
-  const { clubLoop: _clubLoop, miniMissions: _track, ...rest } = withoutTitleSquads(state) as T & { clubLoop?: unknown; miniMissions?: unknown };
+  const { clubLoop: _clubLoop, miniMissions: _track, ...rest } = withoutTitleSquads(withoutFinanceWeeks(state)) as T & { clubLoop?: unknown; miniMissions?: unknown };
   return rest;
 }
 

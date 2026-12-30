@@ -293,7 +293,7 @@ export interface LeagueState {
 export type WeatherKind = 'clear' | 'rain' | 'wind';
 
 /** v30 adds player histories, v31 optional league progression, and v32 exact
- * protected agreements. v33 adds Open Cup entry and v34 optional Skills Camp records. v35 adds individual challenge checkpoints. v36 adds the optional card week (#846). v53 adds the club loop's balances (#963), v54 the personal derby camp (#941) and v55 starting club presets with tracked junior starts (#943), v56 the club loop's missions and the scouts' count (#992), v57 the club loop's kit bag (#1006), v58 the club loop's named sponsors (#1017) v59 the supporter milestones and outreach markers (#984), v60 the boot deal in match income receipts (#1009), v61 fixed grounds coordinates, v62 head-to-head challenge rules, v63 the Champions Series score and v64 club mini missions (#1353), v65 sponsor renewals and Protein camps (#1308), and v66 the squad behind each League title (#578). Finance state migrates from v28; v27 requires a new career. */
+ * protected agreements. v33 adds Open Cup entry and v34 optional Skills Camp records. v35 adds individual challenge checkpoints. v36 adds the optional card week (#846). v53 adds the club loop's balances (#963), v54 the personal derby camp (#941) and v55 starting club presets with tracked junior starts (#943), v56 the club loop's missions and the scouts' count (#992), v57 the club loop's kit bag (#1006), v58 the club loop's named sponsors (#1017) v59 the supporter milestones and outreach markers (#984), v60 the boot deal in match income receipts (#1009), v61 fixed grounds coordinates, v62 head-to-head challenge rules, v63 the Champions Series score and v64 club mini missions (#1353), v65 sponsor renewals and Protein camps (#1308), v66 the squad behind each League title (#578), v67 the last six finance weeks (#2062), and v68 Rep footy calls and receipts (#1932). Finance state migrates from v28; v27 requires a new career. */
 export const SAVE_VERSION = REP_FOOTY_SAVE_VERSION;
 
 /** The hires the facilities don't cover (N14.5), and the attack coach who opens set plays to buy (#326). */
@@ -670,6 +670,8 @@ export interface GameState {
   /** Frozen competition reward promises and their settlement evidence. */
   competitionRewards: CompetitionRewardRecord[];
   finance: SeasonFinance[];
+  /** Oldest first. Absent until the first movement, including after migration. */
+  financeWeeks?: import('./financeWeeks').FinanceWeek[];
   /** The coach's nine, bench and rotation (#69); old saves get today's auto pick. */
   lineup: Lineup;
   /** Kick-off plans from played league matches, newest first, at most three. */

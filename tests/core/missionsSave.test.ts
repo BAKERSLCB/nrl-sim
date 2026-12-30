@@ -6,12 +6,12 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { exportSave, importSave, installImportedSave, loadSlot, migrateState, MIGRATIONS, writeSlot } from '../../src/core/save';
 import { validateInput } from '../../src/core/saveValidation';
 import { ACADEMY_CLUB_SAVE_VERSION, MISSIONS_SAVE_VERSION } from '../../src/core/saveVersions';
-import { createNewGame, getState, openClubLoop, openMissions, SAVE_VERSION, setState, type GameState, type MissionOut, type MissionsState, openMiniMissions } from '../../src/core/state';
+import { createNewGame, getState, loadState, openClubLoop, openMissions, SAVE_VERSION, type GameState, type MissionOut, type MissionsState, openMiniMissions } from '../../src/core/state';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { slotKey } from '../../src/core/storageKeys';
 import { changeCampBooking, currentSkillsCamp } from '../../src/systems/playerAssignments';
 import { clubReservations } from '../../src/systems/playerAvailability';
-import { withStage1ClubLoop } from '../helpers/clubLoop';
+import { withoutFinanceWeeks, withStage1ClubLoop } from '../helpers/clubLoop';
 import { leagueCareer, playSlot } from '../helpers/clubLoopCareer';
 import { bytes, installCupTestHooks } from '../helpers/openCupCareer';
 import { leagueSlotState } from '../helpers/leagueSlot';
@@ -51,7 +51,7 @@ describe('v56 migration', () => {
   it('gives a v55 League career empty missions and the scouts\' count at its season, and changes nothing else', async () => {
     await legacyLeagueCareer();
     for (let i = 0; i < 3; i++) playSlot();
-    const s = getState();
+    const s = withoutFinanceWeeks(getState());
     const old = { ...asV55(s), clubLoop: { ...asV55(s).clubLoop as Loose, electrolytes: 12, smarts: 7 } };
     const original = JSON.stringify(old);
     const result = migrateState(old);
@@ -74,12 +74,12 @@ describe('v56 migration', () => {
     await legacyLeagueCareer(44);
     for (let i = 0; i < 2; i++) playSlot();
     // A save from before mini missions starts its draw count fresh (#1360 can count a draw by now).
-    const s = clone({ ...getState(), miniMissions: openMiniMissions(getState().season) });
+    const s = clone({ ...withoutFinanceWeeks(getState()), miniMissions: openMiniMissions(getState().season) });
     const migrated = migrateState(asV55(s));
     if (!migrated.ok) throw Error(migrated.message);
     expect(migrated.state).toEqual(s);
     const play = (from: GameState): GameState => {
-      setState(clone(from));
+      loadState(clone(from));
       for (let i = 0; i < 4; i++) playSlot();
       return clone(getState());
     };

@@ -2,6 +2,7 @@
 // Ordinary income settles at the accepted-result boundary (matchIncome.ts).
 // Waiting neither earns income nor pays salaries, staff wages or upkeep.
 
+import { recordWeek } from '../core/financeWeeks';
 import { emptyFinance, getState, setState, type FinanceLine, type Fixture, type GameState, type PlacedFacility } from '../core/state';
 import { bus, type Events } from '../core/events';
 import { ECON, SEASON_ROUNDS, WEEKS_PER_SEASON, difficultyMultipliers } from '../config';
@@ -394,13 +395,20 @@ export function stampMovement(state: Pick<GameState, 'season' | 'week' | 'financ
  * once from main.ts (and the soak); returns the unsubscribe.
  */
 export function registerFinanceSystem(): () => void {
-  return bus.on('money:changed', ({ delta, reason, booked, stamp }) => {
-    if (booked) return;
+  return bus.on('money:changed', ({ delta, reason, booked, weeklyBooked, stamp }) => {
+    if (weeklyBooked) return; // The settled interval already saved both records.
     const s = getState();
-    const { line, season } = stampMovement(s, reason, stamp);
+    const movement = stampMovement(s, reason, stamp);
+    const financeWeeks = recordWeek(s.financeWeeks, movement, delta);
+    // Match receipts and confirmed operations can arrive with the season books already updated.
+    if (booked) {
+      setState({ financeWeeks });
+      return;
+    }
+    const { line, season } = movement;
     const books = s.finance.some((e) => e.season === season)
       ? s.finance
       : [...s.finance, emptyFinance(season)].sort((a, b) => a.season - b.season);
-    setState({ finance: books.map((e) => (e.season === season ? { ...e, [line]: e[line] + delta } : e)) });
+    setState({ financeWeeks, finance: books.map((e) => (e.season === season ? { ...e, [line]: e[line] + delta } : e)) });
   });
 }

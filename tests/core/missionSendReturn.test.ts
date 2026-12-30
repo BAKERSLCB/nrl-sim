@@ -152,7 +152,10 @@ describe('Open the New Roundabout, end to end', () => {
     expect(missions()).toMatchObject({ out: null, log: [receipt] });
     expect(getState().money - controlAfter.money).toBe(3000);
     expect(other() - other(controlAfter)).toBe(3000);
-    expect(fees).toEqual([{ delta: 3000, reason: 'mission: roundabout', balance: getState().money, booked: true, stamp: { season: before.season, week: 5 } }]);
+    expect(fees).toEqual([{ delta: 3000, reason: 'mission: roundabout', balance: getState().money, booked: true, weeklyBooked: true, stamp: { season: before.season, week: 5 } }]);
+    const weekFive = (s: GameState) => s.financeWeeks?.find(row => row.season === before.season && row.week === 5)?.lines.other ?? 0;
+    expect(weekFive(saved()) - weekFive(controlAfter)).toBe(3000);
+    expect(saved().financeWeeks).toEqual(getState().financeWeeks);
     expect(lines).toEqual([`Open the New Roundabout: ${goer.name} cut the ribbon, shook the mayor's hand and went round four times looking for the exit. The council paid up: $3,000.`]);
     expect(lines[0]).toBe(missionReturnText(receipt));
     expect(saved().clubLoop).toEqual(getState().clubLoop);

@@ -283,6 +283,7 @@ shapes and comments. `GameState`'s fields:
 | `eventDeck` | random event cards, cooldowns, modifiers, own RNG stream (#75) |
 | `kit?` | the player's kit design (#79) |
 | `finance` | the books by season and line (#172) |
+| `financeWeeks?` | up to six weekly totals by line, oldest first. Finance reads them newest first (#2062) |
 | `lineup` | the nine by slot, bench, rotation, tactics, kicker, captain (#69, N11) |
 | `training` | the squad's training focus (N11) |
 | `boardLoan` | renewals the board advanced in debt (N14.3) |

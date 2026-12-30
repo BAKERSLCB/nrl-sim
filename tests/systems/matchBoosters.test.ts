@@ -526,8 +526,8 @@ it.each([577, 911])('matches the canonical opening snapshots without Card Week a
   await beforeLeagueMatch(seed, false);
   const plain = kickoff();
   const result = finish(plain);
-  // The club loop and decision track are outside the pinned version's gameplay.
-  const { version: _version, clubLoop: _clubLoop, miniMissions: _track, ...career } = getState();
+  // The club loop, decision track and weekly ledger are outside the pinned version's gameplay.
+  const { version: _version, clubLoop: _clubLoop, miniMissions: _track, financeWeeks: _weeks, ...career } = getState();
   const { spendPointsMyself: _explicitLegacyPolicy, ...legacySettings } = career.settings;
   // Reconstruct the old name-keyed award and event shape for the historical snapshot.
   const tally = career.potmTally;

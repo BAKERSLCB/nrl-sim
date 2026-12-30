@@ -72,6 +72,8 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Starting a club and skipping a match on a phone.** The loader stays over the dock until the league picker can take focus. Both Skip buttons slow the stadium animation while the result is calculated and update the scoreboard together at full time. The web download is smaller. [Performance checks](../status/2026-12-chibi-art.md#club-setup-skip-and-download--29-december-2026)
+
 - **Mick’s Take at full time.** Mick picks one thing worth knowing from your match, even if you hit Skip. He might spot a new signing’s try, a call that came off, or how close you are to finals. His expression follows the result and he varies the subject and the wording. [#2122](https://github.com/ch-leon/nrl-sim/issues/2122)
 
 - **Careers on a small phone.** Grand Final Week wraps inside its button, keeping Import save clear at Larger text. [#2064](https://github.com/ch-leon/nrl-sim/issues/2064)
@@ -80,6 +82,7 @@ What's in the game, with the PR that added each.
 - **Tidier backs, and a new face on New Club.** From behind, a player's empty arms no longer show on top of his jersey and shorts, on New Club and in matches. A bearded bloke with a mullet now wears your colours on New Club.
 - **Know where a rival recruit fits.** A rival wants out now shows his projected place in your current side, including the bench or reserves ([#2066](https://github.com/ch-leon/nrl-sim/issues/2066)).
 - **See who’s away.** Season ▸ Events separates bookings from players already away at camp, a contest, on rep duty or on a mission. Only a mission has Call home ([#2065](https://github.com/ch-leon/nrl-sim/issues/2065)).
+- **Take the books with you.** Finance → Ledger keeps the last six weeks with money movements in each saved career. Older careers start recording with their next transaction ([#2062](https://github.com/ch-leon/nrl-sim/issues/2062)).
 - **Play Week never goes quiet on you.** If the club saved while you were asked about a waiting decision, **Advance, answer later** closed the question and the week didn't play. Now it plays, or asks again when there is something new to decide. [#1829](https://github.com/ch-leon/nrl-sim/issues/1829)
 - **Know what just opened.** Put up a building and a card says what you can now do, such as the Coach's Office's four match calls and its kicking drill, with one button that takes you there. **Undo build** sits on the same card. Cards also say when new buildings can go up, when set plays, events and Camp Week open, when the Coach's Office opens more calls, when a man in your nine has a special to call, when your first sponsor comes knocking and when you can raise the salary cap. After a week there's only ever one, so they don't pile up. [Now open cards](../specs/reward-moments.md#now-open)
 - **Hire a coach and buy his plays in one place.** MATCHDAY ▸ Plays shows the four attack coaches, then the plays your coach teaches, with the ones you own at the top. A play you buy goes straight into the match if one of your three places is free. **Change coach** lets him go and keeps the plays.
@@ -189,7 +192,7 @@ What's in the game, with the PR that added each.
 
 - **Rep footy (tests only).** The selectors pick Bush and Beach and run a seeded match for
   the Hotplate. Confirmed travellers miss their club game, including in scouting, quick scores
-  and walkover checks. Save v67 keeps each call, answer and result with the season. XP, morale,
+  and walkover checks. Save v68 keeps each call, answer and result with the season. XP, morale,
   payments and injuries settle with the club week. The switch stays hidden until the screens arrive.
   [Selection](https://github.com/ch-leon/nrl-sim/issues/1926) · [Club absences](https://github.com/ch-leon/nrl-sim/issues/1930) · [Saved series](https://github.com/ch-leon/nrl-sim/issues/1932)
 
