@@ -42,6 +42,8 @@ function nativeOffer(store: RevenueCatProvider, { reason, club }: PaywallOptions
     restore.disabled = busy;
     retry.disabled = busy;
     declined.disabled = busy;
+    // A button that was just used can go disabled or hidden and drop the focus out of the offer.
+    if (root.isConnected && !busy && document.activeElement === document.body) (buy.disabled ? restore : buy).focus({ preventScroll: true });
   }
 
   async function loadPrice() {
@@ -99,7 +101,7 @@ function nativeOffer(store: RevenueCatProvider, { reason, club }: PaywallOptions
     root.append(el('div', { class: 'nrl-paywall-club' },
       el('img', { attrs: { src: club.jersey, alt: 'Your jersey' } }),
       el('div', {}, el('h2', { class: 'nrl-paywall-brand', text: 'Your club. Your legacy.' }),
-        el('p', { class: 'nrl-paywall-lead', text: `Your first result is saved. Keep coaching ${club.name} at ${club.ground} from Week 2.` })), later));
+        el('p', { class: 'nrl-paywall-lead', text: `${club.from ? 'Your career is saved.' : 'Your first result is saved.'} Keep coaching ${club.name} at ${club.ground} from ${club.from ?? 'Week 2'}.` })), later));
   } else {
     root.append(el('h2', { class: 'nrl-paywall-brand', text: 'Full career' }),
       el('p', { class: 'nrl-paywall-lead', text: reason === 'title' ? 'Play the finals free or unlock every season.' : PAYWALL_TEXT.demoEnded }));

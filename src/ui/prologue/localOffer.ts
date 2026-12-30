@@ -44,7 +44,8 @@ export function showLocalOffer(): void {
   ensurePaywallStyles();
   const dismiss = () => { if (root.isConnected) closeModal(); };
   const offer = buildCareerOffer({
-    reason: 'demo', club: { name, ground, jersey, later: dismiss }, devLogin: import.meta.env.DEV,
+    reason: 'demo', club: { name, ground, jersey, later: dismiss,
+      from: state.season > 1 || state.week > 2 ? `Season ${state.season}, Week ${state.week}` : undefined }, devLogin: import.meta.env.DEV,
   }, dismiss);
   area.append(el('div', { class: 'gf-local-panel gf-local-offer' }, offer));
   const release = gameEntitlements().onChange(() => {
@@ -52,6 +53,9 @@ export function showLocalOffer(): void {
   });
   openModal(root, { fullScreen: true, onRemove: release });
   setBackLayer(root, dismiss);
-  offer.querySelector<HTMLElement>('[data-nrl-paywall-buy]')?.focus({ preventScroll: true });
+  // A real store keeps Buy off until its price arrives, so focus the offer itself then.
+  const buy = offer.querySelector<HTMLButtonElement>('[data-nrl-paywall-buy]');
+  root.tabIndex = -1;
+  (buy && !buy.disabled ? buy : root).focus({ preventScroll: true });
   track('unlock_offer_viewed', { entry: 'demo' });
 }

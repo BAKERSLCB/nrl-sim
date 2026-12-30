@@ -103,10 +103,40 @@ describe('the live release (#1961)', () => {
     }
   });
 
+  it('keeps a verified purchase whichever clock dated it (iPhone answers from the device when the server is down)', async () => {
+    const at = (before: number, reply: number) => {
+      const { client } = setup();
+      client.getCustomerInfo.mockResolvedValue({ customerInfo: info(false, before) });
+      client.purchasePackage.mockResolvedValue({ productIdentifier: config.product, customerInfo: info(true, reply, { isSandbox: false, originalPurchaseDateMillis: before + 1 }) });
+      client.restorePurchases.mockResolvedValue({ customerInfo: info(true, reply) });
+      return { store: new RevenueCatProvider(live, async () => client as unknown as StoreClient), client };
+    };
+    for (const [before, reply] of [[600_000, 300_000], [3_600_000, 1000]] as const) {
+      const bought = at(before, reply).store;
+      expect((await bought.purchase('standard', quote())).entitlements.tier).toBe('standard');
+      expect(bought.hold).toBeNull();
+      const restored = at(before, reply).store;
+      await restored.current();
+      expect((await restored.restore()).tier).toBe('standard');
+    }
+    // A pushed or cached answer still can't undo a newer one.
+    const { store, client } = at(2000, 3000);
+    await store.purchase('standard', quote());
+    client.getCustomerInfo.mockResolvedValue({ customerInfo: info(false, 1000) });
+    expect((await store.current()).tier).toBe('standard');
+  });
+
+  it('counts a purchase handed back after a reinstall as already owned, not as a sale', async () => {
+    const { client } = setup();
+    client.purchasePackage.mockResolvedValue({ productIdentifier: config.product, customerInfo: info(true, 2000, { isSandbox: false, originalPurchaseDateMillis: 10 }) });
+    const store = new RevenueCatProvider(live, async () => client as unknown as StoreClient);
+    expect((await store.purchase('standard', quote())).disposition).toBe('already_owned');
+  });
+
   it('counts only money as a sale, and tells the public nothing about test accounts', async () => {
     for (const [isSandbox, disposition] of [[false, 'purchased'], [true, 'test']] as const) {
       const { client } = setup();
-      client.purchasePackage.mockResolvedValue({ productIdentifier: config.product, customerInfo: info(true, 2000, { isSandbox }) });
+      client.purchasePackage.mockResolvedValue({ productIdentifier: config.product, customerInfo: info(true, 2000, { isSandbox, originalPurchaseDateMillis: 1500 }) });
       const store = new RevenueCatProvider(live, async () => client as unknown as StoreClient);
       expect((await store.purchase('standard', quote())).disposition).toBe(disposition);
     }

@@ -202,7 +202,7 @@ What's in the game, with the PR that added each.
 
 - **Why the ball changed hands (private Caller C trial).** Hear the strip, handover, scrum or penalty and see which side benefits. Rocket, Chook and Big Red now show up on a clean break as well as the try replay. The editor marks them as text only. [Trial details](../specs/caller-c-career-stories.md#an-ordinary-saturday)
 
-- **Full-career unlock (iPhone and Android, off until launch).** After your free Round 1, playing Week 2 asks the store for one local price. Buy once or restore on the same store and keep the club you built. [Dashboard and signed-device checks](../specs/native-purchases.md) remain open. No ordinary build can take money.
+- **Full-career unlock (iPhone and Android, off until launch).** After your free Round 1, playing Week 2 asks the store for one local price. Buy once or restore on the same store and keep the club you built. [Dashboard and signed-device checks](../specs/native-purchases.md) remain open. No ordinary build can take money. On Android, Export now opens the share sheet, so a save can leave the app.
 
 - **More Caller C moments (private trial).** Hear a chosen name when a runner breaks clear, “One to beat!” when a single defender remains, and two more calls at the play-the-ball. A knock-on can earn a chuckle and a cheeky caption. Rocket, Chook and Big Red are available as try replay text in Player → Rename. [Trial coverage](../specs/caller-c-career-stories.md#an-ordinary-saturday).
 

@@ -162,7 +162,8 @@ each case. Check both the app and dashboard. A browser mock cannot pass these ro
 | Successful purchase | Same club opens and advances. Check AU price and a second region on real stores. | Pending | Pending | Pending |
 | Returning owner and offline cold start | Native customer cache keeps access. No second payment. Test upgrade from an existing save. | Pending | Pending | Pending |
 | Reinstall, then user-initiated Restore | Same account restores access only. Empty and failed checks differ. Other store does not grant access. | Limited simulation | Pending | Pending |
-| Refund or revocation | Fresh verified answer re-locks the gate and preserves the career. | Pending | Pending | Pending |
+| Existing free save on a paid update | Continue shows the offer and leaves the save alone. **Export original** opens the share sheet and the shared file imports again. | Pending | Pending | Pending |
+| Refund or revocation | Fresh verified answer re-locks the gate and preserves the career. Buy works again. If it stays off, RevenueCat still lists the refunded payment and `accept` needs to allow for that. | Pending | Pending | Pending |
 
 At boot, on foreground and on reconnect, read SDK customer information. A
 [trusted response](https://www.revenuecat.com/docs/customers/trusted-entitlements)

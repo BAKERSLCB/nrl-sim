@@ -4,7 +4,7 @@ import type { AppPlatform } from '../platform';
 
 export interface StoreBuild {
   platform: 'ios' | 'android';
-  /** `live` is the shipped release: real money from the public, free from a store's own testers. */
+  /** `live` is the shipped release: real money, except from TestFlight, App Review and Play licence testers. */
   mode: 'test-store' | 'sandbox' | 'live';
   appId: string;
   apiKey: string;

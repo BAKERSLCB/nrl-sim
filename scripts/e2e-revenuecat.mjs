@@ -148,10 +148,9 @@ try {
   });
   await page.reload();
   const week = () => page.evaluate(() => {
-    const { season, week: w, clubName } = JSON.parse(localStorage.getItem('nrl-sim-save-slot-1'));
-    return { season, week: w, clubName };
+    const { season, week: w, clubName, money, squad, facilities, competitions } = JSON.parse(localStorage.getItem('nrl-sim-save-slot-1'));
+    return { season, week: w, clubName, money, squad, facilities, competitions };
   });
-  const waiting = { season: 1, week: 2, clubName: 'Bandits' };
   const openClub = async () => {
     await page.locator('[data-nrl-continue-1]').tap();
     await page.locator('[data-hud="advance"]').waitFor({ timeout: 45000 });
@@ -166,6 +165,11 @@ try {
   };
   await openClub();
   await offer();
+  // The whole club the coach built, not only its week.
+  const waiting = await week();
+  assert.deepEqual([waiting.season, waiting.week, waiting.clubName, typeof waiting.money], [1, 2, 'Bandits', 'number']);
+  assert.ok(waiting.squad.length && waiting.facilities && waiting.competitions);
+  assert.ok(await page.evaluate(() => !!document.activeElement.closest('[data-nrl-local]')), 'Focus must be inside the offer');
   await page.locator('[data-nrl-paywall-later]').tap();
   await page.locator('[data-nrl-paywall]').waitFor({ state: 'detached' });
   assert.deepEqual(await week(), waiting);
@@ -174,6 +178,7 @@ try {
   await offer();
   await page.locator('[data-nrl-paywall-buy]').tap();
   await page.getByText(/Purchase cancelled/).waitFor();
+  assert.ok(await page.evaluate(() => !!document.activeElement.closest('[data-nrl-local]')), 'Focus must stay inside the offer');
   assert.deepEqual(await week(), waiting);
   await page.evaluate(() => { window.testStore.result = 'purchase'; });
   await page.locator('[data-nrl-paywall-buy]').tap();
@@ -182,9 +187,11 @@ try {
   // A refund stops the open club again, with a way to restore. The save is untouched.
   await page.evaluate(() => window.testStore.update(false));
   await offer();
+  assert.deepEqual(await week(), waiting);
   await page.evaluate(() => { window.testStore.result = 'restore'; });
   await page.locator('[data-nrl-paywall-restore]').tap();
   await page.locator('[data-nrl-paywall]').waitFor({ state: 'detached' });
+  assert.deepEqual(await week(), waiting);
   await page.locator('[data-hud="advance"]').tap();
   await page.waitForFunction(() => !document.querySelector('[data-nrl-paywall]')
     && (JSON.parse(localStorage.getItem('nrl-sim-save-slot-1')).week > 2 || document.querySelector('.nrl-mo-controls')), null, { timeout: 45000 });

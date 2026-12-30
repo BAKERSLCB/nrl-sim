@@ -122,9 +122,12 @@ export class RevenueCatProvider implements EntitlementProvider {
     }).catch(error => { this.ready = undefined; throw error; });
   }
 
-  private accept(info: CustomerInfo): Entitlements {
+  /** `direct`: the store's own reply to this buy or restore, not a pushed or cached answer. */
+  private accept(info: CustomerInfo, direct = false): Entitlements {
     const next = entitlementsFromCustomerInfo(info, this.config);
-    if (next.checkedAt < this.latest.checkedAt) return this.latest;
+    // On iPhone an answer checked on the device carries the phone's clock and the rest
+    // carry the server's. A wrong clock must not throw away a verified purchase.
+    if (next.checkedAt < this.latest.checkedAt && !(direct && next.tier === 'standard')) return this.latest;
     if (next.tier === 'standard') this.setHold(null);
     else if (info.nonSubscriptionTransactions?.some(tx => tx.productIdentifier === this.config.product)) {
       // A payment without its entitlement needs investigation, never another charge.
@@ -161,7 +164,7 @@ export class RevenueCatProvider implements EntitlementProvider {
     try {
       const client = await this.client();
       const { customerInfo } = await client.restorePurchases();
-      const ent = this.accept(customerInfo);
+      const ent = this.accept(customerInfo, true);
       // Pending orders are absent from purchase history until approved.
       // Require a confirmed decline and a second, clean restore before retry.
       if ((this.blocked !== 'pending' || confirmedDecline) && ent.tier === 'demo'
@@ -197,12 +200,12 @@ export class RevenueCatProvider implements EntitlementProvider {
       this.setHold('recover'); // the process can die while the store sheet is open
       const reply = await client.purchasePackage({ aPackage: pkg });
       if (reply.productIdentifier !== this.config.product) throw 'recover';
-      const entitlements = this.accept(reply.customerInfo);
+      const entitlements = this.accept(reply.customerInfo, true);
       if (entitlements.tier !== 'standard') throw 'recover';
-      // Only money counts as a sale.
-      const { active } = reply.customerInfo.entitlements;
-      const paid = this.config.mode === 'live' && Object.values(active).some(e => e.productIdentifier === this.config.product && e.isSandbox === false);
-      return { entitlements, disposition: paid ? 'purchased' : 'test' };
+      // Only new money counts as a sale. After a reinstall Buy hands back the old purchase, free.
+      const item = Object.values(reply.customerInfo.entitlements.active).find(e => e.productIdentifier === this.config.product);
+      if (this.config.mode !== 'live' || item?.isSandbox !== false) return { entitlements, disposition: 'test' };
+      return { entitlements, disposition: item.originalPurchaseDateMillis < before.checkedAt ? 'already_owned' : 'purchased' };
     } catch (error) {
       const failure = problem(error);
       if (failure === 'cancelled') this.setHold(null);

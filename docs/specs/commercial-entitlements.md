@@ -34,7 +34,7 @@ type Platform = 'web' | 'ios' | 'android' | 'steam';
 interface Entitlements {
   tier: Tier;
   platforms: Platform[];   // where standard was bought; all for allPlatforms; none for demo
-  source: 'stub' | 'revenuecat' | 'steam' | 'grandfathered';
+  source: 'stub' | 'revenuecat' | 'steam' | 'grandfathered' | 'web';
   checkedAt: number;       // ms since epoch
 }
 ```
@@ -47,10 +47,13 @@ The model supports three tiers. Only demo and platform-specific standard are off
 | standard | The full game on the platform it was bought on. |
 | allPlatforms | The full game everywhere, plus cloud saves moving between platforms. |
 
-`hasFullGame(ent, platform)` is the one rule that reads them: demo never, standard
+Store and release builds ask `ownsCareer()` in `gameStore.ts`: `standard`, for exactly this
+platform, from its own provider. allPlatforms and `CROSS_BUY_INCLUDED` never unlock there.
+
+Private demos and the stub use `hasFullGame(ent, platform)`: demo never, standard
 on its own platforms, allPlatforms everywhere. `CROSS_BUY_INCLUDED` stays off at launch under the
 [26 December decision](../hub/marketing.md#pricing). Only Standard is offered for
-sale. Keep reading allPlatforms when restoring an existing entitlement. The web build's own platform is `PLATFORM = 'web'`.
+sale. The web build's own platform is `PLATFORM = 'web'`.
 
 ## Providers
 
@@ -145,8 +148,8 @@ changes, and the save format stays v21.
 |---|---|---|---|
 | `DEMO` | `src/commercial/demo.ts` | `{ season: 1, lastWeek: 3 }` | Last free week for legacy demo saves. |
 | `GRANDFATHER_EXISTING_SAVES` | `src/commercial/gameStore.ts` | Private QA only | Never grants access on store or release builds. |
-| `CROSS_BUY_INCLUDED` | `src/commercial/entitlements.ts` | `false` | `true` (Option A) makes standard unlock every platform. |
-| `RC_ENTITLEMENT_IDS` | `src/commercial/revenuecat.ts` | placeholders | Must match the RevenueCat project's entitlement ids. |
+| `CROSS_BUY_INCLUDED` | `src/commercial/entitlements.ts` | `false` | Private demos only. `true` (Option A) makes standard unlock every platform. |
+| `RC_ENTITLEMENT_IDS` | `src/commercial/revenuecat.ts` | `full_career_ios`, `full_career_android`, `full_career_test` | Must match the RevenueCat project's entitlement ids. |
 
 ## Out of scope
 
