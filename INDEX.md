@@ -734,3 +734,4 @@ Every balance run, newest last. Each folder has the plan, the raw results and `r
 | 20261230-004951-standard | standard | 1981c57 | main | [report](runs/20261230-004951-standard/report.md) |
 | 20261230-005749-standard | standard | 9009f0d | main | [report](runs/20261230-005749-standard/report.md) |
 | 20261230-032430-standard | standard | 24e9251 | main | [report](runs/20261230-032430-standard/report.md) |
+| 20261230-082033-standard | standard | 1937bc0 | main | [report](runs/20261230-082033-standard/report.md) |
