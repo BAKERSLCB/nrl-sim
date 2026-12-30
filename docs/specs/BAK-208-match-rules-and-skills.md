@@ -77,7 +77,8 @@ coaches, later ticket). Rival clubs roll theirs the same way from the club seed.
 Level scales the trait's upside: **I ×1.0 · II ×1.6 · III ×2.2** of the base bonus.
 Names are footy slang (decision 2026-10-17). Every firing is announced: the pop-up word
 gets the trait under it in its own colour (*STEP!* / *KAVANAGH* / *DANCING FEET II*),
-the commentary line names it, and the lab stats strip counts them (`Skill n`).
+the commentary line names it, and the lab stats strip counts them (`Skill n`). In a match with
+[big words](1574-big-words.md) the skill's name is a small tag, or on the big word's name line.
 
 Keep the word, name and optional trait together. In live play and Match Lab, use the
 current camera and the measured text to find space clear of players, the ball and
@@ -467,7 +468,7 @@ recoveries, aimed touch kicks, in-goal catches and restarts follow their existin
 resolution. `kickReturn.on:0` preserves the preceding match and RNG sequence.
 The standalone kick-return engine uses recovery revision 14.
 
-Every kick pop-ups its type (BOMB!, GRUBBER!, CHIP!, CROSS-FIELD!, plain KICK! for
+In the lab and the old pop-ups, every kick pop-ups its type (BOMB!, GRUBBER!, CHIP!, CROSS-FIELD!, plain KICK! for
 territory); REGATHER! and DROPPED! follow. **The camera goes wide** (N15.3, #297): from the kick's
 third tick in the air the view reads where it will land (the sim flies it on a fixed curve)
 and frames the landing, the kicker and the top of the flight at the widest whole-number

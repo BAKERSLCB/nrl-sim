@@ -82,3 +82,15 @@ it('leaves his name off while a big word has it, not while someone else is the n
   layer.clear();
   expect(label().hidden).toBe(true);
 });
+it('keeps his name on screen near the edge, and lets it go with him when the camera is dragged off him', () => {
+  const layer = new BigWordLayer({ home: '#f00', away: '#00f' });
+  hold(layer, { ...smith, x: 10 });
+  expect(label().hidden).toBe(false);
+  expect((label().style as unknown as Record<string, string>).translate).toBe('56px 200px');
+  for (const x of [-1, 845]) {
+    layer.update(16, runs({ ...smith, x }));
+    expect(label().hidden, String(x)).toBe(true);
+  }
+  layer.update(16, runs(smith));
+  expect(label().hidden).toBe(false);
+});

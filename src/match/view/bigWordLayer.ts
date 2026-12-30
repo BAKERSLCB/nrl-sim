@@ -110,7 +110,9 @@ export class BigWordLayer {
     // A big word about him has his name under it already.
     const big = this.board.big?.word;
     const said = !!big?.sub && big.side === r?.side && big.slot === r?.slot;
-    const up = !!r && !said && this.has!.ms >= RUNNER_AFTER_MS;
+    // Dragged out of the picture, he takes his name with him.
+    const seen = !!r && r.x >= 0 && r.x <= window.innerWidth;
+    const up = seen && !said && this.has!.ms >= RUNNER_AFTER_MS;
     this.runner.hidden = !up;
     if (!up) return;
     if (this.runner.textContent !== r.name) this.runner.textContent = r.name;

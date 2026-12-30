@@ -35,7 +35,7 @@ import type { DifficultyEdge } from '../league/spread';
 import type { TeamTactics } from '../league/presets';
 import { NINES } from '../league/rules';
 import { LiveView, type ViewSurface } from './liveView';
-import { heldUpCarrier } from './contactAnimation';
+import { heldUpCarrier, heldUpPicture } from './contactAnimation';
 import { BreakClock, breakKind, fullTimeBeat, whistleFrame, whistlePicture } from './walkOff';
 import { RUN_DONE, runOnMs, type RunOn } from './runOn';
 import { BigWordLayer, type WordFrame } from './bigWordLayer';
@@ -1310,19 +1310,20 @@ export class LivePlayback {
       // A man in a tackle is drawn by the pair's picture, but his own sprite still stands where he is.
       return a ? at(a.sprite.x, a.sprite.y - tall) : null;
     };
-    const { ball } = this.runner.cur;
+    // As drawn: a man held up keeps the ball while he is down, though the sim has already given it to the next.
+    const cur = heldUpPicture(this.runner.cur);
+    const { ball } = cur;
     const man = ball.holder && this.scene.players[ball.holder.side][ball.holder.slot];
     const on = toFieldPt(ball);
     const w = man ? man.sprite : this.scene.fieldToWorld(on.fx, on.fy);
     // Whoever has it, or the ball and a little air round it.
     const mid = at(w.x, w.y);
     const half = (man ? 18 : 10) * zoom, up = (man ? tall : 20) * zoom;
-    return { head, keepClear: [{ left: mid.x - half, top: mid.y - up, width: 2 * half, height: up }], runner: this.runnerAt({ x: mid.x, y: mid.y + GAS_BAR_DROP * zoom + GAS_BAR_H + 2 }) };
+    return { head, keepClear: [{ left: mid.x - half, top: mid.y - up, width: 2 * half, height: up }], runner: this.runnerAt(cur, { x: mid.x, y: mid.y + GAS_BAR_DROP * zoom + GAS_BAR_H + 2 }) };
   }
 
   /** Whoever has the ball, by surname, at `under`: below his boots and the gas bar there. Nobody while the live picture is not on screen or the match has stopped. */
-  private runnerAt(under: { x: number; y: number }): WordFrame['runner'] {
-    const cur = this.runner.cur;
+  private runnerAt(cur: Snapshot, under: { x: number; y: number }): WordFrame['runner'] {
     const h = cur.ball.holder;
     if (!h || this.replay || this.skipping || this.awaitingSkip || this.finishEmitted || this.runPicture || breakKind(cur)) return null;
     const who = cur.players.find((p) => p.side === h.side && p.slot === h.slot)?.who;

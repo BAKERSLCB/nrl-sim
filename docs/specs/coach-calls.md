@@ -15,6 +15,9 @@ the next play or set, the players still decide with their stats, and it can fail
 call takes effect it shows as a pop-up over the player it went through (**SHIFT LEFT!**,
 **HIT-UP!**) and a line in the commentary; the stats strip counts the calls that paid off.
 
+**Since 30 December 2026** a match says less over the players ([big words](1574-big-words.md)): a call taking
+effect has the commentary alone, and one that pays off has the result chip over COACH. The pop-ups below are the old look's.
+
 Presets (BAK-208 §5) stay the plan for the match and are changed at the breaks (kick-off,
 half-time, after a try). Calls are the moment-to-moment layer on top. *Shipped in N11:* the
 coach picks the plan on the Lineup screen; in a live match a half-time card and a **Plan**
