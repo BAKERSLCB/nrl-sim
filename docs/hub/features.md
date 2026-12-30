@@ -7,6 +7,7 @@ What's in the game, with the PR that added each.
 ## Match
 
 - Live Nines match the screen draws ([PR](https://github.com/ch-leon/nrl-sim/pull/162))
+- **No more bricks on the tackle.** A Brick Wall tackle keeps its white flash and loses the brick symbol. The skill works the same. [#2111](https://github.com/ch-leon/nrl-sim/issues/2111)
 - Kick contests ([PR](https://github.com/ch-leon/nrl-sim/pull/430)); Short and Long kick-offs ([PR](https://github.com/ch-leon/nrl-sim/pull/403))
 - Bench of four ([PR](https://github.com/ch-leon/nrl-sim/pull/118)); traits on screen ([PR](https://github.com/ch-leon/nrl-sim/pull/105))
 - Momentum line, auto-slow key moments ([PR](https://github.com/ch-leon/nrl-sim/pull/376))

@@ -43,8 +43,26 @@ coach's own called play made it.
 The words are the ones in `popups.ts`. The table is in `src/match/view/bigWords.ts` and the drawing
 in `bigWordLayer.ts`.
 
+## What goes quiet
+
+About 40 of the 76 pop-ups a match, same twelve matches. Per match:
+
+| Quiet | About | Still shown by |
+|---|---|---|
+| Step, dart, fend | 13 | the move itself; a skill still gets its name on a tag |
+| Conversion, over or missed | 6.5 | its banner |
+| Kicks (chip, grubber, cross-field, bomb) | 5 | the ball |
+| Offload, cut-out pass | 4 | the ball; a skill still gets its tag |
+| Loose ball | 3 | the ball |
+| Scrum, handover, touch, drop-out taken | 5 | the players setting up |
+| Chasing, quick play-the-ball | 2 | nothing else on the pitch |
+| Penalty choice, advantage, play on, bench, back from the bin, ball watching | 2 | mostly commentary |
+
 ## Open questions
 
-- Does it replace today's pop-ups? Leon's call after playing it.
+- Does it replace today's pop-ups? Leon loves the look (30 December 2026). The default changes once he has
+  seen the quiet list.
 - Which quiet words does he miss?
+- Should the ball runner's surname sit under his feet? Tried in the mock-up only, not in the game. It
+  waits until he has had the ball 0.3 s, and hides while a word already names him.
 - Not checked on a physical phone.
