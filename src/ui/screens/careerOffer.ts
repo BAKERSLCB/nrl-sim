@@ -127,7 +127,9 @@ function nativeOffer(store: RevenueCatProvider, { reason, club }: PaywallOptions
         el('div', { class: 'nrl-paywall-tier-name', text: 'Full career' }),
         el('div', { class: 'nrl-paywall-tier-line', text: CAREER_TEXT.terms }),
         price, buy))),
-  el('p', { class: 'nrl-paywall-note', text: `${CAREER_TEXT.covers[store.config.platform]} ${CAREER_TEXT.keep}` }), ...(scope ? [el('p', { class: 'nrl-paywall-note', text: scope })] : []), status, foot);
+  // Straight under the button: what the store said matters more than the small print.
+  status,
+  el('p', { class: 'nrl-paywall-note', text: `${CAREER_TEXT.covers[store.config.platform]} ${CAREER_TEXT.keep}` }), ...(scope ? [el('p', { class: 'nrl-paywall-note', text: scope })] : []), foot);
   if (store.hold) status.textContent = messages[store.hold];
   void loadPrice();
   return root;

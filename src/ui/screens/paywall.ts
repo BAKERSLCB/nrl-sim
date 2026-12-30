@@ -329,5 +329,6 @@ export const PAYWALL_CSS = `
   .nrl-paywall-price { margin-top: 2px; font-size: 1rem; }
   .nrl-paywall-tier > :nth-last-child(2) { margin-bottom: 6px; }
 }
+@media (max-height: 340px) { .nrl-paywall:has(> .nrl-paywall-career) { gap: 4px; } }
 @media (max-width: 560px) { .nrl-paywall-grid { grid-template-columns: minmax(0, 1fr); } }
 `;
