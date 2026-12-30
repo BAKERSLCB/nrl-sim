@@ -81,6 +81,8 @@ try {
     const buy = page.locator('[data-nrl-paywall-buy]');
     await page.getByText('A$9.99', { exact: true }).waitFor();
     assert.equal(await buy.count(), 1);
+    const restoreBox = await page.locator('[data-nrl-paywall-restore]').boundingBox();
+    assert.ok(restoreBox.y + restoreBox.height <= 320, 'Restore must be on screen without scrolling on the smallest phone');
     const configured = await page.evaluate(() => window.testStore.config);
     assert.equal(configured.apiKey, '');
     assert.equal(configured.appUserID, undefined);
@@ -161,6 +163,7 @@ try {
     await page.getByText('A$9.99', { exact: true }).waitFor();
     assert.match(await page.locator('[data-nrl-paywall]').innerText(), /Bandits at The Patch from Week 2/);
     assert.equal(await page.locator('[data-nrl-paywall-buy]').count(), 1);
+    assert.ok(await page.evaluate(() => { const p = document.querySelector('.gf-local-panel'); return p.scrollHeight <= p.clientHeight; }), 'The offer must fit the smallest phone');
     assert.equal(await page.locator('[data-nrl-login], [data-nrl-paywall-login], [data-nrl-paywall-replay]').count(), 0);
   };
   await openClub();

@@ -151,7 +151,7 @@ export default defineConfig(({ command, mode }) => ({
     // Vite 7 strips inline notices by default; distribute dependency notices with every build.
     license: { fileName: 'licenses.md' },
     sourcemap: false,
-    // The iOS app's Capacitor plugins (src/core/storage/capacitorFiles.ts and the
+    // The phone apps' Capacitor plugins (src/core/storage/capacitorFiles.ts and the
     // plugins' web fallbacks it pulls in) get a `capacitor-` name, so the PWA precache
     // below can leave exactly those chunks out.
     rollupOptions: { output: { chunkFileNames: (chunk) => capacitorChunk(chunk) ? 'assets/capacitor-[name]-[hash].js' : 'assets/[name]-[hash].js' } },
@@ -273,8 +273,8 @@ export default defineConfig(({ command, mode }) => ({
         // prepare updates for players whose UK pack already works offline.
         // The analytics SDK (#450) only when the build has a token and the title is done;
         // offline it simply stays off.
-        // The iOS app's Capacitor chunks (named in build.rollupOptions above) load only
-        // in the iOS app, which has no service worker, so the web precache stays as it was.
+        // The phone apps' Capacitor chunks (named in build.rollupOptions above) load only
+        // in the phone apps, which have no service worker, so the web precache stays as it was.
         globIgnores: ['**/posthogClient-*.js', '**/capacitor-*.js'],
         maximumFileSizeToCacheInBytes: 6_000_000,
       },

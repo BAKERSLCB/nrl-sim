@@ -131,6 +131,7 @@ test build cannot carry `live`. Prove this build on a phone before submitting it
 
 - **iPhone.** On the Mac, set `NRL_RC_PRODUCT_ID` and `NRL_RC_PUBLIC_KEY`, then run
   `npm run testflight -- --paid`. TestFlight never charges.
+  That upload is for internal testing only. The App Store submission needs its own upload.
 - **Android.** Set the repository variables `NRL_RC_PRODUCT_ID_ANDROID` and
   `NRL_RC_PUBLIC_KEY_ANDROID` (the public `goog_` key, not a secret). Run Actions →
   Android release bundle (Play) with **paid_test** and a version code. **Google charges

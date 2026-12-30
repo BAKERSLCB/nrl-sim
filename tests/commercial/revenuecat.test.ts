@@ -3,7 +3,7 @@ import type { CustomerInfo, PurchasesPackage } from '@revenuecat/purchases-capac
 import { CACHE_KEY, EntitlementService, STUB_KEY } from '../../src/commercial/entitlements';
 import { EMPTY, RevenueCatProvider, entitlementsFromCustomerInfo, priceFor, type StoreClient } from '../../src/commercial/revenuecat';
 import { storeBuild, type StoreBuild } from '../../src/commercial/storeBuild';
-import { buildCareerOffer } from '../../src/ui/screens/careerOffer';
+import { buildCareerOffer, CAREER_TEXT } from '../../src/ui/screens/careerOffer';
 import { stubDocument, type StubNode } from '../ui/stubDom';
 import { stubLocalStorage } from './memStorage';
 
@@ -253,6 +253,18 @@ describe('scoped RevenueCat ownership', () => {
 });
 
 describe('native offer', () => {
+  it('says what the money buys, once, and which phone it covers', async () => {
+    for (const [platform, own, other] of [['ios', 'iPhone only.', 'Android'], ['android', 'Android only.', 'iPhone']] as const) {
+      const { client } = setup();
+      const { root } = mount(new RevenueCatProvider({ ...config, platform, mode: 'live' }, async () => client as unknown as StoreClient));
+      await tick();
+      for (const line of CAREER_TEXT.includes) expect(root.textContent).toContain(line);
+      expect(root.textContent).toContain('Pay once. No subscription.');
+      expect(root.textContent).toContain(own);
+      expect(root.textContent).not.toContain(other);
+    }
+  });
+
   it('one price, no login, retry after cancel, wait for pending approval without a second purchase', async () => {
     const { store, client, update, service } = setup();
     const { root, price, buy, status, restore } = mount(store);
