@@ -35,7 +35,7 @@ function httpsLink(value: unknown): string | null {
 }
 
 /** Plain copy; optional images are relative to the trusted game base, including a Pages subpath. */
-function readAnnouncement(raw: unknown, appBase: URL): Announcement | null {
+export function readAnnouncement(raw: unknown, appBase: URL): Announcement | null {
   const input = fields(raw);
   const title = copy(input.title, 100);
   const body = copy(input.body, 1200);
@@ -68,6 +68,7 @@ interface PresenterOptions {
   openAction: (action: AnnouncementAction) => void;
   openLink: (url: string) => void;
   /** For tests or hosts without browser session storage; never use the career save store. */
+  removed?: (outcome: 'clicked' | 'dismissed' | 'withdrawn') => void;
   sessionStore?: Pick<Storage, 'getItem' | 'setItem'>;
 }
 
@@ -97,11 +98,13 @@ export function createAnnouncementPresenter(options: PresenterOptions): {
 
     ensureStyles();
     const opener = document.activeElement;
+    let clicked = false;
     const close = button('✕', () => closeModal(), { class: 'nrl-announcement-close' });
     close.setAttribute('aria-label', 'Close announcement');
     const primary = button(message.cta.label, () => {
       if (!current?.backdrop.isConnected) return;
       const stillHere = availableSurface() === surface;
+      clicked = stillHere;
       closeModal();
       if (!stillHere) return;
       if (message.cta.kind === 'action') options.openAction(message.cta.action);
@@ -145,7 +148,9 @@ export function createAnnouncementPresenter(options: PresenterOptions): {
         current = null;
         portrait?.removeEventListener('change', surfaceChanged);
         for (const node of locked) node.removeAttribute('inert');
-        if (availableSurface() === surface && opener instanceof HTMLElement && opener.isConnected) opener.focus();
+        const stillHere = availableSurface() === surface;
+        if (stillHere && opener instanceof HTMLElement && opener.isConnected) opener.focus();
+        options.removed?.(clicked ? 'clicked' : stillHere ? 'dismissed' : 'withdrawn');
       },
     });
     backdrop.classList.add('nrl-announcement-backdrop');

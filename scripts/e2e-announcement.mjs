@@ -61,7 +61,8 @@ try {
       return route.continue();
     });
     await page.goto(origin + '/?e2e');
-    await page.locator('[data-nrl-clubname]').waitFor();
+    // The game's rotation card hides the title on a portrait phone.
+    await page.locator('[data-nrl-clubname]').waitFor({ state: touch && height > width ? 'attached' : 'visible' });
     assert.equal(await page.getByRole('dialog', { name: bulletin.title }).count(), 0, 'nothing shown at real startup');
     await install(page);
     return {
@@ -172,6 +173,28 @@ try {
   assert.deepEqual(await rotated.evaluate(() => window.calls), []);
   await rotation.finish();
   console.log('✓ coarse pointer: preserves the portrait gate, no seen mark until shown, rotate dismisses without dispatch');
+
+  const drill = await open(667, 375);
+  const events = await drill.page.evaluate(async msg => {
+    const { campaignPreview } = await import('/src/ui/campaignPreview.ts');
+    const results = [];
+    const preview = campaignPreview({
+      appBase: new URL('/', location.origin), seen: localStorage, surface: () => 'title',
+      online: () => true, optedIn: () => true, testAudience: () => true,
+      approvedLinks: [msg.cta.url], observe: (_, outcome) => results.push(outcome),
+      openAction: () => results.push('action'), openLink: () => results.push('link'),
+    });
+    const now = Date.now();
+    preview.update({ ...msg, id: 'drill', audience: 'test', expiresAt: now + 60000, enabled: true }, now);
+    const stale = document.querySelector('.nrl-announcement .nrl-btn-primary');
+    preview.update({ enabled: false }, now);
+    stale?.click();
+    if (document.querySelector('.nrl-announcement')) results.push('still open');
+    return results;
+  }, bulletin);
+  assert.deepEqual(events, ['shown', 'withdrawn']);
+  await drill.finish();
+  console.log('✓ test-only campaign withdrawn at the title, stale link inert');
 
   const escape = await open(667, 375);
   const test = escape.page;

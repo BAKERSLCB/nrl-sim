@@ -49,3 +49,22 @@ fixtures into a fresh local title and a disposable League career. It intercepts
 the local test image and blocks all outbound requests. Production wiring, provider
 selection, live targeting, analytics and physical-phone verification are out of
 scope. [Issue #451](https://github.com/ch-leon/nrl-sim/issues/451) remains open.
+
+## Withdrawal rehearsal · #1955 and #1957
+
+`campaignPreview` wraps this presenter only in tests. No startup import, provider,
+SDK, token or live audience. The host supplies a test audience check, a separate
+opt-in, online status, an exact list of approved links and a disposable store
+outside the career. Pass the host's actual fetch time to `update`, never the time
+a cached value was read. Pass null on failure. Call `withdraw` on opt-out or
+offline, and `surfaceChanged` on navigation. An active card expires at the
+earlier of the supplied expiry or 15 minutes after fetch. An invalid refresh
+withdraws it. A campaign ID denotes immutable content. Use a new ID for edits.
+The original once-per-session cap remains. The fixture also records one local
+seen mark per ID. No production key or device history has been enabled.
+
+The browser drill above now injects a test-only fixture at the title, withdraws
+it and attempts to activate its detached link. The unit tests cover refusal,
+expiry, taps, dismissal and repeated impressions. Real device storage, cross-tab
+races, host wiring, background expiry and provider delivery still need proof.
+See [campaign operations](../qa/campaign-operations.md).
