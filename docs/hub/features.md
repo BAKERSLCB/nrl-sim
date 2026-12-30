@@ -72,6 +72,8 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Mick’s Take at full time.** Mick picks one thing worth knowing from your match, even if you hit Skip. He might spot a new signing’s try, a call that came off, or how close you are to finals. His expression follows the result and he varies the subject and the wording. [#2122](https://github.com/ch-leon/nrl-sim/issues/2122)
+
 - **Careers on a small phone.** Grand Final Week wraps inside its button, keeping Import save clear at Larger text. [#2064](https://github.com/ch-leon/nrl-sim/issues/2064)
 - **See what you’re typing.** When the phone keyboard leaves little room in New Club, the name you’re editing and any warning take the space above it. Tap Next to move from club to coach to ground, then Done to see the kit and colours again ([#2097](https://github.com/ch-leon/nrl-sim/issues/2097)).
 

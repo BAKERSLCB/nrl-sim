@@ -198,12 +198,16 @@ describe('full-time ladder presentation', () => {
       expect(moment.hasAttribute('data-season-revealed')).toBe(false);
       vi.advanceTimersByTime(1);
       expect(moment.hasAttribute('data-season-revealed')).toBe(true);
+      expect(card.querySelector('.nrl-ft-take')).toBeNull();
     });
 
     it('has no beat after a Skip', () => {
       const card = showScoreCard();
       expect(inBeat(card)).toBe(false);
       expect(card.querySelector('.nrl-ft-through')).toBeNull();
+      expect(card.querySelector('.nrl-ft-take-text')?.textContent).toBeTruthy();
+      expect(card.querySelector('[data-mood]')?.getAttribute('data-mood')).toBe('pleased');
+      expect(card.querySelector('.nrl-ft-line')).toBeNull();
     });
   });
 
