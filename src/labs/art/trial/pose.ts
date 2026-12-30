@@ -13,11 +13,15 @@ import { carryStride } from '../chibi/stride';
 import { groundLeg, profileTuck } from './plant';
 import { ruckPose } from './ruck';
 import { standPose, type Stand } from './standing';
+import { effortPose } from './heavyLegs';
 import type { Signal } from './signals';
 import { reactionPose, type ReactionStyle } from './reactions';
 import { partnerPose } from './stoppages';
+import type { Gesture } from './intervals';
+import { intervalPose } from './intervalPose';
 
 export interface PitchPicture extends PlayerPicture {
+  gesture?: Gesture;
   signal?: Signal;
   response?: ReactionStyle | 'nod';
   ruck?: 'quick' | 'slow' | 'scoop' | 'marker';
@@ -29,6 +33,8 @@ export interface PitchPicture extends PlayerPicture {
   kickLanding?: true;
   runUp?: 1 | 2;
   scoreAge?: number;
+  /** The original slide direction if he turns to a defender after grounding. */
+  slideLeft?: boolean;
   finish?: TryFinish;
   reducedDive?: true;
   showBall?: 1 | 2;
@@ -40,6 +46,8 @@ export interface PitchPicture extends PlayerPicture {
   jink?: 0 | 1 | 2 | 3;
   blink?: true;
   breathe?: true;
+  /** The player has time to catch his breath or is labouring through a free stride. */
+  exertion?: true;
   /** A small movement by a man standing out of the play (standing.ts). */
   stand?: Stand;
   turn?: true;
@@ -482,10 +490,13 @@ export function matchPose(a: ChibiLook, p: PitchPicture, half: number): CarryPos
     specialistStride(q, a.runningRole, p.possession, pace);
   }
   fatigue(q, p, running);
+  if (p.exertion) effortPose(q, p, beat);
   expression(q, p);
   if (p.response) reactionPose(q, p);
   else if (p.signal) runningSignal(q, p, p.signal);
+  else if (p.gesture) intervalPose(q, p.gesture);
   else standPose(q, p);
+  if (p.glance) q.look = p.glance;
   return q;
 }
 
@@ -493,6 +504,63 @@ export function matchPose(a: ChibiLook, p: PitchPicture, half: number): CarryPos
  * the ball while the other arm pumps. A committed catch has its own pose. */
 function runningSignal(q: CarryPose, p: PitchPicture, signal: Signal) {
   const arm = q.free;
+  if (signal === 'brace') {
+    // Chin down, shoulder first. Wrap the spare forearm around the nose
+    // of the ball without shifting the grip or changing the stride.
+    turnShoulders(q, p.facing, p.movement === 'drive' ? 5 : 10, 8, 14);
+    reach(arm, sum(q.centre, 9, -5), 15, 13);
+    q.freeArmOverShirt = p.facing !== 'back';
+    q.farHand = 'palm';
+    q.freeAngle = handAngle(arm) - 90;
+    return;
+  }
+  if (signal === 'surge') {
+    turnShoulders(q, p.facing, 8, 4, 10);
+    for (const limb of [q.free, q.carry]) {
+      limb.elbow = sum(limb.elbow, 4, 2);
+      limb.wrist = sum(limb.wrist, 6, -7);
+    }
+    q.nearHand = q.farHand = 'fist';
+    return;
+  }
+  if (signal === 'scan' || signal === 'scanBack') {
+    // Open the chest and look for the wide runner, keeping the ball tucked.
+    turnShoulders(q, p.facing, -5, -3, -13);
+    q.look = signal === 'scanBack' ? 'behind' : 'ahead';
+    arm.elbow = sum(arm.shoulder, 16, 13);
+    arm.wrist = sum(arm.shoulder, 29, -1);
+    q.farHand = 'palm';
+    q.freeAngle = -54;
+    return;
+  }
+  if (signal === 'sweep') {
+    // An outside back running at speed. Open the arm swing over the
+    // existing stride. A marked runner keeps both hands down.
+    turnShoulders(q, p.facing, -3, -3, -7);
+    const swing = arm.wrist[0] - arm.shoulder[0];
+    arm.elbow = sum(arm.elbow, swing * .25, -3);
+    arm.wrist = sum(arm.wrist, swing * .28, -5);
+    q.freeAngle = handAngle(arm);
+    q.farHand = 'fist';
+    return;
+  }
+  if (signal === 'offer' || signal === 'offerBack') {
+    // His high hand still calls for the ball. The other opens at chest height.
+    const back = signal === 'offerBack';
+    turnShoulders(q, p.facing, -3, -2, -12);
+    q.look = back ? 'behind' : 'ahead';
+    const high = back ? q.carry : arm;
+    const low = back ? arm : q.carry;
+    const out = back ? -1 : 1;
+    reach(high, sum(high.shoulder, out * 34, -28), out * 6, 7);
+    reach(low, sum(low.shoulder, out * 29, 2), 0, 17);
+    q.nearHand = back ? 'signal' : 'palm';
+    q.farHand = back ? 'palm' : 'signal';
+    q.nearAngle = back ? -19 : handAngle(q.carry) - 90;
+    q.freeAngle = back ? handAngle(arm) - 90 : 19;
+    q.mouth = 'parted';
+    return;
+  }
   if (signal === 'saveLift' || signal === 'saveFist' || signal === 'saveDrop') {
     const high = signal === 'saveFist';
     const lift = signal === 'saveLift';

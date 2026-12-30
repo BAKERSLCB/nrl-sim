@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('phaser', () => ({
   default: {
     BlendModes: { ADD: 1, MULTIPLY: 2 },
-    Scenes: { Events: { UPDATE: 'update', SHUTDOWN: 'shutdown' } },
+    Scenes: { Events: { UPDATE: 'update', POST_UPDATE: 'postupdate', SHUTDOWN: 'shutdown' } },
     Textures: { FilterMode: { LINEAR: 0 } },
   },
 }));
@@ -13,7 +13,8 @@ vi.mock('../../src/art/pixel', async (original) => ({
   toTexture: vi.fn(),
 }));
 
-import { attachMatchAtmosphere } from '../../src/fx/atmosphere';
+import { attachMatchAtmosphere, DEPTH_SPLASH, DEPTH_TURF } from '../../src/fx/atmosphere';
+import { toTexture } from '../../src/art/pixel';
 import { SEASON_ROUNDS } from '../../src/config';
 import { ATMOS_CAPS } from '../../src/art/match/atmosphere';
 import type { Fixture, WeatherKind } from '../../src/core/state';
@@ -34,14 +35,16 @@ function motionQuery(matches: boolean) {
 }
 
 function fakeScene() {
-  const live: { key: string; max: number; alpha?: number }[] = [];
+  const live: { key: string; max: number; alpha?: number; depth?: number }[] = [];
   const updates = new Set<() => void>();
+  const afterDraw = new Set<() => void>();
   const object = (key: string, max = 0) => {
     const entry: (typeof live)[number] = { key, max };
     live.push(entry);
     const o: Record<string, unknown> = {};
     for (const m of ['setOrigin', 'setScale', 'setDepth', 'setBlendMode', 'setDisplaySize', 'setTint', 'setAlpha', 'setRotation', 'setScrollFactor']) o[m] = () => o;
     o.setAlpha = (alpha: number) => { entry.alpha = alpha; return o; };
+    o.setDepth = (depth: number) => { entry.depth = depth; return o; };
     o.destroy = () => {
       const at = live.indexOf(entry);
       if (at >= 0) live.splice(at, 1);
@@ -54,9 +57,9 @@ function fakeScene() {
     cameras: { main: { width: 568, height: 320, zoom: 2, worldView: { x: 0, y: 0, width: 284, height: 160 } } },
     textures: { exists: () => true, get: () => ({ setFilter: () => undefined }), remove: () => undefined },
     events: {
-      on: (_: string, fn: () => void) => void updates.add(fn),
+      on: (key: string, fn: () => void) => void (key === 'postupdate' ? afterDraw : updates).add(fn),
       once: () => undefined,
-      off: (_: string, fn: () => void) => void updates.delete(fn),
+      off: (key: string, fn: () => void) => void (key === 'postupdate' ? afterDraw : updates).delete(fn),
     },
     time: { now: 0, addEvent: () => ({ remove: () => undefined }) },
     add: {
@@ -67,7 +70,7 @@ function fakeScene() {
   /** The live weather emitters and their caps. */
   const weather = () => Object.fromEntries(live.filter((o) => /^atm-(rain|splash|leaf|gust)$/.test(o.key)).map((o) => [o.key, o.max]));
   const update = () => [...updates].forEach((fn) => fn());
-  return { scene, live, weather, update };
+  return { scene, live, weather, update, afterDraw, post: () => [...afterDraw].forEach(fn => fn()) };
 }
 
 let query: ReturnType<typeof motionQuery>;
@@ -84,6 +87,50 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('match weather and Reduce Motion', () => {
+  it('shows the period just drawn, even on a replay, and resets on the next fixture (#2069)', () => {
+    const { scene, live, update, afterDraw, post } = fakeScene();
+    const fixture = { round: SEASON_ROUNDS + 1, homeId: 'a', awayId: 'b' };
+    let half = 1;
+    attachMatchAtmosphere(scene as never, { weather: 'rain', season: 1, fixture, half: () => half });
+    const turf = (kind: string) => live.filter(o => o.key.startsWith('atm-turf-' + kind));
+    const wet = turf('wet');
+    const sheen = turf('sheen');
+    expect(DEPTH_TURF).toBeLessThan(DEPTH_SPLASH);
+    expect(wet).toHaveLength(3);
+    expect(sheen).toHaveLength(3);
+    expect([...wet, ...sheen].every(o => o.depth === DEPTH_TURF)).toBe(true);
+    const uploads = vi.mocked(toTexture).mock.calls.length;
+    const opacity = () => wet.map(o => o.alpha);
+    expect(opacity()).toEqual([0, 0, 0]);
+    half = 2;
+    update();
+    expect(opacity()).toEqual([0, 0, 0]);
+    post();
+    const late = opacity();
+    expect(late.every(a => a! > 0 && a! < 1)).toBe(true);
+    half = 3;
+    query.set(true);
+    post();
+    expect(opacity()).toEqual([1, 1, 1]);
+    half = 1;
+    post();
+    expect(opacity()).toEqual([0, 0, 0]);
+    half = 2;
+    for (let frame = 0; frame < 120; frame++) post();
+    expect(opacity()).toEqual(late);
+    expect(turf('sheen')).toEqual(sheen);
+    expect(vi.mocked(toTexture).mock.calls.length).toBe(uploads);
+    half = 1;
+    const dry = attachMatchAtmosphere(scene as never, { weather: 'clear', season: 1, half: () => half });
+    expect(turf('wet')).toHaveLength(0);
+    expect(turf('sheen')).toHaveLength(0);
+    expect(turf('dry').map(o => o.alpha)).toEqual([0, 0, 0]);
+    expect(afterDraw.size).toBe(1);
+    dry.destroy();
+    expect(afterDraw.size).toBe(0);
+    expect(live).toEqual([]);
+  });
+
   it('thins the rain and stops the splashes when it comes on mid-match, and back', () => {
     const { weather } = attach('rain');
     const full = { 'atm-rain': ATMOS_CAPS.rain, 'atm-splash': ATMOS_CAPS.splash };

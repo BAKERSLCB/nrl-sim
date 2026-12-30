@@ -93,6 +93,35 @@ describe('the scorer picks his reaction without a dice roll (#1615)', () => {
 });
 
 describe('the twins in the close-up', () => {
+  it('lets the scorer turn back to a rival, point and cup his ear without letting go', () => {
+    for (const look of Object.values(builds)) {
+      const person = uniform('home', 'A', kit, look);
+      for (const way of WAYS) {
+        const picture = (age: number) => {
+          const regular = score('cupEar', age, way);
+          const reply = finishPicture({ ...regular, left: !regular.left, reply: true },
+            { ...scorer, x: way.x }, { ...snap, tick: 420 + age }, way.dir);
+          expect(reply.left).toBe(!regular.left);
+          expect(reply.slideLeft).toBe(regular.left);
+          expect(reply.possession).toBe(true);
+          expect(frameKey(person, reply, 0, 88)).not.toBe(frameKey(person, { ...regular, left: reply.left }, 0, 88));
+          return matchPose(look, reply, 0);
+        };
+        const entry = picture(0), point = picture(8), ear = picture(18);
+        expect(point.farHand).toBe('point');
+        expect(point.free.wrist[0] - point.free.shoulder[0]).toBeGreaterThan(32);
+        expect(ear.farHand).toBe('signal');
+        expect(ear.free.wrist[1] - ear.free.shoulder[1]).toBeLessThan(-23);
+        for (const pose of [point, ear]) {
+          expect(pose.near.ankle).toEqual(entry.near.ankle);
+          expect(pose.far.ankle).toEqual(entry.far.ankle);
+          expect(pose.carry.wrist[0] - pose.centre[0]).toBeCloseTo(entry.carry.wrist[0] - entry.centre[0]);
+          expect(pose.carry.wrist[1] - pose.centre[1]).toBeCloseTo(entry.carry.wrist[1] - entry.centre[1]);
+        }
+      }
+    }
+  });
+
   it('draws eight different silhouettes mid-reaction, at either end of the screen', () => {
     const person = uniform('home', 'A', kit, { ...athletic, number: 9 });
     // One way round per screen edge: the other two draw the same pictures.

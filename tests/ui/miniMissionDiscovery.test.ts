@@ -99,8 +99,12 @@ it('warns inline on single Play, asks on bulk and never reuses consent on an edi
   expect(bulk).not.toHaveBeenCalled();
   const stale = q('[data-mini-continue]')!;
   start(ezra().id);
+  const said = vi.fn();
+  const off = bus.on('ui:notify', said);
   stale.click();
+  off();
   expect(bulk).not.toHaveBeenCalled();
+  expect(said.mock.calls[0]![0].text).toMatch(/warning has cleared/i); // never a dead tap (#1829)
   closeModal();
   playSlot();
   playSlot();

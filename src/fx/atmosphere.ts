@@ -24,7 +24,7 @@
 // change to it during the match.
 //
 // Depths (ARCHITECTURE §7; MatchScene's front crowd is 60 000):
-//   splashes -80 100 (on the ground, under player shadows at -80 000)
+//   worn turf -80 101 < splashes -80 100 < player shadows -80 000
 //   < light map 70 000 < haze 70 500 < glows 71 000
 //   < crowd streamers/flashes 72 000 < rain/wind 80 000.
 import Phaser from 'phaser';
@@ -62,10 +62,12 @@ import {
 } from '../art/match/stadium';
 import { isoProject, isoUnproject } from '../art/match/iso3d';
 import { shirtForSeat, shirtSide } from '../art/match/crowd';
+import { pitchWear, wearAlpha, type TurfLayer } from '../art/match/pitchWear';
 import { reducedMotionQuery } from '../match/view/impact';
 import { FIELD_LONG, FIELD_WIDE, colorToInt, fieldOffsetX } from '../scenes/matchField';
 
 export const DEPTH_SPLASH = -80_100;
+export const DEPTH_TURF = DEPTH_SPLASH - 1;
 export const DEPTH_LIGHTMAP = 70_000;
 export const DEPTH_HAZE = 70_500;
 export const DEPTH_GLOW = 71_000;
@@ -86,6 +88,8 @@ const LEAF_TINTS = [0xe0a030, 0xc87828, 0xf0d070, 0xa85a20, 0xe8e0c0, 0xd8c060, 
 export interface AtmosphereOptions {
   weather?: WeatherKind | undefined;
   wind?: () => WindDirection;
+  /** The half on screen. A replay can be a half behind the match. */
+  half?: () => number;
   fixture?: Fixture | undefined;
   /** Season for the lighting hash; read from GameState when omitted. */
   season?: number;
@@ -176,7 +180,7 @@ export function attachMatchAtmosphere(scene: Phaser.Scene, opts: AtmosphereOptio
   // ── Light ──────────────────────────────────────────────────────────────────
   if (!gradeIsNeutral(grade)) {
     if (grade.pool !== 0xffffff || grade.edge !== 0xffffff) {
-      const lm = cachedLightmap(offsetX, grade, 8);
+      const lm = cachedLightmap(offsetX, grade, 8, look);
       const key = `atm-lightmap~${++serial}`;
       toTexture(scene, key, lm.buf);
       scene.textures.get(key).setFilter(Phaser.Textures.FilterMode.LINEAR);
@@ -218,6 +222,30 @@ export function attachMatchAtmosphere(scene: Phaser.Scene, opts: AtmosphereOptio
       offs.push(() => scene.events.off(Phaser.Scenes.Events.UPDATE, step));
     }
   }
+
+  // The first half keeps the stadium grass. Change only the opacity on a
+  // period change, after the Lab, playback or replay has drawn its snapshot.
+  const turf = (layer: TurfLayer) => pitchWear(layer).map(({ x, y, buf }) => {
+    const key = `atm-turf-${layer}~${++serial}`;
+    toTexture(scene, key, buf);
+    ownTextures.push(key);
+    return add(scene.add.image(x, y, key).setOrigin(0, 0).setDepth(DEPTH_TURF));
+  });
+  const half = opts.half;
+  if (half) {
+    const scuffs = turf(weather === 'rain' ? 'wet' : 'dry');
+    let shown = -1;
+    const showWear = (): void => {
+      const alpha = wearAlpha(half());
+      if (alpha === shown) return;
+      for (const patch of scuffs) patch.setAlpha(alpha);
+      shown = alpha;
+    };
+    showWear();
+    scene.events.on(Phaser.Scenes.Events.POST_UPDATE, showWear);
+    offs.push(() => scene.events.off(Phaser.Scenes.Events.POST_UPDATE, showWear));
+  }
+  if (weather === 'rain' && lighting === 'night') turf('sheen');
 
   // ── Weather emitters ───────────────────────────────────────────────────────
   // Keep screen weather readable when the camera pulls back, with some depth at close zoom.

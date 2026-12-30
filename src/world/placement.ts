@@ -174,7 +174,7 @@ export function buildFacility(defId: FacilityDefId, x: number, y: number): Place
   const placed = addFacility(defId, x, y, 1, price);
   if (placed) {
     offerBuild(placed, price);
-    bus.emit('facility:built', undefined);
+    bus.emit('facility:built', placed);
   }
   return placed;
 }
@@ -191,7 +191,10 @@ export function upgradeFacility(facilityId: string): boolean {
   const balance = s.money - cost;
   setState({ facilities: s.facilities.map((f) => f.id === facilityId ? { ...f, level: nextLevel, constructionSpend: (f.constructionSpend ?? 0) + cost } : f), money: balance });
   bus.emit('money:changed', { delta: -cost, reason: `upgrade:${facility.defId}`, balance });
-  bus.emit('ui:notify', { text: `${def.name} upgraded to L${nextLevel}!`, kind: 'success' });
+  // The Coach's Office says it on its own card, with the calls it opened (ui/nowOpen.ts).
+  const carded = facility.defId === 'coachsOffice' && s.settings.coachCalls !== false && !s.cardWeek;
+  bus.emit('ui:notify', { text: `${def.name} upgraded to L${nextLevel}!`, kind: 'success', ...(carded ? { quiet: true } : {}) });
+  bus.emit('facility:upgraded', getState().facilities.find((f) => f.id === facilityId)!);
   return true;
 }
 
@@ -275,7 +278,7 @@ export function activeGroundsScene(): GroundsSceneLike | null {
  * per-footprint-tile highlight images tinted ok/bad (all-or-nothing) based on
  * validatePlacement, over a soft tint on every spot where the footprint fits
  * (#395). Aim, then build (#395): moving the ghost never spends anything;
- * confirm (the bar's Build here, or a second tap on the ghost) commits via
+ * confirm (the bar's Build here, or a mouse click on the ghost) commits via
  * spendMoney + addFacility, blocks the path grid, and emits facility:placed;
  * cancel just tears the ghost down. Hover (mouse) draws a light outline only.
  */
@@ -384,6 +387,10 @@ export class PlacementController {
     emitAim({ x: gx, y: gy, v, home, ...(blocker ? { blocker } : {}) });
   }
 
+  get previewBounds(): Phaser.Geom.Rectangle | undefined {
+    return this.preview?.bounds;
+  }
+
   /** The ghost's origin (where Build here would build). */
   get aim(): { x: number; y: number } {
     return { x: this.gx, y: this.gy };
@@ -392,7 +399,7 @@ export class PlacementController {
   /**
    * Is a tap at grid cell (gx, gy) / world point (wx, wy) on the ghost? Either a
    * footprint cell or an opaque pixel of the building rising above it, so tapping
-   * the ghost's roof counts as the second tap (#395).
+   * the ghost's roof counts for picking it up too (#395).
    */
   hitsGhost(gx: number, gy: number, wx: number, wy: number): boolean {
     if (this.defId === null) return false;

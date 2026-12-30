@@ -18,6 +18,8 @@ export interface Uniform {
   kit: Kit;
   look: ChibiLook;
   reaction?: ReactionStyle;
+  /** His own role travels with him when a replacement runs into the same slot. */
+  runner?: 'forward' | 'back';
   id: string;
   /** A short stand-in for id in frame keys. Equal ids share a tag; different ids never do. */
   tag: string;
@@ -59,7 +61,11 @@ export function matchCast(sheets: Record<Side, TeamSheet>, club?: ClubCast) {
       const runner = position === 'hooker' || position === 'halfback' ? { ...look, runningRole: position } : look;
       const captain = entry.id !== undefined && sheet.captain === entry.id;
       const reaction = reactionStyle(who, position, captain, player ? player.age : undefined);
-      people.set(who, { ...uniform(side, who, kits[side], runner), reaction });
+      const forward = position === 'prop' || position === 'second-row' || position === 'lock';
+      const back = position === 'fullback' || position === 'winger' || position === 'centre';
+      const actor: Uniform = { ...uniform(side, who, kits[side], runner), reaction };
+      if (forward || back) actor.runner = forward ? 'forward' : 'back';
+      people.set(who, actor);
     }
     return people;
   };
@@ -73,9 +79,11 @@ export function matchCast(sheets: Record<Side, TeamSheet>, club?: ClubCast) {
  */
 export function frameKey(person: Uniform, p: PitchPicture, half: number, size: Size) {
   const left = p.left && (p.facing === 'back' || !!p.release);
-  return person.tag + JSON.stringify([size, p.who, p.action, p.frame, p.strideFrame, p.facing, left,
-    p.possession, p.movement, p.tired, p.lookUp, p.teeFlip, half, p.turn, p.release?.x, p.release?.y,
-    p.blink, p.breathe, p.stand, p.ruck, p.signal, p.response, p.jump, p.stop, p.jink, p.burst, p.fendAim, p.lowEscape, p.followThrough, p.restartKick, p.kickLanding, p.runUp, p.scoreAge, p.finish, p.scoreEntry, p.reducedDive, p.cheer, p.showBall, p.sole?.[0], p.sole?.[1]]);
+  // A loser trudging back and a spent runner can share the same tired level.
+  const action = p.exertion ? p.action + '/legs' : p.action;
+  return person.tag + JSON.stringify([size, p.who, action, p.frame, p.strideFrame, p.facing, left,
+    p.possession, p.movement, p.tired, p.lookUp, p.teeFlip, half, p.turn, p.release?.x, p.release?.y, p.gesture,
+    p.blink, p.breathe, p.stand, p.ruck, p.signal, p.response, p.jump, p.stop, p.jink, p.burst, p.fendAim, p.lowEscape, p.followThrough, p.restartKick, p.kickLanding, p.runUp, p.scoreAge, p.finish, p.scoreEntry, p.reducedDive, p.reply ? 'reply' : p.glance ?? p.cheer, p.showBall, p.sole?.[0], p.sole?.[1]]);
 }
 
 export function hand(person: Uniform, p: PitchPicture, half: number) {
@@ -87,10 +95,10 @@ export type HeadStore = FrameStore<{ pixels: PixelBuffer; bytes: number }>;
 /** Contact uses its own braced drawing. Fatigue is painted after mounting the head. */
 function actorHead(store: HeadStore, person: Uniform, p: PitchPicture, pose: CarryPose) {
   const facing = pose.look ? 'side' : p.facing;
-  const key = person.id + '/' + facing + (p.blink ? '/blink' : '') + '/' + (pose.mouth ?? '') + '/' + (pose.hairSway ?? 0);
+  const key = person.id + '/' + facing + (p.blink ? '/blink' : '') + '/' + (pose.mouth ?? '') + '/' + (pose.eyes ?? '') + '/' + (pose.hairSway ?? 0);
   const hit = store.get(key);
   if (hit) return hit.pixels;
-  const pixels = head(person.look, palette(person.look, person.kit), facing, pose.hairSway, !!p.blink, false, pose.mouth);
+  const pixels = head(person.look, palette(person.look, person.kit), facing, pose.hairSway, !!p.blink, false, pose.mouth, pose.eyes);
   store.put(store.epoch, key, { pixels, bytes: pixels.data.byteLength });
   return pixels;
 }

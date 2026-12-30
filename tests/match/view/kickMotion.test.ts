@@ -3,7 +3,7 @@ import { bus } from '../../../src/core/events';
 import type { BallFlightSnap, Snapshot } from '../../../src/match/core/snapshot';
 import { kickTurn, turfContact } from '../../../src/match/view/kickMotion';
 import { KickSounds, kickContact } from '../../../src/match/view/kickSound';
-import { FRAME_MARGIN, keepBallInFrame, KickLayer, KickWatch, type Kick } from '../../../src/match/view/kickLayer';
+import { FRAME_MARGIN, keepBallInFrame, kickPoints, KickLayer, KickWatch, type Kick } from '../../../src/match/view/kickLayer';
 import { ovalAtlas } from '../../../src/art/match/oval';
 import { ballPixels } from '../../../src/art/prototype/player';
 import { LiveView } from '../../../src/match/view/liveView';
@@ -84,6 +84,38 @@ describe('one oval from the boot (#2029)', () => {
     for (const via of ['pass', 'roll', 'bounce'] as const) {
       expect(kickContact(snapshot(9), snapshot(10, { ...flight, via }))).toBeUndefined();
     }
+  });
+
+  it('holds the field goal drop, follows the flight to the posts and leaves Reduce Motion wide', () => {
+    const watch = new KickWatch();
+    const view = new LiveView({ players: { home: [], away: [] }, ball: { place() {} }, fieldToWorld: (x, y) => ({ x, y }) });
+    const drop = snapshot(7);
+    drop.phase = { kind: 'play', since: 1 };
+    drop.ball.holder = { side: 'home', slot: 4 };
+    drop.players = [{ ...from, ...drop.ball.holder, headX: 1, pose: 'kick', speed: 0,
+      kick: { startedTick: 7, untilTick: 15, strikeTick: 10, kind: 'drop' } }];
+    watch.observe(snapshot(6), drop, view, false);
+    expect(watch.drop).toBe(drop.players[0]);
+    expect(watch.kick).toBeNull();
+    const runner = { speed: 2, slowFromStep: vi.fn() };
+    watch.slowDrop(7, runner);
+    watch.slowDrop(8, runner);
+    expect(runner.slowFromStep).toHaveBeenCalledOnce();
+
+    const strike = snapshot(10, flight, 'drop-goal');
+    strike.players = drop.players;
+    watch.observe(drop, strike, view, true);
+    expect(watch.drop).toBeUndefined();
+    const kick = watch.kick!;
+    expect(kick.type).toBe('field-goal');
+    const world = (x: number, y: number) => ({ x, y });
+    const start = kickPoints(kick, world);
+    const wide = kickPoints(kick, world, true);
+    kick.path = Array(40).fill({ ...to, lift: 5 });
+    expect(kickPoints(kick, world)[0]).toEqual(wide[0]);
+    expect(kickPoints(kick, world)[0]).not.toEqual(start[0]);
+    expect(kickPoints(kick, world, true)).toEqual(wide);
+    expect(kick.ending).toBeUndefined();
   });
 
   it('draws a silent goal launch from the boot without marking the verdict on the grass', () => {

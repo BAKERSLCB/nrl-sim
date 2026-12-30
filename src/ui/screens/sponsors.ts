@@ -260,6 +260,7 @@ export function openSponsorsScreen(): HTMLElement | null {
         selected = def.id;
         message = '';
         render(def.id);
+        showLifted();
         if (o.signed && !drop.disabled) (renew.hidden ? drop : renew).focus();
       },
     });
@@ -362,6 +363,14 @@ export function openSponsorsScreen(): HTMLElement | null {
     status.classList.toggle('nrl-drills-warn', !!message || !!dropHeld || (!!why && !picked?.signed));
     list.scrollTop = scrollTop;
     if (focused) list.querySelector<HTMLElement>(`[data-sponsor="${focused}"]`)?.focus({ preventScroll: true });
+  }
+
+  /** The picked card rises 10px inside a 6px ring: on a part-scrolled shelf, bring its top edge back into view. */
+  function showLifted(): void {
+    const card = list.querySelector('.nrl-cardpart[data-selected]');
+    if (!card) return;
+    const over = list.getBoundingClientRect().top - (card.getBoundingClientRect().top - 6);
+    if (over > 0) list.scrollTop -= over;
   }
 
   function reviewRenewal(target: SponsorId | 'all'): void {
@@ -548,6 +557,8 @@ export const SPONSORS_CSS = `
   min-height: 0;
   display: grid;
   grid-template-columns: repeat(auto-fill, 148px);
+  /* This grid is its own scroller. Automatic rows here stop at a card's minimum height, so a taller card runs under the next row. */
+  grid-auto-rows: max-content;
   align-content: start;
   align-items: start;
   gap: 16px 10px;

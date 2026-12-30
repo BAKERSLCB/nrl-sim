@@ -80,6 +80,14 @@ These exist on main and do not change. The Supporters screen says each in a line
 
 - **The crowd.** Home crowds on match day and the fans walking the grounds follow the
   count. Cash does not: venue and sponsor payments are fixed quotes.
+- **The home crowd's lift.** Leon chose this on 29 December 2026. At home, each of the
+  coach's starters gets a lift on his four main stats, in the match only: +1 to start,
+  +2 from 1,800 supporters and +3 from 3,000. Rivals get +1 at their own ground. It
+  follows today's count, so it slips back if the count does. There is none on neutral
+  ground, and none for the coach's side behind closed gates. Rivals playing each other
+  are left as they were. The next-match card shows it on the home side's line
+  ("strength 46 · crowd +2"). Rules in `src/systems/homeCrowd.ts`; sizes and measurements in
+  [the tuning reference](BAK-208-tuning.md#the-home-crowds-lift).
 - **Recruits.** The free-agent list is about one rating point better for every 300
   supporters above 1,200, when it refreshes each year.
 - **The board.** A bigger crowd expects more. In an eight-club league the board asks

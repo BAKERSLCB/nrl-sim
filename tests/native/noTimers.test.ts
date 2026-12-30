@@ -9,7 +9,7 @@ import { join } from 'node:path';
 function files(dir: string, ext: RegExp): string[] {
   return readdirSync(dir).flatMap((name) => {
     const path = join(dir, name);
-    if (statSync(path).isDirectory()) return name === 'DerivedData' || name === 'public' || name === 'node_modules' || name.startsWith('.') ? [] : files(path, ext);
+    if (statSync(path).isDirectory()) return name === 'DerivedData' || name === 'build' || name === 'public' || name === 'node_modules' || name.startsWith('.') ? [] : files(path, ext);
     return ext.test(name) ? [path] : [];
   });
 }

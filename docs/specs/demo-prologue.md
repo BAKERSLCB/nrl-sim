@@ -55,6 +55,12 @@ club is saved, New Club points to the occupied slot. Owners can still play an
 isolated replay from Careers without claiming another licence. This supersedes
 the 23 December decision to lead with replay.
 
+**New Club on a phone ([#2097](https://github.com/ch-leon/nrl-sim/issues/2097)).**
+The Local licence and a direct start use the same name fields. When the keyboard
+leaves too little height, give the space to the names. Keep the active label,
+input and validation together. Next advances through club, coach and ground.
+Done and Android Back restore the form with the edits intact.
+
 **The endings.** Three beats, the same for a saved five-day week. The verdict comes
 first: premiers, runners-up or knocked out. Then Big Kev's Discount Caravans buys the
 club and Kev appoints himself coach. After a win the board asks for the car-park remote.

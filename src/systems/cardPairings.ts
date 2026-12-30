@@ -143,7 +143,7 @@ export function traitPairingLine(state: GameState, trait: 'jets' | 'offloadKing'
   const half = at('halfback', playmaker);
   const wing = at('winger', target);
   if (wing && half) {
-    return `Try ${half.name} at halfback and ${wing.name} on the wing for Cut-out. ${ownsPlay(state, CUT_OUT) ? 'Bring it in Lineup.' : 'Learn it in the Playbook.'}`;
+    return `Try ${half.name} at halfback and ${wing.name} on the wing for Cut-out. ${ownsPlay(state, CUT_OUT) ? 'Bring it on Matchday, Plays.' : 'Learn it on Matchday, Plays.'}`;
   }
   return 'A Jets fullback can support an Offload King prop. A Jets winger can finish a Playmaker’s Cut-out.';
 }

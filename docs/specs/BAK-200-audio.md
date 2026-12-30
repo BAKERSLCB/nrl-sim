@@ -96,7 +96,7 @@ reads `getState().settings`. Toggling either calls the store `setState` so save 
   `pointerdown`/`keydown` listener that calls `resume()` then removes itself.
 - Muted at boot: master gain 0, but scheduler still runs so unmute is instant.
 - `AudioContext` unavailable (old browser / test env): guard construction; all methods no-op.
-- Tab backgrounded: `setInterval` may throttle → schedule far enough ahead (100ms) to tolerate.
+- Switching apps pauses the title song and silences the match, even if the browser refuses to suspend audio.
 - Do not leak: `dispose()` clears interval, `bus.off`s every handler, closes context.
 - Volume must be clamped to `[0,1]`; slider is `[0,100]` → divide.
 
@@ -125,12 +125,18 @@ Pure mapping: `sfxForTry(ours)`.
 ### Resume and limiter (#636)
 The unlock is `installAudioUnlock(engine, window, document, onUnlocked)`: pointerdown, keydown, touchend and
 click, kept armed until `ctx.state === 'running'` (a gesture that leaves it suspended does not stand it down).
-A `statechange` to `suspended` / `interrupted` (Safari's call and lock-screen state), or `visibilitychange`
-back to visible with the context not running, calls `resume()` and re-arms the listeners. `playSfx` now
-returns unless the context is `running`. The master gain feeds a `DynamicsCompressor` (threshold -10 dB,
+In the foreground a `statechange` to `suspended` or `interrupted` retries `resume()` and re-arms the listeners.
+**29 December 2026, local fix awaiting device verification.** When the page becomes hidden or
+receives `pagehide`, mute the master output before requesting suspension. This covers the crowd,
+music, effects and recorded commentary even if the request fails. The temporary mute never
+changes saved preferences. Restore the current volume and mute only when the page is back and
+visible. A late start while hidden must stay silent. If the browser refuses to restart sound,
+try again on the next gesture. Pause the separate title song on the same signals and release it
+immediately if the player leaves during its fade. [WebKit checks](../status/2026-12-match-power.md).
+
+`playSfx` requires a visible page and a running context. The master gain feeds a `DynamicsCompressor` (threshold -10 dB,
 knee 8, ratio 12, attack 3 ms, release 250 ms) that feeds the destination, so the crowd + tackle + cheer do not clip.
-Reported from reading the code; not reproduced on an iPhone. The re-arm logic is covered by a unit test with
-fakes; on-device confirmation (lock the phone or take a call, come back, tap) is still owed.
+The interruption retry has unit coverage. Confirm recovery from lock or a call on a physical iPhone.
 
 ### Match sound (#635)
 *(Superseded by "Recorded sounds" below; the event map and the crowd's behaviour still stand.)*

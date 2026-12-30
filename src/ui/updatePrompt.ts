@@ -8,7 +8,7 @@
 // waits for that class to go, and the stylesheet hides the bar should a match
 // start while it is up. The scheduling is pure so it can be tested without a DOM.
 
-import { button, el, ensureStyles, mount } from './dom';
+import { button, el, mount } from './dom';
 
 /** Mirrors MATCH_ACTIVE_CLASS in screens/matchOverlay.ts (a test keeps them equal). */
 export const MATCH_ACTIVE_CLASS = 'nrl-match-active';
@@ -61,34 +61,36 @@ export function domMatchHooks(show: () => void): UpdatePromptHooks {
   };
 }
 
-/** The hooks that put up the update bar. */
-export function domUpdateHooks(onReload: () => void): UpdatePromptHooks {
-  return domMatchHooks(() => { showUpdateToast(onReload); });
-}
-
 /** Run `show` now, or once the match on screen has ended (the season review, #190, uses it too). */
 export function whenNoMatch(show: () => void): 'shown' | 'deferred' {
   return scheduleUpdatePrompt(domMatchHooks(show));
 }
 
-/**
- * The bar itself: "New version ready" with Reload and Later. One at a time; a
- * second call returns the bar already up. Later removes it until the next load
- * (the waiting worker takes over on its own once every tab of the game closes).
- */
-export function showUpdateToast(onReload: () => void): HTMLElement {
-  ensureStyles();
-  const existing = document.querySelector<HTMLElement>('.nrl-update-toast');
-  if (existing) return existing;
+export interface UpdateStatus {
+  pending: boolean;
+  problem?: string;
+}
+
+/** Show the update and retry controls without replacing a dialog. */
+export function showUpdateToast(onReload: () => void, onLater: () => void): void {
+  if (document.querySelector('[data-nrl-update]')) return;
   const text = el('span', { class: 'nrl-update-text', text: 'New version ready' });
-  const reload = button('Reload', () => {
-    reload.disabled = true;
-    reload.textContent = 'Reloading…';
-    onReload();
-  }, { class: 'nrl-update-reload nrl-btn-primary' });
-  const later = button('Later', () => toast.remove(), { class: 'nrl-update-later' });
+  const reload = button('Reload', onReload, { class: 'nrl-update-reload nrl-btn-primary' });
+  const later = button('Later', onLater, { class: 'nrl-update-later' });
   later.setAttribute('aria-label', 'Not now');
-  const toast = el('div', { class: 'nrl-update-toast', attrs: { role: 'status', 'data-nrl-update': '' } }, text, reload, later);
-  mount(toast);
-  return toast;
+  mount(el('div', { class: 'nrl-update-toast', attrs: { role: 'status', 'data-nrl-update': '' } }, text, reload, later));
+}
+
+export function syncUpdateToast(status: UpdateStatus): void {
+  const toast = document.querySelector('[data-nrl-update]');
+  if (!toast) return;
+  const text = toast.querySelector<HTMLElement>('.nrl-update-text')!;
+  const reload = toast.querySelector<HTMLButtonElement>('.nrl-update-reload')!;
+  const later = toast.querySelector<HTMLButtonElement>('.nrl-update-later')!;
+  toast.toggleAttribute('data-update-problem', !!status.problem);
+  text.textContent = status.problem ?? 'New version ready';
+  reload.textContent = status.pending ? 'Reloading…' : status.problem ? 'Retry update' : 'Reload';
+  reload.disabled = later.disabled = status.pending;
+  later.textContent = status.problem ? 'Keep playing' : 'Later';
+  later.setAttribute('aria-label', status.problem ? 'Keep playing' : 'Not now');
 }

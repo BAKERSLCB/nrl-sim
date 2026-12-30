@@ -3,6 +3,7 @@ import { FORFEIT_SCORE } from '../../src/config';
 import { AU_PACK } from '../../src/content/au';
 import * as calendar from '../../src/systems/competitionCalendar';
 import { preparePack } from '../../src/content';
+import { advanceUntil } from '../../src/core/advance';
 import { bus, type Events } from '../../src/core/events';
 import { getState, loadState, SAVE_VERSION, setState } from '../../src/core/state';
 import { loadSlot, migrateState, pendingLeagueSaveProblem, retryPendingLeagueSave } from '../../src/core/save';
@@ -16,7 +17,8 @@ import { confirmLeagueEntry } from '../../src/systems/leagueEntryCommit';
 import { previewLeagueEntry } from '../../src/systems/leagueEntry';
 import { captureOpenCupEntryPreview, confirmOpenCupChoice, confirmOpenCupWithdrawal } from '../../src/systems/openCupEntryCommit';
 import { competitionHonours } from '../../src/systems/competitionRewards';
-import { eventOpportunities } from '../../src/systems/eventOpportunities';
+import { closingEventOpportunities, eventOpportunities } from '../../src/systems/eventOpportunities';
+import { getCurrentFixture } from '../../src/systems/fixtures';
 import { openCupByes } from '../../src/systems/openCup';
 import { createOpenCupOffer } from '../../src/systems/openCupEntry';
 import { captureGearPreview, confirmGear } from '../../src/systems/gearCommit';
@@ -275,7 +277,7 @@ it('completes a declined British cup with the AI champion and leaves the player 
 }, 45000);
 
 it.each([false, true])(
-  'withdraws only on the next real tie after opening bye=%s',
+  'advances through a confirmed withdrawal on the next real tie after opening bye=%s',
   async bye => {
     // Probe the existing sporting policy to pick reproducible test seeds, without changing any saved draw.
     const { structuralOpenCup } = await import('../../src/systems/openCupCareer');
@@ -294,23 +296,48 @@ it.each([false, true])(
     const earlier = getState().competitionRewards.filter(r => r.status === 'settled' && r.receipts.some(x => x.clubId === 'player'));
     const choice = confirmOpenCupWithdrawal(offer());
     if (!choice.ok) throw Error(choice.message);
-    if (bye) expect(play()).toBeUndefined();
+    if (bye) {
+      expect(play()).toBeUndefined();
+      expect(offer().withdrawal?.fulfilled).toBeNull();
+    }
+    until(9);
+    const fitSquad = getState().squad;
+    setState({ squad: fitSquad.map(p => ({ ...p, injuredWeeks: 5 })) });
+    const beforeLeague = getState();
+    const leagueFixture = getCurrentFixture(beforeLeague, beforeLeague.clubId)!;
+    expect(calendar.calendarFixtureContext(beforeLeague, leagueFixture)?.instance.definition.format.kind).toBe('league');
+    const closing = closingEventOpportunities(beforeLeague, 1);
+    const target = { kind: 'weeks', weeks: 2 } as const;
+    if (closing.length) {
+      expect(await advanceUntil(target)).toMatchObject({ weeksPlayed: 0, stop: { kind: 'event-deadline' } });
+    }
+    const acknowledged = new Set(closing.map(e => e.key));
+    expect(await advanceUntil(target, undefined, acknowledged)).toMatchObject({ weeksPlayed: 0, stop: { kind: 'forfeit' } });
+    expect(getState()).toBe(beforeLeague);
+    expect(offer().withdrawal?.fulfilled).toBeNull();
+    setState({ squad: fitSquad });
     until(10);
+    setState({ squad: getState().squad.map(p => ({ ...p, injuredWeeks: 5 })) });
     const before = getState();
-    const committed: Events['match:committed'][] = [];
-    const off = bus.on('match:committed', e => committed.push(e));
-    expect(play()).toBeUndefined();
-    off();
-    expect(committed).toEqual([]);
+    const due = cup().fixtures.filter(f => f.slot === 10 && f.status === 'scheduled');
+    const playerTie = due.find(f => f.homeId === before.clubId || f.awayId === before.clubId)!;
+    const finalise = vi.spyOn(calendar, 'finaliseCalendarFixture');
+
+    const run = await advanceUntil(target);
+    expect(run).toMatchObject({ weeksPlayed: 1, stop: { kind: 'forfeit' } });
+    expect(getState().week).toBe(11);
+    expect(getState().competitions!.calendar!.elapsedIntervals).toBe(before.competitions!.calendar!.elapsedIntervals + 1);
+    expect(cup().fixtures.filter(f => f.slot === 10 && f.status === 'completed').map(f => f.id)).toEqual(due.map(f => f.id));
     const w = offer().withdrawal!;
-    expect(w.fulfilled).toMatchObject({ slot: 10, result: { decider: 'forfeit' } });
+    expect(w.fulfilled).toMatchObject({ fixtureId: playerTie.id, slot: 10, result: { decider: 'forfeit' } });
     expect(w.fulfilled!.result.winnerId).not.toBe('player');
-    const record = getState().competitionRewards.find(r => r.fixtureId === w.fulfilled!.fixtureId)!;
-    expect(record).toMatchObject({ status: 'settled', receipts: [] });
-    expect(getState().matchIncome.find(r => r.fixture.id === record.fixtureId)?.receipt).toMatchObject({
-      home: { total: 0 },
-      away: { total: 0 }
-    });
+    expect(finalise.mock.calls.filter(([, fixture]) => fixture.id === playerTie.id)).toMatchObject([
+      [expect.anything(), expect.objectContaining({ id: playerTie.id }), expect.anything(), true, { kind: 'open-cup-withdrawal' }]
+    ]);
+    expect(getState().competitionRewards.filter(r => r.fixtureId === playerTie.id)).toMatchObject([{ status: 'settled', receipts: [] }]);
+    expect(getState().matchIncome.filter(r => r.fixture.id === playerTie.id)).toMatchObject([
+      { receipt: { home: { total: 0 }, away: { total: 0 } } }
+    ]);
     expect(getState().competitionRewards).toEqual(expect.arrayContaining(earlier));
     expect(getState().clubLoop.gear.owned.map(item => item.gearId)).toEqual(bye ? [] : ['nogginBucket']);
     expect(getState().squad.map(p => p.seasonStats?.games)).toEqual(before.squad.map(p => p.seasonStats?.games));
@@ -318,6 +345,8 @@ it.each([false, true])(
     until(20);
     expect(cup().status).toBe('completed');
     expect(cup().winnerId).not.toBe('player');
+    expect(getState().competitionRewards.filter(r => r.fixtureId === playerTie.id)).toHaveLength(1);
+    expect(getState().matchIncome.filter(r => r.fixture.id === playerTie.id)).toHaveLength(1);
   },
   45000
 );
@@ -380,8 +409,19 @@ it('forfeits a real round-one tie on the request date and reloads the zero-value
   until(7);
   const fixture = cup().fixtures.find(f => f.homeId === 'player' || f.awayId === 'player')!;
   expect(fixture).toMatchObject({ round: 1, slot: 7, status: 'scheduled' });
-  expect(confirmOpenCupWithdrawal(offer()).ok).toBe(true);
+  setState({ squad: getState().squad.map(p => ({ ...p, injuredWeeks: 5 })) });
+  const before = getState();
+  const preview = offer();
+  expect(preview).toMatchObject({ canWithdraw: true, withdrawal: null });
+  expect(await advanceUntil({ kind: 'weeks', weeks: 1 })).toMatchObject({ weeksPlayed: 0, stop: { kind: 'forfeit' } });
+  expect(getState()).toBe(before);
+  expect(confirmOpenCupWithdrawal(preview).ok).toBe(true);
+  const committed = vi.fn();
+  const off = bus.on('match:committed', committed);
   expect(play()).toBeUndefined();
+  off();
+  expect(committed).not.toHaveBeenCalled();
+  expect(getState().squad.map(p => p.seasonStats?.games)).toEqual(before.squad.map(p => p.seasonStats?.games));
   const loaded = loadSlot();
   if (loaded.status !== 'ok') throw Error('Cannot reload the first-round forfeit');
   loadState(loaded.state);

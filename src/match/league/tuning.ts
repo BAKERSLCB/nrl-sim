@@ -40,6 +40,7 @@ import { GOAL_LINE_STAND } from './goalLineStand';
 import { CORNER_COVER } from './cornerCover';
 import { LAPSE } from './lapse';
 import { MORALE_EFFECT } from '../../data/morale';
+import { HOME_CROWD } from '../../data/supporters';
 import { SCUFFLE } from './scuffle';
 import { BIN } from './sinbin';
 import { PLAYS, POSTS_CHARGE } from './plays';
@@ -89,6 +90,7 @@ export const KNOBS = {
   penalty: PENALTY,
   weather: WEATHER,
   rating: RATING,
+  homeCrowd: HOME_CROWD,
   calls: CALLS,
   kickoff: KICKOFF,
   kickContest: KICK_CONTEST,
