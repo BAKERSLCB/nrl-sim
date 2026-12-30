@@ -650,21 +650,10 @@ export class TraitLayer {
         return;
       }
       case 'wall': {
-        // Stopped dead: a brick wall where the two met, and the shock off it.
+        // Stopped dead: the shock where the two met. The tackle itself shows the stop (#2111).
         const c = { x: at.x, y: at.y - 14 };
         const o = otherAt ? { x: otherAt.x, y: otherAt.y - 14 } : c;
         const mid = { x: (c.x + o.x) / 2, y: (c.y + o.y) / 2 - 4 };
-        const bw = sz(8, 8);
-        const bh = bw * 0.55;
-        for (let row = 0; row < 3; row++) {
-          const n = row === 1 ? 3 : 2;
-          for (let k = 0; k < n; k++) {
-            const x = mid.x + (k - (n - 1) / 2) * bw;
-            const y = mid.y + (row - 1) * bh;
-            g.fillStyle(0xb5533c, 0.95 * a).fillRect(x - bw / 2, y - bh / 2, bw, bh);
-            g.lineStyle(1.5 * px, 0xffffff, 0.9 * a).strokeRect(x - bw / 2, y - bh / 2, bw, bh);
-          }
-        }
         const reach = ease(t / 0.35);
         for (let i = 0; i < 6; i++) {
           const ang = (i * Math.PI * 2) / 6 + Math.PI / 6;

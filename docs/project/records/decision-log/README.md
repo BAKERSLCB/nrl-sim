@@ -6,6 +6,7 @@ For a new standalone decision, add a Markdown record here with its date, status,
 
 ## Decisions added in the repo
 
+- **30 December 2026 · Approved by Leon from a mock-up.** [One big word at a time](../../../specs/1574-big-words.md) replaces the pop-ups in every match, with offloads kept as a tag and the ball runner's surname under his boots. The brick symbol goes from Brick Wall tackles ([#2111](https://github.com/ch-leon/nrl-sim/issues/2111)).
 - **29 December 2026 · Requested by Leon.** [Aussie Rules starts first](three-more-sports-formats-and-timing.md#29-december-2026--aussie-rules-starts-first), in its own repository and ahead of the rugby league launch. The launch hold stays for Union and Gridiron.
 - **29 December 2026 · Selected from a list.** [Six more "Now open" cards](../../../specs/reward-moments.md#now-open): Events, a player's special, the calls a bigger Coach's Office brings, the first sponsor who comes to you, Camp Week and the salary cap raise. At most one a week apart from new buildings, each in place of the message it covers, and a career already under way only gets cards for what opens from then on.
 - **29 December 2026 · Selected from mock-ups.** [Plays and staff](../../../specs/club-dock.md#plays-and-staff-29-december-2026): attack coaches and plays share MATCHDAY ▸ Plays, staff is a tab in SQUAD beside Recruit, and a ["Now open" card](../../../specs/reward-moments.md#now-open) says what a building or a new week opened. A coach had built a Coach's Office expecting set plays, and buying the first one took eleven taps.

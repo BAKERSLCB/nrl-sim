@@ -701,6 +701,7 @@ export class MatchScene extends Phaser.Scene {
       ...opts, overlay: this.overlay, fixture: undefined, closeUpDone: () => this.endCloseUp(),
       onCallResult: v => this.showCallResult(v),
       onPlayPayoff: how => this.zoomForCalledPlay(how),
+      ...(experimentOn('old-pop-ups') ? {} : { bigWords: true }),
     });
     this.mountPlaybackControls(playback.getSpeed(), pause);
     if (opts.coachSide) this.mountCoach(opts.coachSide, calls);
@@ -723,6 +724,7 @@ export class MatchScene extends Phaser.Scene {
       worn: { home: cssHex(this.markerColors.home), away: cssHex(this.markerColors.away) },
       ...(mine ? { mine } : {}),
       ...(knockout ? { occasion: 'final' as const } : {}),
+      ...(experimentOn('old-pop-ups') ? {} : { bigWords: true }),
     });
   }
 
@@ -760,6 +762,7 @@ export class MatchScene extends Phaser.Scene {
         controls: live.controls ?? [],
         ...(live.scuffles ? { scuffles:live.scuffles } : {}),
         ...(experimentOn('match-controls') && live.planSide ? { controlsSide: live.planSide } : {}),
+        ...(experimentOn('old-pop-ups') ? {} : { bigWords: true }),
         ...(live.planSide ? { restartSide: live.planSide } : {}),
         ...(live.plans ? { plans: live.plans } : {}),
         ...(live.aiCoach?.length ? { aiCoach: live.aiCoach } : {}),
@@ -1080,14 +1083,19 @@ export class MatchScene extends Phaser.Scene {
     }
   }
 
-  /** Use the drawn frame, including airborne balls, substitutions and shared tackles. */
-  popupFrame(): { view: PopupView; obstacles: PopupView[] } {
+  /** What the camera shows this frame, world px. */
+  popupView(): PopupView {
     // Phaser only refreshes worldView at pre-render. Use this frame's scroll
     // and zoom so a close-up doesn't push a label under the score bar.
     const cam = this.cameras.main;
     const width = cam.width / cam.zoom, height = cam.height / cam.zoom;
     const left = (cam.useBounds ? cam.clampX(cam.scrollX) : cam.scrollX) + (cam.width - width) / 2;
     const top = (cam.useBounds ? cam.clampY(cam.scrollY) : cam.scrollY) + (cam.height - height) / 2;
+    return { left, top, width, height };
+  }
+
+  /** Use the drawn frame, including airborne balls, substitutions and shared tackles. */
+  popupFrame(): { view: PopupView; obstacles: PopupView[] } {
     const blocks: PopupView[] = [];
     const add = (object: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite | Phaser.GameObjects.Text, pad = 0) => {
       if (!object.visible || object.alpha <= 0) return;
@@ -1108,7 +1116,7 @@ export class MatchScene extends Phaser.Scene {
     this.officials?.eachFigure(add);
     if (this.tagText) add(this.tagText);
     for (const letter of this.letters) add(letter.text);
-    return { view: { left, top, width, height }, obstacles: blocks };
+    return { view: this.popupView(), obstacles: blocks };
   }
 
   private updateReadability(delta: number): void {
@@ -2006,9 +2014,9 @@ export class MatchScene extends Phaser.Scene {
   private callResultEl: HTMLDivElement | null = null;
   private callResultTimer: ReturnType<typeof setTimeout> | null = null;
 
-  /** Show the latest result of a call made by the player. */
-  private showCallResult(v: CallVerdict): void {
-    if (!this.coachBtn || v.side !== this.callSide || this.finished) return;
+  /** Show the latest result of a call made by the player. Whether it is on show. */
+  private showCallResult(v: CallVerdict): boolean {
+    if (!this.coachBtn || v.side !== this.callSide || this.finished) return false;
     let tag = this.callResultEl;
     if (!tag) {
       tag = document.createElement('div');
@@ -2023,6 +2031,7 @@ export class MatchScene extends Phaser.Scene {
     tag.hidden = this.trayOpen();
     if (this.callResultTimer) clearTimeout(this.callResultTimer);
     this.callResultTimer = setTimeout(() => this.clearCallResult(), CALL_RESULT_MS);
+    return !tag.hidden;
   }
 
   private clearCallResult(): void {

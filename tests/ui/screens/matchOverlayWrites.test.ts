@@ -22,6 +22,7 @@ import {
   type MatchOverlayHandle,
 } from '../../../src/ui/screens/matchOverlay';
 import { NINES } from '../../../src/match/league/rules';
+import { WORD_MS } from '../../../src/match/view/bigWords';
 import { REPLAY_OFFER_MS } from '../../../src/match/view/replay';
 import type { MatchEvent, TeamSheet } from '../../../src/sim/events';
 
@@ -29,6 +30,7 @@ import type { MatchEvent, TeamSheet } from '../../../src/sim/events';
 class PageNode extends StubNode {
   dataset: Record<string, string> = {};
   textWrites = 0;
+  constructor(tag: string) { super(tag); Object.assign(this.style, { removeProperty: () => '' }); }
   override get textContent(): string { return super.textContent; }
   override set textContent(v: string) { this.textWrites++; super.textContent = v; }
   getBoundingClientRect(): { left: number; top: number; right: number; bottom: number } { return { left: 16, top: 12, right: 330, bottom: 60 }; }
@@ -37,7 +39,7 @@ class PageNode extends StubNode {
 const H = 'H';
 const A = 'A';
 const sheet = (clubId: string, name: string): TeamSheet => ({ clubId, name, attack: 60, defense: 60, kicking: 60, fitness: 60, colors: ['#123456', '#eeeeee'] });
-const mountLive = (): MatchOverlayHandle => mountMatchOverlay({ home: sheet(H, 'Harbour City'), away: sheet(A, 'Anvil Town'), weather: 'clear', halfMinutes: NINES.halfMinutes, mine: 'home' });
+const mountLive = (extra: { bigWords?: boolean } = {}): MatchOverlayHandle => mountMatchOverlay({ ...extra, home: sheet(H, 'Harbour City'), away: sheet(A, 'Anvil Town'), weather: 'clear', halfMinutes: NINES.halfMinutes, mine: 'home' });
 const page = (): PageNode => document.body as unknown as PageNode;
 const all = (sel: string): PageNode[] => page().querySelectorAll(sel) as PageNode[];
 const one = (sel: string): PageNode => {
@@ -493,5 +495,126 @@ describe('a called play on the key-moment banner (#825)', () => {
     emit('try', H, { player: 'Deakin Stampton' });
     vi.advanceTimersByTime(1);
     expect(banner.textContent).toContain('Harbour City');
+  });
+});
+
+describe('big words: a banner waits for the word over the pitch', () => {
+  const banner = (): PageNode => one('.nrl-mo-banner');
+  const words = (): string => banner().textContent;
+  const flashed = (): number => all('.nrl-mo-scored').length;
+
+  it('flashes the score at once and shows the try banner when its word has cleared', () => {
+    mountLive({ bigWords: true });
+    emit('try', H, { player: 'Cruz Goalby' });
+    vi.advanceTimersByTime(WORD_MS.score - 1);
+    expect(banner().hidden).toBe(true);
+    expect(flashed()).toBe(1);
+    vi.advanceTimersByTime(1);
+    expect(banner().hidden).toBe(false);
+    expect(words()).toMatch(/TRY/);
+  });
+  it('joins a quick conversion to the try it followed', () => {
+    mountLive({ bigWords: true });
+    emit('try', H, { player: 'Cruz Goalby' });
+    vi.advanceTimersByTime(600);
+    emit('conversion', H, { player: 'Cruz Goalby' });
+    vi.advanceTimersByTime(1);
+    expect(words()).toMatch(/TRY.*converted \+2/);
+    vi.advanceTimersByTime(WORD_MS.score);
+    expect(words()).toMatch(/converted \+2/);
+  });
+  it('keeps the try banner back until a replay ends', () => {
+    const o = mountLive({ bigWords: true });
+    emit('try', H, { player: 'Cruz Goalby' });
+    vi.advanceTimersByTime(1000);
+    o.setReplaying(true);
+    vi.advanceTimersByTime(WORD_MS.score * 2);
+    expect(banner().hidden).toBe(true);
+    o.setReplaying(false);
+    expect(banner().hidden).toBe(false);
+    expect(words()).toMatch(/TRY/);
+  });
+  it('shows it at once when that try ends the match, and never after a Skip', () => {
+    mountLive({ bigWords: true });
+    emit('try', H, { player: 'Cruz Goalby' });
+    vi.advanceTimersByTime(500);
+    bus.emit('match:finished', {} as never);
+    expect(banner().hidden).toBe(false);
+    unmountMatchOverlay();
+    mountLive({ bigWords: true });
+    emit('try', H, { player: 'Cruz Goalby' });
+    emit('error', A);
+    bus.emit('match:finished', {} as never);
+    vi.advanceTimersByTime(WORD_MS.score * 2);
+    expect(banner().hidden).toBe(true);
+  });
+  it('says a goal once: no banner, a flash only if it went over, and the words for a screen reader', () => {
+    mountLive({ bigWords: true });
+    emit('field-goal', H, { player: 'Cruz Goalby', detail: 'missed' });
+    vi.advanceTimersByTime(1);
+    expect(banner().hidden).toBe(true);
+    expect(flashed()).toBe(0);
+    expect(one('.nrl-mo-spoken').textContent).toMatch(/Goalby/i);
+    emit('field-goal', H, { player: 'Cruz Goalby' });
+    expect(flashed()).toBe(1);
+  });
+  it('reads out both men when two are binned at once', () => {
+    mountLive({ bigWords: true });
+    emit('sin-bin', H, { player: 'Levi Fonoti' });
+    emit('sin-bin', A, { player: 'Dane Addison' });
+    expect(one('.nrl-mo-spoken').textContent).toMatch(/Fonoti.*Addison/);
+    expect(banner().hidden).toBe(true);
+  });
+  it('holds LINE HELD only for a word that is up, and never over a banner that came meanwhile', () => {
+    let o = mountLive({ bigWords: true });
+    o.lineHeld!('home', 3, false);
+    expect(words()).toMatch(/LINE HELD/);
+    unmountMatchOverlay();
+    o = mountLive({ bigWords: true });
+    o.lineHeld!('home', 3, true);
+    expect(banner().hidden).toBe(true);
+    vi.advanceTimersByTime(WORD_MS.big - 200);
+    o.flashCalled!('Shift left');
+    const called = words();
+    vi.advanceTimersByTime(200);
+    expect(words()).toBe(called);
+  });
+  it('gives the banners back while a set is skipped through', () => {
+    const o = mountLive({ bigWords: true });
+    o.wordless!(true);
+    emit('sin-bin', H, { player: 'Levi Fonoti' });
+    o.wordless!(false);
+    vi.advanceTimersByTime(1);
+    expect(banner().hidden).toBe(false);
+    expect(words()).toMatch(/SIN BIN/);
+  });
+  it('drops a waiting banner when a resume catches up, and when the match is left', () => {
+    let o = mountLive({ bigWords: true });
+    emit('try', H, { player: 'Cruz Goalby' });
+    o.caughtUp!();
+    vi.advanceTimersByTime(WORD_MS.score);
+    expect(banner().hidden).toBe(true);
+    emit('try', H, { player: 'Cruz Goalby' });
+    const left = banner();
+    unmountMatchOverlay();
+    vi.advanceTimersByTime(WORD_MS.score);
+    expect(left.hidden).toBe(true);
+  });
+  it('leaves a called play\'s result and a goal-line stand to the words', () => {
+    const o = mountLive({ bigWords: true });
+    o.flashPlayHit!('break', 'Shift left', 'Goalby');
+    expect(banner().hidden).toBe(true);
+    bus.emit('match:goal-line-stand', { side: 'home', x: 0 });
+    expect(banner().hidden).toBe(true);
+  });
+  it('changes nothing with the experiment off', () => {
+    mountLive();
+    emit('sin-bin', H, { player: 'Levi Fonoti' });
+    vi.advanceTimersByTime(1);
+    expect(words()).toMatch(/SIN BIN/);
+    emit('try', A, { player: 'Cruz Goalby' });
+    vi.advanceTimersByTime(1);
+    expect(words()).toMatch(/TRY/);
+    expect(all('.nrl-mo-spoken')).toHaveLength(0);
   });
 });
