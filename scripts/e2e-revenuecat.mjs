@@ -1,6 +1,9 @@
 // A browser test of the actual JS SDK and game entry point with a fake Capacitor
 // transport. No credentials or external requests. Never copy this build into an app.
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { build } from 'vite';
 import { chromium } from 'playwright-core';
 import { HOST, requireFreePort, startPreview } from './lib/previewServer.mjs';
@@ -15,6 +18,10 @@ await build({
   build: { outDir: dist }, logLevel: 'warn',
   define: { __NRL_STORE__: JSON.stringify(config), __NRL_PLATFORM__: JSON.stringify(config.platform) },
 });
+// A real Local club after its free Round 1, for the offer at the Week 2 advance.
+const seedFile = dist + '/local-week-two.json';
+execFileSync(process.execPath, [fileURLToPath(import.meta.resolve('vite-node/cli')), '--script', 'scripts/e2e-webkit/fixtures/localWeekTwo.ts', seedFile], { stdio: 'inherit' });
+const localClub = JSON.parse(readFileSync(seedFile, 'utf8'));
 const { server, ready } = startPreview({ dist, port });
 let browser;
 try {
@@ -124,6 +131,64 @@ try {
   assert.equal(await page.locator('[data-nrl-prologue-start], [data-nrl-full-game]').count(), 0);
   assert.deepEqual(await page.evaluate(() => window.testStore.calls), ['isConfigured', 'configure', 'getCustomerInfo']);
   console.log('Mock Capacitor bridge passed: returning owner cold start');
+
+  // The club a free coach built: always opens, stops at Week 2, and carries on once bought.
+  await page.evaluate(keys => {
+    localStorage.clear();
+    sessionStorage.clear();
+    // The page being left saves on its way out. Seed the next page before it boots.
+    sessionStorage.setItem('seed', JSON.stringify(keys));
+  }, localClub);
+  await page.addInitScript(() => {
+    const seed = sessionStorage.getItem('seed');
+    if (!seed) return;
+    sessionStorage.removeItem('seed');
+    localStorage.clear();
+    for (const [key, value] of JSON.parse(seed)) localStorage.setItem(key, value);
+  });
+  await page.reload();
+  const week = () => page.evaluate(() => {
+    const { season, week: w, clubName } = JSON.parse(localStorage.getItem('nrl-sim-save-slot-1'));
+    return { season, week: w, clubName };
+  });
+  const waiting = { season: 1, week: 2, clubName: 'Bandits' };
+  const openClub = async () => {
+    await page.locator('[data-nrl-continue-1]').tap();
+    await page.locator('[data-hud="advance"]').waitFor({ timeout: 45000 });
+    assert.equal(await page.locator('[data-nrl-paywall]').count(), 0, 'Opening the club must not open the offer');
+  };
+  const offer = async () => {
+    await page.locator('[data-hud="advance"]').tap();
+    await page.getByText('A$9.99', { exact: true }).waitFor();
+    assert.match(await page.locator('[data-nrl-paywall]').innerText(), /Bandits at The Patch from Week 2/);
+    assert.equal(await page.locator('[data-nrl-paywall-buy]').count(), 1);
+    assert.equal(await page.locator('[data-nrl-login], [data-nrl-paywall-login], [data-nrl-paywall-replay]').count(), 0);
+  };
+  await openClub();
+  await offer();
+  await page.locator('[data-nrl-paywall-later]').tap();
+  await page.locator('[data-nrl-paywall]').waitFor({ state: 'detached' });
+  assert.deepEqual(await week(), waiting);
+  await page.reload();
+  await openClub();
+  await offer();
+  await page.locator('[data-nrl-paywall-buy]').tap();
+  await page.getByText(/Purchase cancelled/).waitFor();
+  assert.deepEqual(await week(), waiting);
+  await page.evaluate(() => { window.testStore.result = 'purchase'; });
+  await page.locator('[data-nrl-paywall-buy]').tap();
+  await page.locator('[data-nrl-paywall]').waitFor({ state: 'detached' });
+  assert.deepEqual(await week(), waiting);
+  // A refund stops the open club again, with a way to restore. The save is untouched.
+  await page.evaluate(() => window.testStore.update(false));
+  await offer();
+  await page.evaluate(() => { window.testStore.result = 'restore'; });
+  await page.locator('[data-nrl-paywall-restore]').tap();
+  await page.locator('[data-nrl-paywall]').waitFor({ state: 'detached' });
+  await page.locator('[data-hud="advance"]').tap();
+  await page.waitForFunction(() => !document.querySelector('[data-nrl-paywall]')
+    && (JSON.parse(localStorage.getItem('nrl-sim-save-slot-1')).week > 2 || document.querySelector('.nrl-mo-controls')), null, { timeout: 45000 });
+  console.log('Mock Capacitor bridge passed: free Round 1, Week 2 offer, not now, cancel, buy, refund, restore and play on');
   assert.deepEqual(errors, []);
 } finally {
   await browser?.close();
