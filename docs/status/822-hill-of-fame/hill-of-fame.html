@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hill of Fame · #822 proposal</title>
+<style>
+body {margin:0;background:#102033;color:#fff6de;font:1rem/1.45 system-ui,sans-serif}
+main {max-width:42rem;margin:4vh auto;padding:1.2rem;--font-size-base:1rem}
+h2,h3 {margin:0}
+h2 {font-size:2rem}
+strong,.hf-label {color:#ffb965}
+.viz-controls {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(16rem,100%),1fr));gap:1rem}
+select {display:block;box-sizing:border-box;width:100%;min-height:44px;margin-top:.35rem;background:#21354d;color:inherit;font:inherit;border:1px solid #8496ac;border-radius:.4rem;padding:.4rem}
+input {width:100%;margin:0;accent-color:#ffb965;min-height:32px}
+.text-muted {color:#c0cfde}
+.text-small {font-size:.9rem}
+.tabular-nums {font-variant-numeric:tabular-nums}
+.progress {background:#3a506a;height:.65rem;border-radius:1rem;overflow:hidden}
+.progress-bar {background:#ff9f38;height:100%}
+hr {width:100%;border:0;border-top:1px solid #54708b}
+</style>
+</head>
+<body>
+<main>
+<section id="hill822" aria-label="Projected Hill of Fame rewards in a simulated Local season">
+  <style>
+    #hill822 {display:grid;gap:var(--font-size-base)}
+    #hill822 .hf-summary {display:grid;gap:calc(var(--font-size-base) * .25);}
+    #hill822 .hf-record {display:grid;gap:calc(var(--font-size-base) * .5)}
+    #hill822 .hf-between {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:calc(var(--font-size-base) * .5)}
+    #hill822 .hf-label {font-weight:500}
+    #hill822 .hf-week {display:flex;align-items:baseline;gap:calc(var(--font-size-base) * .5);flex-wrap:wrap}
+    #hill822 [hidden] {display:none}
+    #hill822 .hf-detail {display:grid;gap:calc(var(--font-size-base) * .25)}
+  </style>
+  <div class="hf-summary">
+    <h2>Hill of Fame</h2>
+    <strong>Proposal only · Unapproved and unbuilt</strong>
+    <span class="text-muted text-small">Season 1 · 72 simulated Local careers · Study build 762f242a</span>
+  </div>
+  <div class="viz-controls">
+    <label class="form-label">When to unlock
+      <select class="form-select" data-hf="rule">
+        <option value="early">First win, then every three</option>
+        <option value="three">Every three wins</option>
+      </select>
+    </label>
+    <label class="form-label">Example season
+      <select class="form-select" data-hf="season">
+        <option value="0">Slow start · 5 wins, 1 draw</option>
+        <option value="1">Top four · 9 wins</option>
+        <option value="2">Cup run · 15 wins</option>
+        <option value="3">Tough year · 2 wins</option>
+      </select>
+    </label>
+  </div>
+  <div class="hf-record">
+    <div class="hf-between">
+      <label class="hf-label tabular-nums" for="hf822-week" data-hf="weekLabel">Week 9</label>
+      <span class="tabular-nums text-muted" data-hf="result"></span>
+    </div>
+    <input type="range" min="5" max="25" value="9" class="form-range" id="hf822-week">
+    <div class="hf-between text-small text-muted"><span>Week 5</span><span>Week 25</span></div>
+  </div>
+  <div class="hf-record" aria-live="polite" aria-atomic="true">
+    <div class="hf-detail">
+      <div class="hf-week">
+
+        <h3 data-hf="award"></h3>
+        <span class="text-small text-muted tabular-nums" data-hf="earned"></span>
+      </div>
+      <span data-hf="flavour"></span>
+    </div>
+    <div class="hf-between">
+      <span class="hf-label" data-hf="next"></span>
+      <span class="tabular-nums" data-hf="points"></span>
+    </div>
+    <div class="progress" role="progressbar" aria-valuemin="0" aria-label="Marks towards the next reward" data-hf="bar">
+      <div class="progress-bar" data-hf="fill"></div>
+    </div>
+    <div class="hf-between text-small text-muted">
+      <span>Win +2 · Draw +1 · Loss 0</span>
+      <span data-hf="balance" class="tabular-nums"></span>
+    </div>
+  </div>
+  <hr>
+  <div class="hf-between">
+    <span data-hf="reach"></span>
+    <span class="hf-label tabular-nums" data-hf="clubs"></span>
+  </div>
+  <script>
+    (() => {
+      const root = document.getElementById('hill822')
+      const ui = Object.fromEntries(Array.from(root.querySelectorAll('[data-hf]'), el => [el.dataset.hf,el]))
+      const slider = root.querySelector('#hf822-week')
+      const scores = {"early": [38, 58, 62, 67, 69, 69, 71, 72, 72, 72, 72, 72, 72, 72, 72, 72, 72, 72, 72, 72, 72], "three": [0, 0, 3, 20, 36, 42, 52, 58, 58, 64, 66, 66, 67, 69, 69, 70, 71, 71, 71, 71, 71]}
+      const examples = [
+        'R5L R6L R8L R9W R11D R12L R14W R15L R17W R18L R20W R21L R22L R23W',
+        'R5L R6W R8W R9W R11W R12W R14L R15W R17W R18L R20W R21L R22L R23W F24L',
+        'R5W R6W R8L R9W C10W R11L R12W C13W R14L R15L C16W R17W R18W C19W R20W R21W R22L R23W F24W F25W',
+        'R5W R6L C7L R8L R9L R11L R12L R14L R15L R17L R18L R20W R21L R22L R23L'
+      ]
+      const rewards = [
+        ['One-Eyed Kev','“I WAS IN LINE.” Kev’s on the far 40.'],
+        ['Nan’s Good Sheet','A hand-painted banner for the skipper. The fitted sheet was a mistake.'],
+        ['The Ute Choir','A dozen high beams salute every home try.'],
+        ['The Away End','One plastic chair. One hand-painted VISITORS sign.'],
+        ['The Pie Van Stand','The pie van is sold out by kick-off. Again.'],
+        ['The Sheds Philharmonic','']
+      ]
+      const value = {W:2,D:1,L:0}
+      const kind = {R:'League',F:'Finals',C:'Open Cup'}
+      const name = {W:'Win',D:'Draw',L:'Loss'}
+      const render = () => {
+        const week = Number(slider.value)
+        const first = ui.rule.value === 'early' ? 2 : 6
+        let target = first, marks = 0, today = 'No eligible match'
+        const won = []
+        for (const game of examples[Number(ui.season.value)].split(' ')) {
+          const w = Number(game.slice(1,-1))
+          if (w > week) break
+          const outcome = game.at(-1)
+          if (w === week) today = [kind[game[0]],name[outcome],value[outcome] ? '+'+value[outcome] : '0'].join(' · ')
+          marks += value[outcome]
+          if (marks >= target) {
+            won.push(w)
+            marks -= target
+            target = 6
+          }
+        }
+        const n = won.length
+        ui.weekLabel.textContent = 'Week '+week
+        ui.result.textContent = today
+        slider.setAttribute('aria-valuetext','Week '+week+' · '+today)
+        ui.award.textContent = n ? rewards[n-1][0] : 'No unlocks yet'
+        ui.earned.textContent = n ? 'Reward '+n+' · Week '+won.at(-1) : ''
+        ui.flavour.textContent = n ? rewards[n-1][1] : 'Kev’s still at the bowls club.'
+        ui.next.textContent = 'Next · '+rewards[n][0]
+        ui.points.textContent = marks+'/'+target+' marks'
+        ui.fill.style.width = (marks*100/target)+'%'
+        ui.bar.setAttribute('aria-valuenow',marks)
+        ui.bar.setAttribute('aria-valuemax',target)
+        ui.bar.setAttribute('aria-label',rewards[n][0])
+        ui.balance.textContent = week === 25 ? marks+'/'+target+' into Season 2' : n+' earned'
+        ui.reach.textContent = 'First reward by Week '+week
+        ui.clubs.textContent = scores[ui.rule.value][week-5]+' of 72 clubs'
+      }
+      for (const el of [ui.rule,ui.season,slider]) {
+        el.addEventListener('input',render)
+        el.addEventListener('change',render)
+      }
+      render()
+    })()
+  </script>
+</section>
+</main>
+</body>
+</html>

@@ -1,0 +1,33 @@
+diff --git a/src/qa/personas/league.ts b/src/qa/personas/league.ts
+index 5cd07192..48799ddc 100644
+--- a/src/qa/personas/league.ts
++++ b/src/qa/personas/league.ts
+@@ -33,7 +33,7 @@ import { createMissionPolicy, missionSeasonMarkdown, missionSeasonRow, type Miss
+ import { createPersonaManager } from './policy';
+
+ const injuryLine = WEEKLY_FATIGUE.INJURY_TIERS[1].above;
+-type MatchKind = 'regular' | 'final' | 'trial' | 'cup';
++type MatchKind = 'regular' | 'final' | 'trial' | 'cup' | 'series';
+ interface Kickoff {
+   starters: {id: string; fatigue: number}[];
+   benchIds?: string[];
+@@ -103,6 +103,7 @@ export interface LeaguePersonaResult {
+ }
+
+ function kindOf(view: NonNullable<ReturnType<typeof leagueSeasonView>>, row: LeagueFixtureView): MatchKind {
++  if (row.stageKind === 'series') return 'series';
+   if (row.stageKind === 'exhibition') return 'trial';
+   if (row.instance.id !== view.instance.id) return 'cup';
+   return row.stageKind === 'league' ? 'regular' : 'final';
+@@ -376,7 +377,10 @@ export async function runLeaguePersona(options: SoakOptions): Promise<LeaguePers
+       if (ended.missions?.failures.length) throw new Error(`mission policy: ${ended.missions.failures.join('; ')}`);
+       roundTrip(`season-${season}-${status}`);
+       if (status !== 'complete' || season === options.seasons || (options.weeks !== undefined && result.intervals >= options.weeks)) break;
+-      chooseLeague(startingDivision);
++      const allowed = new Set(state.competitions!.leagueCareer!.access.map(row=>row.leagueId));
++      const nextDivision = [...state.competitions!.world!.divisions].filter(row=>allowed.has(row.id))
++        .sort((a,b)=>b.rank-a.rank)[0];
++      chooseLeague(nextDivision?.id ?? startingDivision);
+       roundTrip(`season-${season + 1}-entry`);
+     }
+   } catch (error) { result.problems.push(`${stage}: ${error instanceof Error ? error.message : String(error)}`); }
