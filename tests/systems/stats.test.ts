@@ -97,6 +97,32 @@ it('keeps the season awards of namesakes separate and reads historical name coun
   const second = addPotm(first, 1, 'Alex', 'bench');
   const third = addPotm(second, 1, 'Alex', 'starter');
   expect(third.byPlayer).toEqual({ starter: { name: 'Alex', count: 2 }, bench: { name: 'Alex', count: 1 } });
-  expect(potmSummary(third, 1)).toEqual({ total: 5, best: { name: 'Alex', count: 2 } });
+  expect(potmSummary(third, 1)).toEqual({ total: 5 });
+  expect(potmSummary({ ...third, counts: {} }, 1)).toEqual({ total: 3, best: { name: 'Alex', count: 2 } });
   expect(potmSummary(old, 1)).toEqual({ total: 2, best: { name: 'Legacy Alex', count: 2 } });
+});
+
+it('keeps the total when a legacy award name matches an ID-bearing award', () => {
+  const tally = { season: 1, counts: { Bob: 2 }, byPlayer: {
+    bob: { name: 'Bob', count: 2 }, ann: { name: 'Ann', count: 3 },
+  } };
+  expect(potmSummary(tally, 1)).toEqual({ total: 7 });
+  expect(tally.counts).toEqual({ Bob: 2 });
+  expect(tally.byPlayer.bob.count).toBe(2);
+});
+
+it('keeps every award and omits the leader if namesakes could change it', () => {
+  const tally = { season: 1, counts: { Bob: 2 }, byPlayer: {
+    bob: { name: 'Bob', count: 2 }, anotherBob: { name: 'Bob', count: 1 }, ann: { name: 'Ann', count: 3 },
+  } };
+  expect(potmSummary(tally, 1)).toEqual({ total: 8 });
+  const additionalAward = addPotm(tally, 1, 'Ann', 'ann');
+  expect(potmSummary(additionalAward, 1)).toEqual({ total: 9 });
+});
+
+it('keeps the total when legacy and ID-bearing award names differ', () => {
+  const tally = { season: 1, counts: { Bob: 2 }, byPlayer: {
+    renamed: { name: 'Charlie', count: 2 }, ann: { name: 'Ann', count: 3 },
+  } };
+  expect(potmSummary(tally, 1)).toEqual({ total: 7 });
 });

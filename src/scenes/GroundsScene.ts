@@ -6,7 +6,7 @@ import { WalkGrid, autoPaths, findPath, nearestWalkable, type PathNode } from '.
 import { CLUB_PITCH, FACILITY_PLOTS, PLOT_SIZE, TRAINING_KIT, onGroundsWalkway, plotAt, type GroundCell } from '../data/grounds';
 import { CLUB_POST_ANCHOR, CLUB_STAND_ANCHOR, CLUB_STAND_DEPTH, clubPitchArt, clubPostArt, clubStandArt, type StandCrowd } from '../art/grounds/clubPitch';
 import { ballBagArt, eskyArt, hurdlesArt, tackleBagsArt } from '../art/grounds/trainingKit';
-import { openingFocus, openingZoom } from '../world/groundsView';
+import { openingFocus, openingZoom, placementFocus } from '../world/groundsView';
 import { screenDensity } from '../world/viewport';
 import { HUD_INSET_VAR, NAV_INSET_VAR, RAIL_INSET_VAR, publishInsets } from '../ui/dom';
 import { plotMarkerArt, stadiumMarkerArt } from '../art/grounds/markers';
@@ -177,9 +177,15 @@ export class GroundsScene extends Phaser.Scene {
           ], true);
       },
     });
+    const resize = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => this.framePlacement());
     // Leaving move mode (placed or cancelled) restores the picked-up facility.
     this.offPlacementMode = onPlacementMode((mode) => {
+      resize?.disconnect();
       if (!mode) this.undim();
+      else if (resize) {
+        for (const node of document.querySelectorAll('.nrl-placebar, .nrl-resource-strip')) resize.observe(node);
+        resize.observe(this.game.canvas);
+      }
       this.refreshGroundMarkers();
     });
     this.input.keyboard?.on('keydown-ESC', () => this.cancelPlacement());
@@ -191,6 +197,7 @@ export class GroundsScene extends Phaser.Scene {
       this.camController.destroy();
       this.offFacilityPlaced?.();
       this.offStateChanged?.();
+      resize?.disconnect();
       this.offPlacementMode?.();
       this.placement.cancel();
       this.life?.destroy();
@@ -224,7 +231,7 @@ export class GroundsScene extends Phaser.Scene {
     }
     this.placedFor = getState().facilities;
     this.placement.enterPlacementMode(defId, spot);
-    this.easeToFootprint(spot.x, spot.y, FACILITY_CATALOG[defId].footprint);
+    this.framePlacement();
   }
 
   /** Build or move at the aimed spot: the placement bar's Build here button (#395). */
@@ -240,20 +247,23 @@ export class GroundsScene extends Phaser.Scene {
     return { x: (a + b) / 2, y: (b - a) / 2 };
   }
 
-  /** Pan the camera (eased) to a footprint if it isn't comfortably on screen (#395). */
-  private easeToFootprint(gx: number, gy: number, fp: { w: number; h: number }): void {
+  /** The instructions can wrap, and an invalid plot adds a reason. Use the bottom
+   * of the rendered bar, not a fixed fraction of the screen (#2096). */
+  private framePlacement(): void {
+    if (typeof document === 'undefined' || !this.placement.active || this.draggingGhost) return;
+    const sprite = this.placement.previewBounds;
+    const bar = document.querySelector('.nrl-placebar:not([hidden])');
+    if (!sprite || !bar) return;
     const cam = this.cameras.main;
-    const top = this.cellToWorld(gx, gy);
-    const centre = { x: top.x + ((fp.w - fp.h) * TILE_W) / 4, y: top.y + ((fp.w + fp.h) * TILE_H) / 4 };
-    const view = cam.worldView;
-    // Keep clear of the navigation down the side, the placement bar on top and the dock along the bottom.
-    const { rail } = this.hudInsets(cam.zoom);
-    const mx = view.width * 0.15;
-    const my = view.height * 0.25;
-    const left = view.x + Math.max(mx, rail + ((fp.w + fp.h) * TILE_W) / 4);
-    const inside =
-      centre.x > left && centre.x < view.right - mx && centre.y > view.y + my && centre.y < view.bottom - my;
-    if (!inside) cam.pan(centre.x - rail / 2, centre.y, 350, 'Sine.easeInOut');
+    const canvas = this.game.canvas.getBoundingClientRect();
+    if (!canvas.width || !canvas.height) return;
+    const { rail, nav } = this.hudInsets(1);
+    const top = (bar.getBoundingClientRect().bottom - canvas.top) * cam.height / canvas.height;
+    const focus = placementFocus(cam, sprite, { left: rail, top, bottom: nav, gap: 8 * screenDensity() }, this.worldBounds());
+    if (focus) {
+      cam.setZoom(focus.zoom);
+      cam.pan(focus.x, focus.y, 350, 'Sine.easeInOut', true);
+    }
   }
 
   /** What the HUD covers of each edge, in art px at `zoom` (ui/dom.ts publishes the sizes in CSS px). */
@@ -270,6 +280,7 @@ export class GroundsScene extends Phaser.Scene {
     this.undim();
     this.placedFor = getState().facilities;
     this.placement.enterMoveMode(f);
+    this.framePlacement();
     this.dimmedId = f.id;
     this.facilitySprites.get(f.id)?.setAlpha(0.35);
   }
@@ -360,11 +371,12 @@ export class GroundsScene extends Phaser.Scene {
 
   private setupTapToMove(): void {
     // Aim, then build (#395). While placing, a press on the ghost can drag it;
-    // a tap elsewhere aims it there; a tap on the ghost (or the bar's Build here)
-    // builds. A mouse hovering only previews: the ghost stays where it was aimed.
+    // a tap elsewhere aims it there. On touch the suggested spot must be safe
+    // to tap too: only Build here spends the money (#2096).
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
       this.draggingGhost = false;
       if (!this.placement.active || this.input.manager.pointers.filter((p) => p.isDown).length > 1) return;
+      this.cameras.main.panEffect.reset();
       const cell = this.pointerCell(pointer);
       if (this.placement.hitsGhost(cell.gx, cell.gy, pointer.worldX, pointer.worldY)) {
         this.draggingGhost = true;
@@ -393,14 +405,19 @@ export class GroundsScene extends Phaser.Scene {
       this.draggingGhost = false;
       this.camController.holdPan(false);
       // BAK-159 contract: ignore taps that were actually pans (or ghost drags).
-      if (this.camController.wasDragging()) return;
+      if (this.camController.wasDragging()) {
+        if (onGhost) this.framePlacement();
+        return;
+      }
       const cell = this.pointerCell(pointer);
       const plot = plotAt(cell.gx, cell.gy);
 
-      // Placement mode: a tap on the ghost builds; anywhere else it aims.
       if (this.placement.active) {
-        if (onGhost) this.placement.confirm(); // refuses with a notice if the spot is bad
-        else if (plot) this.placement.moveGhost(plot.x, plot.y);
+        if (onGhost && (!pointer.wasTouch || this.placement.movingId)) this.placement.confirm();
+        else {
+          if (!onGhost && plot) this.placement.moveGhost(plot.x, plot.y);
+          this.framePlacement();
+        }
         return;
       }
 

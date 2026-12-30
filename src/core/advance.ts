@@ -22,9 +22,10 @@ import { challengeAdvanceProblem } from '../systems/individualChallengeCommit';
 import { departForCamp } from '../systems/playerAssignments';
 import { kickoffSquad } from '../systems/kickoffFitness';
 import { lineupAbsences } from '../systems/playerAvailability';
-import { isPlayableLeagueCareer, structuralAdvanceProblem } from '../systems/competitionCalendar';
+import { currentCalendarFixtures, hasStructuralCalendar, isPlayableLeagueCareer, structuralAdvanceProblem } from '../systems/competitionCalendar';
 import { getCurrentFixture, PLAYER_ID } from '../systems/fixtures';
 import { fitSquadCount, playerMatchPending } from '../systems/matchday';
+import { pendingOpenCupWithdrawal } from '../systems/openCupEntry';
 import { overallRating } from '../data/player';
 import { contractActionView } from '../systems/cap';
 import { cardById } from '../data/events';
@@ -67,8 +68,14 @@ export function stopAdvance(): void {
   if (running) stopAsked = true;
 }
 
-function playerFixturePending(): boolean {
-  const fixture = getCurrentFixture(getState(), PLAYER_ID);
+function playerFixturePending(state: GameState): boolean {
+  if (hasStructuralCalendar(state)) {
+    const withdrawn = pendingOpenCupWithdrawal(state)?.fixture;
+    return currentCalendarFixtures(state).some(({ fixture }) =>
+      fixture !== withdrawn && (fixture.homeId === state.clubId || fixture.awayId === state.clubId)
+    );
+  }
+  const fixture = getCurrentFixture(state, PLAYER_ID);
   return fixture !== undefined && !fixture.result;
 }
 
@@ -195,7 +202,7 @@ async function runUntil(target: AdvanceTarget, frame: () => Promise<void>, ackno
       const absent = lineupAbsences(projected);
       const pre = forfeitRisk({
         fitCount: fitSquadCount(kickoffSquad(projected).filter(p => !absent.has(p.id))),
-        playerFixturePending: playerFixturePending(),
+        playerFixturePending: playerFixturePending(before),
       });
       if (pre) return { weeksPlayed, stop: pre };
 

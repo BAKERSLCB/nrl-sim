@@ -150,6 +150,7 @@ export function ruckPose(a: ChibiLook, p: PitchPicture): CarryPose | undefined {
     q.headAngle = reach * 1.6;
   }
   if (gathering) {
+    q.nearArmInFront = true;
     q.carry.elbow = blend(sum(q.carry.elbow, -4, 0), end.carry.elbow);
   }
   if (p.action === 'ptb') {

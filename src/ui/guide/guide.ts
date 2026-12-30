@@ -16,7 +16,7 @@ import { openLineupScreen } from '../screens/lineup';
 import { openLadderScreen } from '../screens/fixtures';
 import { openBuildScreen } from '../screens/build';
 import { openCoachCallsScreen } from '../screens/coachCalls';
-import { openPlaybookScreen } from '../screens/playbook';
+import { openPlaysScreen } from '../screens/playbook';
 import { openInboxScreen } from '../inbox';
 import { NINES_PAGE } from './nines';
 import { bonusZoneSvg } from './zonePicture';
@@ -38,7 +38,7 @@ export const GUIDE_SCREENS: Record<GuideScreen, { label: string; open: () => voi
   ladder: { label: 'Open Ladder', open: () => openLadderScreen() },
   build: { label: 'Open Build', open: () => openBuildScreen() },
   calls: { label: 'Open Coach calls', open: () => openCoachCallsScreen() },
-  playbook: { label: 'Open Playbook', open: () => openPlaybookScreen() },
+  plays: { label: 'Open Plays', open: () => openPlaysScreen() },
 };
 
 /** Each picture's markup (a static SVG built from the page's facts). */

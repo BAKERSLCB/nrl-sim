@@ -525,7 +525,7 @@ export const DOUBLE_TAP = { ms: 400, px: 32 } as const;
 
 /**
  * Double-tap guard (#598), opt-in: put it on the node whose content a tap redraws
- * (Recruit's list, Staff's list, the facility card, the Playbook's body). A tap
+ * (Recruit's list, Staff's list, the facility card, Plays' body). A tap
  * that signs or hires redraws the list, a different action then sits under the
  * finger, and the second tap of a double tap fired it: SIGN signed the next
  * player, HIRE turned into RELEASE. So a click is dropped when it lands within
@@ -1960,6 +1960,8 @@ body:has(.nrl-release-notes) .nrl-store-update { display: none; }
   white-space: nowrap;
 }
 .nrl-update-toast .nrl-btn { flex: 0 0 auto; }
+.nrl-update-toast[data-update-problem] { border-left-color: var(--nrl-alert); flex-wrap: wrap; white-space: normal; }
+.nrl-update-toast[data-update-problem] .nrl-update-text { flex: 1 0 100%; }
 .nrl-modal.nrl-release-notes { width: min(90vw, 620px); max-width: 100%; line-height: 1.35; }
 .nrl-release-notes ul { padding-left: 1.4em; margin: 8px 0; }
 .nrl-release-notes li { margin-bottom: 4px; }
@@ -2055,11 +2057,13 @@ body.nrl-match-active .nrl-update-toast { display: none; }
   html:root .nrl-dialog-region { left: var(--nrl-rail-w); padding-left: calc(var(--nrl-rail-x) - var(--nrl-rail-w) + 6px); }
   html:root .nrl-nav-sheet { left: calc(var(--nrl-rail-x) + 6px); right: calc(6px + var(--nrl-safe-r)); bottom: max(4px, var(--nrl-safe-b)); max-height: calc(100dvh - 8px - var(--nrl-safe-t, 0px)); max-width: none; }
   html:root .nrl-placebar {
-    top: calc(var(--nrl-hud-h, 0px) + 4px + var(--nrl-safe-t));
+    /* The HUD publishes its height, excluding up to 8px above the strip. */
+    top: calc(var(--nrl-hud-h, 0px) + 10px + var(--nrl-safe-t));
     left: calc(var(--nrl-rail-x) + 6px); right: calc(6px + var(--nrl-safe-r));
     transform: none; width: auto; max-width: 600px; margin-inline: auto;
-    gap: 6px; flex-wrap: wrap;
+    gap: 6px; flex-wrap: nowrap;
   }
+  html:root .nrl-placebar-text { min-width: 0; flex: 1 1 0; }
   html:root .nrl-toast-lane:is([data-lane="dock"], [data-lane="top"]) {
     left: calc(50% + (var(--nrl-rail-x) - var(--nrl-safe-r)) / 2);
     width: min(30rem, calc(100vw - 1rem - var(--nrl-rail-x) - var(--nrl-safe-r)));
@@ -2086,6 +2090,16 @@ body.nrl-match-active .nrl-update-toast { display: none; }
   html:root .nrl-dock-advance-arrow { display: none; }
 }
 @media ${RAIL_QUERY} and (max-width: 740px) {
+  /* Leave the map room below two predictable rows, even with Larger text and
+     a refusal reason. Keep both targets at least 44px tall. */
+  html:root .nrl-placebar:not([hidden]) {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 6px; padding: 4px 6px;
+  }
+  html:root .nrl-placebar .nrl-placebar-text {
+    grid-column: 1 / -1; text-align: center; line-height: 1.2;
+  }
+  html:root .nrl-placebar .nrl-btn { padding-inline: 8px; white-space: normal; overflow-wrap: anywhere; }
   html:root .nrl-dock-advance-label { font-size: 0.875rem; }
   html:root .nrl-dock-advance-sub { white-space: nowrap; text-overflow: ellipsis; }
   html:root .nrl-dock-advance-arrow { display: none; }
@@ -2140,6 +2154,7 @@ body.nrl-match-active .nrl-update-toast { display: none; }
 /* SuperCOOKED 53: the week in small mono caps, then flat rows, each with a dot in its kind's colour. */
 .nrl-news h3 { margin: 0; padding: 8px 2px 4px; font-family: var(--nrl-f-num); font-size: 0.625rem; font-weight: 500; letter-spacing: 0.16em; text-transform: uppercase; color: var(--nrl-muted); }
 .nrl-news-week:first-child h3 { padding-top: 0; }
+.nrl-news-retention { margin-bottom: 6px; color: var(--nrl-text-2); line-height: 1.35; }
 .nrl-news-list { overflow-y: visible; }
 .nrl-news-item {
   display: flex;
@@ -2314,6 +2329,12 @@ button.nrl-event-choice:is(:disabled, [aria-disabled="true"]) { cursor: default;
 .nrl-toast.nrl-toast-action { position: relative; cursor: default; max-height: none; padding-top: 0; padding-bottom: 0; padding-right: 4px; gap: 6px; min-height: 52px; }
 .nrl-toast-action .nrl-toast-text { flex: 1 1 auto; min-width: 0; -webkit-line-clamp: 3; overflow-wrap: anywhere; }
 .nrl-toast-action .nrl-btn { flex: 0 0 auto; min-height: 44px; min-width: 44px; padding: 0 12px; border-radius: 8px; font-size: 0.9375rem; }
+/* In the gap beside a facility, give Undo its own row before the message breaks into fragments. */
+.nrl-toast-lane[data-lane="beside"] { container-type: inline-size; container-name: toast-lane; }
+@container toast-lane (max-width: 18rem) {
+  .nrl-toast.nrl-toast-action { flex-wrap: wrap; padding-block: 8px; justify-content: flex-end; }
+  .nrl-toast-action .nrl-toast-text { flex-basis: 100%; }
+}
 .nrl-btn.nrl-toast-btn { background: var(--nrl-toast-action-bg, var(--nrl-accent)); color: var(--nrl-toast-action-ink, var(--nrl-on-accent)); }
 .nrl-toast-btn[hidden] { display: none; }
 .nrl-btn.nrl-toast-x { width: 44px; padding: 0; font-family: var(--nrl-f-body); }

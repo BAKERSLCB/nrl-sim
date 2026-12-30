@@ -9,7 +9,7 @@ import { openers, surnames } from '../../src/fx/callerFinals';
 import manifest from '../../scripts/caller-c-lines.json';
 import recorded from '../../src/data/recordedCommentaryNames.json';
 
-const cuts = [...manifest.lines, ...manifest.devLines, ...manifest.openers, ...manifest.surnames, ...manifest.general, ...manifest.banter, ...manifest.reactions, ...manifest.contact];
+const cuts = [...manifest.lines, ...manifest.devLines, ...manifest.openers, ...manifest.surnames, ...manifest.general, ...manifest.banter, ...manifest.reactions, ...manifest.contact, ...manifest.situations];
 const lengths: Record<string, number> = Object.fromEntries(cuts.map(({ key, seconds }) => [key, seconds]));
 function buffer(id: string) {
   const duration = lengths[id] ?? 1.1;
@@ -309,11 +309,11 @@ it.each([1, 2])('plays general calls without names at ×%i and protects breaks, 
     return { ...clip, length: Math.ceil(32000 * clip.duration) } as AudioBuffer;
   }) };
   voice = new VoiceCommentary('caller-c', loader, [], false, undefined, undefined, 7);
-  await vi.waitFor(() => expect(loader.loadCommentaryClip).toHaveBeenCalledTimes(29 + calls.size));
+  await vi.waitFor(() => expect(loader.loadCommentaryClip).toHaveBeenCalledTimes(31 + calls.size));
   const ids = loader.loadCommentaryClip.mock.calls.map(([url]) => url.split('/').pop()!.slice(0, -4));
   const expected: string[] = [...calls.values()];
-  const { clip, contact, cover, step } = matchBanter(7);
-  expected.splice(regularEvents.size, 0, clip, cover, step, contact);
+  const { clip, contact, cover, step, situations } = matchBanter(7);
+  expected.splice(regularEvents.size, 0, clip, cover, step, situations.lead!, contact, situations.penalties!);
   expect(ids.slice(25)).toEqual(expected);
   expect(cuts.filter(c => ids.includes(c.key)).reduce((n, c) => n + c.bytes, 0)).toBeLessThanOrEqual(500_000);
   expect(ids.reduce((n, id) => n + Math.ceil(32000 * lengths[id]!) * 4, 0)).toBeLessThanOrEqual(12_000_000);
@@ -515,5 +515,66 @@ it.each([1, 2])('keeps seed 26’s last tackle 35 ticks after an offload at ×%i
     voice.stop();
     voice.offer('caller:last', ''); voice.flush();
     expect(audio.playCommentaryClip).toHaveBeenCalledTimes(2);
+  } finally { clock.mockRestore(); }
+});
+
+async function situationVoice(missing?: string) {
+  vi.stubEnv('VITE_APP_ENV', 'dev');
+  vi.stubEnv('VITE_DEV_COMMENTARY', '1');
+  const engine = { ...audio, commentarySampleRate: 32000, loadCommentaryClip: vi.fn(async (url: string) => {
+    const id = url.split('/').pop()!.slice(0, -4);
+    const clip = buffer(id);
+    return id === missing ? null : { ...clip, length: Math.ceil(32000 * clip.duration) } as AudioBuffer;
+  }) };
+  voice = new VoiceCommentary('caller-c', engine, [], false, undefined, undefined, 7);
+  await vi.waitFor(() => expect(engine.loadCommentaryClip.mock.calls.some(([url]) => url.endsWith('/whistle.m4a'))).toBe(true));
+  return () => audio.playCommentaryClip.mock.calls.map(([b]) => (b as AudioBuffer & { id: string }).id);
+}
+
+it.each([1, 2])('finishes the penalty before the aside and makes room for the next break at ×%i', async speed => {
+  const spoken = await situationVoice();
+  voice.setSpeed(speed);
+  voice.offer('penalty:offside', '', { situation: 'whistle' }); voice.flush();
+  expect(spoken()).toEqual(['offside']);
+  audio.playCommentaryClip.mock.calls[0]![1]();
+  expect(spoken()).toEqual(['offside', 'whistle']);
+  voice.offer('line-break', ''); voice.flush();
+  expect(spoken()).toEqual(['offside', 'whistle', 'break']);
+});
+
+it('keeps the ruling with a missing aside', async () => {
+  const spoken = await situationVoice('whistle');
+  voice.offer('penalty', '', { situation: 'whistle' }); voice.flush();
+  audio.playCommentaryClip.mock.calls[0]![1]();
+  expect(spoken()).toEqual(['penalty']);
+});
+
+it('discards an interrupted reaction at a score and when a break arrives during the ruling', async () => {
+  const spoken = await situationVoice();
+  voice.offer('penalty', '', { situation: 'whistle' }); voice.flush();
+  voice.offer('line-break', ''); voice.flush();
+  audio.playCommentaryClip.mock.calls[0]![1]();
+  expect(spoken()).toEqual(['penalty']);
+  voice.offer('penalty', '', { situation: 'whistle' }); voice.flush();
+  voice.offer('try', '', { milestone: 'first' }); voice.flush();
+  audio.playCommentaryClip.mock.calls[1]![1]();
+  expect(spoken()).toEqual(['penalty', 'penalty', 'first']);
+});
+
+it('spaces audible jokes across speed changes, leaving the ordinary call intact', async () => {
+  const spoken = await situationVoice();
+  const clock = vi.spyOn(performance, 'now');
+  try {
+    clock.mockReturnValue(1000);
+    voice.offer('penalty', '', { situation: 'whistle' }); voice.flush();
+    clock.mockReturnValue(2600);
+    audio.playCommentaryClip.mock.calls[0]![1]();
+    voice.setSpeed(2);
+    clock.mockReturnValue(22599);
+    voice.offer('scrum:knock-on', '', { scrumJoke: 'test' }); voice.flush();
+    expect(spoken()).toEqual(['penalty', 'whistle', 'scrum']);
+    clock.mockReturnValue(22600);
+    voice.offer('scrum:knock-on', '', { scrumJoke: 'test' }); voice.flush();
+    expect(spoken()).toEqual(['penalty', 'whistle', 'scrum', 'scrum-joke']);
   } finally { clock.mockRestore(); }
 });

@@ -27,13 +27,15 @@ import { RENEWAL_FEE_RATE } from '../../data/financeRules';
 import { sponsorReturn } from '../../systems/economy';
 import { matchIncomeTier } from '../../systems/matchIncome';
 import { leagueSeasonView } from '../../systems/leagueSeasonView';
+import { activeBoardObjectives } from '../../systems/boardEligibility';
 import { officeUnlockLine } from '../coachCallsText';
 import { LEAGUE_TITLE_CASH } from '../../data/leagueCareer';
 import { CURRENCY_LABEL, CURRENCY_ROLE, FACILITY_CATALOG, type FacilityDefId } from '../../data/facility';
 import { drillsFor } from '../../data/drills';
 import { clubLoopOn, SUPPORTERS_PER_SNAG } from '../../systems/clubLoop';
 import { OUTREACH_DAY_IDS, OUTREACH_DAYS, OUTREACH_GAP_SLOTS, OUTREACH_REST_SLOTS, SUPPORTERS_TOP } from '../../data/outreach';
-import { SUPPORTER_MILESTONES } from '../../data/supporters';
+import { HOME_CROWD, SUPPORTER_MILESTONES } from '../../data/supporters';
+import { HOME_CROWD_STEPS } from '../../systems/homeCrowd';
 import { LUNCH_SPONSOR_IDS, SIGN_SPACES, SPONSOR_IDS, SPONSOR_QUESTS, SPONSORS, type SponsorDef } from '../../data/sponsors';
 import { sponsorPerkText } from '../screens/sponsors';
 import { outreachLockText } from '../../systems/outreach';
@@ -100,10 +102,10 @@ export function setPlaysBullets(): string[] {
   const coaches = ATTACK_SPECIALITIES.map((sp) => `${ATTACK_COACHES[sp].short} (${fmtMoney(STAFF_APPOINTMENT_PRICES[sp])} upfront)`).join(', ');
   const families = ATTACK_SPECIALITIES.map((sp) => `${ATTACK_COACHES[sp].short}: ${playsOfFamily(sp).map((p) => p.name).join(', ')}`).join('. ');
   return [
-    `Hire one attack coach at a time on Staff & Board: ${coaches}. The Razzle coach needs ${supportersText(PLAYS.razzleRep)} supporters. Each opens a family of plays to buy once on Matchday ▸ Plays ▸ Playbook; plays you buy stay if he goes.`,
+    `Hire one attack coach at a time on Matchday ▸ Plays: ${coaches}. The Razzle coach needs ${supportersText(PLAYS.razzleRep)} supporters. Each opens a family of plays to buy once, right there; plays you buy stay if he goes.`,
     `${families}.`,
-    `Take up to ${PLAYS.takeMax} into a match with PLAYS on the Lineup screen. From the play-the-ball or a tap restart, your half picks the one that suits, at most ${PLAYS.auto.perHalf} a half: the one he has left longest, then the one least likely to break down. Your order breaks ties.`,
-    `Each play needs ${IQ_INLINE} from the men who run it; the Playbook shows who falls short. Short of it, a play breaks down more often: mostly a wasted tackle, now and then an intercept, and a kicking play can go straight to a defender.`,
+    `Take up to ${PLAYS.takeMax} into a match on the same screen. From the play-the-ball or a tap restart, your half picks the one that suits, at most ${PLAYS.auto.perHalf} a half: the one he has left longest, then the one least likely to break down. Your order breaks ties.`,
+    `Each play needs ${IQ_INLINE} from the men who run it; each play shows who falls short. Short of it, a play breaks down more often: mostly a wasted tackle, now and then an intercept, and a kicking play can go straight to a defender.`,
     'A play of your own attack style breaks down less and pays off more when the squad fits the style; some defences read some plays (Slide reads the shifts).',
     'Check Plays in Next match to see what the other side can run. Rivals leave their plays at home in Card Week careers.',
   ];
@@ -122,7 +124,7 @@ export interface GuideSection {
 }
 
 /** A nav screen a page can link to (N14, #263): guide.ts opens it. */
-export type GuideScreen = 'finance' | 'squad' | 'lineup' | 'news' | 'ladder' | 'build' | 'calls' | 'playbook';
+export type GuideScreen = 'finance' | 'squad' | 'lineup' | 'news' | 'ladder' | 'build' | 'calls' | 'plays';
 
 export interface GuidePage {
   id: string;
@@ -255,7 +257,7 @@ export const CLUB_PAGES: readonly GuidePage[] = [
       {
         heading: 'Staff',
         bullets: [
-          'Hire staff on Staff & Board in Club. You pay a one-off appointment fee, and they stay until you let them go.',
+          'Hire staff on Squad ▸ Staff, and the attack coach on Matchday ▸ Plays. You pay a one-off appointment fee, and they stay until you let them go.',
           `${STAFF.assistantCoach.title} (${fmtMoney(STAFF_APPOINTMENT_PRICES.assistantCoach)} upfront). Your match stays on the plan you set when you watch or Skip.`,
           `${STAFF.analyst.title} (${fmtMoney(STAFF_APPOINTMENT_PRICES.analyst)} upfront): on the next-match card and the rival’s squad page, says what they switch to when they are behind.`,
           `${STAFF.welfare.title} (${fmtMoney(STAFF_APPOINTMENT_PRICES.welfare)} upfront): halves the odds of a player’s grievance card (a meeting, a pay-rise demand, a homesick youngster) and takes 3% off a new agreement.`,
@@ -301,7 +303,7 @@ export const CLUB_PAGES: readonly GuidePage[] = [
       {
         heading: 'Set plays',
         bullets: setPlaysBullets(),
-        link: 'playbook',
+        link: 'plays',
       },
       {
         heading: 'Kicker and captain',
@@ -373,7 +375,7 @@ export const CLUB_PAGES: readonly GuidePage[] = [
         heading: 'Supporters and the board',
         bullets: [
           `A new club has ${supportersText(REP_BASELINE)} supporters, and home crowds follow the count. Supporters move with the finish: the top four gain (${signedSupporters(4)} for first, down to ${signedSupporters(1)}), the bottom four lose (${signedSupporters(-1)} to ${signedSupporters(-4)}), each finals win adds ${fmtSupporters(supporterDelta(REP_FINALS_WIN))} and a lost grand final ${fmtSupporters(supporterDelta(REP_GRAND_FINAL_LOSS))}. The count then settles ${percent(REP_DECAY)} of the way back toward ${supportersText(REP_BASELINE)}, so a club has to keep earning them.`,
-          `The board sets objectives each season (a ladder finish, beating a rival, or building) and keeps 5 points of patience: a missed objective costs one, a clean sweep earns one back, and zero means the sack. The ladder finish comes first: meet it and the other goals cost no patience, and you can’t be sacked that season. Reaching the grand final, or winning the premiership, meets the ladder finish from any place on the table. Cash is not an objective. A building goal asks only for facilities the cash can pay for when the goals are set, at the cheapest build price, and it is left off when the cash cannot buy one. Each one met pays ${fmtMoney(BOARD.GRANT_PER_MET)} and ${supporterChangeText(BOARD.REP_PER_MET)}. "The board wants", at the top of Season ▸ Ladder and on Staff & Board, shows how each objective stands: tap one for where you are.`,
+          `The board sets objectives each season (a ladder finish, beating a rival, or building) and keeps 5 points of patience: a missed objective costs one, a clean sweep earns one back, and zero means the sack. The ladder finish comes first: meet it and the other goals cost no patience, and you can’t be sacked that season. Reaching the grand final, or winning the premiership, meets the ladder finish from any place on the table. Cash is not an objective. A building goal counts distinct facilities you can afford and place on open plots when the goals are set. Spending that cash afterwards does not change the target. Each one met pays ${fmtMoney(BOARD.GRANT_PER_MET)} and ${supporterChangeText(BOARD.REP_PER_MET)}. "The board wants", at the top of Season ▸ Ladder, shows how each objective stands: tap one for where you are.`,
         ],
       },
       {
@@ -476,6 +478,7 @@ export const CLUB_LOOP_GUIDE = {
       heading: 'Supporters and the board',
       bullets: [
         `A new club has ${supportersText(REP_BASELINE)} supporters, and home crowds follow the count. Results, finals, the board's objectives, cup wins and News move it, and each off-season it settles ${percent(REP_DECAY)} of the way back toward ${supportersText(REP_BASELINE)}. A bigger crowd expects more: the board's ladder ask, set when a season starts, steps up as the count grows.`,
+        `At home your crowd lifts each starter's four main stats: ${HOME_CROWD_STEPS.map(step => step.supporters ? `+${step.points} from ${fmtSupporters(step.supporters)}` : `+${step.points} to start`).join(', ')}. Rivals get +${HOME_CROWD.rival} at their own ground. Nobody does on neutral ground.`,
         `Each week that settles, the supporters chip in 1 Snag for every ${SUPPORTERS_PER_SNAG} of them, on top of what the Canteen, Grandstand and Sponsor Board make.`,
         `Outreach days (Club ▸ Supporters) spend Snags on supporters: ${days.map(d => `${d.name} (${outreachLockText(d).replace(/^Needs/, 'needs').replace('Always open', 'always open')}, ${d.cost} Snags, +${d.supporters}${d.needsHomeGame ? ', home weeks only' : ''})`).join('; ')}. One day every ${OUTREACH_GAP_SLOTS} weeks, and the same day rests ${OUTREACH_REST_SLOTS}. Outreach stops at ${fmtSupporters(SUPPORTERS_TOP)}. Supporters only: no cash, morale or XP.`,
         `Milestones: ${SUPPORTER_MILESTONES.map(m => `${fmtSupporters(m.supporters)}, ${m.name} (+${m.giftSnags} Snags)`).join('; ')}. The supporters' club pays each gift once, the week the count gets there, and a milestone stays reached if the count slips. They've Got a Song Now brings the Razzle coach round and opens the Karaoke Night.`,
@@ -574,7 +577,7 @@ function leagueCareerPage(page: GuidePage, state: GameState | null): GuidePage {
     { heading: 'Permanent league access', text: `${view.goal} A title in a league below your highest unlocked one is worth ${supporterChangeText(LOWER_LEAGUE_TITLE_REP_BONUS)}, not the usual ${signedSupporters(PREMIERSHIP_REP_BONUS)}. A cancelled, withdrawn or missing final does not award a title. There is no automatic promotion or relegation.` },
     { heading: 'Minor premiership', text: 'Finish first on the regular-season ladder to earn the Minor Premiership Shield in History. With Card Week off, the first one also unlocks Gold Laces in your Kit Bag.' },
     { heading: 'Rewards and the board', text: `${rewards} The board’s saved objectives use this league’s field. Results move supporters and patience; missing an objective costs one patience, a clean sweep earns one back, and zero means dismissal. Meet the ladder finish and the other goals cost no patience, and you can’t be sacked that season. Reaching this league’s final, or winning the title, meets the ladder finish from any place.` },
-    { heading: 'Your current objectives', bullets: state.objectives.map(o => o.text) },
+    { heading: 'Your current objectives', bullets: activeBoardObjectives(state).map(o => o.text) },
     page.sections[page.sections.length - 1]!,
   ] };
   if (page.id === 'nines') return { ...page, sections: page.sections.map((section, index) => index === 0

@@ -2,10 +2,10 @@
 // docs/specs/club-dock.md rule 1). Nothing is pinned to the grounds any more:
 // - finals / minor premiers: the top of SEASON ▸ Fixtures (the fixtures column);
 // - the board's objectives and, in Roguelite, the academy goal: "The board wants" block
-//   (boardGoals.ts, #1379) at the top of SEASON ▸ Ladder and in CLUB ▸ Staff & Board;
+//   (boardGoals.ts, #1379) at the top of SEASON ▸ Ladder;
 // - SEASON's dot: an event or mission on offer (not one already booked or entered).
 // The board chip's words (boardObjectiveLine, boardChip) live here so the week summary,
-// the goals block and the Staff & Board tile share them.
+// and the goals block share them.
 // No Phaser.
 
 import type { GameState, Objective } from '../core/state';

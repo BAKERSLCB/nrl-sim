@@ -96,6 +96,28 @@ describe('HeldText', () => {
 });
 
 describe('the clock and the half label (#602)', () => {
+  it('builds through a tight last minute, clears for a replay and returns with the live clock', () => {
+    const o = mountLive();
+    const box = one('.nrl-mo-clockbox');
+    const end = NINES.halfMinutes * 120;
+    o.setClock(end - 61, 2);
+    expect(box.dataset.finish).toBeUndefined();
+    o.setClock(end - 60, 2);
+    expect(box.dataset.finish).toBe('minute');
+    o.setClock(end - 30, 2);
+    expect(box.dataset.finish).toBe('thirty');
+    o.setClock(end - 10, 2);
+    expect(box.dataset.finish).toBe('last');
+    o.setReplaying(true);
+    o.setClock(end - 20, 2);
+    expect(box.dataset.finish).toBeUndefined();
+    o.setReplaying(false);
+    o.setClock(1, 'gp');
+    expect(box.dataset.finish).toBe('golden');
+    o.setClock(5, 1);
+    expect(box.dataset.finish).toBeUndefined();
+  });
+
   it('writes the clock once a displayed second and leaves the half label alone, frame after frame', () => {
     const o = mountLive();
     const clock = one('.nrl-mo-clock'), half = one('.nrl-mo-half');

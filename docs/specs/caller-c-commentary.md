@@ -14,6 +14,23 @@ Open [dev](https://nrl-sim-dev.pages.dev/) and play the semi at 1×. No prompt o
 
 See [deployment](../deployment.md#dev-commentary) for staging and rollback. Keep the authenticated player for private comparisons.
 
+## Situational banter
+
+**29 December 2026 · Approved [#2128](https://github.com/ch-leon/nrl-sim/issues/2128).** Leon raised the shared limit to three jokes per half. This replaces the original one-joke rule. Keep at least 20 real seconds between audible joke starts, including at 2× and across speed changes. All existing categories count, including the second-half shelf opener. Do not repeat a joke in the match or force a joke to fill a quota.
+
+The match picture reserves up to three opportunities per half, at least 20 seconds of simulation apart. A silent seek rebuilds those reservations. A cold clip, interruption or a busy caller may mean fewer jokes play. The audio clock checks the real gap as well. Leave close finishes and extra time serious. At 4× and above skip the banter.
+
+The dev and invited games use two readings for each situation. The following thresholds are trial settings.
+
+- **Knock-ons.** Wait for a second or later knock-on scrum conceded by the same side in a half. The feed belongs to the opponents. Ignore loose balls, forward passes and unresolved advantage.
+- **Runaway lead.** The leading team converts to go at least 24 points clear. Do not call a win early or celebrate a consolation goal.
+- **Missed sitter.** The conversion decision confirms a miss from within six metres either side of the centre line through the posts. Ignore penalty attempts and kicks still in flight.
+- **Discipline.** The third consecutive penalty conceded by the same side in a half. An opposing penalty breaks the run. Stay quiet for a bin, injury, scuffle or coach prompt.
+
+Finish the ordinary decision or kick result before the remark. Skip the extra if the original call is cancelled, unavailable or interrupted. A score, ruling, break or last tackle can cut the remark short. Never add a timer to play missed jokes later.
+
+Choose one whistle and one conversion option per fixture using the seed. Rotate their loading order with contact, cover and step, after names, regular calls and the existing conversion alternative. Not all will fit. Keep the 500,000-byte match transfer cap, 12 MB decoded or reserved and two jobs. The eight cuts add 93,233 bytes, bringing dev to 180 clips and 1,631,117 bytes. Keep the 56-cut invitation and leave production and precache unchanged.
+
 ## Contact and pressure
 
 **29 December 2026 · Dev trial [#2102](https://github.com/ch-leon/nrl-sim/issues/2102).** Leon asked for more general calls and cheeky banter. The normal dev game and invited game use the same 21 new readings at 1× and 2×. Keep **Match commentary** on by default.
@@ -21,7 +38,7 @@ See [deployment](../deployment.md#dev-commentary) for staging and rollback. Keep
 - Call a big hit on the confirmed outcome. Give cover defence and tackle-count calls priority.
 - Wait until the intended teammate holds the ball on the arrival tick. Skip an intercepted, dropped or recalled offload. Leave room for a named break when three or fewer defenders are clearly ahead. A break or the last tackle can interrupt the new calls.
 - Call pressure at the start of a live attacking ruck strictly inside ten metres, accounting for the change of ends. Keep the second and last tackle calls. Never assume a score or a change of possession.
-- Pick one of four straight readings per situation for the fixture. Give one situation a chance at one of its three jokes. Share the existing allowance of one joke per half, including on a silent seek. Keep tight finishes and extra time free of jokes. Use the straight line if the joke is missing. Drop stale calls.
+- Pick one of four straight readings per situation for the fixture. Give one situation a chance at one of its three jokes. Share the [half allowance](#situational-banter), including on a silent seek. Keep tight finishes and extra time free of jokes. Use the straight line if the joke is missing. Drop stale calls.
 - The session adds 193,171 bytes to the dev library, now 172 clips and 1,537,884 bytes. Keep names and rulings first, then regular calls and the conversion alternative. Rotate priority among contact, cover and step before the six optional general calls. Some options will miss out on larger sheets. Keep the 500,000-byte match cap, 12 MB decoded or reserved and two simultaneous loads. The 56-cut invitation, production and offline precache stay unchanged.
 
 ## Match banter
@@ -31,7 +48,7 @@ See [deployment](../deployment.md#dev-commentary) for staging and rollback. Keep
 - **Cover defence.** Reward a try-saver or ankle tap. A run-down starts a contest. Wait for a tackle or big hit from that same contact before praising it. The runner might still get away.
 - **Footwork.** Use a confirmed step with more than three defenders over three metres ahead. Leave the last defenders to the break call. Keep the straight step when the joke is ineligible, already spent or unavailable, subject to normal spacing. Drop a cold cover line.
 - **Coach.** Rotate four new lines with the existing one in its single slot. Use the commentator’s credit for our set play producing a clean break or try. A half-break, an opponent’s move or just tapping a tactic earns nothing. Keep the existing lead, milestone and player priorities. A straight scrum comparison does not disable coach credit. A live play completed at the siren still qualifies under the original coach rules, subject to the tight finish and interruption checks. If the chosen coach recording fails, call the break or try normally. Loading a second coaching line would take space from other events.
-- At 1× and 2×, use at most one joke per half across these moments, conversions, scrums and the half-time shelf line. Each category gets one opportunity per match. A silent seek consumes the same opportunities. Never queue a missed reading. Keep the four-second routine gap, interruption rules and quiet finish in a close game.
+- At 1× and 2×, share the [three-joke limit](#situational-banter) across these moments, conversions, scrums and the half-time shelf line. Each category gets one opportunity per match. A silent seek consumes the same opportunities. Never queue a missed reading. Keep the four-second routine gap, interruption rules and quiet finish in a close game.
 - The new cuts add 144,461 bytes on the server, bringing dev to 151 clips and 1,344,713 bytes. Load the cover and step options after the conversion choice, ahead of six rotating general calls. Fewer optional calls may fit. Keep the 500,000-byte transfer cap per match, two concurrent loads and 12 MB decoded or reserved. Leave the 56-cut invitation, production assets and offline precache unchanged.
 - Listen across several fixtures on a physical iPhone. Check whether the payoff makes sense, whether name calls still land and whether the jokes are too scarce or repetitive. Production clearance remains open.
 
@@ -40,7 +57,7 @@ See [deployment](../deployment.md#dev-commentary) for staging and rollback. Keep
 **28 December 2026 · Dev playtest [#2022](https://github.com/ch-leon/nrl-sim/issues/2022).** Leon asked for cheeky banter after the general calls. This new session covers the result of a conversion. Try it on normal dev or in the invited live game. The private listening reel stays unchanged.
 
 - Pick one of nine readings with the match seed. Five start with a successful kick and four with a miss. Only offer it for the matching confirmed conversion at 1× or 2×. Use one result call with a punchline in place of the straight reading. No extra captions or player names.
-- Use the first eligible opportunity, at most once per fixture. Share the one-joke-per-half allowance with the scrum, coach and shelf lines. Follow the ordinary timing limits. Skip jokes at the siren, in golden point, during interruptions and with six or fewer points in it in the last four minutes. Rebuild decisions silently on catch-up. A skipped or interrupted opportunity never queues a joke.
+- Use the first eligible opportunity, at most once per fixture. Share the [half allowance](#situational-banter) with the scrum, coach and shelf lines. Follow the ordinary timing limits. Skip jokes at the siren, in golden point, during interruptions and with six or fewer points in it in the last four minutes. Rebuild decisions silently on catch-up. A skipped or interrupted opportunity never queues a joke.
 - The cache tries one extra clip after names, rulings and all eight regular events, before the six rotating options. If space is tight, fewer optional calls fit. Keep a straight result if the selected joke is unavailable and that result is ready. The [same match budget](#general-play) applies. The nine files added 122,731 bytes on dev, bringing the library to 139 files and 1,200,252 bytes before match banter.
 - Test the spacing and the balance of straight and cheeky calls across multiple fixtures on a phone. Production clearance is still open.
 

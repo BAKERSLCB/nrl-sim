@@ -98,9 +98,9 @@ html[data-text-size] .nrl-recruit { --nrl-recruit-cols: 30px minmax(0, 1fr) 2.6r
 /* A small phone held sideways (667 wide), a notch's safe area or Large text: the same two
    rows, tighter. When the pool changes goes to the All count's title; the scouts' button
    wraps its second line. */
-@container recruit-head (max-width: 760px) {
+@container recruit-head (max-width: 850px) {
   .nrl-recruit-row { gap: 4px 6px; }
-  .nrl-recruit .nrl-recruit-head .nrl-seg > .nrl-btn { padding: 0 8px; letter-spacing: 0.04em; }
+  .nrl-recruit .nrl-recruit-head .nrl-seg > .nrl-btn { padding: 0 6px; letter-spacing: 0.02em; }
   .nrl-recruit .nrl-recruit-head .nrl-recruit-which-count { margin-left: 3px; }
   .nrl-recruit-gauges { gap: 4px 10px; }
   .nrl-recruit-gauge { min-width: 4.5rem; }
@@ -180,7 +180,17 @@ html[data-text-size] .nrl-recruit { --nrl-recruit-cols: 30px minmax(0, 1fr) 2.6r
   html[data-text-size="larger"] .nrl-recruit .nrl-recruit-head :is(.nrl-seg > .nrl-btn, .nrl-recruit-tools > .nrl-btn) { font-size: 0.7rem; }
 }
 /* The smallest phones (640 and 667 wide): no smaller than Normal's, and still two rows. */
+/* Three tabs beside the filter: bigger text gives up a little size sooner, to stay on one row. */
+@container recruit-head (max-width: 640px) {
+  .nrl-recruit .nrl-recruit-head .nrl-recruit-row:first-child .nrl-seg > .nrl-btn { padding-inline: 4px; letter-spacing: 0; }
+  html[data-text-size="large"] .nrl-recruit .nrl-recruit-head .nrl-recruit-row:first-child .nrl-seg > .nrl-btn { padding-inline: 2px; font-size: 0.72rem; letter-spacing: 0; }
+  html[data-text-size="larger"] .nrl-recruit .nrl-recruit-head .nrl-recruit-row:first-child .nrl-seg > .nrl-btn { padding-inline: 2px; font-size: 0.65rem; letter-spacing: 0; }
+}
 @container recruit-head (max-width: 530px) {
+  /* Three squad tabs and five positions beside the gauges: the words give a little so the row holds. */
+  .nrl-recruit .nrl-recruit-head .nrl-recruit-row:first-child .nrl-seg > .nrl-btn { padding-inline: 1px; font-size: 0.72rem; letter-spacing: 0; }
+  .nrl-recruit .nrl-recruit-head .nrl-recruit-row:first-child .nrl-seg { padding-inline: 0; }
+  html[data-text-size="larger"] .nrl-recruit .nrl-recruit-head .nrl-recruit-row:first-child .nrl-seg > .nrl-btn { font-size: 0.65rem; }
   html[data-text-size="large"] .nrl-recruit .nrl-recruit-head .nrl-seg > .nrl-btn { font-size: 0.72rem; }
   html[data-text-size="large"] .nrl-recruit-gauge-label { font-size: 0.55rem; gap: 4px; letter-spacing: 0.02em; }
   html[data-text-size="large"] .nrl-recruit-gauge-label > b { font-size: 0.65rem; }
@@ -189,6 +199,9 @@ html[data-text-size] .nrl-recruit { --nrl-recruit-cols: 30px minmax(0, 1fr) 2.6r
   html[data-text-size="larger"] .nrl-recruit-scouts :is(.nrl-btn-why, .nrl-recruit-scouts-help) { font-size: 0.5rem; }
   html[data-text-size="larger"] .nrl-recruit-gauge-label { font-size: 0.5rem; gap: 4px; letter-spacing: 0.02em; }
   html[data-text-size="larger"] .nrl-recruit-gauge-label > b { font-size: 0.575rem; }
+}
+@container recruit-head (max-width: 500px) {
+  html[data-text-size] .nrl-recruit .nrl-recruit-head .nrl-recruit-row:first-child .nrl-seg { gap: 0; }
 }
 /* A face the scouts just brought: marked until the screen closes. */
 .nrl-chip-new { color: var(--nrl-pos); }

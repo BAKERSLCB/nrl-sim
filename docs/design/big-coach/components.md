@@ -212,7 +212,7 @@ The game's navigation: the week, five tabs, and Play Week. Decided 12 December 2
 | TRAINING | Drills · Kit bag |
 | MATCHDAY | Lineup · Game plan · Plays |
 | SEASON | Events · Fixtures · Ladder · History |
-| CLUB | a tile sheet: Build, Sponsors, Supporters, Finance, Staff & Board, Contracts, Kit & colours |
+| CLUB | a tile sheet: Build, Sponsors, Supporters, Finance, Contracts, Kit & colours |
 
 #### Two forms
 

@@ -1,27 +1,23 @@
 // src/ui/boardGoals.ts — "The board wants" (#1379, docs/specs/club-dock.md rule 3): every
 // board objective with how it stands and, on a tap, its detail; then board patience, Card
-// Week strikes and, in Roguelite, the academy goal. One block, two homes: the top of
-// SEASON ▸ Ladder (open from round 1) and CLUB ▸ Staff & Board's Board segment. Also the
-// Staff & Board tile's status line, which names the worst goal.
+// Week strikes and, in Roguelite, the academy goal. Its home is the top of SEASON ▸ Ladder
+// (open from round 1).
 // Each goal's state is objectiveRisk's, the read boardChip takes its worst from, and its
-// words are boardObjectiveLine's, so the block, the tile and the week summary agree. No Phaser.
+// words are boardObjectiveLine's, so the block and the week summary agree. No Phaser.
 
-import { bus } from '../core/events';
 import type { GameState, Objective } from '../core/state';
 import { BOARD } from '../config';
-import { FINALS_OBJECTIVE_CLAUSE, RISK_WORD, ladderStanding, objectiveRisk, type ObjectiveRisk } from '../systems/board';
+import { activeBoardObjectives, FINALS_OBJECTIVE_CLAUSE, RISK_WORD, ladderStanding, objectiveRisk, type ObjectiveRisk } from '../systems/board';
 import { runwayWeeks } from '../systems/runway';
 import { strikeText } from '../systems/cardWeek';
 import { academyGoalPinned } from '../core/rogueliteProfile';
 import { ACADEMY_GOAL } from '../data/roguelite';
 import { academyProgress } from '../systems/academyClub';
 import { OPENING_GAMES, openingRecord, openingRecordText } from '../systems/perfectStart';
-import { uiScreenLockReason } from '../labs/screenOverride';
 import { fmtMoneyShort } from '../utils/money';
 import { ordinal } from '../utils/ordinal';
-import { boardChip, boardObjectiveLine, BOARD_SHORT, type BoardLine } from './seasonStatus';
+import { boardObjectiveLine, type BoardLine } from './seasonStatus';
 import { el, ensureStyles } from './dom';
-import type { NavStatus } from './nav';
 
 /** A goal's state: its risk while the season runs, met or missed once the board has judged it. */
 export type BoardGoalState = ObjectiveRisk | 'met' | 'missed';
@@ -89,27 +85,11 @@ function goalName(o: Objective): string {
  * objectiveRisk's at the money readout's runway, as boardChip reads it. Pure.
  */
 export function boardGoals(state: GameState, runway: number | null = runwayWeeks(state)): BoardGoal[] {
-  return state.objectives.map((o) => {
+  return activeBoardObjectives(state).map((o) => {
     const risk = objectiveRisk(o, state, runway);
     const judged: BoardGoalState | null = o.status === 'met' ? 'met' : o.status === 'missed' ? 'missed' : null;
     return { objective: o, risk, state: judged ?? risk, name: goalName(o), line: boardObjectiveLine(state, o, risk, runway), more: goalMore(state, o, runway) };
   });
-}
-
-/**
- * The Staff & Board tile's status line (club-dock.md rule 3): the worst goal and how it stands
- * ("Top 4 · at risk", in the attention style at risk or off track), from boardChip. All on track:
- * the one goal, or "All goals on track". No goals yet: board patience, as the tile said before.
- */
-export function staffTileStatus(state: GameState, runway: number | null = runwayWeeks(state)): NavStatus {
-  const chip = boardChip(state, runway);
-  const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
-  if (chip) return { text: `${cap(chip.short)} · ${RISK_WORD[chip.risk].toLowerCase()}`, attn: true };
-  const goals = state.objectives;
-  if (goals.length === 1) return { text: `${cap(BOARD_SHORT[goals[0]!.kind](goals[0]!.target))} · on track` };
-  if (goals.length > 1) return { text: 'All goals on track' };
-  const p = state.boardPatience;
-  return { text: `Board patience ${p}/${BOARD.MAX_PATIENCE}`, attn: p <= 2 };
 }
 
 /**
@@ -133,13 +113,10 @@ export function boardSummary(state: GameState, runway: number | null = runwayWee
 /** The goals opened by a tap, by objective id: kept while the block is drawn again (a week, a hire). */
 const opened = new Set<string>();
 
-/** Where the block sits: the ladder links to Staff & Board once it is open; Staff & Board doesn't. */
-export type BoardWantsHome = 'ladder' | 'staff';
-
 /** One goal: a 44px row (name, short detail, state, ▸) that opens its detail in place. */
-function goalRow(goal: BoardGoal, home: BoardWantsHome): HTMLElement {
+function goalRow(goal: BoardGoal): HTMLElement {
   const o = goal.objective;
-  const id = `nrl-board-goal-${home}-${o.id}`;
+  const id = `nrl-board-goal-${o.id}`;
   const isOpen = opened.has(o.id);
   const detail = el('p', { class: 'nrl-board-goal-more', text: goal.more, attrs: { id, 'data-board-goal-more': '' } });
   detail.hidden = !isOpen;
@@ -217,21 +194,15 @@ function academyGoal(state: GameState): HTMLElement | null {
 
 /**
  * "The board wants" (club-dock.md rule 3): each objective with its state, its detail on a tap,
- * then patience, Card Week strikes and the Roguelite academy goal. On the ladder it links to
- * Staff & Board once that is open. Null once sacked.
+ * then patience, Card Week strikes and the Roguelite academy goal. Null once sacked.
  */
-export function boardWantsBlock(state: GameState, home: BoardWantsHome, runway: number | null = runwayWeeks(state)): HTMLElement | null {
+export function boardWantsBlock(state: GameState, runway: number | null = runwayWeeks(state)): HTMLElement | null {
   if (state.sacked) return null;
   ensureBoardWantsStyles();
   const goals = boardGoals(state, runway);
   const head = el('div', { class: 'nrl-board-wants-head' }, el('h3', { class: 'nrl-board-wants-title', text: 'The board wants' }));
-  if (home === 'ladder' && uiScreenLockReason(state, 'staff') === null) {
-    const link = el('button', { class: 'nrl-board-wants-link', text: 'Staff & Board ▸', attrs: { type: 'button', 'data-board-wants-staff': '' },
-      onClick: () => bus.emit('ui:openScreen', { id: 'staff' }) });
-    head.append(link);
-  }
-  const box = el('section', { class: 'nrl-board-wants', attrs: { 'data-board-wants': home, 'aria-label': 'The board wants' } }, head);
-  if (goals.length) box.append(el('div', { class: 'nrl-board-goals' }, ...goals.map((g) => goalRow(g, home))));
+  const box = el('section', { class: 'nrl-board-wants', attrs: { 'data-board-wants': 'ladder', 'aria-label': 'The board wants' } }, head);
+  if (goals.length) box.append(el('div', { class: 'nrl-board-goals' }, ...goals.map((g) => goalRow(g))));
   else box.append(el('p', { class: 'nrl-board-empty', text: 'The board will set goals once the season is under way.' }));
   box.append(patienceRow(state));
   const strikes = strikesRow(state);
@@ -263,9 +234,7 @@ export const BOARD_WANTS_CSS = `
   padding: 4px 8px 6px; border: 1px solid var(--nrl-line); border-radius: 10px; background: var(--nrl-panel); color: var(--nrl-text); }
 .nrl-board-wants-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 24px; }
 .nrl-board-wants-title { margin: 0; font-family: var(--nrl-f-label); font-size: .75rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--nrl-accent); }
-.nrl-board-wants-link { flex: 0 0 auto; min-height: 44px; margin: -10px -4px -10px 0; padding: 0 6px; border: 0; background: none; color: var(--nrl-text-2);
-  font: inherit; font-size: .8125rem; cursor: pointer; white-space: nowrap; }
-.nrl-board-wants-link:focus-visible, .nrl-board-goal-row:focus-visible { outline: 2px solid var(--nrl-accent); outline-offset: 1px; }
+.nrl-board-goal-row:focus-visible { outline: 2px solid var(--nrl-accent); outline-offset: 1px; }
 .nrl-board-goals { display: flex; flex-direction: column; }
 .nrl-board-goal + .nrl-board-goal { border-top: 1px solid var(--nrl-line); }
 .nrl-board-goal-row { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 2px 0; border: 0; background: none;

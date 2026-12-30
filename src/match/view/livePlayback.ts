@@ -52,6 +52,7 @@ import { DefensiveReplay, HighlightCalls, finishCall, type ReplayCall } from './
 import { HighlightIndex, localClip, matchesClip, type FullTimeHighlights, type MatchClip } from './fullTimeHighlights';
 import { HALF_BREAK, shownBreak } from './lineBreak';
 import { followChase, type Chase } from './chase';
+import { finishCrowd } from './finishCrowd';
 import { SHOT_MAX_SPEED, shotHeld, shotPace, tryShot, type TryShot } from './tryShot';
 import { FRAME_MARGIN, KickLayer, KickWatch, type Frame } from './kickLayer';
 import { KickSounds } from './kickSound';
@@ -129,14 +130,15 @@ const SET_PHASES: ReadonlySet<string> = new Set(['play', 'tackle', 'ruck', 'scru
  * the tackle that makes it SET_TACKLES is already the other side's first. The sim
  * hands a kick to the receivers as it leaves the boot, so with the ball in the air
  * and the sim's possession changed, it holds the kicking side's count until someone
- * has the ball. Through a try, a conversion, a restart or a set piece it holds,
- * unless the ball has changed hands: then it is the new side's first. Pure, and the
+ * has the ball. A restart always opens a fresh set, even when the scorer receives
+ * again. Other dead time holds until possession changes. Pure, and the
  * same object back while nothing changed.
  */
 export function holdTackle(held: ShownTackle | null, phase: string, side: Side, count: number, inHand: boolean): ShownTackle {
   let next: ShownTackle;
   if (phase === 'play' && !inHand && held && held.side !== side) return held;
-  if (SET_PHASES.has(phase)) next = count >= SET_TACKLES ? { side: side === 'home' ? 'away' : 'home', count: 0 } : { side, count };
+  if (phase === 'restart') next = { side, count: 0 };
+  else if (SET_PHASES.has(phase)) next = count >= SET_TACKLES ? { side: side === 'home' ? 'away' : 'home', count: 0 } : { side, count };
   else if (!held || held.side !== side) next = { side, count: 0 };
   else return held;
   return held && held.side === next.side && held.count === next.count ? held : next;
@@ -470,6 +472,7 @@ export class LivePlayback {
       // A seek rebuilds the picture without playing event effects. Read the
       // break here so the camera and the two sidelines come back together.
       const s = this.runner.cur;
+      this.view.watchTry(s, this.runner.history);
       const broke = s.events.length ? s.events.find(e => e.kind === 'line-break') : undefined;
       if (broke || this.pursuit) this.pursuit = followChase(s, this.pursuit, broke && shownBreak(broke, s));
       opts.art?.onStep(this.runner);
@@ -1265,8 +1268,11 @@ export class LivePlayback {
     if (!shown) return;
     const picture = this.runner.cur;
     const shot = this.controlPhase === 'conversion' ? picture.conversion ? 'Conversion' : 'Penalty goal' : undefined;
-    this.opts.overlay?.setTackle?.(this.finished || this.replay ? null : shown.count, shown.side,
-      this.controlPhase === 'scrum', finishCall(picture, shown.side), shot);
+    // At a restart the sim has already given the set to the receivers. Follow Coach
+    // while the kicker holds it, without carrying the kicker into the set held through flight.
+    const side = this.controlPhase === 'restart' ? this.inPossession : shown.side;
+    this.opts.overlay?.setTackle?.(this.finished || this.replay ? null : shown.count, side,
+      this.controlPhase === 'scrum', finishCall(picture, side), shot);
   }
 
   /** The overlay's clock off the sim's: match seconds and the half. */
@@ -1512,6 +1518,9 @@ export class LivePlayback {
     if (!this.skipping) for (const e of events) {
       if (e.kind === 'goal-line-stand' && e.side) bus.emit('match:goal-line-stand', { side: e.side, x: toFieldPt(cur.ball).fx });
       if (saveKind(e) && e.side) bus.emit('match:try-saved', { side: e.side, teamId: this.opts[e.side].clubId });
+      if (!restoring && e.kind === 'charge-down' && e.side && finishCrowd(cur)) {
+        bus.emit('match:field-goal-blocked', { side: e.side, teamId: this.opts[e.side].clubId });
+      }
     }
   }
 

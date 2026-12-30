@@ -39,6 +39,7 @@ import { movement, travelView } from './plant';
 import { canPaint, passage, sharedContact } from './passage';
 import { matchPose, substep, type PitchPicture } from './pose';
 import { standing } from './standing';
+import { effortPicture } from './heavyLegs';
 import type { Sight } from './sight';
 import { DEFAULTS, Tiles, type TrialOptions } from './tiles';
 
@@ -379,7 +380,9 @@ class Drawing {
         }
         let misses = 0;
         for (const r of this.order) {
-          if (!r.hidden) r.texture = r.miss ? tiles.miss(misses++, r.who!, r.miss)
+          if (r.hidden) continue;
+          if (!r.miss) r.picture = effortPicture(r.picture!, r.person!, this.snapshot);
+          r.texture = r.miss ? tiles.miss(misses++, r.who!, r.miss)
             : tiles.prepare(r.slot, r.who!, r.picture!, substep(r.person!, r.picture!));
         }
         const land = state && landingTick(state);
@@ -398,7 +401,7 @@ class Drawing {
           if (age !== undefined && this.reduced && this.scene.wetPitch) {
             this.turf.slide(r.actor.sprite.x, r.actor.groundY, r.picture!.left ? -1 : 1, age, true);
           } else if (age !== undefined && !this.reduced) {
-            const dir = r.picture!.left ? -1 : 1;
+            const dir = (r.picture!.slideLeft ?? r.picture!.left) ? -1 : 1;
             const travel = tryDiveTravel(age);
             const x = r.actor.sprite.x + dir * travel;
             const y = r.actor.groundY + dir * this.screenDir * travel * .5;
