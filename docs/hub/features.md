@@ -74,6 +74,8 @@ What's in the game, with the PR that added each.
 
 - **Starting a club and skipping a match on a phone.** The loader stays over the dock until the league picker can take focus. Both Skip buttons slow the stadium animation while the result is calculated and update the scoreboard together at full time. The web download is smaller. [Performance checks](../status/2026-12-chibi-art.md#club-setup-skip-and-download--29-december-2026)
 
+- **Mick’s Take at full time.** Mick picks one thing worth knowing from your match, even if you hit Skip. He might spot a new signing’s try, a call that came off, or how close you are to finals. His expression follows the result and he varies the subject and the wording. [#2122](https://github.com/ch-leon/nrl-sim/issues/2122)
+
 - **Careers on a small phone.** Grand Final Week wraps inside its button, keeping Import save clear at Larger text. [#2064](https://github.com/ch-leon/nrl-sim/issues/2064)
 - **See what you’re typing.** When the phone keyboard leaves little room in New Club, the name you’re editing and any warning take the space above it. Tap Next to move from club to coach to ground, then Done to see the kit and colours again ([#2097](https://github.com/ch-leon/nrl-sim/issues/2097)).
 
@@ -146,6 +148,8 @@ What's in the game, with the PR that added each.
 - **Your club’s on the rail.** Look for the kelpie watching the barbie on the hill. As you build, the ground name moves from two posts to the stand roof and the members get their own entrance. Your first Premier League winning season goes up there next year. A bigger home gate means a longer queue for pies. On the road the hosts have their name and colours up. At a neutral final both clubs get half the rail. [#2031](https://github.com/ch-leon/nrl-sim/issues/2031) · [#2060](https://github.com/ch-leon/nrl-sim/issues/2060)
 
 - **You can see the overlap before the pass.** A support runner can lift a hand and look back as a defender points across. On a break, the inside man tips forward into the chase. Sometimes the carrier keeps it. [What to watch](../plans/watched-nines/04-support.md).
+
+- **You can pick a side by the way it runs.** On Tight, watch a forward tuck the ball in close and drop a shoulder as the defence meets him. On Expansive, watch the carrier turn towards the winger running outside him. A marked winger keeps his hands down. [#2114](https://github.com/ch-leon/nrl-sim/issues/2114)
 
 - **Watch the drive through the tackle.** See the runner's knees work against the first defender. Watch the hooker get low and the markers set before the heel. On a quick or slow ruck the runner's recovery and the pickup change pace. [What to look for](../plans/watched-nines/03-ruck.md) · [#2004](https://github.com/ch-leon/nrl-sim/issues/2004)
 - **Play Round 1 with the squad you’ve got.** Mick suggests a Training Paddock and a signing. Spend in either order, do just one or keep the cash. Play Week is ready straight away. There’s no guided tour or weekly fee. [Opening rules](../specs/demo-prologue.md#local-opening) · [#2021](https://github.com/ch-leon/nrl-sim/issues/2021)
