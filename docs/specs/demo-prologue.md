@@ -218,7 +218,8 @@ opens the offer.
 
 The [launch offer](../hub/marketing.md#pricing) appears over the current club
 on a Week 2 advance. There is one full-game purchase for this storefront.
-[iPhone and Android](native-purchases.md) show the store's own price, with no login.
+[iPhone and Android](native-purchases.md) say what the full career includes, which
+phone the purchase covers and the store's own price, with no login.
 The test store makes no charge. Back and **Not now** return to the same club
 without advancing. Buying or restoring opens Week 2 with the kit, squad,
 facilities, budget and match result intact. There is no replay button on the

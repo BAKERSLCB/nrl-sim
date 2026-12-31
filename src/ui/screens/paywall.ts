@@ -297,6 +297,8 @@ export const PAYWALL_CSS = `
 .nrl-paywall-lead { margin: 0; font-size: 1rem; line-height: 1.4; color: var(--nrl-text); }
 .nrl-paywall-note { margin: 0; color: var(--nrl-muted); font-size: 0.8125rem; }
 .nrl-paywall-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: 10px; align-items: stretch; }
+.nrl-paywall-career { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.nrl-paywall-career .nrl-paywall-includes { justify-content: center; }
 .nrl-paywall-includes { margin: 0; padding: 10px 12px; list-style: none; border-radius: 14px; background: var(--nrl-panel); border: 1px solid var(--nrl-line);
   color: var(--nrl-text-2); font-size: 0.8125rem; line-height: 1.35; display: flex; flex-direction: column; gap: 6px; }
 .nrl-paywall-includes li { display: flex; gap: 8px; }
@@ -327,5 +329,6 @@ export const PAYWALL_CSS = `
   .nrl-paywall-price { margin-top: 2px; font-size: 1rem; }
   .nrl-paywall-tier > :nth-last-child(2) { margin-bottom: 6px; }
 }
+@media (max-height: 340px) { .nrl-paywall:has(> .nrl-paywall-career) { gap: 4px; } }
 @media (max-width: 560px) { .nrl-paywall-grid { grid-template-columns: minmax(0, 1fr); } }
 `;

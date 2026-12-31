@@ -7,6 +7,18 @@ import { bus } from '../../core/events';
 import { el, button, openModal, closeModal } from '../dom';
 import { buildPaywall, openPaywall, ensurePaywallStyles, PAYWALL_TEXT, type PaywallOptions } from './paywall';
 
+/** What the money buys, then what it covers. */
+export const CAREER_TEXT = {
+  includes: [
+    'Every season, Local to Premier League',
+    'Finals, titles and club history',
+    'Your ground and your players',
+  ],
+  terms: 'Pay once. No subscription. No ads.',
+  covers: { ios: 'iPhone only.', android: 'Android only.' },
+  keep: 'Restore with the same store account. Careers stay on this device.',
+} as const;
+
 const messages: Record<StoreProblem, string> = {
   pending: 'Waiting for store approval. Don’t buy again. Return here or restore once approved.',
   cancelled: 'Purchase cancelled. You can come back any time.',
@@ -103,16 +115,21 @@ function nativeOffer(store: RevenueCatProvider, { reason, club }: PaywallOptions
       el('div', {}, el('h2', { class: 'nrl-paywall-brand', text: 'Your club. Your legacy.' }),
         el('p', { class: 'nrl-paywall-lead', text: `${club.from ? 'Your career is saved.' : 'Your first result is saved.'} Keep coaching ${club.name} at ${club.ground} from ${club.from ?? 'Week 2'}.` })), later));
   } else {
-    root.append(el('h2', { class: 'nrl-paywall-brand', text: 'Full career' }),
+    root.append(el('h2', { class: 'nrl-paywall-brand', text: 'Your club. Your legacy.' }),
       el('p', { class: 'nrl-paywall-lead', text: reason === 'title' ? 'Play the finals free or unlock every season.' : PAYWALL_TEXT.demoEnded }));
   }
   const foot = el('div', { class: 'nrl-paywall-foot' }, restore, retry, declined);
   const scope = { 'test-store': 'Test Store · No charge', sandbox: 'Sandbox build · Test accounts only', live: '' }[store.config.mode];
-  root.append(el('div', { class: 'nrl-paywall-tiers' },
-    el('div', { class: 'nrl-paywall-tier', attrs: { 'data-nrl-paywall-tier': 'standard' } },
-      el('div', { class: 'nrl-paywall-tier-name', text: 'One purchase on this store only' }),
-      el('div', { class: 'nrl-paywall-tier-line', text: 'No subscription. Restore with the same store account. Careers stay on this device.' }),
-      price, buy)), ...(scope ? [el('p', { class: 'nrl-paywall-note', text: scope })] : []), status, foot);
+  root.append(el('div', { class: 'nrl-paywall-grid nrl-paywall-career' },
+    el('ul', { class: 'nrl-paywall-includes' }, ...CAREER_TEXT.includes.map(text => el('li', { text }))),
+    el('div', { class: 'nrl-paywall-tiers' },
+      el('div', { class: 'nrl-paywall-tier', attrs: { 'data-nrl-paywall-tier': 'standard' } },
+        el('div', { class: 'nrl-paywall-tier-name', text: 'Full career' }),
+        el('div', { class: 'nrl-paywall-tier-line', text: CAREER_TEXT.terms }),
+        price, buy))),
+  // Straight under the button: what the store said matters more than the small print.
+  status,
+  el('p', { class: 'nrl-paywall-note', text: `${CAREER_TEXT.covers[store.config.platform]} ${CAREER_TEXT.keep}` }), ...(scope ? [el('p', { class: 'nrl-paywall-note', text: scope })] : []), foot);
   if (store.hold) status.textContent = messages[store.hold];
   void loadPrice();
   return root;
