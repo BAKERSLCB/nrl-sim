@@ -55,8 +55,8 @@ not login, analytics, flags, purchases or cloud availability. Do not put remote
 requests in a tick, simulation step or render update.
 
 Purchases, Restore, login and sync may await network at their UI/menu boundary.
-`src/ui/screens/paywall.ts` already awaits entitlement purchase/restore operations;
-it currently uses stub integration, not a shipped store SDK. A failed remote save
+`src/ui/screens/careerOffer.ts` awaits the store SDK in an iPhone or Android store build,
+and `src/ui/screens/paywall.ts` awaits the local stub in every other build. A failed remote save
 must leave the local career playable. Sync uses the existing storage seam and
 conflict rules, outside active week/match execution (§4.3).
 
@@ -64,8 +64,10 @@ conflict rules, outside active week/match execution (§4.3).
 `src/commercial/entitlements.ts` exposes synchronous `snapshot()` for gameplay.
 `EntitlementService` starts from an explicit provider initial answer, otherwise the
 persisted last-good cache, otherwise demo; failed provider calls keep the last
-answer, while a successful changed answer (including a refund) replaces it. The
-currently wired `LocalStubProvider` supplies its own synchronous initial answer.
+answer, while a successful changed answer (including a refund) replaces it. Gates
+ask `gameEntitlements()` in `src/commercial/gameStore.ts`: RevenueCat in a store build
+(demo until its verified cache answers), otherwise `LocalStubProvider`, which has its own
+synchronous initial answer.
 `src/commercial/demo.ts` uses the snapshot (or the existing slot-grandfathering
 rule), and `advanceWeek` checks the gate after the held-week guard, so an active
 match finishes. Preserve the current tier/platform, demo and grandfathering rules;
@@ -87,8 +89,8 @@ these boundaries; neither is a prerequisite or implemented by this contract.
   `src/systems/lineup.ts`, `runMatch` in `src/match/league/match.ts`, and
   `resolveSaveConflict` in `src/core/storage/conflict.ts` do not need a scene or SDK.
   Keep concrete provider clients at integration boundaries; for example,
-  `src/commercial/revenuecat.ts` maps an injected `RcPurchasesClient` into the
-  entitlement model. It is a seam, not a wired RevenueCat SDK.
+  `src/commercial/revenuecat.ts` keeps the RevenueCat SDK behind its `StoreClient` type
+  and an injected loader, and ordinary builds never load it.
 - System orchestration is not necessarily pure: `src/systems/freeagency.ts` reads
   and updates the store, emits events and registers week hooks. `src/core/time.ts`
   intentionally consults the local commercial gate. Neither should acquire a

@@ -94,13 +94,14 @@ import { closeLoading, lazyOpener, screenDeps } from './ui/lazyScreen';
 import { clearLiveMatch, readLiveMatch } from './systems/liveMatchRecord';
 import { isLabHash } from './match/lab/controller';
 import { COMMERCIAL_AVAILABLE, commercialEnabled } from './commercial/flags';
-import { demoBlocked, initCommercial, recordFirstRun, setDemoSlot } from './commercial/demo';
+import { demoBlocked, initCommercial, paidCareerGate, recordFirstRun, setDemoSlot } from './commercial/demo';
+import { startStore } from './commercial/gameStore';
 import { followReunionNews } from './prologue/reunion';
 import { introduceReunion } from './ui/prologue/reunion';
 import { showLocalOffer } from './ui/prologue/localOffer';
 import { inFinalsTrial, openFinalsCareer, trialOver } from './prologue/finalsTrial';
 import { initFinalsGuide, openTrialOver } from './ui/prologue/finalsGuide';
-import { openPaywall } from './ui/screens/paywall';
+import { openCareerOffer } from './ui/screens/careerOffer';
 import { announcePlaytest, applyPlaytestPreset, bootCareerNamespace, freshPlaytestLeagueStart, markPlaytestBuilt, setMatchSceneProbe } from './labs/devCareer';
 import { currentCareerMode } from './labs/coordinateSwitch';
 import { syncDevMarker } from './labs/marker';
@@ -148,7 +149,6 @@ let portraitBlocked = false;
 async function boot(): Promise<void> {
   // The iOS app (docs/specs/ios.md Phase 2): put back any save the web view lost from
   // its native copy, and mirror every write from here on, before anything reads a save.
-  // Not awaited on the web or Android, where boot runs exactly as before.
   if (isIosNative()) await bootNativeMirror();
   if (import.meta.env.VITE_APP_ENV === 'dev' && devSettingsBuildOn()
     && location.origin === 'https://nrl-sim-dev.pages.dev' && new URLSearchParams(location.search).get('callerTrial') === '1') {
@@ -206,6 +206,10 @@ async function boot(): Promise<void> {
   // before any save is read, and straight into it, past the title.
   const playtest = bootCareerNamespace();
   const shortRun = playtest?.preset === 'short-run';
+  // Repair native career and finals slots before the title reads either one.
+  const confirmAction = !playtest && typeof __NRL_PLATFORM__ !== 'undefined'
+    && (__NRL_PLATFORM__ === 'android' || __NRL_PLATFORM__ === 'ios')
+    ? await (await import('./ui/deviceCheckpoint')).prepareDeviceCheckpoint() : undefined;
   // Until autosave takes over, discard pending title actions when navigating
   // away and re-read the career list if the browser restores the old page.
   const leaveTitle = (event: PageTransitionEvent) => { if (event.isTrusted) releaseAllSlotWriterLeases(); };
@@ -213,10 +217,11 @@ async function boot(): Promise<void> {
   window.addEventListener('pagehide', leaveTitle);
   window.addEventListener('pageshow', restoreTitle);
   syncDevMarker();
-  // #362: the careers already here before the first commercial run keep the full game.
-  // A playtest career's slots are not those careers, so it records nothing.
-  // A Classic career reads as an empty slot (#819), but the first-run record keeps what main records.
-  if (commercialEnabled() && !playtest) recordFirstRun(firstRunSlotSummaries());
+  // #835: only a private demo may use the old first-run slot/name rule.
+  if (commercialEnabled() && !playtest) {
+    if (!paidCareerGate()) recordFirstRun(firstRunSlotSummaries());
+    await startStore();
+  }
   if (playtest) {
     setActiveSlot(1);
     if (slotWriterLocksSupported()) {
@@ -364,8 +369,9 @@ async function boot(): Promise<void> {
   setDemoSlot(getActiveSlot());
   // The demo gate (#362), and the paywall at the demo's end (#364).
   if (commercialEnabled()) initCommercial(getActiveSlot(), () => {
+    // A Local club past its free week, refunded or not, gets the offer over its own ground.
     if (getState().prologue) showLocalOffer();
-    else openPaywall({ reason: 'demo' });
+    else openCareerOffer({ reason: 'demo' });
   });
   // The player's kit design (#79) feeds every kit drawn from here on.
   syncKitDesign(getState());
@@ -377,7 +383,7 @@ async function boot(): Promise<void> {
   wireHaptics(bus, getState().settings);
   window.removeEventListener('pagehide', leaveTitle);
   window.removeEventListener('pageshow', restoreTitle);
-  enableAutosave();
+  enableAutosave(undefined, confirmAction, choice.mode === 'finals' ? choice.prologue.id : undefined);
 
   // Finish installing the career and its save handlers as one operation. Let
   // the new loading stage paint before Phaser, the dock and the league picker

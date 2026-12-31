@@ -16,6 +16,8 @@ export const LEGACY_SAVE_KEY = 'nrl-sim-save-v1';
 export const CORRUPT_SAVE_KEY = 'nrl-sim-save-corrupt';
 /** A slot's metadata sidecar (#360): `nrl-sim-save-meta-<slot>`. Never inside the save JSON. */
 export const SAVE_META_PREFIX = 'nrl-sim-save-meta-';
+/** Native IndexedDB holding the latest verified foreground action for crash recovery. */
+export const ACTION_CHECKPOINT_DB = 'nrl-sim-action-checkpoint';
 /** A random id for this browser, made once (#360). Not personal data. */
 export const DEVICE_ID_KEY = 'nrl-sim-device-id';
 /** The live match in progress beside a slot (coach calls #73): `nrl-live-match-<slot>`. */
@@ -81,6 +83,8 @@ export const DEV_TEST_BACKUP_KEY = 'nrl-sim-devtest-backup';
 /** A normal key found changed on the way back, kept here before the backup is put back (#519). */
 export const DEV_TEST_DISPLACED_KEY = 'nrl-sim-devtest-displaced';
 
+// A pending or interrupted store check can only pause checkout, never grant ownership.
+export const PURCHASE_HOLD_PREFIX = 'nrl-sim-purchase-hold:';
 /** The commercial build's entitlement cache, dev stub and first run (#362, #364). */
 export const ENTITLEMENTS_CACHE_KEY = 'nrl-sim-entitlements-cache';
 export const ENTITLEMENTS_STUB_KEY = 'nrl-sim-entitlements-stub';

@@ -8,7 +8,7 @@ import {
   ENTITLEMENTS_CACHE_KEY, ENTITLEMENTS_STUB_KEY, IOS_INSTALL_HINT_KEY, LABS_KEY, LEGACY_SAVE_KEY,
   liveMatchKey, recoveryKey, saveMetaKey, slotKey,
 } from '../../src/core/storageKeys';
-import { browserStorage, LocalSaveStore, setMirroredStorage } from '../../src/core/storage/local';
+import { browserStorage, LocalSaveStore, prefixedStorage, setMirroredStorage } from '../../src/core/storage/local';
 import {
   fileForKey, isMirroredKey, keyForFile, mirroredStorage, NativeMirror, startNativeMirror, type NativeFiles,
 } from '../../src/core/storage/nativeMirror';
@@ -461,6 +461,28 @@ describe('native outcome acknowledgement', () => {
     return {native, mirror, storage};
   }
 
+  it('never mirrors a rejected finals checkpoint', async () => {
+    const { native, storage, mirror } = start();
+    const view = prefixedStorage(storage, FINALS_PREFIX);
+    const store = new LocalSaveStore(view, 3);
+    let reads = 0;
+    expect(() => store.write(1, 'candidate', metaFor('candidate', null, 'phone'), undefined, true,
+      () => ++reads < 2)).toThrow();
+    await mirror.idle();
+    expect(view.getItem(slotKey(1))).toBeNull();
+    expect(native.calls.filter(c => c.op === 'write')).toEqual([]);
+  });
+
+  it('acknowledges a finals checkpoint only against its own mirrored slot', async () => {
+    const { native, storage } = start();
+    const finals = FINALS_PREFIX + slotKey(1);
+    storage.setItem(finals, 'trial');
+    expect(await ack(finals, 'trial')).toBe('confirmed');
+    expect(native.calls).toContainEqual({ op: 'read', name: F(finals) });
+    expect(storage.getItem(slotKey(1))).toBeNull();
+    expect(await ack(FINALS_RUN_KEY, 'trial')).toBe('unavailable');
+  });
+
   it('reads matching recoverable bytes and supports a fresh boot with no pending writes', async () => {
     const {native, mirror, storage} = start();
     storage.setItem(key, 'result');
@@ -743,7 +765,9 @@ describe('web and Android: the mirror is off', () => {
     expect(src).toContain("export const IS_IOS_APP: boolean = typeof __NRL_PLATFORM__ !== 'undefined' && __NRL_PLATFORM__ === 'ios';");
     const native = readFileSync(new URL('../../src/core/storage/native.ts', import.meta.url), 'utf8');
     expect(native.match(/import\('\.\/capacitorFiles'\)/g)).toHaveLength(2);
-    expect(native.match(/IOS_CODE \? import\('\.\/capacitorFiles'\)/g)).toHaveLength(2);
+    // The mirror is iPhone only. The export is in both apps.
+    expect(native.match(/IOS_CODE \? import\('\.\/capacitorFiles'\)/g)).toHaveLength(1);
+    expect(native.match(/SHARE_CODE \? import\('\.\/capacitorFiles'\)/g)).toHaveLength(1);
   });
 
   it('startNativeMirror off iOS loads nothing and installs nothing', async () => {
@@ -760,8 +784,8 @@ describe('web and Android: the mirror is off', () => {
     expect(browserStorage()).toBe(before);
   });
 
-  it('the Android app links only the Back and Play update plugins and keeps its id and name', () => {
-    expect(capacitorConfig.android?.includePlugins).toEqual(['@capacitor/app', '@capawesome/capacitor-app-update']);
+  it('the Android app links Back, save export, Play updates and Purchases and keeps its id and name', () => {
+    expect(capacitorConfig.android?.includePlugins).toEqual(['@capacitor/app', '@capacitor/filesystem', '@capacitor/share', '@capawesome/capacitor-app-update', '@revenuecat/purchases-capacitor']);
     expect(capacitorConfig.appId).toBe('au.straightcooked.bigrugbycoach');
     expect(capacitorConfig.appName).toBe('Big Coach');
   });
@@ -782,7 +806,7 @@ describe('the iOS plugin chunks stay out of the web precache', () => {
 });
 
 describe('export', () => {
-  it('shares on iOS and downloads everywhere else', () => {
+  it('shares in the apps and downloads on the web', () => {
     expect(exportPath(true)).toBe('share-sheet');
     expect(exportPath(false)).toBe('browser-download');
     expect(exportPath()).toBe('browser-download'); // this web build

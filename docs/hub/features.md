@@ -7,6 +7,7 @@ What's in the game, with the PR that added each.
 ## Match
 
 - Live Nines match the screen draws ([PR](https://github.com/ch-leon/nrl-sim/pull/162))
+- **No more bricks on the tackle.** A Brick Wall tackle keeps its white flash and loses the brick symbol. The skill works the same. [#2111](https://github.com/ch-leon/nrl-sim/issues/2111)
 - Kick contests ([PR](https://github.com/ch-leon/nrl-sim/pull/430)); Short and Long kick-offs ([PR](https://github.com/ch-leon/nrl-sim/pull/403))
 - Bench of four ([PR](https://github.com/ch-leon/nrl-sim/pull/118)); traits on screen ([PR](https://github.com/ch-leon/nrl-sim/pull/105))
 - Momentum line, auto-slow key moments ([PR](https://github.com/ch-leon/nrl-sim/pull/376))
@@ -71,6 +72,10 @@ What's in the game, with the PR that added each.
 - Android test APK ([PR](https://github.com/ch-leon/nrl-sim/pull/394)); CI ([PR](https://github.com/ch-leon/nrl-sim/pull/442))
 
 ## Recently added
+
+- **Keep your last club change.** The game saves a confirmed facility change, manual stat spend or decision straight away, including during Grand Final Week. If the slot write fails, you can try the action again. A separate device-copy retry keeps the original price and outcome. [Save details](../specs/commercial-saves.md#confirmed-club-actions-2061) ([#2061](https://github.com/ch-leon/nrl-sim/issues/2061)).
+
+- **One big word at a time in a match.** Tries, turnovers, penalties and clean breaks get a big word: orange when it's good for you, blue when it isn't. Big hits, busts and offloads get a small tag over the man. The ball runner's surname sits under his boots. Steps, kicks and scrums stay quiet, so there are about half as many words as before. The old pop-ups are in Developer settings → Experiments → Old match pop-ups. [Rules and evidence](../specs/1574-big-words.md)
 
 - **Starting a club and skipping a match on a phone.** The loader stays over the dock until the league picker can take focus. Both Skip buttons slow the stadium animation while the result is calculated and update the scoreboard together at full time. The web download is smaller. [Performance checks](../status/2026-12-chibi-art.md#club-setup-skip-and-download--29-december-2026)
 
@@ -199,6 +204,8 @@ What's in the game, with the PR that added each.
 - **iPhone privacy manifests.** The app and widget specify their shared club snapshot access. The app also declares native save file timestamp access ([#1678](https://github.com/ch-leon/nrl-sim/issues/1678)).
 
 - **Why the ball changed hands (private Caller C trial).** Hear the strip, handover, scrum or penalty and see which side benefits. Rocket, Chook and Big Red now show up on a clean break as well as the try replay. The editor marks them as text only. [Trial details](../specs/caller-c-career-stories.md#an-ordinary-saturday)
+
+- **Full-career unlock (iPhone and Android, off until launch).** After your free Round 1, playing Week 2 asks the store for one local price. Buy once or restore on the same store and keep the club you built. [Dashboard and signed-device checks](../specs/native-purchases.md) remain open. No ordinary build can take money. On Android, Export now opens the share sheet, so a save can leave the app.
 
 - **More Caller C moments (private trial).** Hear a chosen name when a runner breaks clear, “One to beat!” when a single defender remains, and two more calls at the play-the-ball. A knock-on can earn a chuckle and a cheeky caption. Rocket, Chook and Big Red are available as try replay text in Player → Rename. [Trial coverage](../specs/caller-c-career-stories.md#an-ordinary-saturday).
 
@@ -397,6 +404,7 @@ What's in the game, with the PR that added each.
 
 - **Rivals protect a big lead again.** A rival 12 or more points up now tightens its plan (Grind, Compressed) at a try in the last 15% of the match, as the break rule intended. The rule counted match minutes and waited for minute 12, which a 2 × 2:30 match never reaches, so it had been switched off since halves went to 2:30. The threshold is now a share of regulation time (`breaks.tightenFromShare`, 0.85), so it holds at any match length. Matches where no rival leads by 12 late are unchanged. [#1634](https://github.com/ch-leon/nrl-sim/issues/1634)
 
+- **Google Play build checks.** Free closed tests keep developer tools and purchases off. Public bundles are held for verified store billing. [Play checks](../status/google-play-release.md)
 - **New app icon and splash, and the paywall in the test APK.** The icon is now Leon's isometric pitch with goalposts, on the app's ink colour: the home-screen and browser icons, the Android launcher icons and splash, and the iPhone icon and launch screen. The Android test APK now plays as a player's install will: Grand Final Week, the demo and the paywall, buying through the local test store at no charge. The iPhone build does the same when built with `VITE_COMMERCIAL=1`. The Play bundle, the production site and GitHub Pages are unchanged.
 
 - **The anthem.** Music is back, for the big moments only. The title screen plays the vocal anthem, "Big Coach". The teams run out to about 15 seconds of its riff at your kick-off, a win ends on the song's final hit instead of the synth sting, and a Grand Final win gets the sung final chorus. Nothing plays under the footy itself or around the club. The music follows the Sound volume and Mute, and a muted game stays quiet on the title too. [#977](https://github.com/ch-leon/nrl-sim/issues/977)

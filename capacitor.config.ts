@@ -27,9 +27,9 @@ const config: CapacitorConfig = {
   // white (#622). A literal because the Capacitor CLI loads this file without the app's
   // TypeScript; tests/brand.test.ts pins it to the brand.
   backgroundColor: '#05070d',
-  // App supplies Android Back and the installed iOS identity. Saves and sharing stay iOS-only.
+  // App supplies Android Back and the installed iOS identity. Filesystem and Share export a save.
   android: {
-    includePlugins: ['@capacitor/app', '@capawesome/capacitor-app-update'],
+    includePlugins: ['@capacitor/app', '@capacitor/filesystem', '@capacitor/share', '@capawesome/capacitor-app-update'],
   },
   plugins: {
     App: { disableBackButtonHandler: true }, // enabled while the game can handle Back
@@ -53,5 +53,10 @@ const config: CapacitorConfig = {
     scrollEnabled: false,
   },
 };
+
+// Purchases needs App.getInfo on both platforms to verify the installed ID.
+for (const shell of [config.android, config.ios]) {
+  shell?.includePlugins?.push('@revenuecat/purchases-capacitor');
+}
 
 export default config;

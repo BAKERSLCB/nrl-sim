@@ -1,6 +1,7 @@
 # Set plays: build plan
 
 **Issue:** [#326](https://github.com/ch-leon/nrl-sim/issues/326) · **Spec:** [spec](../specs/326-set-plays-that-work.md) · **Written:** 23 December 2026
+**Status:** Done. All nine steps merged on 24 and 25 December 2026. The follow-up is [#2146](https://github.com/ch-leon/nrl-sim/issues/2146).
 
 This replaces phases 4 and 5 of the November plan. Nine issues, one pull request each. The match engine work goes one at a time, because every step moves the same pinned matches. The on-screen work can run beside it once the second issue has merged.
 
@@ -80,11 +81,9 @@ This replaces phases 4 and 5 of the November plan. Nine issues, one pull request
 
 ## Decisions for Leon
 
-None of these stop step 1.
-
-| Decision | Default | Needed by |
-|---|---|---|
-| How much should low IQ cost? | 46–50% of points with every man ten short | step 6 |
-| How far should the needs drop? | Block play by 8, inside ball by 6 | step 6 |
-| Do rivals in Card Week and Roguelite careers get plays? | No, until measured | step 9 |
-| Does a called play feel right at ×1 and ×2? | Your phone check, still open from phase 3 | closing [#326](https://github.com/ch-leon/nrl-sim/issues/326) |
+| Decision | Outcome |
+|---|---|
+| How much should low IQ cost? | Built with the default: 46–50% of points with every man ten short (step 6) |
+| How far should the needs drop? | Built with the default: block play by 8, inside ball by 6 (step 6) |
+| Do rivals in Card Week and Roguelite careers get plays? | No. Decided 25 December 2026 (step 9) |
+| Does a called play feel right at ×1 and ×2? | Open. It needs a phone check before [#326](https://github.com/ch-leon/nrl-sim/issues/326) closes |

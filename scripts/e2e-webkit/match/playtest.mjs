@@ -282,7 +282,8 @@ export async function runPlaytest(browser, W = 667, H = 375) {
     for (const [name, seed, resumeAt, selector, words] of [
       ['ankle-tap', 1, 2707, '.nrl-mo-replay', 'Replay ankle tap'],
       ['held-up', 18, 4892, '.nrl-mo-replay', 'On the last! Handover.'],
-      ['stand', 2, 6645, '.nrl-mo-banner', 'GOAL-LINE STAND'],
+      ['stand', 2, 6645, '.nrl-bw-big', 'Repeat set'], // the big word has it; the banner gives way (#1574)
+      ['runner-name', 1, 600, '.nrl-bw-runner', ''],
       ['line-held', 2, 6852, '.nrl-mo-banner', 'LINE HELD'],
       ['40-20', 6, 4899, '.nrl-mo-replay', 'Replay 40/20'],
       ['chasing-three', 6, 6460, '.nrl-mo-stakes', 'Try for the lead'],
@@ -309,11 +310,32 @@ export async function runPlaytest(browser, W = 667, H = 375) {
           const notes = [];
           const box = el.getBoundingClientRect(), score = document.querySelector('.nrl-mo-scoreboard').getBoundingClientRect();
           if (box.left < 0 || box.right > innerWidth || box.bottom > innerHeight || box.top < score.bottom && box.left < score.right) notes.push('covered score or left viewport');
-          for (const node of [el, ...el.querySelectorAll('span')]) {
+          if (el.matches('.nrl-bw-big')) {
+            // Nothing clips a big word, and its lean always spills its own box: check where the letters land.
+            for (const node of el.children) {
+              const r = node.getBoundingClientRect();
+              if (node.hidden) continue;
+              if (!r.width || r.left < 0 || r.right > innerWidth || r.top < 0 || r.bottom > innerHeight || r.top < score.bottom && r.left < score.right) notes.push('covered or off the screen: ' + node.textContent);
+            }
+          } else for (const node of [el, ...el.querySelectorAll('span')]) {
             if (node.scrollWidth > node.clientWidth + 1) notes.push('cut short: ' + node.textContent);
           }
           return notes;
         });
+        if (name === 'runner-name') problems.push(...await page.evaluate(() => {
+          // The man drawn with the ball, by surname, under his boots.
+          const sc = window.__nrlGame.scene.getScene('Match'), cur = sc.playback.runner.cur, h = cur.ball.holder;
+          const sheet = h && sc[h.side], who = h && cur.players.find((p) => p.side === h.side && p.slot === h.slot)?.who;
+          const man = h && [...sheet.roster, ...(sheet.bench ?? [])].find((m) => (m.id ?? m.name) === who);
+          const label = document.querySelector('.nrl-bw-runner'), r = label.getBoundingClientRect();
+          if (!man) return ['a name with nobody on the ball'];
+          const view = sc.popupView(), k = innerWidth / view.width, boots = sc.players[h.side][h.slot].sprite;
+          const x = (boots.x - view.left) * k, y = (boots.y - view.top) * k;
+          return [
+            ...(man.name.endsWith(label.textContent) && label.textContent ? [] : [`named ${label.textContent}, not ${man.name}`]),
+            ...(Math.abs((r.left + r.right) / 2 - x) < 4 && r.top > y && r.top < y + 40 ? [] : [`name at ${Math.round((r.left + r.right) / 2)},${Math.round(r.top)}, his boots at ${Math.round(x)},${Math.round(y)}`]),
+          ];
+        }));
         if (name === '40-20' && !await page.locator('.nrl-mo-replay-line').isVisible()) problems.push('missing replay caption');
         if (name === 'ankle-tap' || name === 'held-up') {
           await page.screenshot({ path: join(OUT, `568x320-${name}-offer.png`) });

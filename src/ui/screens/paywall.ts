@@ -74,7 +74,8 @@ export interface PaywallOptions {
   devLogin?: boolean | undefined;
   brand?: Brand;
   /** Personalised Local offer. Only rendered inside the saved club. */
-  club?: { name: string; ground: string; jersey: string; later: () => void };
+  /** `from`: where a career past its free week carries on (a refunded owner's). */
+  club?: { name: string; ground: string; jersey: string; later: () => void; from?: string | undefined };
 }
 
 /** The brand's name as the wordmark: its last word in the accent, the whole still one name to read. */
@@ -207,7 +208,7 @@ export function buildPaywall(opts: PaywallOptions, close: () => void): HTMLEleme
         el('div', { class: 'nrl-paywall-club' },
           el('img', { attrs: { src: club.jersey, alt: 'Your jersey' } }),
           el('div', {}, el('h2', { class: 'nrl-paywall-brand', text: 'Your club. Your legacy.' }),
-            el('p', { class: 'nrl-paywall-lead', text: `Your first result is saved. Keep coaching ${club.name} at ${club.ground} from Week 2.` })),
+            el('p', { class: 'nrl-paywall-lead', text: `${club.from ? 'Your career is saved.' : 'Your first result is saved.'} Keep coaching ${club.name} at ${club.ground} from ${club.from ?? 'Week 2'}.` })),
           later),
         el('div', { class: 'nrl-paywall-tiers' }, ...cards),
         el('div', { class: 'nrl-paywall-note', text: 'One purchase. No subscriptions. No ads. ' + (testStore ? 'Test store · No charge.' : 'Your club is saved.') }),
@@ -296,6 +297,8 @@ export const PAYWALL_CSS = `
 .nrl-paywall-lead { margin: 0; font-size: 1rem; line-height: 1.4; color: var(--nrl-text); }
 .nrl-paywall-note { margin: 0; color: var(--nrl-muted); font-size: 0.8125rem; }
 .nrl-paywall-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: 10px; align-items: stretch; }
+.nrl-paywall-career { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.nrl-paywall-career .nrl-paywall-includes { justify-content: center; }
 .nrl-paywall-includes { margin: 0; padding: 10px 12px; list-style: none; border-radius: 14px; background: var(--nrl-panel); border: 1px solid var(--nrl-line);
   color: var(--nrl-text-2); font-size: 0.8125rem; line-height: 1.35; display: flex; flex-direction: column; gap: 6px; }
 .nrl-paywall-includes li { display: flex; gap: 8px; }
@@ -326,5 +329,6 @@ export const PAYWALL_CSS = `
   .nrl-paywall-price { margin-top: 2px; font-size: 1rem; }
   .nrl-paywall-tier > :nth-last-child(2) { margin-bottom: 6px; }
 }
+@media (max-height: 340px) { .nrl-paywall:has(> .nrl-paywall-career) { gap: 4px; } }
 @media (max-width: 560px) { .nrl-paywall-grid { grid-template-columns: minmax(0, 1fr); } }
 `;

@@ -1,11 +1,13 @@
 # Set plays that work
 
-**Issue:** [#326](https://github.com/ch-leon/nrl-sim/issues/326) · **Plan:** [build plan](../plans/2026-12-set-plays.md) · **Written:** 23 December 2026, against `main` at `f948c3558` (engine revision 50, save version 65). Rechecked at `351607c6e`: nothing in the set-play code has changed since
-**Status:** Proposed. The direction is agreed. The numbers marked *starting point* are defaults Leon can change before the issue that uses them starts.
+**Issue:** [#326](https://github.com/ch-leon/nrl-sim/issues/326) · **Plan:** [build plan](../plans/2026-12-set-plays.md) · **Written:** 23 December 2026, against `main` at `f948c3558` (engine revision 50, save version 65). Rechecked at `351607c6e` before the build started: nothing in the set-play code had changed
+**Status:** Built. All nine steps merged on 24 and 25 December 2026. Two things are open: plays no longer help a Balanced side ([#2146](https://github.com/ch-leon/nrl-sim/issues/2146), [measured on 30 December](#re-check-on-30-december-2026)), and Leon's check of a called play on a phone at ×1 and ×2 ([#825](https://github.com/ch-leon/nrl-sim/issues/825)).
 
-Phases 1 to 3 shipped: ten plays, four attack coaches, the Playbook, the Lineup picker and live calling. (Since 29 December 2026 the coaches, the Playbook and the picker are one screen, MATCHDAY ▸ Plays.) This spec covers what is left: making the plays work, making them worth buying, showing the coach what happened, and giving them to rivals.
+Phases 1 to 3 shipped: ten plays, four attack coaches, the Playbook, the Lineup picker and live calling. (Since 29 December 2026 the coaches, the Playbook and the picker are one screen, MATCHDAY ▸ Plays.) This spec covers what came next: making the plays work, making them worth buying, showing the coach what happened, and giving them to rivals.
 
-## What is wrong today
+## What was wrong before the build
+
+Measured on 23 December 2026. "Today" and "now" in this section and in the rules mean before the nine steps.
 
 **1. The three wide plays rarely finish.** A play has 60 ticks to run. The ball often can't get to the last man in that time, or he is too far away when it is his turn. The play then stops and nothing tells the coach. With every man at 70 footy IQ, over 100 matches:
 
@@ -274,6 +276,27 @@ Each position on both sides about ten points under what the family's plays ask o
 | Hard | direct plays, which don't | 48.5% | 49.7% | +1.1 ± 2.6 | 8.6 to 8.7 |
 
 The ± is one standard error, so each row on its own is within about two of no change. Easy rivals bring none, so Easy is unchanged.
+
+### Re-check on 30 December 2026
+
+Measured on `main` at `b700adca` (engine revision 65). The rows are the ones in `plays.json`, plus Balanced with the width and the kicking plays. Points share is against the same side without plays, and 50% means the plays did nothing. ± is one standard error, with the number of matches in brackets. The runs were local and are not on `balance-log`.
+
+| Style and plays | IQ 60 | IQ 70 |
+|---|---|---|
+| Balanced, direct | 49.3% ± 0.9 (3,000) | 49.8% ± 0.9 (3,000) |
+| Balanced, width | 49.6% ± 1.1 (2,000) | 52.8% ± 1.1 (2,000) |
+| Balanced, kicking | 54.9% ± 1.1 (2,000) | not run |
+| Tight, direct | 54.5% ± 1.5 (1,000) | 53.9% ± 1.5 (1,000) |
+| Expansive, width | 51.8% ± 0.9 (3,000) | 51.9% ± 0.9 (3,000) |
+| Kick-chase, kicking | 54.9% ± 1.5 (1,000) | 55.4% ± 1.5 (1,000) |
+| All-out, razzle | 51.4% ± 1.6 (1,000) | 52.5% ± 1.5 (1,000) |
+
+- **Balanced with the direct plays has lost its edge.** It was 53.0% at IQ 60 and 55.0% at IQ 70 after step 5. Block play alone gives a Balanced side 50.1% ± 1.1.
+- **Most of the drop comes from two of the 27 December choices** ([#2014](https://github.com/ch-leon/nrl-sim/pull/2014)): finding the free man, and not passing to a marked man. With those two off, Balanced direct at IQ 60 is back at 54.1% ± 1.1, against 49.2% ± 1.1 with everything on (the same 2,000 matches). The last-tackle read off gave 50.1% and the contested chip off 49.2%.
+- **The plays didn't get worse. Ordinary runs got better.** Block play gains 10.7 m a launch either way. The other side's ordinary runs from the same spots went from 8.9 m to 10.0 m.
+- **Low IQ still costs you:** 46.9–49.4% with every man ten points short.
+- **The wide plays still finish** at IQ 70: the cut-out 65% of the time, the block shift 46% and the second-man play 44%, each on its own.
+- **Nothing flagged this.** The automatic balance run plays `standard.json`, which has no set plays. [#2146](https://github.com/ch-leon/nrl-sim/issues/2146) covers both the fix and the automatic check.
 
 ### The trial before the build
 

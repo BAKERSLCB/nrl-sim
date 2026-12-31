@@ -1,15 +1,16 @@
-// src/core/storage/capacitorFiles.ts — the iOS app's native file calls (Capacitor
-// Filesystem and Share), for the save mirror (nativeMirror.ts) and the share-sheet
-// export (fileExport.ts). Only ever reached through a dynamic import made after
-// isIosNative() said yes, so the web bundle has no static path to these plugins.
+// src/core/storage/capacitorFiles.ts — the apps' native file calls (Capacitor Filesystem
+// and Share): the iOS save mirror (nativeMirror.ts) and both apps' share-sheet export
+// (native.ts). Only ever reached through a dynamic import behind IOS_CODE or SHARE_CODE,
+// so the web bundle has no path to these plugins.
 
+import { IS_ANDROID_APP } from '../../platform';
 import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
 import type { NativeFiles } from './nativeMirror';
 
 /** The mirror's directory, under the app's Library: not shown in Files, included in device backups. */
 const MIRROR_DIR = 'nrl-sim-saves';
-/** Exports wait here for the share sheet. Cache: iOS may clear it, which is fine once shared. */
+/** Exports wait here for the share sheet. Cache: the phone may clear it, which is fine once shared. */
 const SHARE_DIR = 'nrl-sim-export';
 
 async function exists(path: string, directory: Directory): Promise<boolean> {
@@ -57,8 +58,8 @@ export function capacitorFiles(): NativeFiles {
 }
 
 /**
- * Write `text` to a temporary file named `name` and open the iOS share sheet on it
- * (Save to Files, AirDrop, Mail…). Resolves once the sheet closes: true when the
+ * Write `text` to a temporary file named `name` and open the share sheet on it
+ * (Save to Files, Drive, AirDrop, Mail…). Resolves once the sheet closes: true when the
  * player shared it, false when they cancelled. Rejects when the file could not be
  * written or the sheet failed.
  */
@@ -72,6 +73,9 @@ export async function shareTextFile(name: string, text: string): Promise<boolean
     if (/cancel/i.test(err instanceof Error ? err.message : String(err))) return false;
     throw err;
   } finally {
-    try { await Filesystem.deleteFile({ path, directory: Directory.Cache }); } catch { /* the cache is cleared in time anyway */ }
+    // Android answers as soon as an app is picked, while that app may still be reading the file.
+    if (!IS_ANDROID_APP) {
+      try { await Filesystem.deleteFile({ path, directory: Directory.Cache }); } catch { /* the cache is cleared in time anyway */ }
+    }
   }
 }

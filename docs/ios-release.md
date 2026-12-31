@@ -38,7 +38,7 @@ The internal command runs the iOS production asset build with `NRL_CLOSED_TEST=1
 
 ### Upload with one command
 
-`npm run testflight` does the build, archive, checks and upload for a clean commit, on the Mac where Xcode is signed in to the paid team. `npm run testflight -- --no-upload` stops before the upload. It marks the build **internal testing only**, takes the team from Xcode (or `BIGCOACH_TEAM_ID`), and uses the UTC time as the build number on both targets. TestFlight builds stop working after 90 days. The steps below are the same thing by hand.
+`npm run testflight` does the build, archive, checks and upload for a clean commit, on the Mac where Xcode is signed in to the paid team. `npm run testflight -- --no-upload` stops before the upload. `--paid` builds the [real store purchase](specs/native-purchases.md#release-build) instead of the free app. It marks the build **internal testing only**, takes the team from Xcode (or `BIGCOACH_TEAM_ID`), and uses the UTC time as the build number on both targets. TestFlight builds stop working after 90 days. The steps below are the same thing by hand.
 
 ### Archive on the authorised Mac
 

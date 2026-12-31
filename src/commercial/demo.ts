@@ -10,13 +10,14 @@
 // With the flag off everything here returns at once, no state read and no key written, but for
 // one thing: renaming a career already on the first-run record still adds its new name (#1847).
 
+import { gameEntitlements, ownsCareer, paidCareerGate } from './gameStore';
 import { bus } from '../core/events';
 import { getState, type GameState } from '../core/state';
 import type { SlotSummary } from '../core/save';
 import { commercialEnabled } from './flags';
 import { COMMERCIAL_FIRST_RUN_KEY } from '../core/storageKeys';
 import { careerNamespace } from '../core/storage/local';
-import { type Entitlements, PLATFORM, commercialStorage, entitlementsFor, getEntitlementService, hasFullGame } from './entitlements';
+import { type Entitlements, commercialStorage, entitlementsFor } from './entitlements';
 
 /**
  * Legacy allowance (#362). A pre-prologue demo plays season `season` up to and
@@ -26,12 +27,7 @@ import { type Entitlements, PLATFORM, commercialStorage, entitlementsFor, getEnt
  */
 export const DEMO = { season: 1, lastWeek: 3 };
 
-/**
- * DECISION (Leon): careers already on this device when the commercial build
- * first runs here keep the full game (source 'grandfathered'), so people playing
- * the free web build today don't lose them.
- */
-export const GRANDFATHER_EXISTING_SAVES = true;
+export { GRANDFATHER_EXISTING_SAVES, paidCareerGate } from './gameStore';
 
 export const RENAME_UNSAVED_TEXT = 'Couldn’t save the new club name. Free some space and try again.';
 
@@ -52,8 +48,9 @@ export interface FirstRun {
  * kept for earlier saves without a prologue receipt.
  */
 export function demoAllowsAdvance(state: Pick<GameState, 'season' | 'week' | 'prologue'>, ent: Entitlements): boolean {
-  if (!commercialEnabled() || hasFullGame(ent, PLATFORM)) return true;
+  if (!commercialEnabled() || ownsCareer(ent)) return true;
   if (state.prologue) return state.season === 1 && state.week === 1;
+  if (paidCareerGate()) return false;
   if (state.season !== DEMO.season) return state.season < DEMO.season;
   return state.week <= DEMO.lastWeek;
 }
@@ -91,7 +88,7 @@ function latestFirstRun(): FirstRun | null {
  * Once only; nothing with the flag off.
  */
 export function recordFirstRun(slots: readonly SlotSummary[], now = Date.now()): void {
-  if (!commercialEnabled() || readFirstRun()) return;
+  if (!commercialEnabled() || paidCareerGate() || readFirstRun()) return;
   firstRun = {
     at: now,
     slots: slots.filter((s) => s.status === 'ok').map((s) => ({ slot: s.slot, clubName: s.clubName ?? '' })),
@@ -112,7 +109,7 @@ export function setDemoSlot(slot: number): void {
 
 /** Whether the career in `slot` was on the device before the commercial build: the same slot, the same club. */
 export function isGrandfathered(slot: number, state: Pick<GameState, 'clubName'>): boolean {
-  if (!GRANDFATHER_EXISTING_SAVES) return false;
+  if (paidCareerGate()) return false;
   const listed = (run: FirstRun | null): boolean => recorded(run).some((s) => s.slot === slot && s.clubName === state.clubName);
   return listed(readFirstRun()) || listed(latestFirstRun());
 }
@@ -146,7 +143,7 @@ export function keepGrandfathered(state: Pick<GameState, 'clubName' | 'prologue'
 /** What the career being played owns: grandfathered, or what the service says. */
 export function slotEntitlements(state: Pick<GameState, 'clubName' | 'prologue'>): Entitlements {
   if (!state.prologue && isGrandfathered(activeSlot, state)) return entitlementsFor('standard', 'grandfathered');
-  return getEntitlementService().snapshot();
+  return gameEntitlements().snapshot();
 }
 
 // ── The gate ────────────────────────────────────────────────────────────────
@@ -181,7 +178,7 @@ export function initCommercial(
   onDemoEnded: () => void = () => bus.emit('ui:notify', { text: DEMO_ENDED_TEXT, kind: 'info' }),
 ): void {
   setDemoSlot(slot);
-  getEntitlementService();
+  gameEntitlements();
   bus.on('commercial:demoEnded', onDemoEnded);
 }
 

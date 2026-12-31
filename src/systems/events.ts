@@ -8,7 +8,7 @@ import { awaitingCampReplay } from './parkedLeagueFixture';
 // Randomness comes from the deck's own seeded stream (state.eventDeck.rng), so
 // drawing cards never moves the main rngSeed and never reshuffles a match.
 // The store commits the outcome, cash and books together. News follows the commit.
-import { getState, setState, type ActiveModifier, type EventDeckState, type GameState, type PendingEvent, type Player, type RivalClub } from '../core/state';
+import { commitClubAction, getState, setState, type ActiveModifier, type EventDeckState, type GameState, type PendingEvent, type Player, type RivalClub } from '../core/state';
 import { bus, type NoticeSubject } from '../core/events';
 import { miniMissionSheetsForDraw, recordLeagueMiniMissionDraw, registerLeagueRolloverHook, registerSeasonHook, registerTickHook, TICK_ORDER, weekHeld } from '../core/time';
 import { overallRating } from '../data/player';
@@ -983,7 +983,11 @@ export function chooseEvent(eventId: string, index: number): boolean {
   if (deckWaitsForLeagueChoice(s)) return false;
   const r = resolveEvent(s, eventId, index, elapsedInterval(s));
   if (!r) return false;
-  commit(r);
+  // A manual answer owns one checkpoint, including RNG, follow-ups and the
+  // pre-booked effects. Automatic answers still belong to the week below.
+  const booked = bookDecision(r);
+  if (booked.state !== s && !commitClubAction(s, booked.state)) return false;
+  publishDecision(booked);
   return !r.failed;
 }
 

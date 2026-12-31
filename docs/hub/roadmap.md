@@ -1,6 +1,6 @@
 # Roadmap
 
-Last updated: 2026-12-29
+Last updated: 2026-12-30
 
 Status checked against GitHub on 7 Nov 2026. Merged tooling is not the same as a
 live gameplay change; work still open below has not shipped.
@@ -13,6 +13,8 @@ live gameplay change; work still open below has not shipped.
 
 - **[Club mini missions](../specs/club-mini-missions.md).** [Give me three games](https://github.com/ch-leon/nrl-sim/issues/1358) is playable in standard League. Three starts in four available games can uncover a young reserve’s hidden talent. [Pass it on](https://github.com/ch-leon/nrl-sim/issues/1359) lets a veteran teach a match skill over two training weeks. [Make me a prop](https://github.com/ch-leon/nrl-sim/issues/1360) gives a new rival signing four games to learn a second position. [Earn the jumper back](https://github.com/ch-leon/nrl-sim/issues/1361) lets a youngster trade a risky trait after three team selections. [Two weeks on the stairs](https://github.com/ch-leon/nrl-sim/issues/1362) trades two bench appearances for better training and up to six Stamina. [The fans pick](https://github.com/ch-leon/nrl-sim/issues/1363) starts two of three fan-voted reserves for a documentary, $5,000 and 180 supporters. [Two for one](https://github.com/ch-leon/nrl-sim/issues/1890) signs a player’s twin and lifts them both when they start together. [Give a youngster leave and a reason to stay](https://github.com/ch-leon/nrl-sim/issues/1364) is next.
 - **Club dock (shipped).** The dock is SQUAD · TRAINING · MATCHDAY · SEASON · CLUB, with an ✉ inbox and a ⚙ menu in the top bar and nothing pinned to the grounds. A waiting decision turns PLAY WEEK red, and the board's goals sit on the Ladder ([spec](../specs/club-dock.md); issues [#1377](https://github.com/ch-leon/nrl-sim/issues/1377) to [#1379](https://github.com/ch-leon/nrl-sim/issues/1379); Leon approved the prototype on 12 December).
+
+- **[Taking real money](../specs/native-purchases.md) · Leon's top priority, 30 December.** The iPhone and Android purchase, restore and refund code is in and off by default, with a release mode ready. Next: Leon sets up the store products and RevenueCat, then one sandbox purchase and restore on each phone ([#1961](https://github.com/ch-leon/nrl-sim/issues/1961)). [Paid web](https://github.com/ch-leon/nrl-sim/issues/1679) remains separate.
 
 - **[Grand Final Week](../specs/demo-prologue.md)** is the launch demo behind the commercial switch. Check that coaches can skip Mick’s [optional selection](https://github.com/ch-leon/nrl-sim/issues/2027), keep Nash or start Tama and see the right player at full time. Win the semi to play the final. Lose and **Start My Own Club** leads to Kev and Mick. Local Round 1 is free. Check that coaches can play immediately, find Build and Recruit if they want them and see the offer only when they try to play Week 2. The Open Cup can bring the Reapers back as early as Week 7. [Check the pacing and controls on a phone](https://github.com/ch-leon/nrl-sim/issues/1328) before launch. [Build order and acceptance](https://github.com/ch-leon/nrl-sim/issues/1321)
 
@@ -175,16 +177,17 @@ live gameplay change; work still open below has not shipped.
 
 - **[Approved match player art and contact animations](../specs/match-art-prototype.md)** ([PR #584](https://github.com/ch-leon/nrl-sim/pull/584)): integrated into career matches and `/#lab`, including the corrected tackle-leg reach and lowered stance. `/#artlab` retains comparisons. The [original handover](../handoffs/match-art-playable-build.md) records the recovered source and historical checks; the release PR is the verification record. Transition polish and big moments remain separate work after phone feedback.
 
-- **Set plays, phases 1 and 2** ([issue #326](https://github.com/ch-leon/nrl-sim/issues/326)):
-  - Phase 1: the plays catalogue and set plays in the match engine, merged in
-    [PR #515](https://github.com/ch-leon/nrl-sim/pull/515) on 7 Nov. Matches without
-    plays are unchanged; the save stayed at version 22.
-  - Phase 2, the club screens: attack coaches, the Office Playbook and a Plays picker
-    on Lineup, merged in [PR #516](https://github.com/ch-leon/nrl-sim/pull/516) on
-    7 Nov. A side runs plays only if it took some in, and since #1821 so do
-    career rivals on Normal and Hard. This took the save to version 23.
-  - The issue stays open for the live tray and pop-ups, rival plays and the balance
-    pass.
+- **Set plays** ([issue #326](https://github.com/ch-leon/nrl-sim/issues/326)):
+  - Phases 1 to 3, merged on 7 Nov: the plays and the match engine
+    ([PR #515](https://github.com/ch-leon/nrl-sim/pull/515)), the attack coaches and
+    the Playbook ([PR #516](https://github.com/ch-leon/nrl-sim/pull/516)), and calling a
+    play live from the tray ([PR #517](https://github.com/ch-leon/nrl-sim/pull/517)).
+  - Nine more steps, merged on 24 and 25 December
+    ([plan](../plans/2026-12-set-plays.md)): the wide plays finish, the half picks what
+    suits, plays are balanced against each other, low footy IQ costs you, the coach sees
+    how each play ended, and career rivals bring their own on Normal and Hard. Card Week
+    and Roguelite rivals bring none, by the maintainer's choice.
+  - What is still open is under [Later](#later).
 - **Strategy counters** ([tracker #470](https://github.com/ch-leon/nrl-sim/issues/470), closed):
   - Matchup reports, derived ratings and the Grind-to-Tight rebuild
     ([PR #471](https://github.com/ch-leon/nrl-sim/pull/471),
@@ -240,7 +243,7 @@ Open backlog checked on 7 Nov 2026; these are not newly scheduled:
 - Similar kits are hard to tell apart ([issue #340](https://github.com/ch-leon/nrl-sim/issues/340))
 - iOS and Android apps ([issue #335](https://github.com/ch-leon/nrl-sim/issues/335))
 - Judiciary and a club lawyer ([issue #328](https://github.com/ch-leon/nrl-sim/issues/328))
-- Set plays, what is left: plays that finish and are worth buying, and rivals running them, in nine steps, all built: counting how each play ends (#1813), wide plays that finish (#1814), the half picking the play that suits (#1815), a kick-pass that isn't the obvious best buy (#1816), stronger direct plays, with a smaller lift for the razzle ones (#1817), low footy IQ that costs you (#1818), telling the coach how each one ended (#1819), naming them in What won it (#1820), and rivals bringing their own (#1821). Card Week and Roguelite rivals bring none, by the maintainer's choice ([spec](../specs/326-set-plays-that-work.md); [plan](../plans/2026-12-set-plays.md); [issue #326](https://github.com/ch-leon/nrl-sim/issues/326); phases 1 to 3 merged)
+- Set plays, what is left: plays no longer help a Balanced side, and the automatic balance run doesn't cover them ([issue #2146](https://github.com/ch-leon/nrl-sim/issues/2146)), and Leon's phone check of a called play at ×1 and ×2 ([issue #825](https://github.com/ch-leon/nrl-sim/issues/825)). The nine build steps are done ([spec](../specs/326-set-plays-that-work.md))
 - League progression and seasonal competition choice ([issue #323](https://github.com/ch-leon/nrl-sim/issues/323); expanded approved design in Now)
 - Expansive still under par ([issue #322](https://github.com/ch-leon/nrl-sim/issues/322); in Now)
 - App store builds with Capacitor ([issue #89](https://github.com/ch-leon/nrl-sim/issues/89))

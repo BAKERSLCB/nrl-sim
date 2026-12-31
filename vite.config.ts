@@ -3,15 +3,17 @@ import { readFileSync } from 'node:fs';
 import { execFileSync, execSync } from 'node:child_process';
 import { basename, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { defineConfig, type Plugin } from 'vite';
+import { defineConfig, loadEnv, type Plugin } from 'vite';
 import { releaseFrom, devSettingsFrom } from './src/labs/flags';
 import callerManifest from './scripts/caller-c-lines.json';
 import { VitePWA } from 'vite-plugin-pwa';
 import { formatBuildLabel } from './src/ui/buildInfo';
+import { playProfilePlugin } from './scripts/playProfile';
 import { claudeDirIgnored } from './src/utils/devWatch';
 import { minifyCssConsts } from './src/utils/cssMinify';
 import { PWA_MANIFEST, brandIndexHtml } from './src/brandBuild';
 import { resolveMatchPreview } from './src/match/preview';
+import { storeBuild } from './src/commercial/storeBuild';
 import { platformFromEnv } from './src/platform';
 
 // BAK-204 (WU-16): installable, offline-capable PWA via Workbox.
@@ -127,7 +129,12 @@ function callerCAssets(): Plugin {
 
 const callerCuts = [...callerManifest.lines, ...callerManifest.devLines, ...callerManifest.openers, ...callerManifest.surnames, ...callerManifest.general, ...callerManifest.banter, ...callerManifest.reactions, ...callerManifest.contact, ...callerManifest.situations];
 
-export default defineConfig(({ command }) => ({
+function purchaseConfig(mode: string) {
+  const env = loadEnv(mode, process.cwd(), ['VITE_', 'NRL_RC_']);
+  return storeBuild(platform, env, releaseFrom(env));
+}
+
+export default defineConfig(({ command, mode }) => ({
   base,
   resolve: command === 'build' ? { alias: [{ find: /^phaser$/, replacement: PHASER_SLIM }] } : {},
   // No source maps in any build (the APK must not ship them, #89); this is Vite's
@@ -144,7 +151,7 @@ export default defineConfig(({ command }) => ({
     // Vite 7 strips inline notices by default; distribute dependency notices with every build.
     license: { fileName: 'licenses.md' },
     sourcemap: false,
-    // The iOS app's Capacitor plugins (src/core/storage/capacitorFiles.ts and the
+    // The phone apps' Capacitor plugins (src/core/storage/capacitorFiles.ts and the
     // plugins' web fallbacks it pulls in) get a `capacitor-` name, so the PWA precache
     // below can leave exactly those chunks out.
     rollupOptions: { output: { chunkFileNames: (chunk) => capacitorChunk(chunk) ? 'assets/capacitor-[name]-[hash].js' : 'assets/[name]-[hash].js' } },
@@ -152,6 +159,7 @@ export default defineConfig(({ command }) => ({
   define: {
     __NRL_CALLER_CLIPS__: JSON.stringify(Object.fromEntries(callerCuts.map(({ key, seconds }) => [key, seconds]))),
     __NRL_CALLER_BYTES__: JSON.stringify(Object.fromEntries(callerCuts.map(({ key, bytes }) => [key, bytes]))),
+    __NRL_STORE__: JSON.stringify(command === 'build' ? purchaseConfig(mode) : null),
     __NRL_CLOSED_TEST__: JSON.stringify(closedTest),
     __NRL_BUILD__: JSON.stringify(BUILD_LABEL),
     // #89: src/fx/pwa.ts skips service-worker registration in the native app.
@@ -161,7 +169,16 @@ export default defineConfig(({ command }) => ({
     __NRL_MATCH_PREVIEW__: JSON.stringify(matchPreview),
   },
   plugins: [
+    native && {
+      name: 'native-store-mode',
+      generateBundle() {
+        const env = loadEnv(mode, process.cwd(), ['VITE_', 'NRL_RC_']);
+        const source = env.VITE_COMMERCIAL !== '1' ? 'off' : env.NRL_RC_MODE || 'private-demo';
+        this.emitFile({ type: 'asset', fileName: 'native-store-mode.txt', source });
+      },
+    },
     callerCAssets(),
+    platform === 'android' && playProfilePlugin(closedTest),
     // Emit these module workers in the page's graph. Rollup then shares the
     // simulation and painters instead of bundling a copy for each worker.
     // Dev and the obfuscated native build keep Vite's standard worker URLs.
@@ -256,8 +273,8 @@ export default defineConfig(({ command }) => ({
         // prepare updates for players whose UK pack already works offline.
         // The analytics SDK (#450) only when the build has a token and the title is done;
         // offline it simply stays off.
-        // The iOS app's Capacitor chunks (named in build.rollupOptions above) load only
-        // in the iOS app, which has no service worker, so the web precache stays as it was.
+        // The phone apps' Capacitor chunks (named in build.rollupOptions above) load only
+        // in the phone apps, which have no service worker, so the web precache stays as it was.
         globIgnores: ['**/posthogClient-*.js', '**/capacitor-*.js'],
         maximumFileSizeToCacheInBytes: 6_000_000,
       },

@@ -637,8 +637,7 @@ function renderFacilityBody(facility: PlacedFacility, def: FacilityDef): HTMLEle
   // One tap: the toast's 5-second Undo puts it back (#370; it replaced the "Really demolish?" tap).
   // Written in caps here, so the money keeps its small k (3b: "DEMOLISH +$9k").
   const demoBtn = button(`DEMOLISH +${fmtMoneyShort(refund, { places: 1 })}`, () => {
-    demolishWithUndo(facility.id);
-    closeModal();
+    if (demolishWithUndo(facility.id) !== null) closeModal();
   }, { class: 'nrl-btn-danger nrl-facility-demolish' });
   demoBtn.title = `Refunds ${fmtMoney(refund)}; Undo for 5 seconds`;
 

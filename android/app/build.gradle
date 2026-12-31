@@ -84,6 +84,14 @@ android {
     }
 }
 
+// Even a manual signed bundle must check what cap sync actually copied.
+if (uploadSigningReady) {
+    def verifyPlayProfile = tasks.register('verifyPlayProfile', Exec) {
+        commandLine 'sh', rootProject.file('../scripts/check-play-profile.sh'), file('src/main/assets/public')
+    }
+    tasks.matching { it.name == 'preReleaseBuild' }.configureEach { dependsOn verifyPlayProfile }
+}
+
 repositories {
     flatDir{
         dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
@@ -112,3 +120,9 @@ try {
 } catch(Exception e) {
     logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
 }
+
+// Check what Capacitor actually copied. A Debug build can use Test Store.
+def verifyReleaseStore = tasks.register('verifyReleaseStore', Exec) {
+    commandLine 'sh', rootProject.file('../scripts/check-native-store.sh'), file('src/main/assets/public')
+}
+tasks.matching { it.name == 'preReleaseBuild' }.configureEach { dependsOn verifyReleaseStore }

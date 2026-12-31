@@ -83,6 +83,52 @@ path.
 This remains a synchronous best-effort transaction. Web Storage has no compare-and-swap
 across tabs, so its byte checks alone cannot exclude another writer between checks.
 
+### Confirmed club actions (#2061)
+
+Building, moving, upgrading or demolishing a facility, spending points by hand
+or by focus, undoing those edits and answering a decision commit a complete
+candidate through the playing page's verified slot writer. Cash, season books,
+RNG and all the effects of the choice travel together. Announcements and the
+visible state follow successful readback. A refused write keeps the old action
+available. Held weeks, parked matches and failed settlements keep their existing
+owners. Simulation ticks and automatic decisions stay on the week save path.
+
+The Android and iOS apps keep separate records in device-local IndexedDB
+(`nrl-sim-action-checkpoint`) for ordinary careers and Grand Final Week.
+The story record belongs to one finals attempt. Its writer lock, slot, device
+ID, metadata and parked match all use the finals prefix. Recovery checks
+the attempt ID before touching that slot. Starting over cannot bring an
+earlier attempt back. The saving dialog waits for strict transaction
+completion and, on iOS, confirmation of the corresponding mirrored slot. Retrying
+copies the same accepted bytes. Keep playing dismisses the warning with only the
+slot write confirmed. No network or account is involved.
+
+Before showing Continue, the app can repair an older WebView copy under the
+slot writer lock. The exact slot, device, revision, timestamp and checksum must
+match a known predecessor in the last 64 verified writes. This includes
+intervening ordinary saves and settlements, and stops at a replacement,
+import or deletion. Failed repairs keep the device copy and block Continue
+until retry succeeds. A lagging sidecar is acceptable only when its exact
+receipt and the slot payload both belong to the same history. Older slots
+can have an explicitly absent sidecar. Recovery checks that the payload and
+metadata both landed before Continue, even if only the metadata needed
+repair. Recovery preserves the original bytes of migrated and repaired saves again before
+replacement. The candidate must pass the save reader. A finals restore can
+recreate a missing device key only if the same attempt and exact predecessor
+recorded its absence. Deleted slots, unrelated or newer saves and genuinely
+parked matches are left alone. A stale match can be retired with its settled
+snapshot only when the original kickoff receipt, fixture and seed match.
+Repair writes the snapshot without replaying commands
+or awarding anything. There is no new field in exported saves.
+
+`tests/core/clubActionCheckpoint.test.ts` covers failures and exact-once
+settlement. `tests/prologue/finalsCareer.test.ts` covers story recovery and
+attempt isolation. `scripts/e2e-action-checkpoint.mjs` captures foreground
+storage and opens it offline in a fresh browser context. Its `--android --finals`
+run exercises delayed confirmation and retry on a commercial test bundle.
+With networking disabled, also force-stop the installed app at the first
+visible confirmation and check both the stat and remaining points on Continue.
+
 ### Same-slot browser coordination (#1256)
 
 When a career is open in another tab, the title card explains how to retry.

@@ -77,7 +77,8 @@ coaches, later ticket). Rival clubs roll theirs the same way from the club seed.
 Level scales the trait's upside: **I ×1.0 · II ×1.6 · III ×2.2** of the base bonus.
 Names are footy slang (decision 2026-10-17). Every firing is announced: the pop-up word
 gets the trait under it in its own colour (*STEP!* / *KAVANAGH* / *DANCING FEET II*),
-the commentary line names it, and the lab stats strip counts them (`Skill n`).
+the commentary line names it, and the lab stats strip counts them (`Skill n`). In a match with
+[big words](1574-big-words.md) the skill's name is a small tag, or on the big word's name line.
 
 Keep the word, name and optional trait together. In live play and Match Lab, use the
 current camera and the measured text to find space clear of players, the ball and
@@ -467,7 +468,7 @@ recoveries, aimed touch kicks, in-goal catches and restarts follow their existin
 resolution. `kickReturn.on:0` preserves the preceding match and RNG sequence.
 The standalone kick-return engine uses recovery revision 14.
 
-Every kick pop-ups its type (BOMB!, GRUBBER!, CHIP!, CROSS-FIELD!, plain KICK! for
+In the lab and the old pop-ups, every kick pop-ups its type (BOMB!, GRUBBER!, CHIP!, CROSS-FIELD!, plain KICK! for
 territory); REGATHER! and DROPPED! follow. **The camera goes wide** (N15.3, #297): from the kick's
 third tick in the air the view reads where it will land (the sim flies it on a fixed curve)
 and frames the landing, the kicker and the top of the flight at the widest whole-number
@@ -865,6 +866,8 @@ tackle to release, up from 0.76 seconds. The other speeds are unchanged.
 Sim timing stays the same. The quick play-the-ball's attacking edge (caught
 short, revision 46) is in §8.1; its call is "up quickly — the line is short".
 
+The words below are the lab's and the old pop-ups'. A match says fewer of them, one big one at a time: [big words](1574-big-words.md).
+
 | Event | Pop-up | Extra |
 |---|---|---|
 | Step / fend / bust / offload | word + player surname over his head, 1.2 s | a bust is impact tier 2 (freeze, shake, dust); a clean line break shows LINE BREAK! (tier 1: 0.9 s eased slow-mo and the close-up, as do tries and 40/20s) |
@@ -872,7 +875,7 @@ short, revision 46) is in §8.1; its call is "up quickly — the line is short".
 | Intercept / strip | word + name | camera snaps to the ball |
 | Signature play (#663) | POSTS CHARGE! + the prop's full name | The commentary credits a real bust, fend or try once per launch. |
 | Repeat duel (#662) | Existing action pop-up and a short line linking the two players at their feet | A first win keeps the commentator's own line. A repeat names both players. The pair's second win holds the strip; a later repeat is an ordinary line. A repeat that lands on a tactic counter or any line already held is said after it. |
-| Trait firing | "SIDESTEP II!" in the trait colour under the word | commentary names the trait; every on-field trait draws a cue on the pitch when it fires (N15.4, #654; `traitLayer.ts`, `sprintLayer.ts`; the player page's "You will see it as …" is each trait's `seen`): the fend's arm, the step's cut, Big Boot's wider trail, the Playmaker's line, the Wrecking Ball's drive, the Hitman's shock, **Offload King** an arc out the back of the tackle to the actual support receiver, **Razzle Dazzle** sparkles and a wobbling arc on the flick (offload event, whether or not it is later spilled), **Pickpocket** a spark on the carrier and a line to the thief (strip), **Poacher** the pass lane back to the passer and a spark at the thief (intercept; a read that misses emits nothing, so only the success shows), **Gambler** a lunge and a tumbling die, gold on the intercept and red on the `gamble` miss, **Hothead** a red temper mark and flare after a penalty against him, **Jets** a longer streak in the trait colour and dust laid by his stride while he sprints, **Brick Wall** a brick wall and a shock where a two-man tackle stops the carrier, **Last Line** a marker and ring on the last line's tackle of a runner who has beaten four of his defence, with a held frame (impact tier 2, only when the moment has no beat of its own), **Workhorse** a horseshoe on his third tackle of a set (counted in the view from tackle events, reset on any change of possession). Brick Wall, Last Line, Workhorse and Jets are never named by a sim event (the sim only moves odds, speed or drain), so their cues read the tackle or sprint plus the sheets' traits; nothing was added to the sim |
+| Trait firing | "SIDESTEP II!" in the trait colour under the word | commentary names the trait; every on-field trait draws a cue on the pitch when it fires (N15.4, #654; `traitLayer.ts`, `sprintLayer.ts`; the player page's "You will see it as …" is each trait's `seen`): the fend's arm, the step's cut, Big Boot's wider trail, the Playmaker's line, the Wrecking Ball's drive, the Hitman's shock, **Offload King** an arc out the back of the tackle to the actual support receiver, **Razzle Dazzle** sparkles and a wobbling arc on the flick (offload event, whether or not it is later spilled), **Pickpocket** a spark on the carrier and a line to the thief (strip), **Poacher** the pass lane back to the passer and a spark at the thief (intercept; a read that misses emits nothing, so only the success shows), **Gambler** a lunge and a tumbling die, gold on the intercept and red on the `gamble` miss, **Hothead** a red temper mark and flare after a penalty against him, **Jets** a longer streak in the trait colour and dust laid by his stride while he sprints, **Brick Wall** a white flash where a two-man tackle stops the carrier (no brick symbol, #2111), **Last Line** a marker and ring on the last line's tackle of a runner who has beaten four of his defence, with a held frame (impact tier 2, only when the moment has no beat of its own), **Workhorse** a horseshoe on his third tackle of a set (counted in the view from tackle events, reset on any change of possession). Brick Wall, Last Line, Workhorse and Jets are never named by a sim event (the sim only moves odds, speed or drain), so their cues read the tackle or sprint plus the sheets' traits; nothing was added to the sim |
 | Kick | type (BOMB!, 40/20!) | wide camera, trail |
 | Try | existing banner (#82) | scorer's traits listed |
 | Try-saving dive or ankle tap | TRY-SAVER! or ANKLE TAP! and the defender’s name | Tier 1 slow motion through the fall. The defending end celebrates. |

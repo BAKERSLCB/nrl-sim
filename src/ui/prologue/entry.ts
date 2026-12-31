@@ -1,11 +1,13 @@
 // A title page, before any career is opened or autosave is enabled.
 import { BRAND } from '../../brand';
 import { encodeCanvas } from '../../art/portrait';
-import { FINALS_DAYS, finishFinal, readPrologue, retryFinals, startPrologue, type GrandFinalResult, type Prologue } from '../../prologue/session';
+import { FINALS_DAYS, finishFinal, needsDemo, readPrologue, retryFinals, startPrologue, type GrandFinalResult, type Prologue } from '../../prologue/session';
 import { readFinals } from '../../prologue/finalsTrial';
 import { NAME_MAX } from '../../data/names';
 import { el } from '../dom';
 import { fillWordmark } from '../wordmark';
+import { nativeStore } from '../../commercial/gameStore';
+import { openCareerOffer } from '../screens/careerOffer';
 import { openLoginDialog, openPaywall } from '../screens/paywall';
 import { COLOR_TOKENS as C } from '../tokens';
 
@@ -96,6 +98,12 @@ export function finalsJustEnded(): boolean {
   return saved.ok && saved.run?.version === 2 && !saved.run.result && readFinals(saved.run).at === 'over';
 }
 
+function nativeLinks(leave: () => void): HTMLElement {
+  const links = el('div', {class:'gf-links'}, titleButton('‹ Careers', 'data-nrl-back', leave));
+  if (needsDemo()) links.append(titleButton('Full game', 'data-nrl-full-game', () => openCareerOffer({reason:'title'})));
+  return links;
+}
+
 export function showPrologueEntry(page: ProloguePage, previous: Prologue | null, replay: boolean): void {
   const { main, leave } = page;
   const resume = previous && !replay ? previous : null;
@@ -105,7 +113,7 @@ export function showPrologueEntry(page: ProloguePage, previous: Prologue | null,
   const copy = el('section', {class:'gf-copy', attrs:{'data-nrl-prologue':''}});
   main.replaceChildren(el('style',{text:ENTRY_CSS}), nightPoster(), copy);
   const error = el('p', {class:'gf-error', attrs:{role:'alert'}});
-  const links = el('div', {class:'gf-links'},
+  const links = nativeStore ? nativeLinks(leave) : el('div', {class:'gf-links'},
     titleButton('‹ Careers', 'data-nrl-back', leave),
     titleButton('Full game', 'data-nrl-full-game', () => openPaywall({reason:'title'})),
     titleButton('Log in', 'data-nrl-login', () => openLoginDialog()));
