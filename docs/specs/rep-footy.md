@@ -222,10 +222,18 @@ A starting point from main at `5c621de`, not a required structure.
 
 - Keep the series beside the other seasonal records in `state.competitions`. Save the season, side
   hash version, picks with their club and reason, answers, status of each match, results and receipts.
-- Claim the next free save version at build time. The current one is 66.
+- Save v68 reserves `competitions.repFooty` for this series ([#1932](https://github.com/ch-leon/nrl-sim/issues/1932)).
+  The calendar adds a call on entry into the week. An answer replaces it with a booking.
+  The interval keeps the match result until the club week settles and replaces the booking
+  with one receipt. A cancelled game has no awards. A parked match replays from the saved
+  booking using the same draw seed. The Labs control stays hidden until the screens are ready.
 - Old saves load with no series, and no backdated results or payments.
 - Reject the new field in a save that claims an older version. Validate IDs, dates, the club limit,
   duplicate players, status order and one receipt per match.
+- Check the rep travellers first. The individual challenge and Skills Camp checks
+  must see the revised teams or cancellation. Apply the combined departures once.
+  Keep the original checkpoint for recovery. The dates are separate, so the
+  [overlap test](../../tests/systems/repInterval.test.ts) moves the first call to Week 5.
 - A failed save must not pay the club while leaving the player away, or the reverse. Follow the
   existing interval checkpoint and recovery path.
 - Keep names in old records, so a retired or transferred player still reads correctly. Preserve

@@ -197,8 +197,9 @@ What's in the game, with the PR that added each.
 
 - **Rep footy (tests only).** The selectors pick Bush and Beach and run a seeded match for
   the Hotplate. Confirmed travellers miss their club game, including in scouting, quick scores
-  and walkover checks. No career is opted in yet.
-  [Selection](https://github.com/ch-leon/nrl-sim/issues/1926) · [Club absences](https://github.com/ch-leon/nrl-sim/issues/1930)
+  and walkover checks. Save v68 keeps each call, answer and result with the season. XP, morale,
+  payments and injuries settle with the club week. The switch stays hidden until the screens arrive.
+  [Selection](https://github.com/ch-leon/nrl-sim/issues/1926) · [Club absences](https://github.com/ch-leon/nrl-sim/issues/1930) · [Saved series](https://github.com/ch-leon/nrl-sim/issues/1932)
 
 - **iPhone privacy manifests.** The app and widget specify their shared club snapshot access. The app also declares native save file timestamp access ([#1678](https://github.com/ch-leon/nrl-sim/issues/1678)).
 

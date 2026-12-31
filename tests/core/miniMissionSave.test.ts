@@ -3,6 +3,7 @@ import { gunzipSync } from 'node:zlib';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { exportRecoverySaves, exportSave, importSave, installImportedSave, loadSlot, migrateState, MIGRATIONS } from '../../src/core/save';
 import { validateInput } from '../../src/core/saveValidation';
+import { REP_FOOTY_SAVE_VERSION } from '../../src/core/saveVersions';
 import { createNewGame, getState, loadState, newCardWeek, resetForNewSeason, SAVE_VERSION, setState, type GameState, type Player } from '../../src/core/state';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { slotKey } from '../../src/core/storageKeys';
@@ -178,19 +179,22 @@ function roundTrip(s: GameState) {
 }
 
 describe('mini mission save boundary (#1353)', () => {
-  it('writes v64 with a fresh track on new careers and resets its season on a Classic rollover', async () => {
+  it('writes the current save version with the v64 track and resets it on a Classic rollover', async () => {
     expect(createNewGame('New', 14).miniMissions).toEqual(empty());
     resetForNewSeason();
     expect(getState().miniMissions).toEqual(empty(2));
     const played = await career();
     expect(played.miniMissions.sheets.map(sheet => sheet.fixtureId)).toEqual(games(played).slice(-2).map(f => f.id));
     expect({ ...played.miniMissions, sheets: [] }).toEqual(empty());
-    expect(SAVE_VERSION).toBe(67);
+    expect(SAVE_VERSION).toBe(68);
+    expect(played.version).toBe(SAVE_VERSION);
+    expect(MIGRATIONS[MIGRATIONS.length - 1]?.to).toBe(SAVE_VERSION);
     expect(MIGRATIONS.find(m => m.from === 62)?.to).toBe(63);
     expect(MIGRATIONS.find(m => m.from === 63)?.to).toBe(64);
     expect(MIGRATIONS.find(m => m.from === 64)?.to).toBe(65);
     expect(MIGRATIONS.find(m => m.from === 65)?.to).toBe(66);
     expect(MIGRATIONS.find(m => m.from === 66)?.to).toBe(67);
+    expect(MIGRATIONS.find(m => m.from === 67)?.to).toBe(REP_FOOTY_SAVE_VERSION);
   });
 
   it.each([62, 63])('migrates a v%i League decision without inventing an invitation or reconstructing past starts', async version => {
