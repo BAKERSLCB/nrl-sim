@@ -67,4 +67,6 @@ With the regular Lab tools collapsed, a kicker may start or walk more than a scr
 
 Start seed 40 at tick 4730 for a successful shot or seed 192 at tick 5657 for a miss. At ×1 and ×4, watch for the upright drop, a strike on the rise and a high follow-through. The camera follows the ball to the posts. Reduce Motion keeps the wide view and skips the slow beat.
 
-The field goal picture uses the kick’s sideways aim at the plane of the posts, four fifths of the way through the flight. This keeps angled shots on the correct side of the upright. The original kick determines the height, timing and ruling. A charge-down still goes straight into the rebound.
+## Where shots cross the line
+
+For conversions, penalty goals and field goals, the ball reaches the kick’s sideways aim as it crosses the goal line, four fifths of the way through the flight. This keeps angled shots on the correct side of the upright. The original kick determines the height, timing and ruling. A charge-down still goes straight into the rebound.
