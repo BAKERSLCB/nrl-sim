@@ -12,7 +12,8 @@ import { NINES } from '../../../src/match/league/rules';
 import { applyTuning } from '../../../src/match/league/tuning';
 import { sideSheet } from '../../../src/match/balance/measure';
 import type { SimEvent, Snapshot } from '../../../src/match/core/snapshot';
-import { FIELD_LENGTH, MID_X } from '../../../src/match/core/field';
+import { kickFlight } from '../../../src/match/core/ball';
+import { FIELD_LENGTH, MID_X, MID_Y } from '../../../src/match/core/field';
 
 const posts = postsFor(1, 100, 34);
 
@@ -59,6 +60,44 @@ function play(seed: number, length?: { halves: 1 | 2; halfMinutes: number }): { 
 }
 
 describe('conversions in the live sim', () => {
+  it('shows conversions and penalties crossing at the judged width from either touchline at both ends', () => {
+    class ShotSim extends LiveSim {
+      shoot(side: 'home' | 'away', y: number, penalty: boolean, good: boolean) {
+        const dir = this.dirOf(side);
+        const posts = postsFor(dir, FIELD_LENGTH, MID_Y);
+        const spot = conversionSpot(y, posts, dir);
+        const k = this.at(side, 5);
+        k.body.pos = { ...spot };
+        this.phase = { kind: 'conversion', side, spot, kicker: this.indexOf(k), t0: 0, readyAt: 1, good,
+          ...(penalty ? { what: 'penalty' as const } : {}) };
+        const target = this.goalAim(posts, dir, good);
+        this.ball = kickFlight(spot, target, this.tick, null, 7);
+        const f = this.snapshot().ball.flight!;
+        const u = (posts.x - f.from.x) / (f.to.x - f.from.x);
+        expect(u).toBeGreaterThan(.5);
+        expect(u).toBeLessThan(1);
+        expect(f.from.y + (f.to.y - f.from.y) * u).toBeCloseTo(target.y);
+
+        // Interpolate the two pictures either side of the line, as playback does.
+        this.tick = f.startedTick + Math.floor(u * (f.arrivesTick - f.startedTick));
+        const a = this.snapshot().ball;
+        this.tick++;
+        const b = this.snapshot().ball;
+        const t = (posts.x - a.x) / (b.x - a.x);
+        const width = a.y + (b.y - a.y) * t;
+        expect(width).toBeCloseTo(target.y);
+        expect(a.lift + (b.lift - a.lift) * t).toBeGreaterThan(3);
+        expect(Math.abs(width - MID_Y) < GOALS.halfPosts).toBe(good);
+      }
+    }
+    for (const side of ['home', 'away'] as const) for (const y of [2, 66]) {
+      for (const penalty of [false, true]) for (const good of [false, true]) {
+        const sim = new ShotSim(sideSheet('H', { rating: 60 }), sideSheet('A', { rating: 60 }), 1);
+        sim.shoot(side, y, penalty, good);
+      }
+    }
+  });
+
   it('every try is followed by a conversion by the scoring side, with the clock stopped; good ones are worth two', () => {
     let good = 0;
     let all = 0;

@@ -371,8 +371,9 @@ export class LiveSim extends LivePositioning implements MatchSim {
       // six metres beyond them. For the picture, cross at that width on the
       // descent (80% of the flight), then carry on along the same straight line.
       // Keep the sim's original flight, clock and adjudication untouched.
-      const to = this.goalUp ? lerp(b.from, { x: b.to.x > FIELD_LENGTH ? FIELD_LENGTH : 0, y: b.to.y }, 1 / .8) : b.to;
-      const f = flightAt(this.goalUp ? { ...b, to } : b, this.tick);
+      const shotAtGoal = !!this.goalUp || ph.kind === 'conversion'; // Includes penalty attempts.
+      const to = shotAtGoal ? lerp(b.from, { x: b.to.x > FIELD_LENGTH ? FIELD_LENGTH : 0, y: b.to.y }, 1 / .8) : b.to;
+      const f = flightAt(shotAtGoal ? { ...b, to } : b, this.tick);
       const receiver = b.receiver === null ? undefined : this.players[b.receiver];
       const spill = b.via === 'bounce' && this.visualSpill?.tick === b.t0 ? this.visualSpill : undefined;
       const launch = b.via === 'pass' && b.t0 <= this.tick && this.tick < b.t0 + b.ticks && this.visualPass?.tick === b.t0 ? this.visualPass : null;
@@ -380,7 +381,7 @@ export class LiveSim extends LivePositioning implements MatchSim {
       ball = { x: f.pos.x, y: f.pos.y, lift: f.lift, holder: null, flight: {
         via: b.via, from: { ...b.from }, to: { ...to }, startedTick: b.t0, arrivesTick: b.t0 + b.ticks, fromLift: b.fromLift,
         ...(b.via === 'kick' && !b.bounces ? { kick: { peak: b.peak,
-          endOverEnd: !!this.goalUp || ph.kind === 'conversion' || !!restartKicker } } : {}),
+          endOverEnd: shotAtGoal || !!restartKicker } } : {}),
         ...(b.via === 'kick' && b.bounces > 0 ? { grubber: { peak: b.peak, bounces: b.bounces } } : {}),
         ...(b.via === 'bounce' && this.kickReboundTick === b.t0 ? { rebound: { peak: b.peak, bounces: b.bounces } } : {}),
         ...(spill ? { spill: { player: { ...spill.player }, x: spill.x, y: spill.y,
