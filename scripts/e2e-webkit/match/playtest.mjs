@@ -99,6 +99,11 @@ export async function runPlaytest(browser, W = 667, H = 375) {
   await step('new-game', async () => {
     await page.goto(BASE);
     await waitForClubForm(page);
+    // #2153: replay the single-position teams behind both recorded results.
+    // Set these before the opening squads and starting nines are generated.
+    await page.evaluate(() => window.__nrlTune({
+      'positions.drawExtras': 0, 'positions.primaryFirst': 0, 'positions.fit.related': 0.92,
+    }));
     await page.locator('[data-nrl-start]').tap();
     await confirmStartingLeague(page);
     await page.locator('[data-expansion-work]').tap();

@@ -5,7 +5,11 @@ export type PlayerRole = Pick<Player, 'position' | 'learnedProp' | 'extraPositio
 export const MAX_POSITIONS = 3;
 
 /** Tuning for reproducing the original single-position draw and selection order. */
-export const POSITION_RULES = { drawExtras: true, primaryFirst: true };
+export const POSITION_RULES = {
+  drawExtras: 1,
+  primaryFirst: 1,
+  fit: { same: 1, related: 0.95, unrelated: 0.8 },
+};
 
 /** Conditional on having an extra position. Both draws use the primary row. */
 export const POSITION_WEIGHTS: Readonly<Record<Position, readonly (readonly [Position, number])[]>> = {

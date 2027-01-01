@@ -29,11 +29,7 @@ export const LINEUP_SLOTS: readonly Position[] = ['fullback', 'winger', 'winger'
 export { POSITION_SHORT } from '../data/player';
 
 /** Positional fit (#69, tuning reference §21): the share of his rating a man keeps in a slot. */
-export const FIT = {
-  same: 1,
-  related: 0.95,
-  unrelated: 0.8,
-};
+export const FIT = POSITION_RULES.fit;
 
 /**
  * Positions near enough that a man moves between them at the small cost
