@@ -247,6 +247,12 @@ async function boot(): Promise<void> {
       return primed;
     };
   }
+  // A recorded career can depend on the rules used to generate its opening squads.
+  // Expose tuning before the title form. The other e2e hooks need the game below.
+  if (e2eHooksOn(location.search)) {
+    const w = window as unknown as { __nrlTune?: (knobs: Record<string, number>) => void };
+    w.__nrlTune = knobs => { applyTuning(knobs); };
+  }
   const firstTitle = playtest ? null : showTitleFlow(uiRoot);
   const stopGroundsWarmup = firstTitle ? warmInitialGroundsArt() : undefined;
   // #1663: the title is up, so errors and handled failures from here (the title and slot
@@ -420,12 +426,10 @@ async function boot(): Promise<void> {
     const w = window as unknown as {
       __nrlGame?: Phaser.Game; __nrlState?: () => GameState;
       __nrlShowCard?: (cardId: string) => boolean; __nrlNotify?: (n: Events['ui:notify']) => void;
-      __nrlGrantGear?: (id: GearId) => void; __nrlTune?: (knobs: Record<string, number>) => void;
+      __nrlGrantGear?: (id: GearId) => void;
       __nrlShowCardWeek?: (cardId: string) => string | null;
     };
     w.__nrlGame = g;
-    // Replays a recorded run on the tuning it was recorded under (the webkit playtest's seeded scenes).
-    w.__nrlTune = knobs => { applyTuning(knobs); };
     w.__nrlState = () => getState();
     w.__nrlShowCard = plantPending;
     // Plant gear for the Kit bag journey until its rewards are wired (#1012).
