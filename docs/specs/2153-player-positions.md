@@ -45,7 +45,7 @@ The player page groups all roles by fit. An 80-rated LK / 5/8 keeps 80 at five-e
 plays at 76 at prop and 64 at halfback. Related fit comes only from lock.
 [The fit table](BAK-208-tuning.md#21-positional-fit-and-the-lineup-69) lists the pairs.
 
-Auto pick tries a player's primary role first when he rates equally in two slots. Fresh legs includes a bench player's exact
+Auto pick prefers a primary role on equal effective ratings, then compares overall rating. Fresh legs includes a bench player's exact
 extra roles alongside his normal group and keeps the energy tiebreak. Swapping
 shirts never applies a second penalty to a player's match stats.
 

@@ -1,7 +1,7 @@
-import { originalPositions } from '../helpers/originalPositions';
 // The season RNG stream values were pinned with matches played on the 100m field.
 import '../helpers/stagedReplay';
 import '../helpers/onField100';
+import { originalPositions } from '../helpers/originalPositions';
 import { BEFORE_RUNNING_LINES } from '../helpers/runningLines';
 import { createLegacyGame as createNewGame } from '../helpers/legacyGame';
 // Stored ceilings and weekly player-page reads preserve the season RNG stream.

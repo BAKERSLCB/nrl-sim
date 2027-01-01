@@ -1,6 +1,6 @@
-import { originalPositions } from '../helpers/originalPositions';
 // The main snapshots and the Open Cup tie in this file were recorded on the 100m field.
 import '../helpers/onField100';
+import { originalPositions } from '../helpers/originalPositions';
 import { BEFORE_RUNNING_LINES } from '../helpers/runningLines';
 import { afterEach, describe, expect, it, vi, onTestFinished } from 'vitest';
 import { applyTuning } from '../../src/match/league/tuning';

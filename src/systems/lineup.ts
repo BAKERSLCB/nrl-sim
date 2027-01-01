@@ -1,4 +1,4 @@
-import type { PlayerRole } from '../data/positions';
+import { POSITION_RULES, type PlayerRole } from '../data/positions';
 // src/systems/lineup.ts — the coach's team selection (GitHub #69): nine
 // starters by formation slot, an interchange bench, and how hard the bench is
 // rotated (BAK-207 2b). A man out of position plays below his rating: the same
@@ -113,11 +113,11 @@ export function autoPick(squad: readonly Player[], rotation: Rotation = DEFAULT_
   const starters: (string | null)[] = LINEUP_SLOTS.map(() => null);
   const used = new Set<string>();
   const pairs = fit.flatMap((p) => LINEUP_SLOTS.map((pos, slot) => ({ p, slot, eff: effectiveRating(p, pos) })));
-  // Preserve ranking between people. For the same player with several
-  // full-fit choices, try his primary slot before his other positions.
-  pairs.sort((a, b) => b.eff - a.eff || byOverall(a.p, b.p)
-    || Number(b.p.position === LINEUP_SLOTS[b.slot]) - Number(a.p.position === LINEUP_SLOTS[a.slot])
-    || a.slot - b.slot);
+  // A player with two equally good roles should try his primary first.
+  // Between two players on the same effective rating, prefer the specialist.
+  const primary = (p: Player, slot: number) => Number(POSITION_RULES.primaryFirst && p.position === LINEUP_SLOTS[slot]);
+  pairs.sort((a, b) => b.eff - a.eff || primary(b.p, b.slot) - primary(a.p, a.slot)
+    || byOverall(a.p, b.p) || a.slot - b.slot);
   for (const { p, slot } of pairs) {
     if (starters[slot] !== null || used.has(p.id)) continue;
     starters[slot] = p.id;

@@ -4,6 +4,9 @@ import { makeRng, type Rng } from '../utils/rng';
 export type PlayerRole = Pick<Player, 'position' | 'learnedProp' | 'extraPositions'>;
 export const MAX_POSITIONS = 3;
 
+/** Tuning for reproducing the original single-position draw and selection order. */
+export const POSITION_RULES = { drawExtras: true, primaryFirst: true };
+
 /** Conditional on having an extra position. Both draws use the primary row. */
 export const POSITION_WEIGHTS: Readonly<Record<Position, readonly (readonly [Position, number])[]>> = {
   fullback: [['winger',40], ['centre',30], ['five-eighth',25], ['halfback',5]],
@@ -32,6 +35,7 @@ export function drawPositions(position: Position, rng: Pick<Rng, 'int'>): Positi
 
 /** Use a separate stream so adding eligibility never changes a career's next draw. */
 export function startingPositions(id: string, position: Position): Pick<Player, 'extraPositions'> {
+  if (!POSITION_RULES.drawExtras) return {};
   let seed = 2166136261;
   for (const ch of 'roles:' + id) seed = Math.imul(seed ^ ch.charCodeAt(0), 16777619);
   const extraPositions = drawPositions(position, makeRng(seed));
