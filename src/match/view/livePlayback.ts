@@ -469,7 +469,7 @@ export class LivePlayback {
     this.traits = new TraitLayer(scene, DEPTH_POPUP - 0.5);
     this.traits.setRoster(new TraitRoster({ home, away }));
     this.contest = new ContestLayer(scene, DEPTH_POPUP - 3, DEPTH_KICK_GROUND);
-    this.setPlayInk = new SetPlayLayer(scene, (fx, fy) => scene.fieldToWorld(fx, fy));
+    this.setPlayInk = new SetPlayLayer(scene);
     this.duelLayer = new DuelLayer(scene, DEPTH_POPUP - 3);
     this.speed = playbackSpeedOf(opts.speed);
     opts.voice?.setSpeed(this.speed);

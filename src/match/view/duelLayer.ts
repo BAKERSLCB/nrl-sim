@@ -4,9 +4,9 @@ import type { DuelResult } from './duels';
 
 const HOLD_MS = 1000;
 const INK = 0x252734;
-const LINK = 0xffdfa4;
+const RING = 0xffdfa4;
 
-/** A short link at the feet of the two players in a repeat duel. */
+/** Briefly ring both players' feet after a repeat duel. */
 export class DuelLayer {
   private readonly mark: Phaser.GameObjects.Graphics;
   private cue: DuelResult | null = null;
@@ -33,9 +33,8 @@ export class DuelLayer {
     const a = feet(winner.side, winner.slot), b = feet(loser.side, loser.slot);
     if (!a || !b) return;
     const alpha = Math.min(1, this.left / 250);
-    for (const [colour, width] of [[INK, 4], [LINK, 1.5]] as const) {
+    for (const [colour, width] of [[INK, 4], [RING, 1.5]] as const) {
       this.mark.lineStyle(width / zoom, colour, alpha);
-      this.mark.lineBetween(a.x, a.y, b.x, b.y);
       this.mark.strokeEllipse(a.x, a.y, 23 / zoom, 10 / zoom);
       this.mark.strokeEllipse(b.x, b.y, 23 / zoom, 10 / zoom);
     }
