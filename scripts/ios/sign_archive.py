@@ -26,9 +26,9 @@ SIGNING_INPUTS = ("IOS_P12_BASE64", "IOS_P12_PASSWORD", "IOS_APP_PROFILE_BASE64"
                   "IOS_WIDGET_PROFILE_BASE64", "IOS_TEAM_ID")
 
 
-def run(*args):
+def run(*args, cwd=None):
     # Never inherit workflow command files, tokens, signing inputs or debug options.
-    return subprocess.run(args, check=True, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+    return subprocess.run(args, cwd=cwd, check=True, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                           stderr=subprocess.DEVNULL, env={
                               "HOME": str(Path.home()), "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
                               "TMPDIR": os.environ["TMPDIR"], "LANG": "en_US.UTF-8",
@@ -97,6 +97,11 @@ def check_archive(archive, build):
         require(info["CFBundleIdentifier"] == bundle and info["BigCoachAppGroup"] == GROUP)
         require(info["DTPlatformName"] == "iphoneos" and info["CFBundleVersion"] == build)
         require(info["CFBundleShortVersionString"] == "1.0.0")
+        if bundle == APP:
+            url, = info["CFBundleURLTypes"]
+            require(url["CFBundleURLSchemes"] == [APP] and info["NSSupportsLiveActivities"] is True)
+        else:
+            require(info["BigCoachURLScheme"] == APP)
         run("xcrun", "lipo", target / info["CFBundleExecutable"], "-verify_arch", "arm64")
     return app, widget
 
@@ -106,9 +111,14 @@ def check_signed(target, bundle, team, profile, cert, root):
     run("codesign", "--verify", "--strict", "--deep", target)
     ent = run("codesign", "--display", "--entitlements", "-", "--xml", target)
     claims(plistlib.loads(ent), team, bundle)
-    prefix = root / target.name
-    run("codesign", "--display", "--extract-certificates", str(prefix), target)
-    require(Path(str(prefix) + "0").read_bytes() == cert)
+    require(leaf_certificate(target, root) == cert)
+
+
+def leaf_certificate(target, root):
+    # Use Apple's default codesign0 output in a fresh directory per target.
+    with tempfile.TemporaryDirectory(dir=root) as folder:
+        run("codesign", "--display", "--extract-certificates", target.resolve(), cwd=folder)
+        return (Path(folder) / "codesign0").read_bytes()
 
 
 def sign(inputs, build, root):

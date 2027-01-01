@@ -25,6 +25,8 @@ def context(env):
     require(env["GITHUB_RUN_ATTEMPT"] == "1" and env["GITHUB_SHA"] == env["REVIEWED_SHA"])
     require(re.fullmatch("[0-9a-f]{40}", env["GITHUB_SHA"]))
     require(re.fullmatch("[1-9][0-9]{0,11}", env["BUILD_NUMBER"]))
+    # #2143 records a successful upload for 1.0.0. Also check newer builds in App Store Connect.
+    require(int(env["BUILD_NUMBER"]) > 202612291040)
     require(env.get("RUNNER_DEBUG") != "1")
 
 

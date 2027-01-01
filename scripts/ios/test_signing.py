@@ -20,7 +20,7 @@ CONTEXT = dict(GITHUB_EVENT_NAME="workflow_dispatch", GITHUB_REPOSITORY=gate.REP
                GITHUB_REPOSITORY_ID="1413662393", GITHUB_REF="refs/heads/main",
                GITHUB_REF_PROTECTED="true", GITHUB_ACTOR_ID=str(gate.OWNER),
                GITHUB_TRIGGERING_ACTOR="BAKERSLCB", GITHUB_RUN_ATTEMPT="1",
-               GITHUB_SHA="a"*40, REVIEWED_SHA="a"*40, BUILD_NUMBER="2")
+               GITHUB_SHA="a"*40, REVIEWED_SHA="a"*40, BUILD_NUMBER="202612291041")
 
 
 def fixture(i):
@@ -43,6 +43,9 @@ class SigningTests(unittest.TestCase):
                                  GITHUB_RUN_ATTEMPT="2", GITHUB_TRIGGERING_ACTOR="other").items():
             with self.subTest(field=field), self.assertRaises(ValueError):
                 gate.context({**CONTEXT, field: value})
+
+        with self.assertRaises(ValueError):
+            gate.context({**CONTEXT, "BUILD_NUMBER": "202612291040"})
 
     def test_owner_only(self):
         rule = dict(type="required_reviewers", prevent_self_review=False,
@@ -138,11 +141,36 @@ class SigningTests(unittest.TestCase):
                 self.assertEqual(list(archive.PROFILES.iterdir()), [])
             self.assertEqual(project.read_bytes(), archive.PBX.read_bytes())
 
+    def test_public_leaf_reader(self):
+        # Read the existing Apple signature on a system binary. No keychain or signing.
+        with tempfile.TemporaryDirectory() as folder:
+            self.assertTrue(archive.leaf_certificate(Path("/bin/ls"), folder))
+            self.assertEqual(list(Path(folder).iterdir()), [])
+
+    def test_signed_target_checks(self):
+        with tempfile.TemporaryDirectory() as directory:
+            target = Path(directory)
+            profile = target / "fixture"
+            profile.write_bytes(b"mock profile")
+            (target / "embedded.mobileprovision").write_bytes(profile.read_bytes())
+            ent = fixture(0)["Entitlements"]
+            with patch.object(archive, "run", return_value=plistlib.dumps(ent)), \
+                    patch.object(archive, "leaf_certificate", return_value=b"fixture"):
+                archive.check_signed(target, archive.APP, TEAM, profile, b"fixture", target)
+                for bundle, cert in [(archive.APP, b"bad"), (archive.IDS[1], b"fixture")]:
+                    with self.assertRaises(ValueError):
+                        archive.check_signed(target, bundle, TEAM, profile, cert, target)
+                profile.write_bytes(b"changed profile")
+                with self.assertRaises(ValueError):
+                    archive.check_signed(target, archive.APP, TEAM, profile, b"fixture", target)
+
     def test_real_unsigned_archive(self):
-        targets = archive.check_archive(ARCHIVE, "1")
+        plist = ARCHIVE / "Products/Applications/App.app/Info.plist"
+        build = plistlib.loads(plist.read_bytes())["CFBundleVersion"]
+        targets = archive.check_archive(ARCHIVE, build)
         self.assertTrue(all(not (t / "embedded.mobileprovision").exists() for t in targets))
         with self.assertRaises(ValueError):
-            archive.check_archive(ARCHIVE, "2")
+            archive.check_archive(ARCHIVE, build + "0")
 
 
 if __name__ == "__main__":
