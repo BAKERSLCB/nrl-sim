@@ -1,3 +1,4 @@
+import { originalPositions } from '../helpers/originalPositions';
 import { overallRating } from '../../src/data/player';
 import { beforeEach, describe, expect, it, onTestFinished } from 'vitest';
 import { applyTuning } from '../../src/match/league/tuning';
@@ -535,6 +536,7 @@ it('sees no risk from automatic spending when joint cover keeps the required sta
 });
 
 it('forecasts automatic spending when it wins the required start from the other bench cover', async () => {
+  originalPositions();
   await lennyOnBench();
   injure(getState().lineup.starters[8]);
   expect(ezra().unspentPoints).toBe(3);

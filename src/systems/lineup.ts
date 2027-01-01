@@ -113,8 +113,11 @@ export function autoPick(squad: readonly Player[], rotation: Rotation = DEFAULT_
   const starters: (string | null)[] = LINEUP_SLOTS.map(() => null);
   const used = new Set<string>();
   const pairs = fit.flatMap((p) => LINEUP_SLOTS.map((pos, slot) => ({ p, slot, eff: effectiveRating(p, pos) })));
-  pairs.sort((a, b) => b.eff - a.eff || Number(b.p.position === LINEUP_SLOTS[b.slot])
-    - Number(a.p.position === LINEUP_SLOTS[a.slot]) || byOverall(a.p, b.p) || a.slot - b.slot);
+  // Preserve ranking between people. For the same player with several
+  // full-fit choices, try his primary slot before his other positions.
+  pairs.sort((a, b) => b.eff - a.eff || byOverall(a.p, b.p)
+    || Number(b.p.position === LINEUP_SLOTS[b.slot]) - Number(a.p.position === LINEUP_SLOTS[a.slot])
+    || a.slot - b.slot);
   for (const { p, slot } of pairs) {
     if (starters[slot] !== null || used.has(p.id)) continue;
     starters[slot] = p.id;

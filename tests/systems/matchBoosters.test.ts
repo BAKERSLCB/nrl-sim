@@ -322,6 +322,7 @@ describe('one-match boosters', () => {
   });
 
   it('uses the next Open Cup tie, boosts a bench entry and expires an unused boost', async () => {
+    originalPositions();
     const before = await beforeCupRegistration();
     const preview = previewOpenCupEntry(before);
     if (!preview.ok) throw new Error(preview.message);
@@ -436,6 +437,7 @@ describe('unused match boosters', () => {
   }
 
   it('clears a stranded booster at season close and leaves the new season opener unboosted', async () => {
+    originalPositions();
     // Revision 41's bigger tank and second wind leave the boosted winger injured for the next season's opener,
     // off the sheet this test reads; the test is about the booster, so the season plays on the old gas.
     onTestFinished(applyTuning({ 'gas.tankBase': 0.5, 'gas.breakRefill': 0, 'dhCover.on': 0 }));

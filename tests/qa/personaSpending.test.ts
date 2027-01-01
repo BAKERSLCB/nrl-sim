@@ -98,7 +98,9 @@ describe('QA coach spending (#1769)', () => {
       'winger', 'centre', 'second-row', 'lock', 'five-eighth', 'hooker', 'fullback', 'centre'];
     const squad = spots.map((position, i) => rated(seedMan, `own${i}`, position, position === 'halfback' ? 70 : position === 'prop' ? 35 : 50));
     const halfback = rated(agent, 'classy-half', 'halfback', 66);
-    const prop = rated(agent, 'solid-prop', 'prop', 58);
+    // The reserve lock now covers prop at 48. This prop adds 14, just
+    // beating a 66 halfback covering five-eighth at 63 (+13).
+    const prop = rated(agent, 'solid-prop', 'prop', 62);
     career({ money: 5_000_000, squad, freeAgents: [halfback, prop], playerPopulation: { ...getState().playerPopulation, shortlistIds: ['classy-half', 'solid-prop'] } });
     setState({ capAccount: { ...getState().capAccount, tier: 'premier' } });
     const manager = coach({ facilities: { ...base.facilities, policy: 'none' }, staff: { ...base.staff, roles: [] } });

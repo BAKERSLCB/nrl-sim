@@ -225,7 +225,8 @@ export abstract class LiveClock extends LiveSetPlays {
     } else p.id = undefined;
     p.injuryRisk = b.injuryRisk;
     p.hurt = false;
-    p.fullPositions = b.fullPositions ?? (b.position ? [b.position] : []);
+    if (b.fullPositions) p.fullPositions = b.fullPositions;
+    else delete p.fullPositions;
     p.stats = b.stats;
     p.traits = [...b.traits];
     p.stamina = b.stamina;
