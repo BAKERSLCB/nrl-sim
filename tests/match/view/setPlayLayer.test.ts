@@ -6,11 +6,11 @@ import { SetPlayLayer } from '../../../src/match/view/setPlayLayer';
 const man = (slot: number): ContactPlayer => ({ side: 'home', slot, who: String(slot) });
 const player = (ref: ContactPlayer): PlayerSnap => ({ ...ref, x: 30, y: 20, pose: 'run', headX: 1, speed: 5 });
 
-it('shows the active runners, uses the released pass lane and clears the marks at the end or on seek', () => {
+it('marks the runners without drawing a pass line and clears the marks at the end or on seek', () => {
   const g = { setDepth: vi.fn().mockReturnThis(), lineStyle: vi.fn().mockReturnThis(),
     lineBetween: vi.fn(), strokeEllipse: vi.fn(), clear: vi.fn() };
   const scene = { add: { graphics: () => g } } as unknown as Phaser.Scene;
-  const layer = new SetPlayLayer(scene, (fx, fy) => ({ x: fx * 12, y: fy * 10 }));
+  const layer = new SetPlayLayer(scene);
   const runner = man(5), next = man(8), decoy = man(7);
   const s: Snapshot = {
     tick: 21, label: 'play', events: [], phase: { kind: 'play', since: 10 },
@@ -28,8 +28,10 @@ it('shows the active runners, uses the released pass lane and clears the marks a
     startedTick: 20, arrivesTick: 26, receiver: next,
     source: { player: runner, headX: 1, headY: 0, speed: 5, odometer: 0, legs: 1, blown: false } };
   g.lineBetween.mockClear();
+  g.strokeEllipse.mockClear();
   layer.update({ ...s, ball: { ...s.ball, holder: null, flight }, setPlay: { runner: next, decoys: [] } }, 1, feet);
-  expect(g.lineBetween.mock.calls.length).toBeGreaterThan(2);
+  expect(g.lineBetween).not.toHaveBeenCalled();
+  expect(g.strokeEllipse).toHaveBeenCalledWith(88, 36, 38, 12);
 
   g.strokeEllipse.mockClear();
   const { setPlay: _play, ...stopped } = s;

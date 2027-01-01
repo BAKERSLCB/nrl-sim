@@ -1,8 +1,7 @@
 import type Phaser from 'phaser';
-import { toFieldPt } from '../core/field';
 import type { ContactPlayer, Snapshot } from '../core/snapshot';
-import { lerp, type Vec } from '../core/vec';
-import { currentPass, flightPlayer } from './handling';
+import type { Vec } from '../core/vec';
+import { flightPlayer } from './handling';
 
 /** Above the pitch shadows and below the players. */
 const DEPTH = -79_995;
@@ -16,7 +15,7 @@ export class SetPlayLayer {
   private readonly g: Phaser.GameObjects.Graphics;
   private painted = false;
 
-  constructor(scene: Phaser.Scene, private readonly toWorld: (fx: number, fy: number) => Vec) {
+  constructor(scene: Phaser.Scene) {
     this.g = scene.add.graphics().setDepth(DEPTH);
   }
 
@@ -30,18 +29,6 @@ export class SetPlayLayer {
     if (!runner) return;
     const px = 1 / Math.max(0.25, zoom);
     this.painted = true;
-    const pass = currentPass(snap);
-    if (pass?.source?.player.side === play.runner.side && pass.receiver?.who === play.runner.who && pass.receiver.side === play.runner.side
-      && pass.receiver.slot === play.runner.slot) {
-      const from = this.project(pass.from), to = this.project(pass.to);
-      // Only a released ball gets a pass line. A decoy's run is marked at his feet.
-      const length = Math.hypot(to.x - from.x, to.y - from.y) / px;
-      for (let d = 5; d + 4 < length && d < 120; d += 9) {
-        const a = lerp(from, to, d / length), b = lerp(from, to, (d + 4) / length);
-        this.g.lineStyle(2 * px, OUTLINE, 0.65).lineBetween(a.x, a.y, b.x, b.y);
-        this.g.lineStyle(px, BALL_RUNNER, 0.85).lineBetween(a.x, a.y, b.x, b.y);
-      }
-    }
     for (const ref of play.decoys) {
       const decoy = at(ref);
       if (!decoy) continue;
@@ -55,11 +42,6 @@ export class SetPlayLayer {
     const next = play.next && at(play.next);
     if (next) this.ring(next, px, 33, SUPPORT, 0.82);
     this.ring(runner, px, 38, BALL_RUNNER, 1);
-  }
-
-  private project(at: Vec): Vec {
-    const f = toFieldPt(at);
-    return this.toWorld(f.fx, f.fy);
   }
 
   private ring(at: Vec, px: number, width: number, color: number, alpha: number): void {

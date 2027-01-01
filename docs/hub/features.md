@@ -1,6 +1,6 @@
 # Features
 
-Last updated: 2026-12-29
+Last updated: 2027-01-01
 
 What's in the game, with the PR that added each.
 
@@ -72,6 +72,8 @@ What's in the game, with the PR that added each.
 - Android test APK ([PR](https://github.com/ch-leon/nrl-sim/pull/394)); CI ([PR](https://github.com/ch-leon/nrl-sim/pull/442))
 
 ## Recently added
+
+- **Clearer duels and set plays.** The rings at the players’ feet stay in place. The solid line between opponents and the dashed trail under a set-play pass are gone.
 
 - **Keep your last club change.** The game saves a confirmed facility change, manual stat spend or decision straight away, including during Grand Final Week. If the slot write fails, you can try the action again. A separate device-copy retry keeps the original price and outcome. [Save details](../specs/commercial-saves.md#confirmed-club-actions-2061) ([#2061](https://github.com/ch-leon/nrl-sim/issues/2061)).
 
@@ -693,7 +695,7 @@ What's in the game, with the PR that added each.
 
 - **League Career history.** Each completed season shows the league you played in and the cash prize recorded for a title. [Career overview #578](https://github.com/ch-leon/nrl-sim/issues/578)
 
-- **Set plays and open-play moves on the pitch.** During a set play, the ball runner, next receiver and decoys have different foot markings. The pass leaves a trail when it comes out. Fends mark the contact, steps show the actual cut, and clean breaks open a gap in the defensive line. [Match watchability](https://github.com/ch-leon/nrl-sim/issues/1175)
+- **Set plays and open-play moves on the pitch.** During a set play, the ball runner, next receiver and decoys have different foot markings. Fends mark the contact, steps show the actual cut, and clean breaks open a gap in the defensive line. [Match watchability](https://github.com/ch-leon/nrl-sim/issues/1175)
 
 - **Player portraits.** Cards and matches use the same face for each player, with different jaws, beards, moustaches and stubble. The face follows the player if he changes clubs, and the player page gives it more room where the layout allows. [PR #1173](https://github.com/ch-leon/nrl-sim/pull/1173)
 
