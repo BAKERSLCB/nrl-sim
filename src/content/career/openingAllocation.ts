@@ -1,3 +1,4 @@
+import { startingPositions } from '../../data/positions';
 import { profileAppearanceKey } from '../../data/playerAppearance';
 import { difficultyMultipliers, WEEKS_PER_SEASON, type Difficulty } from '../../config';
 import type { Player, Position } from '../../core/state';
@@ -132,6 +133,7 @@ function makePerson(entry: CanonicalPlayer, seed: number, owner: string): Openin
   const rng = makeRng((seed ^ hashString(`opening-contract:${entry.id}`)) >>> 0);
   return { profile: entry, player: {
     id: `opening:${seed.toString(36)}:${entry.id}`, catalogueId: entry.id, appearanceKey: profileAppearanceKey(entry.id),
+    ...startingPositions(entry.id, entry.position),
     name: entry.name, age: entry.age, position: entry.position,
     stats: { ...entry.stats }, ceilings: { ...entry.ceilings }, traits: entry.traits.map(trait => ({ ...trait })),
     morale: owner !== 'player' && owner !== 'unsigned' ? 50 : rng.int(55, 85), injuryRisk: entry.injuryRisk, injuredWeeks: 0,

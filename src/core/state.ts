@@ -62,6 +62,8 @@ export interface Player {
   commentaryName?: import('../data/commentaryNames').CommentaryName; // absent = automatic
   age: number; // 17-36
   position: Position;
+  /** Extra full-fit roles in draw order. Old careers keep their existing roles. */
+  extraPositions?: Position[];
   learnedProp?: import('../data/miniMissions').LearnedProp;
   stats: PlayerStats;
   readonly ceilings: PlayerCeilings;

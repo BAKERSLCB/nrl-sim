@@ -1,3 +1,4 @@
+import { fullPositions, MAX_POSITIONS } from '../../data/positions';
 // Make me a prop (#1360). The decision owns the transfer. Only the second
 // settled prop start changes the player, using the room he still has then.
 import type { GameState, Player } from '../../core/state';
@@ -28,7 +29,8 @@ export function propUpgrade(p: Pick<Player,'stats' | 'ceilings' | 'position'>) {
 }
 
 export function canLearnProp(p: Player): p is Player & Pick<ConversionTerms,'position' | 'deal'> {
-  if (p.learnedProp || (p.position !== 'lock' && p.position !== 'second-row') || !p.deal) return false;
+  const positions = fullPositions(p);
+  if (positions.length >= MAX_POSITIONS || positions.includes('prop') || (p.position !== 'lock' && p.position !== 'second-row') || !p.deal) return false;
   const gain = propUpgrade(p);
   return gain.strength >= PROP_GAINS.strength && gain.stamina >= PROP_GAINS.stamina;
 }

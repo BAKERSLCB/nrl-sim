@@ -36,7 +36,7 @@ export async function opening(seed = 141) {
   if (!move.ok) throw Error(move.message);
   setState(move.state);
   const star = rivalStars(getState()).find(r => r.player.id === hunterId())!;
-  expect([star.fee,effectiveRating(star.player,'prop'),effectiveRating(mick(),'prop')]).toEqual([15200,38,42]);
+  expect([star.fee,effectiveRating(star.player,'prop'),effectiveRating(mick(),'prop')]).toEqual([15200,40,42]);
   return getState();
 }
 

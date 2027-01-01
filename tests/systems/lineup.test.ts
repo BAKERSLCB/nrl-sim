@@ -24,7 +24,7 @@ function squad(first = 65, depth = 55): Player[] {
   for (const target of [first, depth]) {
     for (const position of POSITIONS) {
       const p = generatePlayerAround(rng, target, { position });
-      out.push({ ...p, id: `${position}-${target}`, injuredWeeks: 0, stats: { speed: target, strength: target, stamina: target, handling: target, kicking: target, footyIQ: target } });
+      out.push({ ...p, extraPositions: [], id: `${position}-${target}`, injuredWeeks: 0, stats: { speed: target, strength: target, stamina: target, handling: target, kicking: target, footyIQ: target } });
     }
   }
   return out;
@@ -39,7 +39,7 @@ describe('positional fit (pure)', () => {
       if (pos !== 'five-eighth') expect(POSITION_SHORT[pos]).toMatch(/^[A-Z]{2}$/);
     }
   });
-  it('same ×1, related ×0.92, unrelated ×0.8, and symmetric', () => {
+  it('same ×1, related ×0.95, unrelated ×0.8, and symmetric', () => {
     expect(positionFit('prop', 'prop')).toBe(FIT.same);
     expect(positionFit('centre', 'winger')).toBe(FIT.related);
     expect(positionFit('halfback', 'five-eighth')).toBe(FIT.related);
@@ -76,7 +76,7 @@ describe('auto pick', () => {
   it('the second winger slot takes the depth winger over a better man out of position only when the fit says so', () => {
     const s = squad();
     const l = autoPick(s);
-    // The depth winger (55) at winger beats the depth centre (55 × 0.92) and the first-grade lock, who has no slot of his own (65 × 0.8 = 52): the fit decides.
+    // The depth winger (55) at winger beats the depth centre (55 × 0.95) and the first-grade lock, who has no slot of his own (65 × 0.8 = 52): the fit decides.
     expect(l.starters[2]).toBe('winger-55');
     // …and with no natural anywhere near, the lock is still the best man for the bench.
     expect(l.bench[0]).toBe('lock-65');
@@ -171,7 +171,7 @@ describe('resolving the lineup on the day', () => {
     expect(r.fills).toHaveLength(1);
     const f = r.fills[0]!;
     expect(f).toMatchObject({ slot: 7, position: 'prop', why: 'injured', out: hurt.find((p) => p.id === 'prop-65')!.name });
-    // The bench lock rates 60 at prop, ahead of the reserve prop (55).
+    // The bench lock rates 62 at prop, ahead of the reserve prop (55).
     const best = hurt.find((p) => p.id === 'lock-65')!;
     expect(l.bench).toContain(best.id);
     expect(f.player.id).toBe(best.id);

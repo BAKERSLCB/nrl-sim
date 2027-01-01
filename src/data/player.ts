@@ -3,6 +3,7 @@
 // §4) — imported here, never redefined. Pure TypeScript, no Phaser.
 
 import type { Player, Position, PlayerStats } from '../core/state';
+import { startingPositions } from './positions';
 import type { Rng } from '../utils/rng';
 import { WEEKS_PER_SEASON, STAT_MAX, STAR_BANDS } from '../config';
 import { createCeilings } from '../systems/potential';
@@ -64,6 +65,24 @@ export interface GenPlayerOpts {
   /** Explicit inputs for saved offers, which can be migrated before the career's pack is selected. */
   names?: Parameters<typeof randomName>[1];
   seasonWeeks?: number;
+}
+
+/** Give extra roles some of the player's ability in skills outside his four
+ * displayed bars. Apply once even when both roles use the same hidden skill. */
+function developExtraSkills(stats: PlayerStats, position: Position, overall: number, extra: Position[] = []): void {
+  const primary = shownStats(position);
+  for (const key of new Set(extra.flatMap(role => shownStats(role)))) {
+    if (!primary.includes(key)) stats[key] += Math.max(0, Math.round((overall - stats[key]) / 2));
+  }
+  favourPlaymaker(stats, position, extra);
+}
+
+function favourPlaymaker(stats: PlayerStats, position: Position, extra: Position[] = []): void {
+  // Within the existing spread, favour the better read over pace in a playmaking forward.
+  if (POSITION_GROUPS[position] === 'forwards' && extra.some(role => POSITION_GROUPS[role] === 'halves')
+    && stats.speed > stats.footyIQ) {
+    [stats.speed, stats.footyIQ] = [stats.footyIQ, stats.speed];
+  }
 }
 
 /** Stat roll bands per quality: [lo, hi] each stat is rolled within. */
@@ -171,6 +190,9 @@ export function generatePlayer(rng: Rng, opts: GenPlayerOpts = {}): Player {
   // RNG's position at the moment of id construction.
   const id = `p_${rng.state().toString(36)}_${rng.int(0, 1e6)}`;
 
+  const roles = startingPositions(id, position);
+  developExtraSkills(stats, position, overall, roles.extraPositions);
+
   const morale = rng.int(55, 85);
   const injuryRisk = rng.int(5, 40);
   const wage = marketWage({ stats, position });
@@ -188,6 +210,7 @@ export function generatePlayer(rng: Rng, opts: GenPlayerOpts = {}): Player {
     name,
     age,
     position,
+    ...roles,
     stats,
     ceilings: createCeilings({ id, age, position, stats }),
     xp: 0, level: 1, unspentPoints: 0,
@@ -221,6 +244,9 @@ export function generatePlayerAround(rng: Rng, target: number, opts: Omit<GenPla
   const stats: PlayerStats = { speed: roll(), strength: roll(), stamina: roll(), handling: roll(), kicking: 0, footyIQ: roll() };
   stats.kicking = stats.handling;
   const finalStats = withShownStats(base.position, base.stats, stats);
+  // Hidden skills were already developed on the base roll. Reapply only the
+  // speed/IQ ordering after replacing the four displayed stats.
+  favourPlaymaker(finalStats, base.position, base.extraPositions);
   return { ...base, stats: finalStats, ceilings: createCeilings({ ...base, stats: finalStats }), wage: marketWage({ stats: finalStats, position: base.position }) };
 }
 

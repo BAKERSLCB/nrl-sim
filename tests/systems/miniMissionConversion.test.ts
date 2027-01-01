@@ -52,7 +52,7 @@ describe('Make me a prop (#1360)', () => {
     const preview = quote();
     expect(preview.dates).toHaveLength(4);
     expect(preview.terms).toMatchObject({cost:price,deal:star.player.deal,position:'lock'});
-    expect(preview.people[0].ratings[7]).toBe(seed === 141 ? 38 : 39);
+    expect(preview.people[0].ratings[7]).toBe(effectiveRating(star.player,'prop'));
     expect(preview.people[1].ratings[7]).toBe(42);
     const saved = accept();
     expect(saved.squad.filter(p => p.id === hunterId())).toHaveLength(1);
@@ -102,7 +102,7 @@ describe('Make me a prop (#1360)', () => {
     const s = getState();
     const kickoff = playerMatchSheet(s,resolveLineup(s.lineup,s.squad),new Set()).roster!;
     const prop = kickoff.find(p => p.id === hunterId())!;
-    expect(prop.stats!.strength).toBe(learning ? 46 * .92 : 42);
+    expect(prop.stats!.strength).toBe(learning ? 46 * .95 : 44);
     expect.soft(playerRivalContext(s).playerRoster).toEqual(kickoff);
     const targets = boosterTargets(s,boosterMatch(s)!,'strength');
     expect(targets.find(t => t.player.id === hunterId())!.before).toBe(prop.stats!.strength);
@@ -220,11 +220,11 @@ describe('Make me a prop (#1360)', () => {
     const original = hunter(signed);
     expect(original.position).toBe('lock');
     expect(traitLevel(original.traits,'hothead')).toBe(2);
-    expect(positionFit('lock','prop')).toBe(.92);
+    expect(positionFit('lock','prop')).toBe(.95);
     start(hunterId(),'prop');
     expect(matchProp().stats).toEqual(statsAt(original,'prop',hunterId()));
-    expect(statsAt(original,'prop').strength).toBe(Math.round(original.stats.strength*.92));
-    expect([matchProp().id,Math.round(overallRating(matchProp()))]).toEqual([hunterId(),38]);
+    expect(statsAt(original,'prop').strength).toBe(Math.round(original.stats.strength*.95));
+    expect([matchProp().id,Math.round(overallRating(matchProp()))]).toEqual([hunterId(),40]);
     nextGame();
     expect(active()).toMatchObject({stage:'beside',projected:0,spendsSpare:true});
     expect(miniMissionRisk(getState(),true)?.text).toMatch(/spare/);
@@ -262,7 +262,7 @@ describe('Make me a prop (#1360)', () => {
     expect(overallRating(player)).toBe(43.75);
     expect(effectiveRating(player,'prop')).toBe(44);
     expect(effectiveRating(player,'lock')).toBe(44);
-    expect(effectiveRating(player,'second-row')).toBe(40);
+    expect(effectiveRating(player,'second-row')).toBe(42);
     expect(effectiveRating(mick(),'prop')).toBe(42);
     expect(autoPick(done.squad).starters[7]).toBe(hunterId());
     expect(statsAt(player,'prop')).toEqual(player.stats);
