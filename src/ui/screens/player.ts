@@ -1,3 +1,4 @@
+import { positionBadges, positionNames } from '../positionBadges';
 import { repDuty } from '../../systems/repDuty';
 import { careerActionClock } from '../../core/season';
 import { TWIN_BOOST, twinBond } from '../../systems/miniMissions/twinBond';
@@ -24,7 +25,7 @@ import { discoveredFreeAgents } from '../../systems/playerCareer';
 import { bus } from '../../core/events';
 import { getState, setState, stateInstallation, type GameState, type Player, type PlayerStats, type RivalClub, type StatTally } from '../../core/state';
 import { save } from '../../core/save';
-import { marketWage, overallRating, playerStars, positionLabel, shownStats } from '../../data/player';
+import { extraRoleStats, marketWage, overallRating, playerStars, positionLabel, POSITIONS, shownStats } from '../../data/player';
 import { gearDef, type GearId } from '../../data/gear';
 import { ROMAN, TRAITS, headlineTrait, traitTier, traitTip, type TraitLevel } from '../../data/traits';
 import { traitsWithGear } from '../../systems/gear';
@@ -60,7 +61,7 @@ import { missionSpendWarning } from '../../systems/miniMissions/headroom';
 import { firstUseText } from '../../systems/miniMissions/evidence';
 import { episodeText } from '../../systems/miniMissions/television';
 import { xpText, focusLabel, spendPoint, spendPointBlock, spendSquadPoint } from '../../systems/training';
-import { LINEUP_SLOTS, commitLineup, effectiveRating, resolveLineup, setCaptain, setKicker, learningProp, statsAt } from '../../systems/lineup';
+import { LINEUP_SLOTS, FIT, playerFit, commitLineup, effectiveRating, resolveLineup, setCaptain, setKicker, learningProp, statsAt } from '../../systems/lineup';
 import { kickerAndCaptain } from '../../match/league/sheets';
 import { potentialView, potentialViewText } from '../../systems/scouting';
 import { commentaryMode, callerCEnabled } from '../../labs/flags';
@@ -865,6 +866,17 @@ export function openPlayerPage(player: Player, opened: PlayerContext, opts: {
     const role = learned ? [line('Learned position',
       `Prop ${effectiveRating(p,'prop')} · 100% fit · Taught by ${learned.teacher.name} · S${learned.season} Week ${learned.week}`,
       {'data-learned-prop':p.id})] : [];
+    const cover = (fit: number) => POSITIONS.filter(pos => playerFit(p, pos) === fit).map(positionLabel).join(', ');
+    const related = cover(FIT.related);
+    const skills = (stats: Player['stats']) => `Handling ${Math.round(stats.handling)} · Kicking ${Math.round(stats.kicking)} · IQ ${Math.round(stats.footyIQ)}`;
+    const positions = el('div', { class: 'nrl-player-line', attrs: { 'data-position-fit': p.id } },
+      positionBadges(p), line('100% fit', positionNames(p)),
+      ...(related ? [line('95% fit', related)] : []), line('80% fit', cover(FIT.unrelated)),
+      line('Ball skills', skills(p.stats)),
+      ...(p.extraPositions ?? []).flatMap(pos => {
+        const at = skills(extraRoleStats(p, pos));
+        return at === skills(p.stats) ? [] : [line(positionLabel(pos), at)];
+      }));
     const twins = ctx.kind === 'squad' ? twinBond(state) : undefined;
     const twin = twins?.some(t => t.id === p.id) ? twins.find(t => t.id !== p.id) : undefined;
     if (twin) role.push(line('Twin', `${twin.name} · +${TWIN_BOOST} each while they both start, until the season ends`, { 'data-player-twin': twin.id }));
@@ -925,7 +937,7 @@ export function openPlayerPage(player: Player, opened: PlayerContext, opts: {
         ? [el('div', { class: 'nrl-player-help', attrs: { role: 'status', 'data-stat-help-text': helpFor } },
           el('b', { text: `${m.stats.find((st) => st.key === helpFor)!.label} for a ${p.position}: ` }), helpText)]
         : spending ? [] : [el('div', { class: 'nrl-player-line', attrs: { 'data-stat-help-prompt': '' }, text: `Tap a stat to see what it does for a ${p.position}.` })];
-      panel.append(tiles, ...help, ...role, el('div', { class: 'nrl-player-line', attrs: { 'data-player-development': '' } },
+      panel.append(tiles, ...help, ...role, positions, el('div', { class: 'nrl-player-line', attrs: { 'data-player-development': '' } },
         el('b', { text: 'Development' }),
         ` · ${m.xp} · Every ${PROGRESSION.XP_PER_LEVEL} XP earns ${PROGRESSION.POINTS_PER_LEVEL} stat point.`));
       if (ctx.kind === 'squad' && clubLoopOn(state) && !p.junior && !p.departed) {

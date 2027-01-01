@@ -1,3 +1,4 @@
+import { originalPositions } from '../helpers/originalPositions';
 // Match fingerprints in this file were pinned on the 100m field.
 import '../helpers/onField100';
 import { cardPairingLines } from '../../src/systems/cardPairings';
@@ -31,6 +32,7 @@ import { advanceWeek, advanceWeeks, clearHeldWeek, clearSeasonHooks, clearTickHo
 import { BOARD, SQUAD_CAP, STAT_MAX } from '../../src/config';
 import { CAP_BOOST_SAVE_VERSION, CARD_WEEK, CARDS, DECREES, SIGNATURE_TRAIT, TRAINING_CARD_SAVE_VERSION, cardDefById, PLAYER_CARD_MARGIN, PLAYER_CARD_WEIGHT } from '../../src/data/cards';
 import { AROUND_SPREAD, overallRating, POSITIONS, shownStats } from '../../src/data/player';
+import { fullPositions } from '../../src/data/positions';
 import { effectiveRating, FIT, positionFit } from '../../src/systems/lineup';
 import { playerRivalContext, rivalSheet } from '../../src/systems/rivalRound';
 import { renewalRefusal } from '../../src/systems/contracts';
@@ -1082,6 +1084,7 @@ describe('a League week with the card week on', () => {
   }, 30_000);
 
   it('keeps granting picks in the finals and saves the queue at season end', async () => {
+    originalPositions();
     // Chasing late (#651, revision 30) put seed 573's season out on a starter's injury; 574 plays through.
     // Flat chat (#1581, revision 40) moves rival flyers' matches and puts 574 out on one too, so it plays with specials off.
     // Revision 46 (quick play-the-ball edge, #1630) puts 574 out on a starter's injury again; 575 plays through.
@@ -1174,6 +1177,7 @@ describe('a League week with the card week on', () => {
     // With #1625's specials off, seed 911's goal-line fingerprint is a16137af… (3bc813f0… was measured with specials on).
     [911, '374ce8d2dd316cb9985305a3056df3a722948b111009b05baebcaf03429128f4'],
   ])('a career without a card week keeps its training, match fingerprint and cap (seed %i)', (seed, expectedFingerprint) => {
+    originalPositions();
     // The big one and Line him up (#1582, revision 43) move rival kickers' and hookers' matches; with
     // specials off both careers hold their fingerprints, so the pin plays with specials off.
     // Rivals' own set plays (#1821, revision 59) are off here for the same reason.
@@ -1452,6 +1456,7 @@ describe('League match offers', () => {
   }
 
   it('draws and rerolls only normal cards after League wins across 128 card-stream seeds', async () => {
+    originalPositions();
     const state = await afterWin();
     const strongSquad = state.squad.map(p => ({
       ...p, stats: { speed: STAT_MAX, strength: STAT_MAX, stamina: STAT_MAX, handling: STAT_MAX, kicking: STAT_MAX, footyIQ: STAT_MAX },
@@ -1482,6 +1487,7 @@ describe('League match offers', () => {
   });
 
   it('keeps rival team sheets identical through a League win offer and reroll', async () => {
+    originalPositions();
     const state = await afterWin();
     const dealt = cardWeekTick(state);
     const rerolled = changed(rerollCard(dealt, dealt.cardWeek!.offers.slice(-1)[0]!.grant));
@@ -2034,11 +2040,11 @@ describe('what a card face shows (#846 play-test)', () => {
   const signing = (s: GameState): keyof typeof SIGNINGS =>
     (Object.keys(SIGNINGS) as (keyof typeof SIGNINGS)[]).find((id) => typeof plantCard({ ...s, money: 10_000_000 }, id) !== 'string')!;
 
-  it('keeps the card floor as it was: the best natural player, else a related position, else anyone', async () => {
+  it('uses the best full-fit player for the card floor, else a related position, else anyone', async () => {
     const old = (squad: readonly Player[], position: Position): number => {
       const best = (players: readonly Player[], rate: (p: Player) => number): number | null =>
         players.length ? Math.max(...players.map(rate)) : null;
-      return best(squad.filter((p) => p.position === position), overallRating)
+      return best(squad.filter((p) => fullPositions(p).includes(position)), overallRating)
         ?? best(squad.filter((p) => positionFit(p.position, position) === FIT.related), (p) => effectiveRating(p, position))
         ?? best(squad, (p) => effectiveRating(p, position)) ?? 0;
     };
@@ -2048,7 +2054,7 @@ describe('what a card face shows (#846 play-test)', () => {
         const without = s.squad.filter((p) => p.position !== position);
         for (const squad of [s.squad, without, []]) {
           expect(cardFloor(squad, position)).toBe(old(squad, position));
-          expect(cardFloorMan(squad, position).natural).toBe(squad.some((p) => p.position === position));
+          expect(cardFloorMan(squad, position).natural).toBe(squad.some((p) => fullPositions(p).includes(position)));
         }
       }
     }

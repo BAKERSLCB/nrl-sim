@@ -108,7 +108,7 @@ export const POSITION_GROUP: Readonly<Record<Position, PositionGroup>> = {
  */
 export function pickFreshLegs(
   field: readonly { slot: number; energy: number; position: Position }[],
-  bench: readonly { energy: number; injured?: boolean; position?: Position }[],
+  bench: readonly { energy: number; injured?: boolean; position?: Position; fullPositions?: readonly Position[] }[],
   offBelow: number,
   onAtLeast: number,
   taken: { slots?: ReadonlySet<number>; bench?: ReadonlySet<number> } = {},
@@ -119,12 +119,14 @@ export function pickFreshLegs(
     if (!off || p.energy < off.energy || (p.energy === off.energy && p.slot < off.slot)) off = p;
   }
   if (!off) return null;
-  const group = POSITION_GROUP[off.position];
+  const target = off.position;
+  const group = POSITION_GROUP[target];
   let best = -1;
   let bestSame = false;
   bench.forEach((b, i) => {
     if (b.injured || b.energy < onAtLeast || taken.bench?.has(i)) return;
-    const same = b.position !== undefined && POSITION_GROUP[b.position] === group;
+    // An exact extra role counts as cover, without opening its whole group.
+    const same = b.fullPositions?.includes(target) || (b.position !== undefined && POSITION_GROUP[b.position] === group);
     if (best < 0 || (same && !bestSame) || (same === bestSame && b.energy > bench[best]!.energy)) {
       best = i;
       bestSame = same;

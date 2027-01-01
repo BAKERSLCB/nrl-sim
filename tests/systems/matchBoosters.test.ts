@@ -1,3 +1,4 @@
+import { originalPositions } from '../helpers/originalPositions';
 // The main snapshots and the Open Cup tie in this file were recorded on the 100m field.
 import '../helpers/onField100';
 import { BEFORE_RUNNING_LINES } from '../helpers/runningLines';
@@ -369,6 +370,7 @@ describe('one-match boosters', () => {
   }, 30_000);
 
   it('names and uses a League final when it is the next match', async () => {
+    originalPositions();
     // Ball-watching (engine revision 32) changes this seed's matches; the test is about the final this career reaches, so it plays without it.
     onTestFinished(applyTuning({ ...BEFORE_RUNNING_LINES, 'lapse.on': 0 }));
     const state = await beforeLeagueMatch(573);
@@ -523,6 +525,7 @@ describe('unused match boosters', () => {
 // Pin the unboosted match and rival sheet for each version-one canonical opening.
 // Revision 65 (the home crowd's lift) moves both; with homeCrowd.start and .rival at 0 the old pins still hold.
 it.each([577, 911])('matches the canonical opening snapshots without Card Week and for a rival sheet (seed %i)', async seed => {
+  originalPositions();
   await beforeLeagueMatch(seed, false);
   const plain = kickoff();
   const result = finish(plain);

@@ -22,6 +22,8 @@ export interface RosterStats {
 export interface RosterEntry {
   name: string;
   position: Position;
+  /** Primary then extra/learned roles for Fresh legs. Position remains the assigned shirt. */
+  fullPositions?: Position[];
   /** When present, weights outcome-tied actor selection (BAK-206 phase 4). */
   stats?: RosterStats;
   /** Squad player id when built from a real Player (injury apply boundary). */

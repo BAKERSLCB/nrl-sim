@@ -1,3 +1,4 @@
+import { originalPositions } from '../helpers/originalPositions';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { __setStorage, __unlockSaves, exportSave, importSave, loadSlot, saveIfChanged, setActiveSlot } from '../../src/core/save';
 import { getState, loadState, newCardWeek, type GameState, type OfferedCard, type Player } from '../../src/core/state';
@@ -32,6 +33,7 @@ const start = () => prepareLeagueCareer({ clubName: 'Special Intake FC', seed: 6
 
 describe('fixed special recruits', () => {
   it('draws the same named stock from distinct career and card streams', async () => {
+    originalPositions();
     const id = 'v1-card-week-offer-stock-centre-32-qsi80-i1';
     const streams = [[1, 31], [2, 11]] as const;
     const draws = await Promise.all(streams.map(async ([seed, stream]) => {

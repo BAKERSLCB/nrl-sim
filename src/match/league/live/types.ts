@@ -29,6 +29,7 @@ import type { AttackingShape } from '../attackingShapes';
 interface Stats extends ContestStats { kicking: number }
 
 export interface Player {
+  fullPositions?: Position[];
   side: Side;
   slot: number;
   name: string;
@@ -120,6 +121,7 @@ export interface Player {
 
 /** A player on the bench: who he is and the legs he has. */
 export interface BenchMan {
+  fullPositions?: Position[];
   name: string;
   key: string;
   id?: string;
@@ -294,7 +296,7 @@ export function captainOf(sheet: TeamSheet): CaptainRead {
 export function benchOf(sheet: TeamSheet, energy = 1): BenchMan[] {
   return (sheet.bench ?? []).slice(0, BENCH.size).map((e) => {
     const traits = e.traits ? [...e.traits] : [];
-    return { name: e.name, key: e.id ?? e.name, ...(e.id ? { id: e.id } : {}), injuryRisk: e.injuryRisk ?? DEFAULT_INJURY_RISK, injured: false, stats: statsOf(e), traits, stamina: e.stats?.stamina ?? 50, energy: e.startingEnergy ?? energy, ...(e.position ? { position: e.position } : {}) };
+    return { ...(e.fullPositions && { fullPositions: e.fullPositions }), name: e.name, key: e.id ?? e.name, ...(e.id ? { id: e.id } : {}), injuryRisk: e.injuryRisk ?? DEFAULT_INJURY_RISK, injured: false, stats: statsOf(e), traits, stamina: e.stats?.stamina ?? 50, energy: e.startingEnergy ?? energy, ...(e.position ? { position: e.position } : {}) };
   });
 }
 

@@ -6,7 +6,7 @@ import { autoPick, LINEUP_SLOTS, placeSigning } from '../../src/systems/lineup';
 import { fitBarText, recruitAffordable, recruitFit, recruitPools } from '../../src/ui/recruitShortlist';
 
 function player(id: string, position: Position, rating = 60, wage = 100): Player {
-  return { ...getState().squad[0]!, id, name: `Joe ${id}`, position, age: 25, wage, junior: false,
+  return { ...getState().squad[0]!, id, extraPositions: [], name: `Joe ${id}`, position, age: 25, wage, junior: false,
     injuredWeeks: 0, suspendedWeeks: 0, traits: [], ceilings: {},
     deal: { salary: 1_000, startSeason: 1, endSeason: 1 },
     stats: { speed: rating, strength: rating, stamina: rating, handling: rating, kicking: rating, footyIQ: rating } };
@@ -35,10 +35,16 @@ describe('recruitFit: the card fit line', () => {
     expect(recruitFit(s, player('w', 'winger', 48))).toMatchObject({ kind: 'starts', gain: 3, over: expect.objectContaining({ id: 's1' }) });
   });
 
+  it('compares a dual-position lock at five-eighth at full fit', () => {
+    const recruit = player('playmaker', 'lock', 80);
+    recruit.extraPositions = ['five-eighth'];
+    expect(recruitFit(state([]), recruit)).toMatchObject({ kind: 'starts', slot: 'five-eighth', his: 80, gain: 30 });
+  });
+
   it('starts: a lock plays his best related slot, at its fit', () => {
     const fit = recruitFit(state([]), player('l', 'lock', 70));
     expect(fit.kind).toBe('starts');
-    expect(fit.his).toBe(Math.round(70 * 0.92));
+    expect(fit.his).toBe(Math.round(70 * 0.95));
   });
 
   it('a tie is no gain: he would not start', () => {

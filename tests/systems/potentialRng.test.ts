@@ -1,3 +1,4 @@
+import { originalPositions } from '../helpers/originalPositions';
 // The season RNG stream values were pinned with matches played on the 100m field.
 import '../helpers/stagedReplay';
 import '../helpers/onField100';
@@ -92,6 +93,7 @@ const BEFORE_PUNT_WIND = 3782523015;
 
 describe('the rng stream (#369)', () => {
   it.each([0, 1])('weekly potential and dot reads preserve the season stream with habit AI=%i', (ai) => {
+    originalPositions();
     const restore = applyTuning({ 'counters.ai.on': ai });
     try {
       const season = (readPages: boolean) => {

@@ -334,6 +334,9 @@ describe('real eligibility and the signed agreement', () => {
     const recruit = rivalStars(s).find(r => r.player.id === hunterId())!.player;
     const veteran = {...recruit,age:32,stats:{...recruit.stats,stamina:63.6},ceilings:{...recruit.ceilings,stamina:70}};
     expect(canLearnProp(veteran)).toBe(true);
+    expect(canLearnProp({ ...veteran, extraPositions: ['prop'] })).toBe(false);
+    expect(canLearnProp({ ...veteran, extraPositions: ['hooker', 'second-row'] })).toBe(false);
+    expect(canLearnProp({ ...veteran, extraPositions: ['five-eighth'] })).toBe(true);
   });
 
   it('warns on a price change, requires another confirmation and never changes the ordinary reply', async () => {

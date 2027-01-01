@@ -1,3 +1,4 @@
+import { originalPositions } from '../helpers/originalPositions';
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from 'vitest';
 import { bus, type Events } from '../../src/core/events';
 import { getState, setState } from '../../src/core/state';
@@ -129,7 +130,7 @@ it.each(['warning','detail','reserve'])('opens the real cover vacancy from %s wh
   const reserve = entry === 'reserve';
   const vacancy = reserve ? 4 : 8;
   const position = reserve ? 'five-eighth' : 'second-row';
-  const cover = [...s.freeAgents].sort((a,b) => (reserve ? -1 : 1) * (effectiveRating(a,position) - effectiveRating(b,position)))
+  const cover = [...s.freeAgents].sort((a,b) => effectiveRating(a,position) - effectiveRating(b,position))
     .find(p => signPlayer(s,p.id).ok)!;
   const injured = s.lineup.starters[vacancy];
   const bench = reserve ? [kid().id] : entry === 'warning' ? [kid().id,cover.id] : [cover.id,kid().id];
@@ -251,6 +252,7 @@ it('reviews a timed choice before advancing and saves Keep without starting the 
 });
 
 it('replays the same team tackle after a restart and credits both men in the report and player record',async () => {
+  originalPositions();
     // The kick-off chase (engine revision 51), rivals' set plays (59) and better choices with the ball (64) changed who joins Lachie's team tackle; the test is about the credit.
     onTestFinished(applyTuning({ 'homeCrowd.start': 0, 'homeCrowd.rival': 0, 'live.restartChaseOn': 0, 'plays.aiPlays.normal': 0, 'live.freeManPass': 0, 'live.markedM': 0, 'lastTackle.readOn': 0, 'kickContest.chip.on': 0 }));
   const s = await earnCurfew();

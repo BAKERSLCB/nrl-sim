@@ -7,7 +7,7 @@ import { makeRng } from '../../src/utils/rng';
 function player(name: string, position: Position, rating: number): Player {
   return {
     ...generatePlayerAround(makeRng(15838), rating, { position }),
-    id: name, name, injuredWeeks: 0,
+    id: name, name, extraPositions: [], injuredWeeks: 0,
     stats: { speed: rating, strength: rating, stamina: rating, handling: rating, kicking: rating, footyIQ: rating },
   };
 }

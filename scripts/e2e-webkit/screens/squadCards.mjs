@@ -240,6 +240,40 @@ export async function runSquadCards(browser) {
       assert.equal(await page.locator(view('list')).getAttribute('aria-pressed'), 'true');
       await tap(view('cards'));
       await page.locator(`${squad} [data-squad-card]`).first().waitFor();
+      // Exercise every badge in a throwaway page, after the real save/reload check.
+      const ids = await page.locator(`${squad} [data-squad-card]`).evaluateAll(cards =>
+        cards.slice(0, 4).map(card => card.dataset.squadCard));
+      await toGrounds(page);
+      await page.evaluate(ids => {
+        const s = window.__nrlState();
+        ids.forEach((id, index) => {
+          const player = s.squad.find(p => p.id === id);
+          const options = ['five-eighth', 'halfback', 'hooker', 'winger'].filter(role => role !== player.position);
+          player.extraPositions = options.slice(0, [0, 1, 2, 0][index]);
+          if (index === 3 && player.position !== 'prop') {
+            player.learnedProp = { season: 1, week: 1, teacher: { name: 'Mick' } };
+          }
+        });
+      }, ids);
+      await tap(dockSquad);
+      const utility = page.locator(`[data-squad-card="${ids[2]}"]`);
+      await utility.waitFor();
+      assert.equal(await utility.locator('.nrl-position').count(), 3);
+      const evidence = name => page.screenshot({ path: join(out, `positions-${width}-${name}.png`), animations: 'disabled' });
+      await utility.scrollIntoViewIfNeeded();
+      await evidence('cards');
+      await utility.tap();
+      const fit = page.locator(`[data-position-fit="${ids[2]}"]`);
+      await fit.scrollIntoViewIfNeeded();
+      assert.match(await fit.innerText(), /100% fit/);
+      await evidence('profile');
+      await tap('.nrl-player-modal .nrl-back');
+      await toGrounds(page);
+      await openNav(page, 'lineup');
+      await tap('[data-swap-start]');
+      await tap('[data-spot="s4"]');
+      await page.locator('[data-swap-rating]').first().waitFor();
+      await evidence('swap');
       console.log(`ok Squad Cards ${width}×${height} at Normal, Large and Larger`);
     } catch (error) {
       failures++;

@@ -13,7 +13,7 @@ import { repDuty } from './repDuty';
 import { getState, setState, type GameState, type RivalClub, type Lineup, type Player, type PlayerStats, type Position } from '../core/state';
 import { bus } from '../core/events';
 import { save } from '../core/save';
-import { overallRating } from '../data/player';
+import { extraRoleStats, overallRating } from '../data/player';
 import { lineupAbsences } from './playerAvailability';
 import { awaitingCampReplay } from './parkedLeagueFixture';
 import { BENCH, DEFAULT_ROTATION, isRotation, type Rotation } from '../match/league/bench';
@@ -73,7 +73,7 @@ export function learningProp(s: Pick<GameState,'miniMissions'>) {
 /** His stats as he plays `slot`, each scaled by his fit there, so the sim sees the lesser player he is out of position. */
 export function statsAt(p: PlayerRole & Pick<Player, 'stats'> & {id?:string}, slot: Position, traineeId?: string): PlayerStats {
   const f = playerFit(p, slot);
-  if (f === 1) return { ...p.stats };
+  if (f === 1) return extraRoleStats(p, slot);
   // Keep the trainee's precision through the final rating calculation.
   const relatedProp = slot === 'prop' && f === FIT.related && traineeId && p.id === traineeId;
   const scale = (n: number): number => Math.max(1, relatedProp ? n * f : Math.round(n * f));

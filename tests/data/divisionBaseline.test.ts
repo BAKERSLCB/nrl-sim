@@ -1,3 +1,4 @@
+import { originalPositions } from '../helpers/originalPositions';
 import { createHash } from 'node:crypto';
 import { afterEach, beforeAll, expect, it } from 'vitest';
 import { preparePack, selectPack } from '../../src/content';
@@ -22,6 +23,7 @@ const baseline = {
   uk: 'cdc482f25437400c5d3c2a02f87e9c6846a390d2a842e5512e91c1d49ea5b09f',
 };
 it.each(['au', 'uk'] as const)('preserves the complete %s developer world during schedule extraction', pack => {
+  originalPositions();
   selectPack(pack); setCareerNamespace(DEV_TEST_PREFIX);
   createNewGame('Schedule witness', 574, pack === 'uk' ? { pack: 'uk', home: { town: 'Here', country: 'GB' } } : {});
   const state = setupStructuralDivisionCareer(pack === 'uk' ? UK_CAREER_PROFILE : AU_CAREER_PROFILE, 574);

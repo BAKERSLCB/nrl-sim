@@ -325,6 +325,17 @@ export const PARTS_CSS = `
 .nrl-pcard-body { flex: 1 1 auto; min-width: 0; padding: 6px 8px; display: flex; flex-direction: column; justify-content: space-between; gap: 2px; }
 .nrl-pcard-name { padding-right: 10px; font-family: var(--nrl-f-label); font-size: 0.8125rem; font-weight: 600; letter-spacing: 0.02em; text-transform: uppercase; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
 .nrl-pcard-foot { display: flex; justify-content: space-between; align-items: center; gap: 4px; }
+.nrl-positions { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px; max-width: 100%; vertical-align: middle; }
+.nrl-position {
+  box-sizing: border-box; padding: 1px 3px; border: 1px solid var(--nrl-accent); border-radius: 4px;
+  color: var(--nrl-accent); background: var(--nrl-ink); font: 600 .6875rem/1.1 var(--nrl-f-label);
+  white-space: nowrap; letter-spacing: 0;
+}
+.nrl-position[data-position-kind="primary"] { color: var(--nrl-on-accent); background: var(--nrl-accent); }
+.nrl-cardpart .nrl-cardpart-position:has(.nrl-positions) { background: transparent; padding: 0; grid-row: 1 / 3; }
+.nrl-cardpart-position .nrl-positions, .nrl-row-pos .nrl-positions { display: flex; flex-direction: column; align-items: start; }
+.nrl-cardpart-position .nrl-position, .nrl-row-pos .nrl-position { font-size: .625rem; padding: 0 2px; }
+.nrl-pcard-foot:has(.nrl-positions) { flex-wrap: wrap; }
 .nrl-pcard-pos { font-family: var(--nrl-f-num); font-size: 0.625rem; color: var(--nrl-muted); }
 .nrl-pcard-fit { position: absolute; top: 6px; right: 6px; width: 8px; height: 8px; border-radius: 50%; background: var(--nrl-tone, var(--nrl-muted)); }
 /* His traits' tier (specials.md, Tiers): the card design's frame, drawn over the edge so a screen's own

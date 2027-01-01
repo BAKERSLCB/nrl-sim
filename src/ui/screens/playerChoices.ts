@@ -1,3 +1,4 @@
+import { showCardPositions } from '../positionBadges';
 import { kitFromColors } from '../../art/match/kit';
 import { portraitDataUrl } from '../../art/portrait';
 import { DEFAULT_PLAYER_COLORS } from '../../config';
@@ -18,6 +19,7 @@ export function playerChoices(state: GameState, players: Player[], label: string
       fitness: { tone: injuryRiskTone(p.injuryRisk), word: riskLabel(p.injuryRisk) },
       onClick: () => onPick(p.id),
     });
+    showCardPositions(card, p);
     card.setAttribute('data-player-choice', p.id);
     card.setAttribute('aria-pressed', String(selected === p.id));
     grid.append(card);

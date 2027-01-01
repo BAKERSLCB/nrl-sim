@@ -1,3 +1,4 @@
+import { scrumPack } from '../../src/match/league/scrum';
 // tests/systems/lineup.test.ts — the coach's lineup (GitHub #69): the fit
 // table, the auto pick, resolving the saved lineup on the day (injuries,
 // departures, a short squad), the screen's taps, and the sheet the sim gets
@@ -48,6 +49,25 @@ describe('positional fit (pure)', () => {
     expect(positionFit('winger', 'hooker')).toBe(FIT.unrelated);
     for (const a of POSITIONS) for (const b of POSITIONS) expect(positionFit(a, b)).toBe(positionFit(b, a));
   });
+  it('uses the lock’s extra five-eighth role without inheriting other backs or changing the scrum', () => {
+    const team = squad(80, 55).filter(p => p.id !== 'five-eighth-80');
+    const lock = team.find(p => p.id === 'lock-80')!;
+    expect(effectiveRating(lock, 'five-eighth')).toBe(64);
+    lock.extraPositions = ['five-eighth'];
+    expect(effectiveRating(lock, 'five-eighth')).toBe(80);
+    expect(effectiveRating(lock, 'prop')).toBe(76);
+    expect(effectiveRating(lock, 'halfback')).toBe(64);
+    expect(effectiveRating(lock, 'fullback')).toBe(64);
+    const lineup = autoPick(team);
+    expect(lineup.starters[4]).toBe(lock.id);
+    const picked = resolveLineup(lineup, team);
+    const sheet = teamSheetFromSquad(team, 'me', 'Me', ['#111', '#eee'], picked);
+    expect(sheet.roster![4]).toMatchObject({ id: lock.id, position: 'five-eighth', stats: lock.stats });
+    expect(scrumPack(sheet.roster!.map((p, slot) => ({ slot, stats: p.stats!, energy: 1 }))))
+      .toEqual({ prop: 7, hooker: 6, secondRow: 8, half: 5 });
+    expect(lock.position).toBe('lock');
+  });
+
   it('a man out of position is rated and plays at his fit', () => {
     const p = squad()[0]!; // a 65-ish fullback
     expect(effectiveRating(p, 'fullback')).toBe(overallRating(p));

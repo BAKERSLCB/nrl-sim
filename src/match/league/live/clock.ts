@@ -197,7 +197,8 @@ export abstract class LiveClock extends LiveSetPlays {
   protected swapIn(p: Player, bi: number, fresh = p.subFresh, metAtBench = false): void {
     const b = this.bench[p.side][bi];
     if (!b) return;
-    this.bench[p.side][bi] = { name: p.name, key: p.key, ...(p.id ? { id: p.id } : {}), injuryRisk: p.injuryRisk, injured: p.hurt, stats: p.stats, traits: p.traits, stamina: p.stamina, energy: p.energy, position: ROLES[p.slot]!.name };
+    this.bench[p.side][bi] = { name: p.name, key: p.key, ...(p.id ? { id: p.id } : {}), injuryRisk: p.injuryRisk, injured: p.hurt, stats: p.stats, traits: p.traits, stamina: p.stamina, energy: p.energy,
+      position: p.fullPositions?.[0] ?? ROLES[p.slot]!.name, ...(p.fullPositions && { fullPositions: p.fullPositions }) };
     if (p.hurt) {
       // He cannot come back on. Replace the list only on his exit so earlier replay frames keep their own bench.
       const keys = Object.freeze([...(this.injuredOnBench?.[p.side] ?? []), p.key]);
@@ -224,6 +225,7 @@ export abstract class LiveClock extends LiveSetPlays {
     } else p.id = undefined;
     p.injuryRisk = b.injuryRisk;
     p.hurt = false;
+    p.fullPositions = b.fullPositions ?? (b.position ? [b.position] : []);
     p.stats = b.stats;
     p.traits = [...b.traits];
     p.stamina = b.stamina;

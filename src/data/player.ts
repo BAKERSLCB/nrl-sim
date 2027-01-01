@@ -67,22 +67,24 @@ export interface GenPlayerOpts {
   seasonWeeks?: number;
 }
 
-/** Give extra roles some of the player's ability in skills outside his four
- * displayed bars. Apply once even when both roles use the same hidden skill. */
-function developExtraSkills(stats: PlayerStats, position: Position, overall: number, extra: Position[] = []): void {
-  const primary = shownStats(position);
-  for (const key of new Set(extra.flatMap(role => shownStats(role)))) {
-    if (!primary.includes(key)) stats[key] += Math.max(0, Math.round((overall - stats[key]) / 2));
+/** Leave the authored card, primary rating, wages and ceilings intact.
+ * In an extra role, partly close the gap for its otherwise hidden skills.
+ * The shirt has to use that skill and only the original 10–25 band qualifies. */
+export function extraRoleStats(p: Pick<Player, 'position' | 'extraPositions' | 'stats'>, role: Position): PlayerStats {
+  const stats = { ...p.stats };
+  if (role === p.position || !p.extraPositions?.includes(role)) return stats;
+  const primary = shownStats(p.position);
+  const overall = overallRating(p);
+  for (const key of shownStats(role)) {
+    if (!primary.includes(key) && stats[key] <= HIDDEN_STAT_BAND[1]) {
+      stats[key] += Math.max(0, Math.round((overall - stats[key]) / 2));
+    }
   }
-  favourPlaymaker(stats, position, extra);
-}
-
-function favourPlaymaker(stats: PlayerStats, position: Position, extra: Position[] = []): void {
-  // Within the existing spread, favour the better read over pace in a playmaking forward.
-  if (POSITION_GROUPS[position] === 'forwards' && extra.some(role => POSITION_GROUPS[role] === 'halves')
-    && stats.speed > stats.footyIQ) {
-    [stats.speed, stats.footyIQ] = [stats.footyIQ, stats.speed];
+  // Bring a below-average read a little closer to the player's own level.
+  if (POSITION_GROUPS[p.position] === 'forwards' && POSITION_GROUPS[role] === 'halves') {
+    stats.footyIQ += Math.max(0, Math.round((overall - stats.footyIQ) / 3));
   }
+  return stats;
 }
 
 /** Stat roll bands per quality: [lo, hi] each stat is rolled within. */
@@ -191,7 +193,6 @@ export function generatePlayer(rng: Rng, opts: GenPlayerOpts = {}): Player {
   const id = `p_${rng.state().toString(36)}_${rng.int(0, 1e6)}`;
 
   const roles = startingPositions(id, position);
-  developExtraSkills(stats, position, overall, roles.extraPositions);
 
   const morale = rng.int(55, 85);
   const injuryRisk = rng.int(5, 40);
@@ -244,9 +245,6 @@ export function generatePlayerAround(rng: Rng, target: number, opts: Omit<GenPla
   const stats: PlayerStats = { speed: roll(), strength: roll(), stamina: roll(), handling: roll(), kicking: 0, footyIQ: roll() };
   stats.kicking = stats.handling;
   const finalStats = withShownStats(base.position, base.stats, stats);
-  // Hidden skills were already developed on the base roll. Reapply only the
-  // speed/IQ ordering after replacing the four displayed stats.
-  favourPlaymaker(finalStats, base.position, base.extraPositions);
   return { ...base, stats: finalStats, ceilings: createCeilings({ ...base, stats: finalStats }), wage: marketWage({ stats: finalStats, position: base.position }) };
 }
 

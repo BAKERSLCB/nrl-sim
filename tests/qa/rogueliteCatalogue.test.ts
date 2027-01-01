@@ -1,3 +1,4 @@
+import { originalPositions } from '../helpers/originalPositions';
 import { existsSync, readFileSync } from 'node:fs';
 import { afterEach, expect, it, vi } from 'vitest';
 import { RETIRE_HARD_AGE } from '../../src/config';
@@ -229,6 +230,7 @@ function value<T>(out: T | string): T {
 }
 
 it('counts an upgrade in hand even when the fullback cannot displace the starter', async () => {
+  originalPositions();
   // Seed 19 offered this upgrade twice by game five. Recreate one offer
   // directly so the check does not depend on the intervening match scores.
   const state = await prepareLeagueCareer({ clubName: 'Study', seed: 19, roguelite: true, deckVersionForQA: 12 });
@@ -293,6 +295,7 @@ it.each([3, 7, 12])('can draw and pay for all three levels of every added signin
 }, 30_000);
 
 it('lets either coach take the job first in every measured two-coach pack', async () => {
+  originalPositions();
   for (const version of [7, 12]) for (const seed of [282, 302, 414]) {
     const s = await prepareLeagueCareer({ clubName: 'Study', seed, roguelite: true, deckVersionForQA: version });
     const opening = s.roguelite!.opening;

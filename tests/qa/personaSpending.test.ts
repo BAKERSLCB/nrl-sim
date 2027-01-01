@@ -29,7 +29,7 @@ const coach = (patch: Partial<PersonaConfig> = {}) => createPersonaManager({ ...
 const builder = (builds: FacilityDefId[], reserve = 0) => coach({
   facilities: { policy: 'invest', builds, reserve }, recruits: { ...base.recruits, policy: 'short', floor: 0 }, staff: { ...base.staff, roles: [] } });
 const rated = (p: Player, id: string, position: Player['position'], rating: number): Player => ({
-  ...p, id, name: id, position, injuredWeeks: 0, suspendedWeeks: 0,
+  ...p, id, name: id, position, extraPositions: [], injuredWeeks: 0, suspendedWeeks: 0,
   stats: Object.fromEntries(Object.keys(p.stats).map(k => [k, rating])) as unknown as Player['stats'],
 });
 

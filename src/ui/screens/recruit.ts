@@ -1,3 +1,4 @@
+import { positionBadges, showCardPositions } from '../positionBadges';
 import { careerActionClock } from '../../core/season';
 import { missionFinds } from '../../systems/playerCareer';
 // src/ui/screens/recruit.ts — free-agency browser screen (BAK-179, WU-9; SuperCOOKED 34).
@@ -901,6 +902,7 @@ export function openRecruitScreen(): void {
           description: [positionLabel(agent.position), ...badges.map((badge) => badge.textContent), fit.text,
             `Fee ${fmtMoney(fee)}`, `Wage ${fmtMoney(salary)} a season on the cap`].filter(Boolean).join('. '),
         }, { onSelect: showDeal });
+        showCardPositions(card, agent);
         card.setAttribute('data-recruit-card', agent.id);
         const pickBadge = badges.find((badge) => badge.hasAttribute('data-coach-pick'));
         if (pickBadge) card.querySelector('.nrl-cardpart-band')?.append(pickBadge);
@@ -935,7 +937,7 @@ export function openRecruitScreen(): void {
       list.appendChild(tableRow(agent, [
         el('img', { class: 'nrl-recruit-face', attrs: { src: portrait, alt: '', width: '28', height: '32' } }),
         who,
-        el('span', { class: 'nrl-row-pos', text: posShort(agent.position), attrs: { title: positionLabel(agent.position) } }),
+        el('span', { class: 'nrl-row-pos' }, positionBadges(agent)),
         starsEl(playerStars(agent), { size: 12, class: 'nrl-row-ovr' }),
         feeCell,
         el('span', { class: 'nrl-num nrl-row-dim', text: fmtMoneyShort(salary), attrs: { title: `${fmtMoney(salary)} a season on the cap` } }),

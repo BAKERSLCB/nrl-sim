@@ -1,3 +1,4 @@
+import { positionBadges, positionNames, showCardPositions } from '../positionBadges';
 // src/ui/screens/squad.ts — the Squad sheet's header parts and its Cards and List views.
 // The header: Players / Recruit (the main switch), the line, Cards / List and Sort. The
 // pitch is MATCHDAY ▸ Lineup (lineup.ts), and the plan, the plays, the drills, the kit bag
@@ -223,6 +224,7 @@ function squadPlayerCard(
       ...traits.filter(trait => trait.hasAttribute('data-trait')).map(trait => trait.textContent),
     ].filter(Boolean).join('. '),
   }, { onSelect });
+  showCardPositions(card, p);
   card.setAttribute('data-squad-card', p.id);
   card.removeAttribute('aria-pressed');
   card.setAttribute('aria-label', [card.getAttribute('aria-label'), absence, wearing, pointBadge?.title, 'Open player page'].filter(Boolean).join('. '));
@@ -350,7 +352,7 @@ function openSquadRoster(view: 'cards' | 'list'): void {
         const row = tableRow(p, [
           el('img', { class: 'nrl-squad-face', attrs: { src: portrait, alt: '', width: '28', height: '32' } }),
           who,
-          el('span', { class: 'nrl-row-pos', text: posShort(p.position), attrs: { title: positionLabel(p.position) } }),
+          el('span', { class: 'nrl-row-pos' }, positionBadges(p)),
           starsEl(playerStars(p), { size: 12, class: 'nrl-row-ovr' }),
           ...statCells,
           el('span', { class: 'nrl-squad-fit', attrs: { title: label } },
@@ -359,7 +361,7 @@ function openSquadRoster(view: 'cards' | 'list'): void {
           el('span', { class: 'nrl-num nrl-squad-inside', text: trip ? tripShort(trip) : inSide, attrs: { title: no ? (no <= 9 ? 'Starting this week' : 'On the bench this week') : 'Not in the side this week' } }),
         ], inspect);
         if (absence || gear || pointBadge) {
-          const label = [p.name, absence, gear ? `wearing ${gear.item.name}` : null, pointBadge?.title].filter(Boolean).join(', ');
+          const label = [p.name, positionNames(p), absence, gear ? `wearing ${gear.item.name}` : null, pointBadge?.title].filter(Boolean).join(', ');
           row.setAttribute('aria-label', `${label}. Open player page.`);
         }
         if (absence) {
