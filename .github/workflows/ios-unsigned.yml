@@ -3,6 +3,11 @@ name: iOS unsigned Release
 # Actions → iOS unsigned Release → Run workflow once this file is on main.
 # Before merge, only pushes changing this file on the review branch can run it.
 on:
+  workflow_call:
+    inputs:
+      check_signing:
+        type: boolean
+        default: false
   workflow_dispatch:
   push:
     branches: [codex/1678-ios-unsigned]
@@ -48,16 +53,13 @@ jobs:
           xcrun --sdk iphoneos --show-sdk-version | grep -E '^27([.]|$)'
 
       - name: Build and sync the free internal game
-        run: |
-          npm ci --no-audit --no-fund
-          npm run build:ios:internal
-          test "$(cat ios/App/App/public/native-store-mode.txt)" = off
-          sh scripts/check-native-store.sh ios/App/App/public
+        run: bash scripts/ios/prepare-signing.sh
 
       - name: Archive App and BigCoachWidgets for a generic iPhone without signing
         run: |
           xcodebuild archive -quiet -project ios/App/App.xcodeproj -scheme App \
             -configuration Release -destination 'generic/platform=iOS' \
+            -disableAutomaticPackageResolution -skipPackageUpdates \
             -archivePath "$ARCHIVE" -derivedDataPath "$RUNNER_TEMP/DerivedData" \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" DEVELOPMENT_TEAM=""
 
@@ -103,3 +105,7 @@ jobs:
             export CHROMIUM_PATH="$(node -p 'require("playwright-core").chromium.executablePath()')"
           fi
           node scripts/ios/check-internal.mjs | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Rehearse signing checks on the unsigned archive with fixtures only
+        if: inputs.check_signing
+        run: python3 -I -B scripts/ios/test_signing.py "$ARCHIVE"
