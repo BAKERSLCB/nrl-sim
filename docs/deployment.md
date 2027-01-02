@@ -80,7 +80,7 @@ such as `v1.1.0-rc.1` is refused and never reaches prod (try release candidates 
 
 Tagging also builds the signed Play bundle (`android-aab.yml`, versionName from the tag) as a
 run artifact; uploading it to Play is still done by hand, and the iPhone app is its own
-process (docs/android-test-build.md, docs/ios-test-build.md).
+process. See [Android test builds](android-test-build.md) and [internal TestFlight](ios-signing-rehearsal.md).
 
 ## Release notes
 
@@ -243,16 +243,15 @@ Global Privacy Control, and then does not ask.
 If the analytics changes (a new event, a new service, push, sign-up, paid features), update
 that page in the same PR, and the studio's own privacy page on straightcooked.com.
 
-## Store apps for launch (not started)
+## Store apps for launch
 
-Prod covers the web game only. Real Android and iOS apps need, first:
+The production tag covers the web game only. For iPhone, use [owner-approved internal TestFlight](ios-signing-rehearsal.md) on GitHub Actions. The signed Release app uses `au.straightcooked.bigrugbycoach` and the [local Debug build](ios-test-build.md) retains its separate development ID. The [free delivery proof](status/2027-01-02-ios-testflight.md) cannot be promoted to the App Store. Follow the [launch checklist](ios-release.md) for paid distribution.
+
+### Android release notes
 
 - the final app name and app id. Android is settled: "Big Coach"
   (`au.straightcooked.bigrugbycoach`, #940; the debug test APK is "Big Coach (Test)").
-  iOS is still "Big Coach" (`au.com.supercooked.bigrugbycoach.dev`) on the free team, and
-  docs/ios-test-build.md proposes `au.com.supercooked.bigrugbycoach` as the real iOS id;
 - the Android upload key is done (#940): repo secrets `ANDROID_UPLOAD_*`, used by `android-aab.yml` (the test APK still uses the debug key);
-- a paid Apple Developer account (the iOS test build uses a free team, docs/ios-test-build.md);
 - a Google Play developer account on a non-personal Google account, ideally under Leon's ABN.
 
 ## Follow-ups

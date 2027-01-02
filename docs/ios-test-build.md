@@ -13,7 +13,7 @@ inside a thin native shell. The web/PWA build, the GitHub Pages deploy and the A
 APK are unchanged.
 
 > **Debug only.** Keep `au.com.supercooked.bigrugbycoach.dev` for direct development installs.
-> For TestFlight use the [internal Release instructions](ios-release.md#2-build-a-free-internal-testflight-candidate).
+> For TestFlight use the [Mac-free GitHub Actions runbook](ios-signing-rehearsal.md) and the [Release checklist](ios-release.md#2-build-a-free-internal-testflight-candidate).
 > Xcode supplies the iPhone identity and shared group. The App plugin reads the
 > installed ID and marketing version for update checks. The `.dev` ID skips
 > the lookup. Changing IDs gives the new install its own save container.
@@ -21,8 +21,7 @@ APK are unchanged.
 
 ## Build it
 
-Needs a Mac with Xcode 26 or newer (27 is on Leon's Mac) and Node 22. Cloud agents run
-Linux and cannot build it; CI does not build it either.
+Local Debug requires a Mac with Xcode 26 or newer and Node 22. GitHub Actions uses a hosted Mac for the separate Release workflow.
 
 ```bash
 npm ci
