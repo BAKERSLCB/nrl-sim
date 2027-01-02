@@ -40,7 +40,7 @@ it('explains the grievance, previews the real cost and clue, and reveals the thr
   await vi.waitFor(() => expect(q('[data-mini-preview]')).toBeTruthy());
   const words = q('[data-mini-preview]')!.words();
   expect(words).toContain('Cash Trylingham 42');
-  expect(words).toContain('Ezra Goalby 35');
+  expect(words).toContain('Ezra Goalby 36');
   expect(words).toContain('permanent ability and potential');
   expect(words).not.toContain('35 → 53');
   q('[data-mini-confirm]')!.click();
@@ -49,7 +49,7 @@ it('explains the grievance, previews the real cost and clue, and reveals the thr
   const result = reload().miniMissions.results[0];
   openMiniMissionDetail(result.terms.runKey);
   const bars = q('[data-mini-discovery]')!.words();
-  for (const pair of ['40 → 46','68 → 76','35 → 47','54 → 66','35 → 53','58 → 78','35 → 43','3½ → 4½']) expect(bars).toContain(pair);
+  for (const pair of ['40 → 46','68 → 76','35 → 47','54 → 66','35 → 53','58 → 78',`36 → ${effectiveRating(ezra(),'second-row')}`,'3½ → 4½']) expect(bars).toContain(pair);
   expect(q('[data-mini-detail]')!.querySelectorAll('[data-mini-log]').filter(n => n.words().includes('Counted ✓')).every(n => /Week \d+ v /.test(n.words()))).toBe(true);
   q(`[data-mini-person="${ezra().id}"]`)!.click();
   expect(q('[data-mini-talent]')!.words()).toMatch(/Give me three games.*Week 12/);
@@ -252,8 +252,8 @@ it.each(['other','youngster'] as const)('quotes the current selection after a pr
   await vi.waitFor(() => expect(q('[data-mini-sacrifice]')).toBeTruthy());
   const cost = q('[data-mini-sacrifice]')!.words();
   if (which === 'other') {
-    expect(cost).toContain('Harley Fonoti 32');
-    expect(cost).toContain('Ezra Goalby 35');
+    expect(cost).toContain(`Harley Fonoti ${effectiveRating(harley,'second-row')}`);
+    expect(cost).toContain('Ezra Goalby 36');
   } else expect(cost).toMatch(/Ezra Goalby.*already starting.*second-row/i);
   expect(cost).not.toContain('Cash Trylingham');
   expect(q('[data-mini-preview]')!.words()).toMatch(/Regular.*Cash Trylingham 42/i);

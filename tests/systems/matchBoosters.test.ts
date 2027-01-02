@@ -1,5 +1,6 @@
 // The main snapshots and the Open Cup tie in this file were recorded on the 100m field.
 import '../helpers/onField100';
+import { originalPositions } from '../helpers/originalPositions';
 import { BEFORE_RUNNING_LINES } from '../helpers/runningLines';
 import { afterEach, describe, expect, it, vi, onTestFinished } from 'vitest';
 import { applyTuning } from '../../src/match/league/tuning';
@@ -321,6 +322,7 @@ describe('one-match boosters', () => {
   });
 
   it('uses the next Open Cup tie, boosts a bench entry and expires an unused boost', async () => {
+    originalPositions();
     const before = await beforeCupRegistration();
     const preview = previewOpenCupEntry(before);
     if (!preview.ok) throw new Error(preview.message);
@@ -369,6 +371,7 @@ describe('one-match boosters', () => {
   }, 30_000);
 
   it('names and uses a League final when it is the next match', async () => {
+    originalPositions();
     // Ball-watching (engine revision 32) changes this seed's matches; the test is about the final this career reaches, so it plays without it.
     onTestFinished(applyTuning({ ...BEFORE_RUNNING_LINES, 'lapse.on': 0 }));
     const state = await beforeLeagueMatch(573);
@@ -434,6 +437,7 @@ describe('unused match boosters', () => {
   }
 
   it('clears a stranded booster at season close and leaves the new season opener unboosted', async () => {
+    originalPositions();
     // Revision 41's bigger tank and second wind leave the boosted winger injured for the next season's opener,
     // off the sheet this test reads; the test is about the booster, so the season plays on the old gas.
     onTestFinished(applyTuning({ 'gas.tankBase': 0.5, 'gas.breakRefill': 0, 'dhCover.on': 0 }));
@@ -523,6 +527,7 @@ describe('unused match boosters', () => {
 // Pin the unboosted match and rival sheet for each version-one canonical opening.
 // Revision 65 (the home crowd's lift) moves both; with homeCrowd.start and .rival at 0 the old pins still hold.
 it.each([577, 911])('matches the canonical opening snapshots without Card Week and for a rival sheet (seed %i)', async seed => {
+  originalPositions();
   await beforeLeagueMatch(seed, false);
   const plain = kickoff();
   const result = finish(plain);

@@ -1,3 +1,4 @@
+import { originalPositions } from '../helpers/originalPositions';
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { migrateState } from '../../src/core/save';
 import { bus, type Events } from '../../src/core/events';
@@ -274,6 +275,7 @@ describe('Earn the jumper back (#1361)', () => {
   });
 
   it('records an actual team tackle after the exchange and rejects a solo claim',async () => {
+    originalPositions();
     // The kick-off chase (engine revision 51), rivals' set plays (59) and better choices with the ball (64) changed who joins Lachie's team tackle; the test is about the credit.
     onTestFinished(applyTuning({ 'homeCrowd.start': 0, 'homeCrowd.rival': 0, 'live.restartChaseOn': 0, 'plays.aiPlays.normal': 0, 'live.freeManPass': 0, 'live.markedM': 0, 'lastTackle.readOn': 0, 'kickContest.chip.on': 0 }));
     const s = await earnCurfew();

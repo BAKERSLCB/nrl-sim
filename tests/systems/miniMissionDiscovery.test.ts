@@ -1,3 +1,5 @@
+import { originalPositions } from '../helpers/originalPositions';
+import { overallRating } from '../../src/data/player';
 import { beforeEach, describe, expect, it, onTestFinished } from 'vitest';
 import { applyTuning } from '../../src/match/league/tuning';
 import { advanceUntil } from '../../src/core/advance';
@@ -131,7 +133,7 @@ describe('Give me three games (#1358)', () => {
     expect(ezra().unspentPoints).toBeGreaterThanOrEqual(original.unspentPoints!);
     expect(ezra().stats).toEqual(fix ? {...original.stats,strength:46,stamina:47,footyIQ:53} : original.stats);
     expect(ezra().ceilings).toEqual(fix ? {...original.ceilings,strength:76,stamina:66,footyIQ:78} : original.ceilings);
-    expect([effectiveRating(ezra(),'second-row'),potentialStars(ezra())]).toEqual(fix ? [43,4.5] : [35,3.5]);
+    expect([effectiveRating(ezra(),'second-row'),potentialStars(ezra())]).toEqual(fix ? [Math.round(overallRating(ezra()) * .95),4.5] : [36,3.5]);
     expect(ezra(initial)).toEqual(original);
     expect(migrateState(clone(s)).ok).toBe(true);
     expect(ezra(reload())).toEqual(ezra(s));
@@ -534,6 +536,7 @@ it('sees no risk from automatic spending when joint cover keeps the required sta
 });
 
 it('forecasts automatic spending when it wins the required start from the other bench cover', async () => {
+  originalPositions();
   await lennyOnBench();
   injure(getState().lineup.starters[8]);
   expect(ezra().unspentPoints).toBe(3);

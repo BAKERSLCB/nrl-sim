@@ -23,7 +23,7 @@ import { MICK_SEED, type MickPreset } from '../data/mickDerby';
 import { prepareLeagueCareer } from '../systems/leagueCareerSetup';
 import { acceptLeagueEntry, previewLeagueEntry } from '../systems/leagueEntry';
 import { leagueCareerStateProblem } from '../systems/leagueEntryValidation';
-import { isFieldable } from '../systems/lineup';
+import { isFieldable, resolveLineup } from '../systems/lineup';
 import { reconcileMatchIncome } from '../systems/matchIncome';
 import { captureCampAction, confirmCampAction } from '../systems/playerAssignmentCommit';
 import { currentSkillsCamp } from '../systems/playerAssignments';
@@ -610,8 +610,15 @@ async function measureChallengeCareer(options: ChallengeCareerQACase & { source:
     const win = report.contest.progress.result === 'won';
     requireThat(challengeQualified(eventRun.end) === (edition === 'invitational' || win),
       'the club qualification did not follow its real Showground title');
-    requireThat(role === 'reserve' ? !report.cover : !!report.cover && [...match.starters, ...match.bench].includes(report.cover.id),
-      'named cover did not match the legal kickoff sheet');
+    // Training and recovery between the departure forecast and kick-off can
+    // change who wins a tight cover call. Check every slot against that squad.
+    const atKickoff = eventRun.kickoff!.state;
+    const legal = resolveLineup(atKickoff.lineup, atKickoff.squad, awayPlayerIds(atKickoff));
+    requireThat(same(match.starters, legal.starters.flatMap(p => p ? [p.id] : []))
+      && same(match.bench, legal.bench.map(p => p.id)), 'challenge cover differed from the legal kickoff sheet');
+    requireThat(role === 'reserve' ? !report.cover : !!report.cover
+      && [...cover.starters, ...cover.bench].some(p => p?.id === report.cover!.id),
+      'named cover did not match the departure forecast');
     report.effectiveXpDifference = report.event.development.effectiveXp - report.stay.development.effectiveXp;
     report.cashDifference = report.event.finance.moneyChange - report.stay.finance.moneyChange;
 

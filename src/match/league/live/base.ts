@@ -507,6 +507,7 @@ export abstract class LiveBase {
         slot,
         name,
         key: entry?.id ?? name,
+        ...(entry?.fullPositions && { fullPositions: entry.fullPositions }),
         id: entry?.id || undefined,
         injuryRisk: entry?.injuryRisk ?? DEFAULT_INJURY_RISK,
         hurt: false,

@@ -1,3 +1,4 @@
+import { positionBadges, showCardPositions } from '../positionBadges';
 import { playerChoices } from './playerChoices';
 import { fitByKickoff, kickoffSquad } from '../../systems/kickoffFitness';
 import { missionHeldProblem } from '../../systems/missionCommit';
@@ -554,6 +555,7 @@ export function openLineupScreen(missionEdit?: { runKey: string; from?: MiniMiss
       kicker: spot?.kind === 'starter' && roles.kicker === p.id,
       ...(tier ? { tier } : {}),
     });
+    if (!slotPos) showCardPositions(c, p);
     const body = c.querySelector<HTMLElement>('.nrl-pcard-body')!;
     if (returning) body.append(statusPill('Fit by kickoff', 'pos'));
     const state = getState();
@@ -768,6 +770,7 @@ export function openLineupScreen(missionEdit?: { runKey: string; from?: MiniMiss
           el('img', { class: 'nrl-swap-face', attrs: { src: portraitDataUrl(p, kit()), alt: '', width: '28', height: '32' } }),
           el('span', { class: 'nrl-lineup-row-id' },
             el('span', { class: 'nrl-lineup-row-name' }, ...(gear ? [gearIcon(gear.item.id, { label: true })] : []), shortName(p.name)),
+            positionBadges(p),
             trip ? el('span', { class: 'nrl-lineup-row-meta', text: tripLine(trip) })
               : slotPos ? el('span',{class:'nrl-lineup-where',attrs:{'data-swap-rating':p.id},
                 text:`${POSITION_SHORT[slotPos]} ${effectiveRating(p,slotPos)} · ${Math.round(100 * playerFit(p,slotPos))}% fit`})

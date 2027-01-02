@@ -39,6 +39,7 @@ import { HELD_UP, WRESTLE } from './wrestle';
 import { GOAL_LINE_STAND } from './goalLineStand';
 import { CORNER_COVER } from './cornerCover';
 import { LAPSE } from './lapse';
+import { POSITION_RULES } from '../../data/positions';
 import { MORALE_EFFECT } from '../../data/morale';
 import { HOME_CROWD } from '../../data/supporters';
 import { SCUFFLE } from './scuffle';
@@ -63,6 +64,7 @@ export const KNOBS = {
   shapes: SHAPES,
   counters: COUNTERS,
   fit: FIT,
+  positions: POSITION_RULES,
   pace: PACE,
   live: LIVE,
   dhCover: DH_COVER,

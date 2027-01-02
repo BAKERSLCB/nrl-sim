@@ -1,3 +1,4 @@
+import { originalPositions } from '../helpers/originalPositions';
 // tests/labs/shortRun.test.ts — the rough short Roguelite run (docs/specs/short-roguelite-run.md):
 // how it starts, what a card and a stop do, lives, the grand final and the end.
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -47,8 +48,10 @@ describe('the start', () => {
     expect(keepsLeft(state, run)).toBe(5);
     for (const card of state.cardWeek!.offers[0]!.cards) expect(suitsRun(cardFor(state, card.cardId)!)).toBe(true);
   });
-  it('keeps all five opening cards, one at a time, and a card never leaves the club owing money', () => {
-    let step = start;
+  it('keeps all five opening cards, one at a time, and a card never leaves the club owing money', async () => {
+    // Pin the original five compatible offers. The other run cases use the current draw.
+    originalPositions();
+    let step = newRun(await prepareLeagueCareer({ clubName: 'Short Run XIII', coachName: 'Coach', seed: 41, roguelite: true }), 41);
     const seen: number[] = [];
     while (step.run.phase === 'opening') {
       seen.push(keepsLeft(step.state, step.run));

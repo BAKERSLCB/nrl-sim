@@ -1,3 +1,4 @@
+import { originalPositions } from '../helpers/originalPositions';
 import { createHash } from 'node:crypto';
 import { gameplayDigest } from '../helpers/gameplayDigest';
 import { readFileSync } from 'node:fs';
@@ -70,6 +71,7 @@ it.each([false, true])('starts Card Week with four buildable facilities and keep
 });
 
 it('keeps the no-Card Week production unlock ladder and the seeded career rival sheets', async () => {
+  originalPositions();
   storage();
   const career = enter(await prepare(false));
   loadState({ ...career, settings: { ...career.settings, spendPointsMyself: false } });

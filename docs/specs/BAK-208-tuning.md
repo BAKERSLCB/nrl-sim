@@ -1104,6 +1104,9 @@ Tests: `tests/match/league/moreCalls.test.ts`.
 
 ## 21. Positional fit and the lineup (#69)
 
+See [Player positions](2153-player-positions.md) for generation, learned roles and fit examples.
+Only a player's primary position grants related fit. Additional roles grant full fit in that specific slot.
+
 The coach picks nine starters by formation slot and a bench of four (`GameState.lineup`,
 the Lineup screen); the rotation policy of §14 is part of it. A man out of position plays
 below his rating: every stat on his roster entry is scaled by his fit for the slot, so the
@@ -1115,19 +1118,22 @@ Bans still apply at kickoff and away players stay unavailable.
 Auto pick tries every fit man in every slot and takes the pairings best rating first,
 so a natural keeps his slot ahead of a better man moved there unless the gap is wide
 (a 65 lock, with no slot of his own in Nines, beats a 50 natural winger at 52). Rival
-coaches auto-pick the same way, so both sides pay for a man out of position. These are
-not harness knobs (`sideSheet` builds flat sheets with a natural in every slot).
+coaches auto-pick the same way, so both sides pay for a man out of position. These controls apply to real squads. The flat
+`sideSheet` harness already has a natural in every slot. To replay a single-position
+career, set both switches to 0 and related fit to 0.92 before generating the squads.
 
 | Knob | File | Value | Effect |
 |---|---|---|---|
-| `FIT.same` | `src/systems/lineup.ts` | 1 | Full rating in his natural position and at prop if he has learned it. |
-| `FIT.related` | `lineup.ts` | 0.92 | A related position (centre ↔ winger, the two halves, prop ↔ second-row…). |
-| `FIT.unrelated` | `lineup.ts` | 0.8 | Anything else (a prop at halfback). |
+| `positions.drawExtras` | `src/data/positions.ts` | 1 | Generate extra roles on new players. |
+| `positions.primaryFirst` | `positions.ts` | 1 | Prefer the primary role on tied effective ratings. |
+| `positions.fit.same` | `positions.ts` | 1 | Full rating at any listed position, including a learned role. |
+| `positions.fit.related` | `positions.ts` | 0.95 | A related position (centre ↔ winger, the two halves, prop ↔ second-row…). |
+| `positions.fit.unrelated` | `positions.ts` | 0.8 | Anything else (a prop at halfback). |
 
 [Make me a prop](club-mini-missions.md#make-me-a-prop) uses `playerFit` for the
-recruit's earned role. During the mission, `statsAt` keeps the exact ×0.92
-on his prop sheet until the display rounds the average. Rounding every bar
-first would turn Hunter’s 38.41 into 38.5 and show 39. Other players and
+recruit's earned role. During the mission, `statsAt` keeps the exact ×0.95
+on his prop sheet until the display rounds the average. Hunter’s 41.75
+becomes 39.6625, shown as 40. Other players and
 older parked matches keep their existing rounding.
 
 Measured: the standard plan is unchanged by construction (flat sheets); run

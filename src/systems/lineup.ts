@@ -1,8 +1,9 @@
+import { POSITION_RULES, type PlayerRole } from '../data/positions';
 // src/systems/lineup.ts — the coach's team selection (GitHub #69): nine
 // starters by formation slot, an interchange bench, and how hard the bench is
 // rotated (BAK-207 2b). A man out of position plays below his rating: the same
 // position keeps all of it, a related one (centre and winger, the two halves,
-// prop and second-row) ×0.92, anything else (a prop at halfback) ×0.8. The
+// prop and second-row) ×0.95, anything else (a prop at halfback) ×0.8. The
 // saved lineup is the coach's intent; `resolveLineup` turns it into the side
 // that actually runs out on the day, filling a slot whose man is unavailable or
 // has left the club. Pure: the lineup screen, matchday and the save migration
@@ -12,7 +13,7 @@ import { repDuty } from './repDuty';
 import { getState, setState, type GameState, type RivalClub, type Lineup, type Player, type PlayerStats, type Position } from '../core/state';
 import { bus } from '../core/events';
 import { save } from '../core/save';
-import { overallRating } from '../data/player';
+import { extraRoleStats, overallRating } from '../data/player';
 import { lineupAbsences } from './playerAvailability';
 import { awaitingCampReplay } from './parkedLeagueFixture';
 import { BENCH, DEFAULT_ROTATION, isRotation, type Rotation } from '../match/league/bench';
@@ -28,11 +29,7 @@ export const LINEUP_SLOTS: readonly Position[] = ['fullback', 'winger', 'winger'
 export { POSITION_SHORT } from '../data/player';
 
 /** Positional fit (#69, tuning reference §21): the share of his rating a man keeps in a slot. */
-export const FIT = {
-  same: 1,
-  related: 0.92,
-  unrelated: 0.8,
-};
+export const FIT = POSITION_RULES.fit;
 
 /**
  * Positions near enough that a man moves between them at the small cost
@@ -52,12 +49,11 @@ export function positionFit(natural: Position, slot: Position): number {
   return RELATED.some(([a, b]) => (a === natural && b === slot) || (a === slot && b === natural)) ? FIT.related : FIT.unrelated;
 }
 
-type PlayerRole = Pick<Player, 'position' | 'learnedProp'>;
-
 /** Learning prop removes only that slot's penalty. The player's natural role
  * still determines his displayed stats, potential and every other fit. */
 export function playerFit(p: PlayerRole, slot: Position): number {
-  return slot === 'prop' && p.learnedProp ? FIT.same : positionFit(p.position, slot);
+  if ((slot === 'prop' && p.learnedProp) || p.extraPositions?.includes(slot)) return FIT.same;
+  return positionFit(p.position, slot);
 }
 
 /** His rating as he plays `slot`: overall × fit, never below 1. */
@@ -73,9 +69,8 @@ export function learningProp(s: Pick<GameState,'miniMissions'>) {
 /** His stats as he plays `slot`, each scaled by his fit there, so the sim sees the lesser player he is out of position. */
 export function statsAt(p: PlayerRole & Pick<Player, 'stats'> & {id?:string}, slot: Position, traineeId?: string): PlayerStats {
   const f = playerFit(p, slot);
-  if (f === 1) return { ...p.stats };
-  // Preserve 92% for the trainee. Independently rounding four bars can
-  // turn his 38 into a 39. Keep ordinary and parked games unchanged (#1360).
+  if (f === 1) return extraRoleStats(p, slot);
+  // Keep the trainee's precision through the final rating calculation.
   const relatedProp = slot === 'prop' && f === FIT.related && traineeId && p.id === traineeId;
   const scale = (n: number): number => Math.max(1, relatedProp ? n * f : Math.round(n * f));
   return { speed: scale(p.stats.speed), strength: scale(p.stats.strength), stamina: scale(p.stats.stamina), handling: scale(p.stats.handling), kicking: scale(p.stats.kicking), footyIQ: scale(p.stats.footyIQ) };
@@ -114,7 +109,11 @@ export function autoPick(squad: readonly Player[], rotation: Rotation = DEFAULT_
   const starters: (string | null)[] = LINEUP_SLOTS.map(() => null);
   const used = new Set<string>();
   const pairs = fit.flatMap((p) => LINEUP_SLOTS.map((pos, slot) => ({ p, slot, eff: effectiveRating(p, pos) })));
-  pairs.sort((a, b) => b.eff - a.eff || byOverall(a.p, b.p) || a.slot - b.slot);
+  // A player with two equally good roles should try his primary first.
+  // Between two players on the same effective rating, prefer the specialist.
+  const primary = (p: Player, slot: number) => Number(POSITION_RULES.primaryFirst && p.position === LINEUP_SLOTS[slot]);
+  pairs.sort((a, b) => b.eff - a.eff || primary(b.p, b.slot) - primary(a.p, a.slot)
+    || byOverall(a.p, b.p) || a.slot - b.slot);
   for (const { p, slot } of pairs) {
     if (starters[slot] !== null || used.has(p.id)) continue;
     starters[slot] = p.id;

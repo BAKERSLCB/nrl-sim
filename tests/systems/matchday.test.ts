@@ -515,18 +515,19 @@ describe('difficulty plays in the match: the rival’s edge after the spread (N1
   }, 30_000);
 
   it('a fast-forwarded match plays with the same edge as the one on screen', () => {
-    // Use a decisive regulation score. Only the fixture plays golden point after a draw.
+    // The same regulation draw must go to golden point in both paths.
     const seed = 43;
     const k = kickoff('hard', undefined, seed);
     expect(k.live.scuffles).toEqual({mode:'occasional'});
     const watched = runMatch(k.home, k.away, {
+      goldenPoint: !!k.live.goldenPoint,
       scuffles: k.live.scuffles!,
       seed: k.live.seed, weather: k.live.weather, injuryRate: k.live.injuryRate!, difficultyEdge: k.live.difficultyEdge!,
       ...(k.live.aiCoach?.length ? { aiCoach: k.live.aiCoach } : {}),
       ...(k.live.aiRival ? { aiRival: k.live.aiRival } : {}),
       ...(k.live.breakRuleSides?.length ? { breakRuleSides: k.live.breakRuleSides } : {}),
     });
-    const flat = runMatch(k.home, k.away, { seed: k.live.seed, weather: k.live.weather, injuryRate: k.live.injuryRate! });
+    const flat = runMatch(k.home, k.away, { seed: k.live.seed, weather: k.live.weather, injuryRate: k.live.injuryRate!, goldenPoint: !!k.live.goldenPoint });
     expect([watched.homeScore, watched.awayScore]).not.toEqual([flat.homeScore, flat.awayScore]); // this seed's score feels the edge
     // The same new game and week again, fast-forwarded.
     clearTickHooks();

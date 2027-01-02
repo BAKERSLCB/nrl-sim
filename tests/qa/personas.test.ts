@@ -1,3 +1,4 @@
+import { originalPositions } from '../helpers/originalPositions';
 import { revision33Odds } from '../helpers/revision33';
 import { BEFORE_RUNNING_LINES } from '../helpers/runningLines';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
@@ -91,6 +92,7 @@ describe('AI personas (#534)', () => {
   }, 30_000);
 
   it('League persona coaches book the cheapest outreach day and report supporters and Snags at the endpoint (#989)', async () => {
+    originalPositions();
     // Rivals' own set plays (#1821, engine revision 59) change this seed's results, and so its decisions; it plays without them.
     // So does the home crowd's lift (engine revision 65), which would leave him on 1260 supporters.
     onTestFinished(applyTuning({ 'plays.aiPlays.normal': 0, 'homeCrowd.start': 0, 'homeCrowd.rival': 0 }));

@@ -173,7 +173,7 @@ describe('fixed Roguelite recruits', () => {
 
   it('shows the actual fractional advantage after training without printing arithmetic noise', () => {
     const waiting = offered(wonderkid);
-    const at = (value: number) => ({ ...waiting, squad: waiting.squad.map(p => p.position !== 'centre' ? p : {
+    const at = (value: number) => ({ ...waiting, squad: waiting.squad.map(p => p.position !== 'centre' && !p.extraPositions?.includes('centre') ? p : {
       ...p, stats: { speed: value, kicking: value, footyIQ: value, stamina: value, handling: value, strength: value },
     }) });
     const eligible = at(39.875000000000014);
@@ -407,10 +407,10 @@ describe('specialists for the edges and kicking game', () => {
 
   it('uses the incumbent fit floor even with no natural centre', () => {
     const base = club(feet);
-    const squad = base.squad.filter(p => p.position !== 'centre').map(p =>
+    const squad = base.squad.filter(p => p.position !== 'centre' && !p.extraPositions?.includes('centre')).map(p =>
       p.position === 'winger' || p.position === 'fullback' ? { ...p, stats: { ...p.stats, speed: 35,
         footyIQ: 35, strength: 35, handling: 35 } } : p);
-    expect(cardFloor(squad, 'centre')).toBe(Math.round(35 * 0.92));
+    expect(cardFloor(squad, 'centre')).toBe(Math.round(35 * 0.95));
     const pick = offered(feet, { ...base, squad });
     expect(cardOfferView(pick).cards[0]!.floor).toEqual({ line: 'Nobody plays there now', gap: null });
     expect(value(playPickCard(pick, 0)).joined?.position).toBe('centre');

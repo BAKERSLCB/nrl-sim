@@ -1,3 +1,4 @@
+import { validExtraPositions } from '../data/positions';
 import { CAMP_WEEK } from '../data/economySinks';
 import { CHALLENGE_EDITIONS } from '../data/individualChallengeRules';
 import { careerActionClock } from './season';
@@ -72,7 +73,7 @@ function tally(v: unknown): boolean {
   return record(v) && ['games', 'tries', 'tackles', 'lineBreaks'].every(k => integer(v[k])) && (v.sinBins === undefined || integer(v.sinBins));
 }
 export function isPlayer(v: unknown, version = SAVE_VERSION): v is Player {
-  if (!record(v) || !text(v.id) || !text(v.name) || !integer(v.age, 1) || !oneOf(v.position, POSITIONS) || !isPlayerStats(v.stats)
+  if (!record(v) || !text(v.id) || !text(v.name) || !integer(v.age, 1) || !oneOf(v.position, POSITIONS) || !validExtraPositions(v) || !isPlayerStats(v.stats)
     || (version < MINI_MISSIONS_SAVE_VERSION && 'learnedProp' in v)
     || (v.catalogueId !== undefined && !validCatalogueId(v.catalogueId))
     || (v.commentaryName !== undefined && !isCommentaryName(v.commentaryName))

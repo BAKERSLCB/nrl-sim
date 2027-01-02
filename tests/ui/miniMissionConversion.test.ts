@@ -53,9 +53,9 @@ it('shows both ordinary replies, the real fee, deal, displaced players, cap and 
   const panel = q('[data-mini-preview]')!;
   const displaced = s.squad.find(p => p.id === s.lineup.starters[8])!;
   const words = panel.words();
-  for (const label of ['Hunter Vaitohi','Prop 38','92%','Mick Barrow 42',displaced.name,'$15,200/season',
-    '$15,900/season','Renewal','Cap','+4 Strength','+4 Stamina','38 → 44']) expect(words).toContain(label);
-  expect(q('[data-mini-prop-gain]')?.words()).toMatch(/Hunter Vaitohi.*Prop 38 → 44.*Full fit.*\+4 Strength.*\+4 Stamina/);
+  for (const label of ['Hunter Vaitohi','Prop 40','95%','Mick Barrow 42',displaced.name,'$15,200/season',
+    '$15,900/season','Renewal','Cap','+4 Strength','+4 Stamina','40 → 44']) expect(words).toContain(label);
+  expect(q('[data-mini-prop-gain]')?.words()).toMatch(/Hunter Vaitohi.*Prop 40 → 44.*Full fit.*\+4 Strength.*\+4 Stamina/);
   expect(q('[data-mini-teachers]')?.words()).toContain('Choose 1 of 2 starters');
   expect(panel.querySelectorAll('[data-mini-date]')).toHaveLength(4);
   expect(q('[data-mini-cap="1"]')!.words()).toMatch(/Cap S1.*\$[\d,]+ → \$[\d,]+ of \$[\d,]+/);
@@ -82,14 +82,14 @@ it('shows the current step, both effective Swap ratings and a permanent player r
   openMiniMissionDetail(active().run.terms.runKey);
   q('[data-mini-swap]')!.click();
   const row = () => q(`[data-player="${hunterId()}"]`)!;
-  expect(row().words()).toMatch(/38.*92%/);
+  expect(row().words()).toMatch(/40.*95%/);
   row().click();
   closeScreen();
   game();
   expect(miniMissionWeekUpdate(getState(),learned.week-1)?.text).toMatch(/1\/2 at prop/);
   const end = game();
   openMiniMissionDetail(end.miniMissions.results[0].terms.runKey);
-  expect(q('[data-mini-next]')!.words()).toContain('38 → 44');
+  expect(q('[data-mini-next]')!.words()).toContain('40 → 44');
   q(`[data-mini-person="${hunterId()}"]`)!.click();
   expect(q('[data-learned-prop]')!.words()).toMatch(/Prop 44.*100%.*Mick Barrow/);
   const stats = q('[data-player-panel="stats"]')!.words();
@@ -205,7 +205,7 @@ it('records the first start against his previous club in the mission and player 
   q(`[data-mini-person="${hunterId()}"]`)!.click();
   q('[data-player-tab="record"]')!.click();
   expect(q('[data-player-panel="record"]')!.words()).toMatch(/First League start.*Brollys.*Week 14/);
-  expect(q('[data-player-prop-gain]')!.words()).toMatch(/Prop 38 → 44.*\+4 Strength.*\+4 Stamina/);
+  expect(q('[data-player-prop-gain]')!.words()).toMatch(/Prop 40 → 44.*\+4 Strength.*\+4 Stamina/);
 });
 
 it('uses the kickoff roster in the fixture and rival squad comparisons', async () => {

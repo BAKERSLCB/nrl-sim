@@ -1,3 +1,4 @@
+import { positionNames } from './positionBadges';
 // Shared player tables, trait chips and the Squad/Recruit sheet styling.
 import { bus } from '../core/events';
 import type { Player, TraitInstance } from '../core/state';
@@ -245,7 +246,7 @@ export function gridHead(cols: readonly (string | [string, string])[]): HTMLElem
 export function tableRow(p: Player, cells: Node[], onOpen: () => void): HTMLElement {
   const row = el('div', {
     class: 'nrl-row nrl-card-open',
-    attrs: { 'data-row-player': p.id, 'data-player-open': p.id, role: 'button', tabindex: '0', 'aria-label': `${p.name}: player page` },
+    attrs: { 'data-row-player': p.id, 'data-player-open': p.id, role: 'button', tabindex: '0', 'aria-label': `${p.name}: player page. ${positionNames(p)}` },
   }, ...cells);
   row.addEventListener('click', (e) => {
     const trait = e.target instanceof Element ? e.target.closest('[data-trait], [data-trait-more]') : null;

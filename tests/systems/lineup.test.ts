@@ -1,3 +1,4 @@
+import { scrumPack } from '../../src/match/league/scrum';
 // tests/systems/lineup.test.ts — the coach's lineup (GitHub #69): the fit
 // table, the auto pick, resolving the saved lineup on the day (injuries,
 // departures, a short squad), the screen's taps, and the sheet the sim gets
@@ -24,7 +25,7 @@ function squad(first = 65, depth = 55): Player[] {
   for (const target of [first, depth]) {
     for (const position of POSITIONS) {
       const p = generatePlayerAround(rng, target, { position });
-      out.push({ ...p, id: `${position}-${target}`, injuredWeeks: 0, stats: { speed: target, strength: target, stamina: target, handling: target, kicking: target, footyIQ: target } });
+      out.push({ ...p, extraPositions: [], id: `${position}-${target}`, injuredWeeks: 0, stats: { speed: target, strength: target, stamina: target, handling: target, kicking: target, footyIQ: target } });
     }
   }
   return out;
@@ -39,7 +40,7 @@ describe('positional fit (pure)', () => {
       if (pos !== 'five-eighth') expect(POSITION_SHORT[pos]).toMatch(/^[A-Z]{2}$/);
     }
   });
-  it('same ×1, related ×0.92, unrelated ×0.8, and symmetric', () => {
+  it('same ×1, related ×0.95, unrelated ×0.8, and symmetric', () => {
     expect(positionFit('prop', 'prop')).toBe(FIT.same);
     expect(positionFit('centre', 'winger')).toBe(FIT.related);
     expect(positionFit('halfback', 'five-eighth')).toBe(FIT.related);
@@ -48,6 +49,25 @@ describe('positional fit (pure)', () => {
     expect(positionFit('winger', 'hooker')).toBe(FIT.unrelated);
     for (const a of POSITIONS) for (const b of POSITIONS) expect(positionFit(a, b)).toBe(positionFit(b, a));
   });
+  it('uses the lock’s extra five-eighth role without inheriting other backs or changing the scrum', () => {
+    const team = squad(80, 55).filter(p => p.id !== 'five-eighth-80');
+    const lock = team.find(p => p.id === 'lock-80')!;
+    expect(effectiveRating(lock, 'five-eighth')).toBe(64);
+    lock.extraPositions = ['five-eighth'];
+    expect(effectiveRating(lock, 'five-eighth')).toBe(80);
+    expect(effectiveRating(lock, 'prop')).toBe(76);
+    expect(effectiveRating(lock, 'halfback')).toBe(64);
+    expect(effectiveRating(lock, 'fullback')).toBe(64);
+    const lineup = autoPick(team);
+    expect(lineup.starters[4]).toBe(lock.id);
+    const picked = resolveLineup(lineup, team);
+    const sheet = teamSheetFromSquad(team, 'me', 'Me', ['#111', '#eee'], picked);
+    expect(sheet.roster![4]).toMatchObject({ id: lock.id, position: 'five-eighth', stats: lock.stats });
+    expect(scrumPack(sheet.roster!.map((p, slot) => ({ slot, stats: p.stats!, energy: 1 }))))
+      .toEqual({ prop: 7, hooker: 6, secondRow: 8, half: 5 });
+    expect(lock.position).toBe('lock');
+  });
+
   it('a man out of position is rated and plays at his fit', () => {
     const p = squad()[0]!; // a 65-ish fullback
     expect(effectiveRating(p, 'fullback')).toBe(overallRating(p));
@@ -76,7 +96,7 @@ describe('auto pick', () => {
   it('the second winger slot takes the depth winger over a better man out of position only when the fit says so', () => {
     const s = squad();
     const l = autoPick(s);
-    // The depth winger (55) at winger beats the depth centre (55 × 0.92) and the first-grade lock, who has no slot of his own (65 × 0.8 = 52): the fit decides.
+    // The depth winger (55) at winger beats the depth centre (55 × 0.95) and the first-grade lock, who has no slot of his own (65 × 0.8 = 52): the fit decides.
     expect(l.starters[2]).toBe('winger-55');
     // …and with no natural anywhere near, the lock is still the best man for the bench.
     expect(l.bench[0]).toBe('lock-65');
@@ -171,7 +191,7 @@ describe('resolving the lineup on the day', () => {
     expect(r.fills).toHaveLength(1);
     const f = r.fills[0]!;
     expect(f).toMatchObject({ slot: 7, position: 'prop', why: 'injured', out: hurt.find((p) => p.id === 'prop-65')!.name });
-    // The bench lock rates 60 at prop, ahead of the reserve prop (55).
+    // The bench lock rates 62 at prop, ahead of the reserve prop (55).
     const best = hurt.find((p) => p.id === 'lock-65')!;
     expect(l.bench).toContain(best.id);
     expect(f.player.id).toBe(best.id);

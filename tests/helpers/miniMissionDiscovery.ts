@@ -2,7 +2,7 @@ import { expect } from 'vitest';
 import { loadSlot } from '../../src/core/save';
 import { getState, loadState, setState } from '../../src/core/state';
 import { signingFee } from '../../src/systems/freeagency';
-import { commitLineup, effectiveRating, placeAt } from '../../src/systems/lineup';
+import { FIT, commitLineup, effectiveRating, placeAt } from '../../src/systems/lineup';
 import { captureMiniMissionPreview, confirmMiniMission } from '../../src/systems/miniMissionCommit';
 import { miniMissionView } from '../../src/systems/miniMissions/view';
 import { transferBetweenClubs } from '../../src/systems/playerTransfers';
@@ -35,7 +35,7 @@ export async function draw(seed = 151, week = 9) {
   if (!getState().lineup.bench.includes(kid.id)) commitLineup(placeAt(getState().lineup, {kind:'bench',index:0}, kid.id));
   if (seed === 151) {
     expect([seller.id, fee]).toEqual(['rival-scorpions',14100]);
-    expect([effectiveRating(kid,'second-row'), effectiveRating(cash(),'second-row'), potentialStars(kid)]).toEqual([35,43,3.5]);
+    expect([effectiveRating(kid,'second-row'), effectiveRating(cash(),'second-row'), potentialStars(kid)]).toEqual([Math.round(38 * FIT.related),43,3.5]);
   }
   while (getState().week < week) playSlot();
   return reload();

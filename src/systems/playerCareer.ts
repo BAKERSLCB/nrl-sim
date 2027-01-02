@@ -1,3 +1,4 @@
+import { validExtraPositions } from '../data/positions';
 import { validCatalogueId } from '../data/playerCareer';
 import { cardFor } from '../data/rogueliteDeck';
 import { isSpecialistProfile, specialistById, specialistByProfile } from '../data/rogueliteSpecialists';
@@ -121,6 +122,7 @@ function retiredRecord(player: Player, date: CareerDate): RetiredPlayerRecord {
   if (!p.clubHistory) throw new Error('Retirement requires installed history');
   return structuredClone({ id: p.id, ...(p.catalogueId ? { catalogueId: p.catalogueId } : {}),
     ...(p.appearanceKey ? { appearanceKey: p.appearanceKey } : {}), name: p.name, age: p.age, position: p.position, stats: p.stats, ceilings: p.ceilings, traits: p.traits,
+    ...(p.extraPositions ? {extraPositions:p.extraPositions} : {}),
     ...(p.learnedProp ? {learnedProp:p.learnedProp} : {}),
     ...(p.career === undefined ? {} : { career: p.career }), ...(p.seasonStats === undefined ? {} : { seasonStats: p.seasonStats }),
     ...(p.xp === undefined ? {} : { xp: p.xp }), ...(p.level === undefined ? {} : { level: p.level }),
@@ -189,7 +191,7 @@ function validHistory(value: unknown, clubs: Set<string>, now: CareerDate, owner
 
 function validRetired(p: unknown): p is RetiredPlayerRecord {
   if (!record(p) || typeof p.id !== 'string' || !p.id || typeof p.name !== 'string' || !p.name || !integer(p.age, 1)
-    || !POSITIONS.includes(p.position as Player['position']) || !record(p.stats) || !record(p.ceilings) || !Array.isArray(p.traits)
+    || !validExtraPositions(p) || !POSITIONS.includes(p.position as Player['position']) || !record(p.stats) || !record(p.ceilings) || !Array.isArray(p.traits)
     || (p.appearanceKey !== undefined && !validAppearanceKey(p.appearanceKey))) return false;
   const range = (v: unknown, lo: number, hi = Infinity): v is number => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi;
   const stats = ['speed', 'strength', 'stamina', 'handling', 'kicking', 'footyIQ'];

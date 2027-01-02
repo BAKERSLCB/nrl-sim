@@ -3,6 +3,7 @@
 // §4) — imported here, never redefined. Pure TypeScript, no Phaser.
 
 import type { Player, Position, PlayerStats } from '../core/state';
+import { startingPositions } from './positions';
 import type { Rng } from '../utils/rng';
 import { WEEKS_PER_SEASON, STAT_MAX, STAR_BANDS } from '../config';
 import { createCeilings } from '../systems/potential';
@@ -64,6 +65,26 @@ export interface GenPlayerOpts {
   /** Explicit inputs for saved offers, which can be migrated before the career's pack is selected. */
   names?: Parameters<typeof randomName>[1];
   seasonWeeks?: number;
+}
+
+/** Leave the authored card, primary rating, wages and ceilings intact.
+ * In an extra role, partly close the gap for its otherwise hidden skills.
+ * The shirt has to use that skill and only the original 10–25 band qualifies. */
+export function extraRoleStats(p: Pick<Player, 'position' | 'extraPositions' | 'stats'>, role: Position): PlayerStats {
+  const stats = { ...p.stats };
+  if (role === p.position || !p.extraPositions?.includes(role)) return stats;
+  const primary = shownStats(p.position);
+  const overall = overallRating(p);
+  for (const key of shownStats(role)) {
+    if (!primary.includes(key) && stats[key] <= HIDDEN_STAT_BAND[1]) {
+      stats[key] += Math.max(0, Math.round((overall - stats[key]) / 2));
+    }
+  }
+  // Bring a below-average read a little closer to the player's own level.
+  if (POSITION_GROUPS[p.position] === 'forwards' && POSITION_GROUPS[role] === 'halves') {
+    stats.footyIQ += Math.max(0, Math.round((overall - stats.footyIQ) / 3));
+  }
+  return stats;
 }
 
 /** Stat roll bands per quality: [lo, hi] each stat is rolled within. */
@@ -171,6 +192,8 @@ export function generatePlayer(rng: Rng, opts: GenPlayerOpts = {}): Player {
   // RNG's position at the moment of id construction.
   const id = `p_${rng.state().toString(36)}_${rng.int(0, 1e6)}`;
 
+  const roles = startingPositions(id, position);
+
   const morale = rng.int(55, 85);
   const injuryRisk = rng.int(5, 40);
   const wage = marketWage({ stats, position });
@@ -188,6 +211,7 @@ export function generatePlayer(rng: Rng, opts: GenPlayerOpts = {}): Player {
     name,
     age,
     position,
+    ...roles,
     stats,
     ceilings: createCeilings({ id, age, position, stats }),
     xp: 0, level: 1, unspentPoints: 0,

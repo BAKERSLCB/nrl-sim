@@ -1,3 +1,4 @@
+import { fullPositions } from '../../data/positions';
 // src/match/league/sheets.ts — the team sheets a match is played from: the
 // player's (or a squad rival's) best fit nine and bench, or a rival built from
 // its strength with a generated roster (names stable per club). Moved here from
@@ -135,6 +136,16 @@ export function teamSheetFromSquad(
     ? selection.bench.flatMap((p) => take(p.id) ?? []).slice(0, BENCH.size)
     : ranked.slice(ON_FIELD, ON_FIELD + BENCH.size)).map(boost);
 
+  // Use the original player, since the picked copy wears his assigned position.
+  const rosterEntry = (p: Player): RosterEntry => {
+    const entry = toRosterEntry(p);
+    const original = fit.find(candidate => candidate.id === p.id);
+    if (original && (original.extraPositions?.length || original.learnedProp)) {
+      entry.fullPositions = fullPositions(original);
+    }
+    return entry;
+  };
+
   const attackRaw = mean(best.map((p) => (p.stats.speed + p.stats.handling + p.stats.footyIQ) / 3));
   const defenseRaw = mean(best.map((p) => (p.stats.strength + p.stats.stamina) / 2));
   const fitness = clampStat(Math.round(mean(best.map((p) => p.stats.stamina))));
@@ -153,9 +164,9 @@ export function teamSheetFromSquad(
     kicking,
     fitness,
     colors,
-    roster: best.map(toRosterEntry),
+    roster: best.map(rosterEntry),
     ...(best.length < ON_FIELD ? { shortHanded: ON_FIELD - best.length } : {}),
-    ...(bench.length > 0 ? { bench: bench.map(toRosterEntry) } : {}),
+    ...(bench.length > 0 ? { bench: bench.map(rosterEntry) } : {}),
     ...(selection && picked.length > 0 ? { rotation: selection.rotation } : {}),
     // The coach's presets (N11): what this side plays; Balanced / Slide when he hasn't picked.
     ...(selection?.tactics ? { tactics: selection.tactics } : {}),

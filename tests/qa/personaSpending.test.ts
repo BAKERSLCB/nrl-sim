@@ -29,7 +29,7 @@ const coach = (patch: Partial<PersonaConfig> = {}) => createPersonaManager({ ...
 const builder = (builds: FacilityDefId[], reserve = 0) => coach({
   facilities: { policy: 'invest', builds, reserve }, recruits: { ...base.recruits, policy: 'short', floor: 0 }, staff: { ...base.staff, roles: [] } });
 const rated = (p: Player, id: string, position: Player['position'], rating: number): Player => ({
-  ...p, id, name: id, position, injuredWeeks: 0, suspendedWeeks: 0,
+  ...p, id, name: id, position, extraPositions: [], injuredWeeks: 0, suspendedWeeks: 0,
   stats: Object.fromEntries(Object.keys(p.stats).map(k => [k, rating])) as unknown as Player['stats'],
 });
 
@@ -98,7 +98,9 @@ describe('QA coach spending (#1769)', () => {
       'winger', 'centre', 'second-row', 'lock', 'five-eighth', 'hooker', 'fullback', 'centre'];
     const squad = spots.map((position, i) => rated(seedMan, `own${i}`, position, position === 'halfback' ? 70 : position === 'prop' ? 35 : 50));
     const halfback = rated(agent, 'classy-half', 'halfback', 66);
-    const prop = rated(agent, 'solid-prop', 'prop', 58);
+    // The reserve lock now covers prop at 48. This prop adds 14, just
+    // beating a 66 halfback covering five-eighth at 63 (+13).
+    const prop = rated(agent, 'solid-prop', 'prop', 62);
     career({ money: 5_000_000, squad, freeAgents: [halfback, prop], playerPopulation: { ...getState().playerPopulation, shortlistIds: ['classy-half', 'solid-prop'] } });
     setState({ capAccount: { ...getState().capAccount, tier: 'premier' } });
     const manager = coach({ facilities: { ...base.facilities, policy: 'none' }, staff: { ...base.staff, roles: [] } });

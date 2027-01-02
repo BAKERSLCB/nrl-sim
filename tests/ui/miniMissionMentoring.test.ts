@@ -1,3 +1,4 @@
+import { originalPositions } from '../helpers/originalPositions';
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from 'vitest';
 import { bus, type Events } from '../../src/core/events';
 import { migrateState } from '../../src/core/save';
@@ -91,6 +92,7 @@ it('changes the named subject before reviewing a different mentor’s offer', as
 });
 
 it('records the first verified match once, including report and player history after reload', async () => {
+  originalPositions();
   // Revision 41's gas moved Toby's seeded offload in this trial; the test is about the evidence, so it plays on
   // the original gas and defensive line (no goal-line hold, no quick play-the-ball edge).
   onTestFinished(applyTuning({ 'homeCrowd.start': 0, 'homeCrowd.rival': 0, 'live.holdGoalLine': 0, 'live.meetPassM': 0, 'live.finishFromM': 0, 'live.runOnOn': 0, 'live.holeM': 0, 'live.freeManPass': 0, 'live.markedM': 0, 'lastTackle.readOn': 0, 'kickContest.chip.on': 0, 'live.shortLineBust': 0, 'gas.tankBase': 0.5, 'gas.breakRefill': 0, 'live.restartChaseOn': 0 }));
