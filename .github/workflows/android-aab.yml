@@ -14,6 +14,8 @@ name: Android release bundle (Play)
 #   deploy prod in deploy-prod.yml; a suffixed tag like v1.1.0-rc.1 fails) is pushed, building that tag's exact commit. It no
 #   longer runs on every push to main. It uploads the bundle as the `nrl-sim-play-aab`
 #   artifact: download it from the run page and drag it into the Play Console release.
+# - Only the owner can opt into the isolated Internal draft step on main.
+#   See docs/android-play-draft.md. No delivery to testers or production.
 # - versionName is the tag without its leading "v" on a tag run (v1.2.3 -> 1.2.3), else
 #   0.1.0. versionCode is the dispatch input when one is given, else this
 #   workflow's run number (always >= 1, and higher on every later run, as Play requires).
@@ -44,8 +46,22 @@ on:
         description: 'versionCode for this bundle (blank = the run number). Must be higher than any already uploaded to Play.'
         required: false
         type: string
+      upload_internal_draft:
+        description: 'Owner only. I checked Publishing overview and open edits. Stage a free draft on EMPTY Internal only.'
+        type: boolean
+        default: false
+      reviewed_sha:
+        description: 'Draft only. Full reviewed main commit'
+        type: string
+      highest_code:
+        description: 'Draft only. Highest versionCode ever uploaded across the app'
+        type: string
+      closed_code:
+        description: 'Draft only. Current completed closed testing versionCode'
+        type: string
   push:
     tags: ['v*.*.*']
+    branches: [codex/1677-play-draft] # Offline fixtures only, like the iOS signing rehearsal.
 
 permissions:
   contents: read
@@ -55,9 +71,32 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  offline-rehearsal:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/codex/1677-play-draft'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Exercise the dispatch entry point with no signing material or Google access
+        shell: bash
+        run: |
+          git init -q
+          git fetch -q --no-tags --depth=1 https://github.com/BAKERSLCB/nrl-sim.git "$GITHUB_SHA"
+          git checkout -q --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          node --test scripts/android/play-draft.test.cjs
+          UPLOAD=false node scripts/android/play-draft.cjs stage | grep -Fx 'No upload requested'
+          if UPLOAD=true FREE=true PAID=false node scripts/android/play-draft.cjs check; then
+            echo "::error::A branch push passed the owner-only dispatch guard"
+            exit 1
+          fi
+
   aab:
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    outputs:
+      bundle_sha: ${{ steps.digest.outputs.sha }}
     env:
       VITE_RELEASE: '1'
       VITE_DEV_SETTINGS: '0'
@@ -72,12 +111,23 @@ jobs:
       NRL_RC_PUBLIC_KEY: ${{ inputs.paid_test && vars.NRL_RC_PUBLIC_KEY_ANDROID || '' }}
       ANDROID_VERSION_CODE: ${{ inputs.version_code || github.run_number }}
       # Empty when the secret does not exist: the game then builds with analytics off.
-      VITE_POSTHOG_KEY: ${{ secrets.POSTHOG_PROJECT_TOKEN }}
+      VITE_POSTHOG_KEY: ${{ !inputs.closed_test && secrets.POSTHOG_PROJECT_TOKEN || '' }}
       # app_env=android-play: the Play Store build, real players (src/analytics/appEnv.ts).
       VITE_APP_ENV: android-play
     steps:
       # On a tag push github.ref is the tag, so this checks out the tagged commit.
       - uses: actions/checkout@v4
+      - name: Reject unsafe delivery inputs before building
+        if: inputs.upload_internal_draft
+        env:
+          UPLOAD: ${{ inputs.upload_internal_draft }}
+          FREE: ${{ inputs.closed_test }}
+          PAID: ${{ inputs.paid_test }}
+          CODE: ${{ inputs.version_code }}
+          REVIEWED_SHA: ${{ inputs.reviewed_sha }}
+          HIGHEST: ${{ inputs.highest_code }}
+          CLOSED: ${{ inputs.closed_code }}
+        run: node scripts/android/play-draft.cjs check
       - name: Set the version name (the tag on a tag run, else 0.1.0)
         env:
           REF_TYPE: ${{ github.ref_type }}
@@ -173,9 +223,64 @@ jobs:
       - name: Remove the decoded keystore
         if: ${{ always() }}
         run: rm -f "$RUNNER_TEMP/upload-keystore.jks"
+      - name: Check the offline delivery fixtures and record the signed bundle hash
+        id: digest
+        if: inputs.closed_test
+        run: |
+          node --test scripts/android/play-draft.test.cjs
+          echo "sha=$(sha256sum big-coach-play.aab | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
       - name: Upload the bundle artifact
         uses: actions/upload-artifact@v4
         with:
           name: nrl-sim-play-aab
           path: big-coach-play.aab
           if-no-files-found: error
+
+  internal-draft:
+    needs: aab
+    if: >-
+      github.event_name == 'workflow_dispatch' && inputs.upload_internal_draft &&
+      inputs.closed_test && !inputs.paid_test && github.ref == 'refs/heads/main' &&
+      github.ref_protected && github.sha == inputs.reviewed_sha &&
+      github.repository == 'BAKERSLCB/nrl-sim' && github.repository_id == '1413662393' &&
+      github.actor_id == '229525307' && github.triggering_actor == 'BAKERSLCB' &&
+      github.run_attempt == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    environment:
+      name: play-internal-draft
+      deployment: false
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+    steps:
+      - name: Get only the reviewed source, same-run bundle and pinned manifest reader
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          git init -q
+          git fetch -q --no-tags --depth=1 https://github.com/BAKERSLCB/nrl-sim.git "$GITHUB_SHA"
+          git checkout -q --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          gh run download "$GITHUB_RUN_ID" -R BAKERSLCB/nrl-sim -n nrl-sim-play-aab -D "$RUNNER_TEMP/aab"
+          curl -fsSL --proto '=https' --proto-redir '=https' https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar -o "$RUNNER_TEMP/bundletool.jar"
+          echo "a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29  $RUNNER_TEMP/bundletool.jar" | sha256sum -c -
+      - name: Verify approval and signed free bundle, then stage a draft once
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UPLOAD: ${{ inputs.upload_internal_draft }}
+          FREE: ${{ inputs.closed_test }}
+          PAID: ${{ inputs.paid_test }}
+          CODE: ${{ inputs.version_code }}
+          REVIEWED_SHA: ${{ inputs.reviewed_sha }}
+          HIGHEST: ${{ inputs.highest_code }}
+          CLOSED: ${{ inputs.closed_code }}
+          BUNDLE_SHA: ${{ needs.aab.outputs.bundle_sha }}
+          VERIFIED_INTERNAL_ID: ${{ vars.PLAY_VERIFIED_INTERNAL_ID }}
+          CERT_SHA: ${{ vars.PLAY_UPLOAD_CERT_SHA256 }}
+          CLOSED_TRACK: ${{ vars.PLAY_CLOSED_TRACK }}
+          PROVIDER: ${{ vars.PLAY_WORKLOAD_PROVIDER }}
+          SERVICE_ACCOUNT: ${{ vars.PLAY_SERVICE_ACCOUNT }}
+        run: node scripts/android/play-draft.cjs stage
