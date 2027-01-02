@@ -34,7 +34,7 @@ A draft will not reach any testers. Keep the commercial release hold and the exi
    | PLAY_WORKLOAD_PROVIDER | `projects/NUMBER/locations/global/workloadIdentityPools/POOL/providers/PROVIDER` |
    | PLAY_SERVICE_ACCOUNT | Dedicated service account email |
    | PLAY_CLOSED_TRACK | Exact existing closed track API identifier. Do not guess from the display name |
-   | PLAY_VERIFIED_INTERNAL_ID | Only `qa` after confirming this is the actual empty Internal API track. Stop on any discrepancy |
+   | PLAY_VERIFIED_INTERNAL_ID | Exact verified Internal API ID, either `internal` or `qa`. Never guess or try both. |
 
 4. Create a dedicated GitHub OIDC provider with issuer
    `https://token.actions.githubusercontent.com`, default provider audience and
@@ -57,6 +57,23 @@ A draft will not reach any testers. Keep the commercial release hold and the exi
    Only the isolated owner-approved job requests a ten-minute Android Publisher
    token. Never grant access to a bot or third-party publisher. Remove the binding
    after the proof if no further uploads are approved.
+
+## Confirm Internal before authorising another draft
+
+Google's [track guide](https://developers.google.com/android-publisher/tracks)
+lists `qa`. The [API resource](https://developers.google.com/android-publisher/api-ref/rest/v3/edits.tracks)
+defines a string ID. On 2 January 2027 [build 10](https://github.com/BAKERSLCB/nrl-sim/actions/runs/53259244753/job/164935906478)
+stopped before the bundle POST because the old guard rejected any `internal` entry
+in [tracks.list](https://developers.google.com/android-publisher/api-ref/rest/v3/edits.tracks/list).
+This proves presence only. It does not establish emptiness, uniqueness or Alpha status.
+
+Confirm the owner has identified the empty Internal track. If its exact ID is
+`internal`, change only `PLAY_VERIFIED_INTERNAL_ID` in `play-internal-draft` from
+`qa` to `internal` with approval. Keep the separate closed track pin unchanged.
+The job requires exactly one matching candidate across both IDs and one completed
+closed release with exactly the confirmed code. Both IDs present, duplicates,
+missing tracks, a pin mismatch or an occupied target stop the job before upload.
+Never re-run the failed job. Reconcile codes and pending changes before a new dispatch.
 
 ## Run and verify
 
