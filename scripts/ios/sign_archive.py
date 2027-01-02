@@ -1,4 +1,4 @@
-"""One signed Release archive on an approved, disposable GitHub macOS runner. No export."""
+"""One signed Release archive on an approved, disposable GitHub macOS runner. Optional internal upload."""
 import base64
 from contextlib import ExitStack
 from datetime import datetime
@@ -13,7 +13,7 @@ import sys
 import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from signing_gate import context, require
+from signing_gate import context, require, main as check_gate
 
 APP = "au.straightcooked.bigrugbycoach"
 IDS = (APP, APP + ".widgets")
@@ -121,6 +121,34 @@ def leaf_certificate(target, root):
         return (Path(folder) / "codesign0").read_bytes()
 
 
+def upload_internal(archive, root, pair, team, fingerprint, inputs):
+    issuer, key_id = inputs["ASC_ISSUER_ID"], inputs["ASC_KEY_ID"]
+    require(re.fullmatch("[0-9A-Fa-f]{8}(?:-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}", issuer))
+    require(re.fullmatch("[A-Z0-9]{10}", key_id))
+    key = base64.b64decode(inputs["ASC_P8_BASE64"], validate=True)
+    require(key.startswith(b"-----BEGIN PRIVATE KEY-----") and key.rstrip().endswith(b"-----END PRIVATE KEY-----"))
+    options = root / "ExportOptions.plist"
+    options.write_bytes(plistlib.dumps(dict(
+        method="app-store-connect", destination="upload", signingStyle="manual",
+        teamID=team, signingCertificate=fingerprint,
+        provisioningProfiles={b: p["UUID"] for b, p in zip(IDS, pair)},
+        testFlightInternalTestingOnly=True, manageAppVersionAndBuildNumber=False,
+    )))
+    check_gate("approved")
+    path = root / f"AuthKey_{key_id}.p8"
+    try:
+        with path.open("xb") as file:
+            file.write(key)
+        print("Starting internal upload. Check Build Uploads before any retry.", flush=True)
+        run("xcodebuild", "-exportArchive", "-archivePath", archive, "-exportPath", root / "export",
+            "-exportOptionsPlist", options, "-allowProvisioningUpdates",
+            "-authenticationKeyIssuerID", issuer, "-authenticationKeyID", key_id,
+            "-authenticationKeyPath", path)
+    finally:
+        path.unlink(missing_ok=True)
+    print("Upload command succeeded. Confirm processing and Internal in TestFlight.")
+
+
 def sign(inputs, build, root):
     team = inputs["IOS_TEAM_ID"]
     with ExitStack() as cleanup:
@@ -167,12 +195,19 @@ def sign(inputs, build, root):
         targets = check_archive(archive, build)
         for target, bundle, profile in zip(targets, IDS, paths):
             check_signed(target, bundle, team, profile, cert, root)
+        if "ASC_KEY_ID" in inputs:
+            upload_internal(archive, root, pair, team, fingerprint, inputs)
 
 
 def main():
     os.umask(0o077)
     context(os.environ)
     inputs = {key: os.environ.pop(key) for key in SIGNING_INPUTS}
+    mode = os.environ.get("UPLOAD_INTERNAL", "false")
+    require(mode in ("true", "false"))
+    if mode == "true":
+        for key in ("ASC_ISSUER_ID", "ASC_KEY_ID", "ASC_P8_BASE64"):
+            inputs[key] = os.environ.pop(key)
     require(all(inputs.values()))
     require(run("git", "rev-parse", "HEAD").decode().strip() == os.environ["GITHUB_SHA"])
     require(not run("git", "status", "--porcelain"))
@@ -187,5 +222,5 @@ if __name__ == "__main__":
         main()
     except Exception:
         # Even exception strings and subprocess arguments can contain private data.
-        sys.exit("Signed archive failed. Check environment inputs, profiles, identity and project settings privately.")
+        sys.exit("Signed archive failed. If upload started, check Build Uploads before retrying.")
     print("PASS signed internal archive. Both signatures, profiles, groups, versions, assets and required reasons verified.")
