@@ -20,7 +20,7 @@ CONTEXT = dict(GITHUB_EVENT_NAME="workflow_dispatch", GITHUB_REPOSITORY=gate.REP
                GITHUB_REPOSITORY_ID="1413662393", GITHUB_REF="refs/heads/main",
                GITHUB_REF_PROTECTED="true", GITHUB_ACTOR_ID=str(gate.OWNER),
                GITHUB_TRIGGERING_ACTOR="BAKERSLCB", GITHUB_RUN_ATTEMPT="1",
-               GITHUB_SHA="a"*40, REVIEWED_SHA="a"*40, BUILD_NUMBER="202612291041")
+               GITHUB_SHA="a"*40, REVIEWED_SHA="a"*40, BUILD_NUMBER="202612301217")
 
 
 def fixture(i):
@@ -45,7 +45,29 @@ class SigningTests(unittest.TestCase):
                 gate.context({**CONTEXT, field: value})
 
         with self.assertRaises(ValueError):
-            gate.context({**CONTEXT, "BUILD_NUMBER": "202612291040"})
+            gate.context({**CONTEXT, "BUILD_NUMBER": "202612301216"})
+
+    def test_internal_upload(self):
+        pair = [fixture(0), fixture(1)]
+        data = b"-----BEGIN PRIVATE KEY-----\nfixture\n-----END PRIVATE KEY-----"
+        inputs = dict(ASC_KEY_ID="FIXTURE123", ASC_ISSUER_ID=pair[0]["UUID"],
+                      ASC_P8_BASE64=archive.base64.b64encode(data))
+        with tempfile.TemporaryDirectory() as folder, patch.object(archive, "check_gate") as gate_check, \
+                patch.object(archive, "run", side_effect=ValueError("stop")) as run:
+            root = Path(folder)
+            with patch("builtins.print"), self.assertRaisesRegex(ValueError, "stop"):
+                archive.upload_internal(root / "fixture.xcarchive", root, pair, TEAM, "fixture", inputs)
+            gate_check.assert_called_once_with("approved")
+            run.assert_called_once()
+            args = run.call_args[0]
+            self.assertEqual(args[:2], ("xcodebuild", "-exportArchive"))
+            self.assertFalse(args[args.index("-authenticationKeyPath") + 1].exists())
+            options = plistlib.loads((root / "ExportOptions.plist").read_bytes())
+            self.assertEqual(options["destination"], "upload")
+            self.assertEqual(options["signingStyle"], "manual")
+            self.assertIs(options["testFlightInternalTestingOnly"], True)
+            self.assertIs(options["manageAppVersionAndBuildNumber"], False)
+            self.assertEqual(options["provisioningProfiles"], dict(zip(archive.IDS, [p["UUID"] for p in pair])))
 
     def test_owner_only(self):
         rule = dict(type="required_reviewers", prevent_self_review=False,
