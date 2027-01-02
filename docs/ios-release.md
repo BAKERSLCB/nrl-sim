@@ -10,7 +10,7 @@ Keep portal changes with the Account Holder or an authorised delegate. First ins
 
 | Order | Owner and next action | Evidence needed to finish |
 | --- | --- | --- |
-| 1 | Device tester — update through TestFlight to **1.0.0 (202701021111)** and run the [phone checks](#device-checks). | Exact installed build, successful launch, saved career and widget results. |
+| 1 | Device tester — finish the [phone checks](#device-checks) on **1.0.0 (202701021111)**. The owner confirmed the update and launch. | Gameplay, save migration, offline recovery, widget, Live Activity and heat results. |
 | 2 | Account Holder and Finance — finish the [paid setup](#1-confirm-signing-access-and-commercial-prerequisites). Start this in parallel with device testing. | Apple accepts the required evidence and banking details. Paid Apps Agreement shows **Active**. |
 | 3 | Store and game owners — complete the [Apple unlock and RevenueCat setup](#3-prepare-the-commercial-build-and-first-non-consumable) under [#1961](https://github.com/BAKERSLCB/nrl-sim/issues/1961). | Correct offer, real Apple sandbox purchase and same-account Restore on a signed phone build. |
 | 4 | App Manager and QA — finish [listing and commercial device checks](#4-sign-validate-and-test-the-commercial-candidate). | Final assets, live support and privacy links, declarations, review notes and redacted test results match the exact candidate. |
@@ -62,7 +62,9 @@ For either route, check the Release bundle IDs, identical marketing version and 
 
 ### Device checks
 
-- [ ] Back up the existing career before updating. In TestFlight check Big Coach Rugby League and the exact version/build. Update in place, launch from the Home Screen, continue the existing career offline and confirm progress survives force-quit and relaunch. Check a fresh install separately on a disposable device or after verifying recovery. Record build, model, OS, date and pass/fail. Keep personal screenshots private.
+- [x] **Owner-reported update and launch only.** At 12:25 AEST on 2 January 2027, the owner confirmed a successful TestFlight update and launch on a physical iPhone for **1.0.0 (202701021111)**. No independent device instrumentation was used.
+- [ ] Verify save migration with a backed-up career. Compare progress before and after an in-place update. Test offline Continue, force-quit and relaunch. Check a fresh install separately on a disposable device or after verifying recovery. Record build, model, OS, date and results. Keep personal screenshots private.
+- [ ] Play through a full match and the return to the career. Check heat and responsiveness during extended play. Test purchase and Restore separately on a [commercial candidate](#4-sign-validate-and-test-the-commercial-candidate).
 - [ ] On an iPhone keep Debug and TestFlight installed with different disposable clubs. Add each club widget, start a match in each app in turn and tap the widget, lock screen and Dynamic Island where supported. Verify cold and warm opening into the same install and its own career. Check offline launch, interruption, relaunch and same-ID upgrades. TestFlight must leave Debug saves intact.
 
 - [ ] Verify [App.getInfo()](https://capacitorjs.com/docs/apis/app#getinfo) returns the installed ID and CFBundleShortVersionString. The update check uses the AU store per #1187. The test ID skips requests. On an eligible install verify a newer matching result opens the correct listing on tap. Confirm no prompt on missing, mismatched, offline or older results. A first release may have no public result until launch. Keep this follow-up separate from archive validation.
