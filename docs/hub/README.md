@@ -1,6 +1,6 @@
 # Project hub
 
-Last updated: 2026-12-10
+Last updated 2 January 2027
 
 Start here for NRL Sim's product direction, current game and upcoming work.
 Project documentation and decisions live in this repository.
@@ -20,12 +20,13 @@ Project documentation and decisions live in this repository.
   game content, research, playtesting and delivery records.
 - [Deployment and release guide](../deployment.md) for sites, tags, verification
   and rollback.
+- [Internal TestFlight from GitHub Actions](../ios-signing-rehearsal.md) for a free iPhone build with owner approval. See the [App Store launch checklist](../ios-release.md) for phone, payments and review work.
 - [Project maintenance](../project/maintenance.md) for where to record decisions,
   keep the hub current and put review evidence.
 
-Live work is tracked in the repository's [issues](https://github.com/ch-leon/nrl-sim/issues)
-and [pull requests](https://github.com/ch-leon/nrl-sim/pulls). For the current
-deployment and checks, use [GitHub Actions](https://github.com/ch-leon/nrl-sim/actions)
+Live work is tracked in the repository's [issues](https://github.com/BAKERSLCB/nrl-sim/issues)
+and [pull requests](https://github.com/BAKERSLCB/nrl-sim/pulls). For the current
+deployment and checks, use [GitHub Actions](https://github.com/BAKERSLCB/nrl-sim/actions)
 and the build's title-screen SHA.
 
 ## Keeping it current
