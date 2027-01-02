@@ -44,7 +44,7 @@ function fixture(change = {}) {
     assert.ok(url.startsWith('https://androidpublisher.googleapis.com/'));
     assert.ok(url.includes('/applications/au.straightcooked.bigrugbycoach/edits'));
     if (url.endsWith('/edits')) return { id: '123' };
-    if (url.endsWith('/tracks')) return { tracks: [
+    if (url.endsWith('/tracks')) return { tracks: change.tracks ?? [
       { track: 'qa', releases: change.occupied ? [{ status: 'draft' }] : [] },
       { track: 'fixture-closed', releases: [{ status: 'completed', versionCodes: ['41'] }] },
     ] };
@@ -56,10 +56,10 @@ function fixture(change = {}) {
       if (change.uploadFails) throw new Error('timeout');
       return { versionCode: Number(env.CODE), sha256: change.badHash ? 'mismatch' : env.BUNDLE_SHA };
     }
-    if (url.endsWith('/tracks/qa')) {
+    if (url.endsWith('/tracks/' + env.VERIFIED_INTERNAL_ID)) {
       assert.equal(method, 'PUT');
-      assert.equal(JSON.stringify(body), JSON.stringify({ track: 'qa', releases: [{ status: 'draft', versionCodes: [env.CODE] }] }));
-      return body;
+      assert.deepEqual(body, { track: env.VERIFIED_INTERNAL_ID, releases: [{ status: 'draft', versionCodes: [env.CODE] }] });
+      return change.wrongEcho ? { ...body, track: 'qa' } : body;
     }
     if (url.endsWith(':validate')) return {};
     if (url.includes(':commit?')) {
@@ -110,6 +110,57 @@ test('exact approved dispatch writes one draft only', async () => {
   assert.equal(f.calls.filter(c => c.url.includes('?uploadType')).length, 1);
   assert.ok(f.calls.at(-1).url.includes(':commit?'));
 });
+const alpha = { track: 'alpha', releases: [{ status: 'completed', versionCodes: ['9'] }] };
+const pinned = { CLOSED_TRACK: 'alpha', CLOSED: '9', VERIFIED_INTERNAL_ID: 'internal' };
+for (const id of ['qa', 'internal']) {
+  for (const target of [{ track: id }, { track: id, releases: [] }]) {
+    test('one empty ' + id + ' with releases ' + (target.releases ? 'empty' : 'omitted'), async () => {
+      const f = fixture({ env: { ...pinned, VERIFIED_INTERNAL_ID: id }, tracks: [alpha, target] });
+      await f.invoke();
+      const writes = f.calls.filter(c => c.method === 'PUT');
+      assert.equal(writes.length, 1);
+      assert.ok(writes[0].url.endsWith('/tracks/' + id));
+      assert.equal(writes[0].body.track, id);
+      assert.ok(f.calls.at(-1).url.includes(':commit?'));
+    });
+  }
+}
+const empty = { track: 'internal' };
+const qa = { track: 'qa' };
+for (const [name, tracks, pin] of [
+  ['old pin against internal', [empty, alpha], 'qa'],
+  ['internal pin against qa', [qa, alpha]],
+  ['both IDs', [qa, empty, alpha]],
+  ['both IDs with qa pin', [empty, qa, alpha], 'qa'],
+  ['duplicate internal', [empty, empty, alpha]],
+  ['duplicate qa', [qa, qa, alpha], 'qa'],
+  ['no Internal', [alpha]],
+  ['form factor only', [{ track: 'wear:internal' }, alpha]],
+  ['occupied Internal', [{ ...empty, releases: alpha.releases }, alpha]],
+  ['draft Internal', [{ ...empty, releases: [{ status: 'draft' }] }, alpha]],
+  ['null releases', [{ ...empty, releases: null }, alpha]],
+  ['malformed releases', [{ ...empty, releases: '' }, alpha]],
+  ['missing Alpha', [empty]],
+  ['duplicate Alpha', [empty, alpha, alpha]],
+  ['changed Alpha', [empty, { ...alpha, releases: [{ status: 'completed', versionCodes: ['8'] }] }]],
+  ['pending Alpha', [empty, { ...alpha, releases: [{ status: 'inProgress', versionCodes: ['9'] }] }]],
+  ['multiple Alpha releases', [empty, { ...alpha, releases: [...alpha.releases, ...alpha.releases] }]],
+  ['multiple Alpha codes', [empty, { ...alpha, releases: [{ status: 'completed', versionCodes: ['9', '8'] }] }]],
+  ['malformed Alpha code list', [empty, { ...alpha, releases: [{ status: 'completed', versionCodes: '9' }] }]],
+]) test('track guard stops before upload: ' + name, async () => {
+  const f = fixture({ env: { ...pinned, VERIFIED_INTERNAL_ID: pin ?? 'internal' }, tracks });
+  await assert.rejects(f.invoke());
+  const play = f.calls.filter(c => c.url.startsWith('https://androidpublisher.googleapis.com/'));
+  assert.deepEqual(play.map(c => c.method), ['POST', 'GET', 'DELETE']);
+  assert.ok(play[0].url.endsWith('/edits') && play[1].url.endsWith('/edits/123/tracks') &&
+    play[2].url.endsWith('/edits/123'));
+});
+test('a different track in the response cannot be committed', async () => {
+  const f = fixture({ env: pinned, tracks: [empty, alpha], wrongEcho: true });
+  await assert.rejects(f.invoke(), /Unexpected draft response/);
+  assert.equal(f.calls.at(-1).method, 'DELETE');
+  assert.ok(!f.calls.some(c => c.url.includes(':commit?')));
+});
 for (const [name, env] of Object.entries({
   paid: { PAID: 'true' }, private: { FREE: 'false' }, rerun: { GITHUB_RUN_ATTEMPT: '2' },
   actor: { GITHUB_ACTOR_ID: '1' }, tag: { GITHUB_REF: 'refs/tags/v1' }, stale: { REVIEWED_SHA: 'stale' },
@@ -120,7 +171,10 @@ for (const [name, env] of Object.entries({
   assert.equal(f.calls.length, 0);
 });
 for (const [name, change] of Object.entries({
-  target: { env: { VERIFIED_INTERNAL_ID: 'alpha' } }, denied: { denied: true }, moved: { moveAt: 1 }, wrongCert: { env: { CERT_SHA: '0'.repeat(64) } },
+  target: { env: { VERIFIED_INTERNAL_ID: 'alpha' } }, production: { env: { VERIFIED_INTERNAL_ID: 'production' } },
+  noPin: { env: { VERIFIED_INTERNAL_ID: '' } }, mixedCase: { env: { VERIFIED_INTERNAL_ID: 'Internal' } },
+  closedInternal: { env: { CLOSED_TRACK: 'internal' } }, closedQa: { env: { CLOSED_TRACK: 'qa' } },
+  denied: { denied: true }, moved: { moveAt: 1 }, wrongCert: { env: { CERT_SHA: '0'.repeat(64) } },
   wrongFile: { env: { BUNDLE_SHA: 'a'.repeat(64) } }, unsigned: { unsigned: true }, package: { package: 'wrong' },
   version: { version: '42' }, dev: { profile: 'private' }, mock: { store: 'private-demo' },
   analytics: { analytics: 'posthogClient-x.js' }, sdk: { js: '"test_fixture"' },

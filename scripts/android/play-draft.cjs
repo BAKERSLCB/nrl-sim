@@ -5,7 +5,9 @@ const owner = 229525307;
 const environment = 'play-internal-draft';
 const app = 'au.straightcooked.bigrugbycoach';
 const scope = 'https://www.googleapis.com/auth/androidpublisher';
-const internal = 'qa'; // Google Play Tracks guide. Fail closed if the ID differs.
+// Google's Tracks guide names qa. Run 53259244753 observed internal in tracks.list.
+// Neither ID authorizes a fallback to the other.
+const internalIds = new Set(['qa', 'internal']);
 
 class Stop extends Error { constructor(label) { super(label); this.safeMessage = label; } }
 function requireThat(ok, label) {
@@ -66,18 +68,24 @@ async function access(e, send) {
 }
 
 function checkTracks(e, tracks) {
+  requireThat(Array.isArray(tracks), 'Missing Play tracks');
   const closed = tracks.filter(t => t.track === e.CLOSED_TRACK);
-  const target = tracks.filter(t => t.track === internal);
-  requireThat(!tracks.some(t => t.track === 'internal'), 'Ambiguous Internal identifier');
-  requireThat(closed.length === 1 && closed[0].releases?.length === 1 &&
+  const candidates = tracks.filter(t => internalIds.has(t.track));
+  requireThat(candidates.length === 1, 'Missing or ambiguous Internal identifier');
+  const [target] = candidates;
+  requireThat(target.track === e.VERIFIED_INTERNAL_ID, 'Internal identifier differs from owner pin');
+  // Protobuf JSON can omit an empty repeated field. Reject null and malformed values.
+  requireThat(target.releases === undefined ||
+    (Array.isArray(target.releases) && target.releases.length === 0), 'Expected empty Internal track');
+  requireThat(closed.length === 1 && Array.isArray(closed[0].releases) && closed[0].releases.length === 1 &&
     closed[0].releases[0].status === 'completed' &&
-    closed[0].releases[0].versionCodes?.length === 1 &&
+    Array.isArray(closed[0].releases[0].versionCodes) && closed[0].releases[0].versionCodes.length === 1 &&
     closed[0].releases[0].versionCodes[0] === e.CLOSED, 'Closed test changed');
-  requireThat(target.length === 1 && (target[0].releases ?? []).length === 0, 'Expected empty Internal track');
   for (const t of tracks) for (const release of t.releases ?? []) {
     requireThat(release.status === 'completed' && release.versionCodes.length > 0, 'Pending or unexpected release');
     for (const v of release.versionCodes) requireThat(code(v) <= code(e.HIGHEST), 'Higher track code found');
   }
+  return target.track;
 }
 
 async function run(mode, e, io) {
@@ -85,7 +93,8 @@ async function run(mode, e, io) {
   requireThat(mode === 'check' || mode === 'stage', 'Unexpected mode');
   dispatch(e);
   if (mode === 'check') return 'Free draft inputs checked';
-  requireThat(e.VERIFIED_INTERNAL_ID === internal && e.CLOSED_TRACK?.trim() && !/^(qa|internal|production|beta)$/i.test(e.CLOSED_TRACK) &&
+  requireThat(internalIds.has(e.VERIFIED_INTERNAL_ID), 'Invalid owner pin for Internal');
+  requireThat(e.CLOSED_TRACK?.trim() && !/^(qa|internal|production|beta)$/i.test(e.CLOSED_TRACK) &&
     !e.CLOSED_TRACK.includes(':'), 'Specify the existing closed track ID');
   const get = path => io.send('GET', 'https://api.github.com/repos/' + repo + '/' + path, e.GH_TOKEN);
   await approval(e, get);
@@ -101,7 +110,7 @@ async function run(mode, e, io) {
   let committing = false;
   try {
     const tracks = (await api('GET', id + '/tracks')).tracks;
-    checkTracks(e, tracks);
+    const internal = checkTracks(e, tracks);
     for (const type of ['bundles', 'apks']) {
       const list = await api('GET', id + '/' + type);
       for (const existing of list[type] ?? []) {
